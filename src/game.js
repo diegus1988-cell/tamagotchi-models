@@ -135,11 +135,27 @@ function makeGround(scene){
  g.fillStyle(0xd1b77c,1);g.fillRect(0,18,WORLD_W,9);g.generateTexture('ground',WORLD_W,80);g.destroy();
 }
 function makeTree(scene,x,y,s=1){
- const trunk=scene.add.rectangle(x,y-24*s,10*s,42*s,0x79563c);
- const crown=scene.add.circle(x,y-57*s,25*s,0x398552);
- const c2=scene.add.circle(x-15*s,y-47*s,18*s,0x46985b);
- const c3=scene.add.circle(x+15*s,y-47*s,18*s,0x46985b);
- [trunk,crown,c2,c3].forEach(o=>o.setDepth(1));
+ const d=3+y/1000;
+ scene.add.ellipse(x+5*s,y+1,56*s,13*s,0x294a34,.22).setDepth(d-.01);
+ scene.add.rectangle(x,y-27*s,12*s,50*s,0x79513a).setDepth(d);
+ scene.add.line(x,y-31*s,x,y-30*s,x-16*s,y-58*s,0x70472f).setLineWidth(7*s).setDepth(d);
+ scene.add.line(x,y-35*s,x,y-35*s,x+18*s,y-60*s,0x70472f).setLineWidth(6*s).setDepth(d);
+ const leaves=[
+  scene.add.ellipse(x,y-72*s,52*s,60*s,0x276a43),
+  scene.add.ellipse(x-19*s,y-57*s,42*s,48*s,0x347e4b),
+  scene.add.ellipse(x+19*s,y-58*s,43*s,49*s,0x3c8b50),
+  scene.add.ellipse(x-2*s,y-88*s,35*s,39*s,0x4c9b57),
+  scene.add.ellipse(x-12*s,y-75*s,12*s,20*s,0x78b968,.7),
+  scene.add.ellipse(x+17*s,y-64*s,10*s,17*s,0x79bd68,.65)
+ ];
+ leaves.forEach(o=>o.setDepth(d+.015));
+}
+function makeBush(scene,x,y,s=1){
+ const d=3+y/1000;
+ scene.add.ellipse(x,y+5,58*s,12*s,0x294a34,.18).setDepth(d);
+ scene.add.ellipse(x-13*s,y-9*s,34*s,27*s,0x347b49).setDepth(d+.01);
+ scene.add.ellipse(x+10*s,y-12*s,36*s,31*s,0x438e50).setDepth(d+.01);
+ scene.add.ellipse(x+1*s,y-22*s,27*s,26*s,0x5ba45b).setDepth(d+.02);
 }
 function updateHud(){
  $('#appleCount').textContent=score;
@@ -155,10 +171,14 @@ class ValleyScene extends Phaser.Scene {
  create(){
   sceneRef=this; this.physics.world.setBounds(0,0,WORLD_W,GROUND_Y+180);
   this.cameras.main.setBounds(0,0,WORLD_W,GROUND_Y+180);
-  this.add.rectangle(WORLD_W/2,220,WORLD_W,440,0xa9ddf3).setDepth(-5);
-  this.add.circle(2360,70,30,0xfff5c5).setDepth(-4);
-  // distant hills
-  for(let i=0;i<9;i++){this.add.ellipse(i*360+120,360,470,180,0x8bc68b).setDepth(-3);}
+  const sky=this.add.graphics().setDepth(-10);
+  sky.fillGradientStyle(0x78b9df,0x78b9df,0xd5eff5,0xd5eff5,1);
+  sky.fillRect(0,0,WORLD_W,GROUND_Y+30);
+  this.add.circle(2360,70,30,0xfff4c7).setDepth(-8);
+  this.add.circle(2360,70,45,0xfff4c7,.12).setDepth(-9);
+  // Capas de montañas lejanas y colinas para crear profundidad.
+  for(let i=0;i<10;i++){const x=i*330+80;this.add.ellipse(x,355,520,210,0x719f86,.58).setDepth(-7);this.add.ellipse(x+95,372,440,150,0x8ab98b,.78).setDepth(-6);}
+  for(let i=0;i<7;i++){const x=170+i*430,y=80+(i%3)*34;const cloud=this.add.container(x,y).setDepth(-5);cloud.add([this.add.ellipse(0,0,86,24,0xffffff,.48),this.add.ellipse(-23,-8,42,27,0xffffff,.48),this.add.ellipse(18,-10,48,30,0xffffff,.48)]);}
   const ground=this.physics.add.staticGroup();
   const segments=[[0,1700],[2100,WORLD_W]];
   segments.forEach(([a,b])=>{const w=b-a,cx=(a+b)/2;
