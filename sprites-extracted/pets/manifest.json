@@ -1,0 +1,26 @@
+{
+  "file": "pets-32-q35.webp",
+  "format": "webp",
+  "sheet": {
+    "width": 128,
+    "height": 160,
+    "columns": 4,
+    "rows": 5,
+    "frame_width": 32,
+    "frame_height": 32
+  },
+  "columns": [
+    "Gato",
+    "Perro",
+    "Conejo",
+    "Zorro"
+  ],
+  "rows": [
+    "idle",
+    "happy_blink",
+    "walk_left",
+    "walk_right",
+    "jump"
+  ],
+  "notes": "Recortado de la hoja de sprites de animales disponible en la biblioteca. Los fotogramas se reproducen por posiciones de la hoja; el dinosaurio pzUH se mantiene separado."
+}
