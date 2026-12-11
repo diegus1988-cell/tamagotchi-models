@@ -1,0 +1,175 @@
+{
+  "version": 1,
+  "format": "glb",
+  "basePath": "models/",
+  "creatures": [
+    {
+      "species": "Unicornio",
+      "slug": "unicorn",
+      "file": "unicorn.glb",
+      "status": "pending"
+    },
+    {
+      "species": "Zorro",
+      "slug": "fox",
+      "file": "fox.glb",
+      "status": "pending"
+    },
+    {
+      "species": "Dragón",
+      "slug": "dragon",
+      "file": "dragon.glb",
+      "status": "pending"
+    },
+    {
+      "species": "Ajolote",
+      "slug": "axolotl",
+      "file": "axolotl.glb",
+      "status": "pending"
+    },
+    {
+      "species": "Tigre",
+      "slug": "tiger",
+      "file": "tiger.glb",
+      "status": "pending"
+    },
+    {
+      "species": "Gato",
+      "slug": "cat",
+      "file": "cat.glb",
+      "status": "pending"
+    },
+    {
+      "species": "Perro",
+      "slug": "dog",
+      "file": "dog.glb",
+      "status": "pending"
+    },
+    {
+      "species": "Lobo",
+      "slug": "wolf",
+      "file": "wolf.glb",
+      "status": "pending"
+    },
+    {
+      "species": "Conejo",
+      "slug": "rabbit",
+      "file": "rabbit.glb",
+      "status": "pending"
+    },
+    {
+      "species": "Panda",
+      "slug": "panda",
+      "file": "panda.glb",
+      "status": "pending"
+    },
+    {
+      "species": "Koala",
+      "slug": "koala",
+      "file": "koala.glb",
+      "status": "pending"
+    },
+    {
+      "species": "Mapache",
+      "slug": "raccoon",
+      "file": "raccoon.glb",
+      "status": "pending"
+    },
+    {
+      "species": "Ciervo",
+      "slug": "deer",
+      "file": "deer.glb",
+      "status": "pending"
+    },
+    {
+      "species": "Dinosaurio",
+      "slug": "dinosaur",
+      "file": "dinosaur.glb",
+      "status": "pending"
+    },
+    {
+      "species": "Fénix",
+      "slug": "phoenix",
+      "file": "phoenix.glb",
+      "status": "pending"
+    },
+    {
+      "species": "Grifo",
+      "slug": "griffin",
+      "file": "griffin.glb",
+      "status": "pending"
+    },
+    {
+      "species": "Tortuga",
+      "slug": "turtle",
+      "file": "turtle.glb",
+      "status": "pending"
+    },
+    {
+      "species": "Rana",
+      "slug": "frog",
+      "file": "frog.glb",
+      "status": "pending"
+    },
+    {
+      "species": "Pingüino",
+      "slug": "penguin",
+      "file": "penguin.glb",
+      "status": "pending"
+    },
+    {
+      "species": "Murciélago",
+      "slug": "bat",
+      "file": "bat.glb",
+      "status": "pending"
+    },
+    {
+      "species": "Abeja",
+      "slug": "bee",
+      "file": "bee.glb",
+      "status": "pending"
+    },
+    {
+      "species": "Pulpo",
+      "slug": "octopus",
+      "file": "octopus.glb",
+      "status": "pending"
+    },
+    {
+      "species": "Serpiente",
+      "slug": "snake",
+      "file": "snake.glb",
+      "status": "pending"
+    },
+    {
+      "species": "Nutria",
+      "slug": "otter",
+      "file": "otter.glb",
+      "status": "pending"
+    },
+    {
+      "species": "Erizo",
+      "slug": "hedgehog",
+      "file": "hedgehog.glb",
+      "status": "pending"
+    },
+    {
+      "species": "Dragón marino",
+      "slug": "sea-dragon",
+      "file": "sea-dragon.glb",
+      "status": "pending"
+    },
+    {
+      "species": "Criatura de gelatina",
+      "slug": "jelly-creature",
+      "file": "jelly-creature.glb",
+      "status": "pending"
+    },
+    {
+      "species": "Criatura cósmica",
+      "slug": "cosmic-creature",
+      "file": "cosmic-creature.glb",
+      "status": "pending"
+    }
+  ]
+}
