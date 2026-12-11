@@ -122,13 +122,13 @@ class ValleyScene extends Phaser.Scene {
   for(let i=0;i<9;i++){this.add.ellipse(i*360+120,360,470,180,0x8bc68b).setDepth(-3);}
   const ground=this.physics.add.staticGroup();
   const segments=[[0,1700],[2100,WORLD_W]];
-  segments.forEach(([a,b])=>{const w=b-a;const slab=this.add.rectangle((a+b)/2,GROUND_Y+40,w,80,0x75b86d).setOrigin(.5);slab.setStrokeStyle(3,0x4d8c50);this.physics.add.existing(slab,true);slab.body.setSize(w,80);ground.add(slab);});
+  segments.forEach(([a,b])=>{const w=b-a;const cx=(a+b)/2;const slab=this.add.rectangle(cx,GROUND_Y+40,w,80,0x8b6547).setOrigin(.5);slab.setStrokeStyle(2,0x684a35);this.add.rectangle(cx,GROUND_Y+3,w,10,0x62ad55).setDepth(1);this.add.rectangle(cx,GROUND_Y+13,w,5,0x9bd36a).setDepth(1);for(let j=0;j<Math.floor(w/95);j++){const px=a+24+j*95;this.add.ellipse(px,GROUND_Y+28+(j%3)*13,18,4,0x9b7755).setDepth(1);}this.physics.add.existing(slab,true);slab.body.setSize(w,80);ground.add(slab);});
   // River bed and walkable stepping stones: the ground is genuinely interrupted.
   this.add.rectangle(1900,GROUND_Y+72,400,145,0x39a9c5).setDepth(-1);
   this.add.rectangle(1900,GROUND_Y+8,400,12,0x74d9e8).setDepth(0);
   [1775,1865,1955,2045].forEach((x,i)=>{const stone=this.add.ellipse(x,GROUND_Y+2-(i%2)*8,66,22,0x8e9b91).setStrokeStyle(3,0x687a72);this.physics.add.existing(stone,true);stone.body.setSize(62,18);ground.add(stone);});
 
-  for(let i=0;i<22;i++)makeTree(this,80+i*130,GROUND_Y-5,.75+(i%3)*.12);
+  for(let i=0;i<22;i++){const tx=80+i*130;if(tx<1680||tx>2120)makeTree(this,tx,GROUND_Y-5,.75+(i%3)*.12);}
   // River: visible water with a shallow bank and a trigger zone.
   for(let i=0;i<8;i++)this.add.ellipse(1750+i*42,GROUND_Y+15,34,7,0xd7ffff).setDepth(1);
   this.river=this.add.zone(1900,GROUND_Y-22,330,70);this.physics.world.enable(this.river);this.river.body.setAllowGravity(false);this.river.body.setImmovable(true);
@@ -215,9 +215,9 @@ $('#wash').addEventListener('click',()=>performAction('wash'));
 $('#play').addEventListener('click',()=>performAction('play'));
 $('#act').addEventListener('click',()=>performAction('play'));
 $('#rest').addEventListener('click',()=>performAction('sleep'));
-$('#visit').addEventListener('click',()=>{if(!player||!sceneRef)return;const n=npcs.reduce((a,b)=>Math.abs(a.x-player.x)<Math.abs(b.x-player.x)?a:b);if(Math.abs(n.x-player.x)<115){meters.happiness=Math.min(100,meters.happiness+10);toast('👋 ¡Has saludado a '+n.name+'!');updateHud();saveProgress();return;}touchDirection=n.x>player.x?1:-1;const distance=Math.abs(n.x-player.x)-90;sceneRef.time.delayedCall(Math.min(6500,distance/230*1000),()=>{touchDirection=0;});toast('👣 ¡Acércate a '+n.name+' para saludar!');});
+$('#visit').addEventListener('click',()=>{if(!player||!sceneRef)return;if(isSleeping)wakeUp();const n=npcs.reduce((a,b)=>Math.abs(a.x-player.x)<Math.abs(b.x-player.x)?a:b);if(Math.abs(n.x-player.x)<115){meters.happiness=Math.min(100,meters.happiness+10);toast('👋 ¡Has saludado a '+n.name+'!');updateHud();saveProgress();return;}touchDirection=n.x>player.x?1:-1;const distance=Math.abs(n.x-player.x)-90;sceneRef.time.delayedCall(Math.min(6500,distance/230*1000),()=>{touchDirection=0;});toast('👣 ¡Acércate a '+n.name+' para saludar!');});
 $('#chat').addEventListener('click',()=>{if(!player)return;const n=npcs.find(p=>Math.abs(p.x-player.x)<115);if(!n){toast('💬 Acércate a Pipo, Luna o Tito para hablar.');return;}meters.happiness=Math.min(100,meters.happiness+8);toast(n.message);updateHud();saveProgress();});
-$('#map').addEventListener('click',()=>{if(!player||!sceneRef)return;const target=player.x<1500?1900:180;touchDirection=target>player.x?1:-1;sceneRef.time.delayedCall(Math.min(6500,Math.abs(target-player.x)/230*1000),()=>{touchDirection=0;});toast(target>1000?'🗺️ Ruta marcada hacia el riachuelo.':'🗺️ Ruta marcada hacia el valle.');});
+$('#map').addEventListener('click',()=>{if(!player||!sceneRef)return;if(isSleeping)wakeUp();const target=player.x<1500?1900:180;touchDirection=target>player.x?1:-1;sceneRef.time.delayedCall(Math.min(6500,Math.abs(target-player.x)/230*1000),()=>{touchDirection=0;});toast(target>1000?'🗺️ Ruta marcada hacia el riachuelo.':'🗺️ Ruta marcada hacia el valle.');});
 $('#rename').addEventListener('click',()=>{const v=prompt('¿Cómo quieres llamar a tu dinosaurio?',petName);if(v?.trim()){petName=v.trim().slice(0,16);$('#petTitle').textContent=petName;toast('💚 ¡Hola, '+petName+'!');saveProgress();}});
 window.addEventListener('pagehide',saveProgress);document.addEventListener('visibilitychange',()=>{if(document.hidden)saveProgress();});
 document.querySelectorAll('[data-sex]').forEach(b=>b.addEventListener('click',()=>{sex=b.dataset.sex;document.querySelectorAll('[data-sex]').forEach(x=>x.classList.toggle('selected',x===b));$('#preview').textContent=sex==='macho'?'🦖':'🦕';}));
