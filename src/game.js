@@ -2,7 +2,7 @@ const Phaser = window.Phaser;
 
 const $ = (s) => document.querySelector(s);
 let sex = 'macho', color = '#69bd70', petName = 'Dino', gameStarted = false;
-let sceneRef, player, cursors, keys, apples, npcs = [], score = 0, lastHud = 0, lastBlink = 0, lastSave = 0, isSleeping = false, bornAt = Date.now();
+let sceneRef, player, cursors, keys, apples, npcs = [], score = 0, lastHud = 0, lastBlink = 0, lastSave = 0, isSleeping = false, touchDirection = 0, bornAt = Date.now();
 const SAVE_KEY='dinomundo-save-v3';
 function loadProgress(){try{const s=JSON.parse(localStorage.getItem(SAVE_KEY)||'null');if(!s)return;score=Math.max(0,Number(s.score)||0);bornAt=Number(s.bornAt)||Date.now();for(const k of Object.keys(meters))meters[k]=Math.max(0,Math.min(100,Number(s.meters?.[k]??meters[k])));if(s.name)petName=String(s.name).slice(0,16);if(s.sex==='hembra'||s.sex==='macho')sex=s.sex;if(/^#[0-9a-f]{6}$/i.test(s.color||''))color=s.color;}catch(e){console.warn('No se pudo cargar el progreso',e);}}
 function saveProgress(){try{localStorage.setItem(SAVE_KEY,JSON.stringify({version:3,name:petName,sex,color,score,bornAt,meters,savedAt:Date.now()}));}catch(e){console.warn('No se pudo guardar el progreso',e);}}
@@ -143,7 +143,7 @@ class ValleyScene extends Phaser.Scene {
  }
  update(time,delta){
   if(!player)return;
-  const left=!isSleeping&&(cursors.left.isDown||keys.A.isDown),right=!isSleeping&&(cursors.right.isDown||keys.D.isDown);
+  const left=!isSleeping&&(cursors.left.isDown||keys.A.isDown||touchDirection<0),right=!isSleeping&&(cursors.right.isDown||keys.D.isDown||touchDirection>0);
   if(isSleeping){player.setVelocityX(0);meters.energy=Math.min(100,meters.energy+.22*delta/1000);}
   else if(left){player.setVelocityX(-230);player.setFlipX(true);}else if(right){player.setVelocityX(230);player.setFlipX(false);}else{player.setVelocityX(0);}
   if(!isSleeping&&(cursors.up.isDown||cursors.space.isDown||keys.SPACE.isDown)&&player.body.blocked.down)player.setVelocityY(-520);
@@ -160,11 +160,11 @@ const config={type:Phaser.AUTO,parent:'scene',width:720,height:460,backgroundCol
 
 function bindDirection(id,direction){
  const button=$('#'+id);
- const down=e=>{e.preventDefault();if(player){player.setVelocityX(direction*230);player.setFlipX(direction<0);}};
- const up=()=>{if(player)player.setVelocityX(0);};
+ const down=e=>{e.preventDefault();touchDirection=direction;if(player)player.setFlipX(direction<0);};
+ const up=()=>{touchDirection=0;};
  button.addEventListener('pointerdown',down);
  ['pointerup','pointercancel','lostpointercapture'].forEach(event=>button.addEventListener(event,up));
- window.addEventListener('pointerup',up);window.addEventListener('pointercancel',up);
+ window.addEventListener('pointerup',up);window.addEventListener('pointercancel',up);window.addEventListener('blur',up);
 }
 bindDirection('left',-1);bindDirection('right',1);
 
@@ -176,8 +176,8 @@ function startGame(){
 }
 $('#start').addEventListener('click',startGame);
 $('#jump').addEventListener('click',()=>{if(isSleeping)wakeUp();if(player?.body.blocked.down)player.setVelocityY(-520);});
-function wakeUp(){isSleeping=false;if(player){player.clearTint();player.setAngle(0);player.setScale(1.05*ageInfo().scale);}toast('☀️ ¡A despertar, '+petName+'!');saveProgress();}
-$('#rest').addEventListener('click',()=>{if(!player)return;if(isSleeping){wakeUp();return;}isSleeping=true;player.setVelocity(0,0);player.setTint(0xb7c9bd);player.setAngle(7);toast('🌙 '+petName+' está descansando. Pulsa Despertar para continuar.');saveProgress();});
+function wakeUp(){isSleeping=false;$('#rest').textContent='🌙 Dormir';if(player){player.clearTint();player.setAngle(0);player.setScale(1.05*ageInfo().scale);}toast('☀️ ¡A despertar, '+petName+'!');saveProgress();}
+$('#rest').addEventListener('click',()=>{if(!player)return;if(isSleeping){wakeUp();return;}isSleeping=true;touchDirection=0;$('#rest').textContent='☀️ Despertar';player.setVelocity(0,0);player.setTint(0xb7c9bd);player.setAngle(7);toast('🌙 '+petName+' está descansando. Pulsa Despertar para continuar.');saveProgress();});
 $('#act').addEventListener('click',()=>{
  if(!player||!sceneRef)return;if(isSleeping){wakeUp();return;}
  const x=player.x;
