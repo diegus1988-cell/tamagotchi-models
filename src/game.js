@@ -219,24 +219,19 @@ class ValleyScene extends Phaser.Scene {
 }
 const config={type:Phaser.AUTO,parent:'scene',width:720,height:460,backgroundColor:'#a9ddf3',physics:{default:'arcade',arcade:{gravity:{y:1250},debug:false}},scale:{mode:Phaser.Scale.RESIZE,autoCenter:Phaser.Scale.CENTER_BOTH},render:{antialias:true,pixelArt:false},scene:[ValleyScene]};
 
-function setupJoystick(){
- const pad=$('#joystick'),knob=$('#joyKnob');let active=false,pointer=null;
- const reset=()=>{active=false;pointer=null;touchDirection=0;knob.style.transform='translate(0px,0px)';};
- const move=e=>{
-  if(!active||e.pointerId!==pointer)return;
-  const r=pad.querySelector('.joy-ring').getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;
-  const dx=e.clientX-cx,dy=e.clientY-cy,max=24,len=Math.hypot(dx,dy)||1,scale=Math.min(1,max/len),x=dx*scale,y=dy*scale;
-  knob.style.transform='translate('+x+'px,'+y+'px)';
-  touchDirection=Math.abs(dx)>9?(dx<0?-1:1):0;
-  if(player&&touchDirection)player.setFlipX(touchDirection<0);
- };
- pad.addEventListener('contextmenu',e=>e.preventDefault());
- pad.addEventListener('pointerdown',e=>{e.preventDefault();active=true;pointer=e.pointerId;pad.setPointerCapture?.(pointer);move(e);});
- pad.addEventListener('pointermove',move);
- ['pointerup','pointercancel','lostpointercapture'].forEach(ev=>pad.addEventListener(ev,reset));
- window.addEventListener('pointerup',reset);window.addEventListener('pointercancel',reset);window.addEventListener('blur',reset);
+function bindPad(id,dir){
+ const button=$('#'+id);let pointerId=null;
+ const release=()=>{pointerId=null;if(dir===-1||dir===1)touchDirection=0;if(dir===0)crouching=false;};
+ button.addEventListener('pointerdown',e=>{
+  e.preventDefault();pointerId=e.pointerId;button.setPointerCapture?.(pointerId);
+  if(dir===-1||dir===1){touchDirection=dir;if(player)player.setFlipX(dir<0);}
+  if(dir===2&&!isSleeping&&player?.body?.blocked.down)player.setVelocityY(-610);
+  if(dir===0)crouching=true;
+ });
+ ['pointerup','pointercancel','lostpointercapture'].forEach(ev=>button.addEventListener(ev,release));
+ window.addEventListener('pointerup',release);window.addEventListener('pointercancel',release);window.addEventListener('blur',release);
 }
-setupJoystick();
+bindPad('left',-1);bindPad('right',1);bindPad('up',2);bindPad('down',0);
 document.addEventListener('contextmenu',e=>{if(e.target.closest('#game button,#joystick'))e.preventDefault();});
 document.addEventListener('selectstart',e=>{if(e.target.closest('#game'))e.preventDefault();});
 
