@@ -2,7 +2,7 @@ const Phaser = window.Phaser;
 
 const $ = (s) => document.querySelector(s);
 let sex = 'macho', color = '#69bd70', petName = 'Dino', gameStarted = false;
-let sceneRef, player, cursors, keys, apples, npcs = [], score = 0, lastHud = 0;
+let sceneRef, player, cursors, keys, apples, npcs = [], score = 0, lastHud = 0, lastBlink = 0;
 const meters = { hunger: 82, thirst: 82, clean: 92, energy: 90 };
 const WORLD_W = 2800, GROUND_Y = 440;
 
@@ -73,6 +73,7 @@ function makeDinoTexture(scene) {
   for(let i=0;i<6;i++)drawFrame(6+i,'run',i,false);
   drawFrame(12,'jump',0,false);drawFrame(13,'jump',1,false);
   for(let i=0;i<4;i++)drawFrame(18+i,'idle',i,i===2||i===3);
+  for(let i=0;i<cols*rows;i++)sheet.add(i,0,(i%cols)*fw,Math.floor(i/cols)*fh,fw,fh);
   sheet.refresh();
   scene.anims.create({key:'dino-idle',frames:scene.anims.generateFrameNumbers('dino',{start:0,end:3}),frameRate:4,repeat:-1});
   scene.anims.create({key:'dino-run',frames:scene.anims.generateFrameNumbers('dino',{start:6,end:11}),frameRate:12,repeat:-1});
@@ -139,7 +140,7 @@ class ValleyScene extends Phaser.Scene {
   const left=cursors.left.isDown||keys.A.isDown,right=cursors.right.isDown||keys.D.isDown;
   if(left){player.setVelocityX(-230);player.setFlipX(true);}else if(right){player.setVelocityX(230);player.setFlipX(false);}else{player.setVelocityX(0);}
   if((cursors.up.isDown||cursors.space.isDown||keys.SPACE.isDown)&&player.body.blocked.down)player.setVelocityY(-520);
-  if(!player.body.blocked.down){if(player.anims.currentAnim?.key!=='dino-jump')player.anims.play('dino-jump',true);}else if(Math.abs(player.body.velocity.x)>10){if(player.anims.currentAnim?.key!=='dino-run')player.anims.play('dino-run',true);}else if(player.anims.currentAnim?.key!=='dino-idle'){player.anims.play('dino-idle',true);}
+  if(!player.body.blocked.down){if(player.anims.currentAnim?.key!=='dino-jump')player.anims.play('dino-jump',true);}else if(Math.abs(player.body.velocity.x)>10){if(player.anims.currentAnim?.key!=='dino-run')player.anims.play('dino-run',true);}else if(player.anims.currentAnim?.key==='dino-blink'&&player.anims.isPlaying){}else if(time-lastBlink>4200){lastBlink=time;player.anims.play('dino-blink',true);player.once('animationcomplete-dino-blink',()=>{if(player?.active&&player.body?.blocked.down&&Math.abs(player.body.velocity.x)<10)player.anims.play('dino-idle',true);});}else if(player.anims.currentAnim?.key!=='dino-idle'){player.anims.play('dino-idle',true);}
   if(this.physics.overlap(player,this.river)){meters.thirst=Math.min(100,meters.thirst+.012*delta);meters.clean=Math.min(100,meters.clean+.018*delta);}
   if(time-lastHud>1000){meters.hunger=Math.max(0,meters.hunger-.16);meters.thirst=Math.max(0,meters.thirst-.2);meters.clean=Math.max(0,meters.clean-.04);meters.energy=Math.max(0,meters.energy-(Math.abs(player.body.velocity.x)>20?.12:.025));updateHud();lastHud=time;}
   const near=npcs.find(n=>Math.abs(n.x-player.x)<90);
