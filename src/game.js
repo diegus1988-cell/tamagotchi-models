@@ -1,4 +1,4 @@
-import Phaser from 'https://cdn.jsdelivr.net/npm/phaser@3.90.0/dist/phaser.esm.js';
+const Phaser = window.Phaser;
 
 const $ = (s) => document.querySelector(s);
 let sex = 'macho', color = '#69bd70', petName = 'Dino', gameStarted = false;
@@ -71,7 +71,6 @@ class ValleyScene extends Phaser.Scene {
   this.physics.add.overlap(player,apples,(p,a)=>{a.destroy();score++;meters.hunger=Math.min(100,meters.hunger+12);toast('🍎 ¡Manzana conseguida! +12 comida');updateHud();});
   const pals=[['Pipo',560,0xe6a05d],['Luna',1160,0xb68bd8],['Tito',2260,0x68b7d9]];
   pals.forEach(([name,x,c])=>{const npc=this.add.container(x,GROUND_Y-35);npc.add([this.add.ellipse(0,0,42,30,c),this.add.circle(15,-21,14,c),this.add.circle(20,-24,3,0xffffff),this.add.circle(21,-24,1.5,0x243b2c)]);npc.setDepth(3);npc.setSize(55,60);this.physics.world.enable(npc);npc.body.setAllowGravity(false);npc.body.setImmovable(true);npcs.push({name,x,obj:npc,message:name==='Pipo'?'¡Hola! ¿Vienes a jugar?':name==='Luna'?'He visto manzanas cerca del río.':'¡Vamos a chapotear!'});});
-  this.physics.add.overlap(player,npcs.map(n=>n.obj),(p,n)=>{});
   cursors=this.input.keyboard.createCursorKeys();keys=this.input.keyboard.addKeys('A,D,SPACE');
   this.input.on('pointerdown',(pointer)=>{if(pointer.y<this.scale.height-100)return; if(pointer.x<this.scale.width*.36)player.setVelocityX(-230);else if(pointer.x>this.scale.width*.64)player.setVelocityX(230);});
   this.input.on('pointerup',()=>player.setVelocityX(0));
