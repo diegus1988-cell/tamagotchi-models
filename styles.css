@@ -15,3 +15,21 @@ button:focus{outline:none}
 .joy-knob{width:48px;height:48px;border-radius:50%;z-index:1;background:linear-gradient(145deg,#8ecb79,#39804b);border:3px solid #eaffdf;box-shadow:0 5px 8px #244b2c55,inset 0 2px 3px #ffffff90;transform:translate(0,0);will-change:transform}
 @media(max-width:520px){.toolbar{align-items:center}.joystick{width:102px;flex-basis:102px}.joy-ring{width:94px;height:94px}.joy-knob{width:44px;height:44px}.verbs{grid-template-columns:repeat(2,minmax(65px,1fr));max-width:none}.verbs button{min-height:40px}}
 @media(min-width:521px){.toolbar{padding:5px 8px}.verbs{grid-template-columns:repeat(4,minmax(72px,1fr))}}
+
+/* Cruceta física estilo consola portátil */
+#game,.toolbar,.gamepad,.gamepad button,.verbs button{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;touch-action:none}
+.toolbar{align-items:center;gap:14px}
+.gamepad{width:142px;height:142px;flex:0 0 142px;position:relative;display:grid;grid-template-columns:46px 46px 46px;grid-template-rows:46px 46px 46px;place-items:center;filter:drop-shadow(0 5px 3px #29442d40)}
+.gamepad button{width:46px;height:46px;padding:0;background:linear-gradient(145deg,#46524c,#202c27);color:#f2f7ee;font-size:21px;font-weight:1000;border:1px solid #18231e;box-shadow:inset 0 2px 2px #ffffff38,inset 0 -3px 4px #0007;display:grid;place-items:center;position:relative;z-index:2}
+.pad-up{grid-column:2;grid-row:1;border-radius:8px 8px 2px 2px}
+.pad-left{grid-column:1;grid-row:2;border-radius:8px 2px 2px 8px}
+.pad-center{grid-column:2;grid-row:2;width:46px;height:46px;background:linear-gradient(145deg,#46524c,#202c27);z-index:1}
+.pad-right{grid-column:3;grid-row:2;border-radius:2px 8px 8px 2px}
+.pad-down{grid-column:2;grid-row:3;border-radius:2px 2px 8px 8px}
+.gamepad button:active{background:linear-gradient(145deg,#25332b,#111b16);transform:translateY(2px);box-shadow:inset 0 3px 5px #0009}
+.action-a{flex:0 0 70px;width:70px;height:70px;border-radius:50%!important;background:linear-gradient(145deg,#ff9b9b,#cf3d52)!important;color:#fff!important;font-size:24px!important;font-weight:1000;box-shadow:inset 0 3px 5px #ffffff70,0 5px 0 #8e2738,0 8px 13px #2c352b45!important;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.05}
+.action-a small{font-size:9px;letter-spacing:1px}
+.action-a:active{transform:translateY(4px);box-shadow:inset 0 3px 5px #0003,0 1px 0 #8e2738!important}
+.verbs{grid-template-columns:repeat(2,minmax(62px,1fr));gap:7px;flex:1}
+.verbs button{min-height:39px;padding:8px 5px;border-radius:12px}
+@media(max-width:520px){.toolbar{display:grid;grid-template-columns:142px 70px 1fr;gap:8px;align-items:center}.gamepad{width:132px;height:132px;transform:scale(.92);transform-origin:center}.action-a{width:64px;height:64px;flex-basis:64px}.verbs{grid-template-columns:repeat(2,minmax(55px,1fr));gap:6px}.verbs button{font-size:10px;min-height:38px}}
