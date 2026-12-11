@@ -91,6 +91,16 @@ class ValleyScene extends Phaser.Scene {
  }
 }
 const config={type:Phaser.AUTO,parent:'scene',width:720,height:460,backgroundColor:'#a9ddf3',physics:{default:'arcade',arcade:{gravity:{y:1250},debug:false}},scale:{mode:Phaser.Scale.RESIZE,autoCenter:Phaser.Scale.CENTER_BOTH},render:{antialias:true,pixelArt:false},scene:[ValleyScene]};
+
+function bindDirection(id,direction){
+ const button=$('#'+id);
+ const down=e=>{e.preventDefault();if(player){player.setVelocityX(direction*230);player.setFlipX(direction<0);}};
+ const up=()=>{if(player)player.setVelocityX(0);};
+ button.addEventListener('pointerdown',down);
+ ['pointerup','pointercancel','lostpointercapture'].forEach(event=>button.addEventListener(event,up));
+}
+bindDirection('left',-1);bindDirection('right',1);
+
 function startGame(){
  if(gameStarted)return;gameStarted=true;petName=$('#nameInput').value.trim().slice(0,16)||'Dino';$('#petTitle').textContent=petName;
  $('#creation').hidden=true;$('#game').hidden=false;
