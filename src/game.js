@@ -303,6 +303,26 @@ $('#visit').addEventListener('click',()=>{if(!player||!sceneRef)return;if(isSlee
 $('#chat').addEventListener('click',()=>{if(!player)return;const n=npcs.find(p=>Math.abs(p.x-player.x)<115);if(!n){toast('💬 Acércate a Pipo, Luna o Tito para hablar.');return;}meters.happiness=Math.min(100,meters.happiness+8);toast(n.message);updateHud();saveProgress();});
 $('#map').addEventListener('click',()=>{if(!player||!sceneRef)return;if(isSleeping)wakeUp();const target=player.x<1500?1900:180;touchDirection=target>player.x?1:-1;sceneRef.time.delayedCall(Math.min(6500,Math.abs(target-player.x)/230*1000),()=>{touchDirection=0;});toast(target>1000?'🗺️ Ruta marcada hacia el riachuelo.':'🗺️ Ruta marcada hacia el valle.');});
 
+function restoreCloudProgress(){
+ const cloud=window.Telegram?.WebApp?.CloudStorage;
+ if(!cloud?.getItem)return;
+ try{cloud.getItem('dinomundo-save-v5',(err,value)=>{
+  if(err||!value||localStorage.getItem(SAVE_KEY))return;
+  try{
+   const s=JSON.parse(value);
+   if(s.name)petName=String(s.name).slice(0,16);
+   if(s.sex==='macho'||s.sex==='hembra')sex=s.sex;
+   if(/^#[0-9a-f]{6}$/i.test(s.color||''))color=s.color;
+   score=Math.max(0,Number(s.score)||0);inventory=Math.max(0,Number(s.inventory)||0);bornAt=Number(s.bornAt)||Date.now();
+   for(const k of Object.keys(meters))meters[k]=Math.max(0,Math.min(100,Number(s.meters?.[k]??meters[k])));
+   $('#nameInput').value=petName;$('#preview').textContent=sex==='macho'?'🦖':'🦕';$('#preview').style.color=color;
+   document.querySelectorAll('[data-sex]').forEach(x=>x.classList.toggle('selected',x.dataset.sex===sex));
+   document.querySelectorAll('[data-color]').forEach(x=>x.classList.toggle('selected',x.dataset.color===color));
+   saveProgress();updateHud();
+  }catch(parseError){console.warn('No se pudo restaurar la partida en la nube',parseError);}
+ });}catch(e){console.warn('CloudStorage no disponible',e);}
+}
+restoreCloudProgress();
 window.addEventListener('pagehide',saveProgress);document.addEventListener('visibilitychange',()=>{if(document.hidden)saveProgress();});
 document.querySelectorAll('[data-sex]').forEach(b=>b.addEventListener('click',()=>{sex=b.dataset.sex;document.querySelectorAll('[data-sex]').forEach(x=>x.classList.toggle('selected',x===b));$('#preview').textContent=sex==='macho'?'🦖':'🦕';saveCreation();}));
 document.querySelectorAll('[data-color]').forEach(b=>b.addEventListener('click',()=>{color=b.dataset.color;document.querySelectorAll('[data-color]').forEach(x=>x.classList.toggle('selected',x===b));$('#preview').style.color=color;saveCreation();}));
