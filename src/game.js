@@ -149,7 +149,7 @@ class ValleyScene extends Phaser.Scene {
   if(!isSleeping&&(cursors.up.isDown||cursors.space.isDown||keys.SPACE.isDown)&&player.body.blocked.down)player.setVelocityY(-520);
   if(!player.body.blocked.down){if(player.anims.currentAnim?.key!=='dino-jump')player.anims.play('dino-jump',true);}else if(Math.abs(player.body.velocity.x)>10){if(player.anims.currentAnim?.key!=='dino-run')player.anims.play('dino-run',true);}else if(player.anims.currentAnim?.key==='dino-blink'&&player.anims.isPlaying){}else if(time-lastBlink>4200){lastBlink=time;player.anims.play('dino-blink',true);player.once('animationcomplete-dino-blink',()=>{if(player?.active&&player.body?.blocked.down&&Math.abs(player.body.velocity.x)<10)player.anims.play('dino-idle',true);});}else if(player.anims.currentAnim?.key!=='dino-idle'){player.anims.play('dino-idle',true);}
   if(this.physics.overlap(player,this.river)){meters.thirst=Math.min(100,meters.thirst+.012*delta);meters.clean=Math.min(100,meters.clean+.018*delta);}
-  if(time-lastHud>1000){const seconds=Math.min(3,delta/1000);meters.hunger=Math.max(0,meters.hunger-.16*seconds);meters.thirst=Math.max(0,meters.thirst-.2*seconds);meters.clean=Math.max(0,meters.clean-.04*seconds);if(!isSleeping)meters.energy=Math.max(0,meters.energy-(Math.abs(player.body.velocity.x)>20?.12:.025)*seconds);updateHud();lastHud=time;}
+  if(time-lastHud>1000){const seconds=Math.min(3,(time-lastHud)/1000);meters.hunger=Math.max(0,meters.hunger-.16*seconds);meters.thirst=Math.max(0,meters.thirst-.2*seconds);meters.clean=Math.max(0,meters.clean-.04*seconds);if(!isSleeping)meters.energy=Math.max(0,meters.energy-(Math.abs(player.body.velocity.x)>20?.12:.025)*seconds);updateHud();lastHud=time;}
   if(time-lastSave>15000){saveProgress();lastSave=time;}
   const near=npcs.find(n=>Math.abs(n.x-player.x)<90);
   $('#zone').textContent=player.x>1700&&player.x<2200?'💧 Riachuelo':player.x>2200?'🌲 Claro del bosque':'🌳 Valle Verde';
@@ -164,6 +164,7 @@ function bindDirection(id,direction){
  const up=()=>{if(player)player.setVelocityX(0);};
  button.addEventListener('pointerdown',down);
  ['pointerup','pointercancel','lostpointercapture'].forEach(event=>button.addEventListener(event,up));
+ window.addEventListener('pointerup',up);window.addEventListener('pointercancel',up);
 }
 bindDirection('left',-1);bindDirection('right',1);
 
