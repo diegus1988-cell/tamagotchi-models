@@ -3,11 +3,13 @@ const Phaser = window.Phaser;
 const $ = (s) => document.querySelector(s);
 let sex = 'macho', color = '#69bd70', petName = 'Dino', gameStarted = false;
 let sceneRef, player, cursors, keys, apples, npcs = [], score = 0, lastHud = 0, lastBlink = 0, lastSave = 0, isSleeping = false, touchDirection = 0, lastAgeStage = '', bornAt = Date.now();
-const SAVE_KEY='dinomundo-save-v4';
+const SAVE_KEY='dinomundo-save-v5';
 const meters = { hunger: 82, thirst: 82, clean: 92, energy: 90, happiness: 88 };
-let inventory=0, actionLock=false;
+let inventory=0, actionLock=false, crouching=false;
 function loadProgress(){try{const s=JSON.parse(localStorage.getItem(SAVE_KEY)||'null');if(!s)return;score=Math.max(0,Number(s.score)||0);inventory=Math.max(0,Number(s.inventory)||0);bornAt=Number(s.bornAt)||Date.now();for(const k of Object.keys(meters))meters[k]=Math.max(0,Math.min(100,Number(s.meters?.[k]??meters[k])));if(s.name)petName=String(s.name).slice(0,16);if(s.sex==='hembra'||s.sex==='macho')sex=s.sex;if(/^#[0-9a-f]{6}$/i.test(s.color||''))color=s.color;}catch(e){console.warn('No se pudo cargar el progreso',e);}}
-function saveProgress(){try{localStorage.setItem(SAVE_KEY,JSON.stringify({version:4,name:petName,sex,color,score,inventory,bornAt,meters,savedAt:Date.now()}));}catch(e){console.warn('No se pudo guardar el progreso',e);}}
+function saveProgress(){try{localStorage.setItem(SAVE_KEY,JSON.stringify({version:5,name:petName,sex,color,score,inventory,bornAt,meters,savedAt:Date.now()}));}catch(e){console.warn('No se pudo guardar el progreso',e);} 
+ try{const cloud=window.Telegram?.WebApp?.CloudStorage;if(cloud?.setItem)cloud.setItem('dinomundo-save-v5',JSON.stringify({name:petName,sex,color,score,inventory,bornAt,meters}));}catch(e){console.warn('CloudStorage no disponible',e);}}
+function saveCreation(){petName=($('#nameInput')?.value||petName).trim().slice(0,16)||'Dino';saveProgress();}
 function ageInfo(){const days=Math.floor(Math.max(0,Date.now()-bornAt)/86400000);return {days,stage:days<3?'Bebé':days<10?'Joven':'Adulto',scale:days<3?1:days<10?1.12:1.24};}
 loadProgress();
 const WORLD_W = 2800, GROUND_Y = 440;
@@ -159,13 +161,23 @@ class ValleyScene extends Phaser.Scene {
   for(let i=0;i<9;i++){this.add.ellipse(i*360+120,360,470,180,0x8bc68b).setDepth(-3);}
   const ground=this.physics.add.staticGroup();
   const segments=[[0,1700],[2100,WORLD_W]];
-  segments.forEach(([a,b])=>{const w=b-a;const cx=(a+b)/2;const slab=this.add.rectangle(cx,GROUND_Y+40,w,80,0x8b6547).setOrigin(.5);slab.setStrokeStyle(2,0x684a35);this.add.rectangle(cx,GROUND_Y+3,w,10,0x62ad55).setDepth(1);this.add.rectangle(cx,GROUND_Y+13,w,5,0x9bd36a).setDepth(1);for(let j=0;j<Math.floor(w/95);j++){const px=a+24+j*95;this.add.ellipse(px,GROUND_Y+28+(j%3)*13,18,4,0x9b7755).setDepth(1);}this.physics.add.existing(slab,true);slab.body.setSize(w,80);ground.add(slab);});
+  segments.forEach(([a,b])=>{const w=b-a,cx=(a+b)/2;
+   const soil=this.add.rectangle(cx,GROUND_Y+40,w,80,0x76513b).setOrigin(.5).setDepth(0);
+   const soilShade=this.add.rectangle(cx,GROUND_Y+21,w,34,0x8d6748).setDepth(.2);
+   const turf=this.add.rectangle(cx,GROUND_Y+3,w,12,0x4f984f).setDepth(.3);
+   const turfLight=this.add.rectangle(cx,GROUND_Y+8,w,5,0x83bd62).setDepth(.4);
+   for(let q=0;q<Math.floor(w/38);q++){const px=a+12+q*38,py=GROUND_Y+17+(q%4)*13;this.add.ellipse(px,py,8+(q%3)*3,2, q%2?0x9c7956:0x5b8d49,.75).setDepth(.5);}
+   this.physics.add.existing(soil,true);soil.body.setSize(w,80);ground.add(soil);
+  });
   // River bed and walkable stepping stones: the ground is genuinely interrupted.
   this.add.rectangle(1900,GROUND_Y+72,400,145,0x39a9c5).setDepth(-1);
   this.add.rectangle(1900,GROUND_Y+8,400,12,0x74d9e8).setDepth(0);
   [1775,1865,1955,2045].forEach((x,i)=>{const stone=this.add.ellipse(x,GROUND_Y+2-(i%2)*8,66,22,0x8e9b91).setStrokeStyle(3,0x687a72);this.physics.add.existing(stone,true);stone.body.setSize(62,18);ground.add(stone);});
 
-  for(let i=0;i<22;i++){const tx=80+i*130;if(tx<1680||tx>2120)makeTree(this,tx,GROUND_Y-5,.75+(i%3)*.12);}
+  for(let i=0;i<34;i++){const tx=60+i*83;if(tx<1680||tx>2120){const s=.62+(i%4)*.13;makeTree(this,tx,GROUND_Y-5,s);if(i%2===0)makeBush(this,tx+42,GROUND_Y-3,.65+(i%3)*.12);}}
+  // Hierba, flores y piedras pequeñas distribuidas por el camino.
+  for(let i=0;i<145;i++){const x=45+(i*137)%WORLD_W;if(x>1690&&x<2110)continue;const y=GROUND_Y-5-(i%3)*2;const tuft=this.add.graphics().setDepth(1.2);tuft.lineStyle(2,i%5===0?0xc6d66b:0x3e8748,.85);tuft.beginPath();tuft.moveTo(x,y);tuft.lineTo(x-3,y-9-(i%4));tuft.moveTo(x,y);tuft.lineTo(x+4,y-8);tuft.strokePath();if(i%13===0)this.add.circle(x+7,y-10,3,0xffdf8d).setDepth(1.3);}
+
   // River: visible water with a shallow bank and a trigger zone.
   for(let i=0;i<8;i++)this.add.ellipse(1750+i*42,GROUND_Y+15,34,7,0xd7ffff).setDepth(1);
   this.river=this.add.zone(1900,GROUND_Y-22,330,70);this.physics.world.enable(this.river);this.river.body.setAllowGravity(false);this.river.body.setImmovable(true);
@@ -195,7 +207,7 @@ class ValleyScene extends Phaser.Scene {
   const left=!isSleeping&&(cursors.left.isDown||keys.A.isDown||touchDirection<0),right=!isSleeping&&(cursors.right.isDown||keys.D.isDown||touchDirection>0);
   if(isSleeping){player.setVelocityX(0);meters.energy=Math.min(100,meters.energy+.22*delta/1000);}
   else if(left){player.setVelocityX(-230);player.setFlipX(true);}else if(right){player.setVelocityX(230);player.setFlipX(false);}else{player.setVelocityX(0);}
-  if(!isSleeping&&(cursors.up.isDown||cursors.space.isDown||keys.SPACE.isDown)&&player.body.blocked.down)player.setVelocityY(-520);
+  if(!isSleeping&&(cursors.up.isDown||cursors.space.isDown||keys.SPACE.isDown)&&player.body.blocked.down)player.setVelocityY(-570);
   if(!player.body.blocked.down){if(player.anims.currentAnim?.key!=='dino-jump')player.anims.play('dino-jump',true);}else if(Math.abs(player.body.velocity.x)>10){if(player.anims.currentAnim?.key!=='dino-run')player.anims.play('dino-run',true);}else if(player.anims.currentAnim?.key==='dino-blink'&&player.anims.isPlaying){}else if(time-lastBlink>4200){lastBlink=time;player.anims.play('dino-blink',true);player.once('animationcomplete-dino-blink',()=>{if(player?.active&&player.body?.blocked.down&&Math.abs(player.body.velocity.x)<10)player.anims.play('dino-idle',true);});}else if(player.anims.currentAnim?.key!=='dino-idle'){player.anims.play('dino-idle',true);}
   
   if(time-lastHud>1000){const seconds=Math.min(3,(time-lastHud)/1000);meters.hunger=Math.max(0,meters.hunger-.16*seconds);meters.thirst=Math.max(0,meters.thirst-.2*seconds);meters.clean=Math.max(0,meters.clean-.04*seconds);meters.happiness=Math.max(0,meters.happiness-.055*seconds);if(!isSleeping)meters.energy=Math.max(0,meters.energy-(Math.abs(player.body.velocity.x)>20?.12:.025)*seconds);updateHud();lastHud=time;}
@@ -235,7 +247,7 @@ function startGame(){
  new Phaser.Game(config);updateHud();
 }
 $('#start').addEventListener('click',startGame);
-$('#jump').addEventListener('click',()=>{if(isSleeping)wakeUp();if(player?.body.blocked.down)player.setVelocityY(-520);});
+$('#jump').addEventListener('pointerdown',e=>{e.preventDefault();if(isSleeping)wakeUp();if(player?.body?.blocked.down)player.setVelocityY(-610);});
 function wakeUp(){isSleeping=false;$('#rest').textContent='🌙 Dormir';if(player){player.clearTint();player.setAngle(0);player.setScale(1.05*ageInfo().scale);}toast('☀️ ¡A despertar, '+petName+'!');saveProgress();}
 
 function performAction(kind){
@@ -272,9 +284,9 @@ $('#rest').addEventListener('click',()=>performAction('sleep'));
 $('#visit').addEventListener('click',()=>{if(!player||!sceneRef)return;if(isSleeping)wakeUp();const n=npcs.reduce((a,b)=>Math.abs(a.x-player.x)<Math.abs(b.x-player.x)?a:b);if(Math.abs(n.x-player.x)<115){meters.happiness=Math.min(100,meters.happiness+10);toast('👋 ¡Has saludado a '+n.name+'!');updateHud();saveProgress();return;}touchDirection=n.x>player.x?1:-1;const distance=Math.abs(n.x-player.x)-90;sceneRef.time.delayedCall(Math.min(6500,distance/230*1000),()=>{touchDirection=0;});toast('👣 ¡Acércate a '+n.name+' para saludar!');});
 $('#chat').addEventListener('click',()=>{if(!player)return;const n=npcs.find(p=>Math.abs(p.x-player.x)<115);if(!n){toast('💬 Acércate a Pipo, Luna o Tito para hablar.');return;}meters.happiness=Math.min(100,meters.happiness+8);toast(n.message);updateHud();saveProgress();});
 $('#map').addEventListener('click',()=>{if(!player||!sceneRef)return;if(isSleeping)wakeUp();const target=player.x<1500?1900:180;touchDirection=target>player.x?1:-1;sceneRef.time.delayedCall(Math.min(6500,Math.abs(target-player.x)/230*1000),()=>{touchDirection=0;});toast(target>1000?'🗺️ Ruta marcada hacia el riachuelo.':'🗺️ Ruta marcada hacia el valle.');});
-$('#rename').addEventListener('click',()=>{const v=prompt('¿Cómo quieres llamar a tu dinosaurio?',petName);if(v?.trim()){petName=v.trim().slice(0,16);$('#petTitle').textContent=petName;toast('💚 ¡Hola, '+petName+'!');saveProgress();}});
+
 window.addEventListener('pagehide',saveProgress);document.addEventListener('visibilitychange',()=>{if(document.hidden)saveProgress();});
-document.querySelectorAll('[data-sex]').forEach(b=>b.addEventListener('click',()=>{sex=b.dataset.sex;document.querySelectorAll('[data-sex]').forEach(x=>x.classList.toggle('selected',x===b));$('#preview').textContent=sex==='macho'?'🦖':'🦕';}));
-document.querySelectorAll('[data-color]').forEach(b=>b.addEventListener('click',()=>{color=b.dataset.color;document.querySelectorAll('[data-color]').forEach(x=>x.classList.toggle('selected',x===b));$('#preview').style.color=color;}));
+document.querySelectorAll('[data-sex]').forEach(b=>b.addEventListener('click',()=>{sex=b.dataset.sex;document.querySelectorAll('[data-sex]').forEach(x=>x.classList.toggle('selected',x===b));$('#preview').textContent=sex==='macho'?'🦖':'🦕';saveCreation();}));
+document.querySelectorAll('[data-color]').forEach(b=>b.addEventListener('click',()=>{color=b.dataset.color;document.querySelectorAll('[data-color]').forEach(x=>x.classList.toggle('selected',x===b));$('#preview').style.color=color;saveCreation();}));
 $('#preview').textContent=sex==='hembra'?'🦕':'🦖';$('#preview').style.color=color;
-$('#nameInput').value=petName;document.querySelectorAll('[data-sex]').forEach(x=>x.classList.toggle('selected',x.dataset.sex===sex));document.querySelectorAll('[data-color]').forEach(x=>x.classList.toggle('selected',x.dataset.color===color));
+$('#nameInput').value=petName;$('#nameInput').addEventListener('change',saveCreation);$('#nameInput').addEventListener('input',()=>{petName=$('#nameInput').value.trim().slice(0,16)||'Dino';saveProgress();});document.querySelectorAll('[data-sex]').forEach(x=>x.classList.toggle('selected',x.dataset.sex===sex));document.querySelectorAll('[data-color]').forEach(x=>x.classList.toggle('selected',x.dataset.color===color));
