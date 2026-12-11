@@ -8,18 +8,76 @@ const WORLD_W = 2800, GROUND_Y = 440;
 
 function hexColor(hex) { return Number.parseInt(hex.replace('#',''),16); }
 function makeDinoTexture(scene) {
-  const g = scene.make.graphics({x:0,y:0,add:false});
-  const body = hexColor(color);
-  g.fillStyle(body,1); g.fillEllipse(47,48,62,38); g.fillEllipse(70,25,34,32);
-  g.fillTriangle(25,46,2,34,18,57);
-  g.fillTriangle(56,15,62,0,69,17);
-  g.fillTriangle(70,15,81,3,82,20);
-  if(sex==='macho'){g.fillStyle(0xf1c15f,1);g.fillTriangle(52,17,60,0,67,18);}
-  else {g.fillStyle(0xf18cae,1);g.fillCircle(83,8,5);}
-  g.fillStyle(0xffffff,1);g.fillCircle(78,23,5);
-  g.fillStyle(0x243b2c,1);g.fillCircle(80,23,2);
-  g.fillStyle(0x345b3e,1);g.fillRoundedRect(31,62,10,14,3);g.fillRoundedRect(58,62,10,14,3);
-  g.generateTexture('dino',96,80); g.destroy();
+  const fw=128, fh=112, cols=6, rows=4;
+  const sheet=scene.textures.createCanvas('dino',fw*cols,fh*rows);
+  const ctx=sheet.getContext();
+  const base=color;
+  const rgb=parseInt(base.slice(1),16);
+  const r=(rgb>>16)&255,g=(rgb>>8)&255,b=rgb&255;
+  const light='rgb('+Math.min(255,r+48)+','+Math.min(255,g+48)+','+Math.min(255,b+48)+')';
+  const dark='rgb('+Math.max(0,r-55)+','+Math.max(0,g-55)+','+Math.max(0,b-55)+')';
+  const ink='#294536';
+  function drawFrame(index,pose,step,blink){
+    const x=(index%cols)*fw,y=Math.floor(index/cols)*fh;
+    ctx.save();ctx.translate(x,y);
+    const bob=pose==='run'?Math.sin(step*Math.PI/3)*3:pose==='idle'?Math.sin(step*Math.PI/2)*1.5:0;
+    ctx.translate(0,bob);
+    // tail behind the body
+    ctx.lineCap='round';ctx.lineJoin='round';
+    ctx.strokeStyle=dark;ctx.lineWidth=17;
+    ctx.beginPath();ctx.moveTo(48,66);ctx.quadraticCurveTo(22,67,10,49+(pose==='run'?Math.sin(step)*5:0));ctx.stroke();
+    ctx.strokeStyle=base;ctx.lineWidth=12;
+    ctx.beginPath();ctx.moveTo(48,65);ctx.quadraticCurveTo(23,66,11,49+(pose==='run'?Math.sin(step)*5:0));ctx.stroke();
+    // legs with alternating stride
+    const stride=pose==='run'?Math.sin(step*Math.PI/3)*11:pose==='jump'?-7:0;
+    ctx.fillStyle=dark;
+    ctx.beginPath();ctx.roundRect(45,72+stride,16,29,6);ctx.roundRect(76,72-stride,16,29,6);ctx.fill();
+    ctx.fillStyle=base;
+    ctx.beginPath();ctx.roundRect(47,70+stride,12,27,5);ctx.roundRect(78,70-stride,12,27,5);ctx.fill();
+    ctx.fillStyle=dark;ctx.beginPath();ctx.ellipse(55,98+stride,13,5,0,0,Math.PI*2);ctx.ellipse(86,98-stride,13,5,0,0,Math.PI*2);ctx.fill();
+    // body, belly and neck
+    ctx.fillStyle=dark;ctx.beginPath();ctx.ellipse(67,66,34,25,0,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle=base;ctx.beginPath();ctx.ellipse(67,62,33,24,0,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle=light;ctx.beginPath();ctx.ellipse(74,70,19,13,0,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle=base;ctx.beginPath();ctx.moveTo(75,58);ctx.quadraticCurveTo(80,34,83,28);ctx.lineTo(102,31);ctx.quadraticCurveTo(93,52,94,66);ctx.closePath();ctx.fill();
+    // head and muzzle
+    ctx.fillStyle=dark;ctx.beginPath();ctx.ellipse(91,30,25,19,-.08,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle=base;ctx.beginPath();ctx.ellipse(91,27,24,18,-.08,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle=light;ctx.beginPath();ctx.ellipse(106,34,14,8,.12,0,Math.PI*2);ctx.fill();
+    // sex-specific silhouette: male has pronounced swept horns/spines; female has rounded crest and flank markings
+    if(sex==='macho'){
+      ctx.fillStyle=dark;ctx.beginPath();ctx.moveTo(69,18);ctx.lineTo(76,2);ctx.lineTo(83,20);ctx.lineTo(91,1);ctx.lineTo(98,20);ctx.closePath();ctx.fill();
+      ctx.fillStyle=light;ctx.beginPath();ctx.moveTo(76,17);ctx.lineTo(80,7);ctx.lineTo(84,19);ctx.lineTo(91,7);ctx.lineTo(95,20);ctx.closePath();ctx.fill();
+    } else {
+      ctx.fillStyle=dark;ctx.beginPath();ctx.ellipse(81,11,12,6,-.2,0,Math.PI*2);ctx.fill();
+      ctx.fillStyle=light;ctx.beginPath();ctx.ellipse(81,9,10,4,-.2,0,Math.PI*2);ctx.fill();
+      ctx.fillStyle='rgba(255,244,218,.75)';
+      [0,1,2].forEach(i=>{ctx.beginPath();ctx.arc(48+i*12,59+(i%2)*8,3,0,Math.PI*2);ctx.fill();});
+    }
+    // arm
+    ctx.strokeStyle=dark;ctx.lineWidth=8;ctx.beginPath();ctx.moveTo(77,57);ctx.quadraticCurveTo(89,61,88,70);ctx.stroke();
+    ctx.strokeStyle=base;ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(77,56);ctx.quadraticCurveTo(88,60,87,68);ctx.stroke();
+    // eye and blink
+    ctx.fillStyle='#fff';ctx.beginPath();ctx.ellipse(99,24,6,7,0,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle=ink;
+    if(blink){ctx.strokeStyle=ink;ctx.lineWidth=2.5;ctx.beginPath();ctx.moveTo(94,25);ctx.quadraticCurveTo(99,29,104,25);ctx.stroke();}
+    else {ctx.beginPath();ctx.arc(100,24,3,0,Math.PI*2);ctx.fill();}
+    // nostril and friendly smile
+    ctx.fillStyle=ink;ctx.beginPath();ctx.arc(115,32,1.8,0,Math.PI*2);ctx.fill();
+    ctx.strokeStyle=ink;ctx.lineWidth=1.8;ctx.beginPath();ctx.moveTo(101,41);ctx.quadraticCurveTo(108,45,114,40);ctx.stroke();
+    // cheek
+    ctx.fillStyle='rgba(255,170,155,.45)';ctx.beginPath();ctx.arc(91,39,4,0,Math.PI*2);ctx.fill();
+    ctx.restore();
+  }
+  for(let i=0;i<4;i++)drawFrame(i,'idle',i,false);
+  for(let i=0;i<6;i++)drawFrame(6+i,'run',i,false);
+  drawFrame(12,'jump',0,false);drawFrame(13,'jump',1,false);
+  for(let i=0;i<4;i++)drawFrame(18+i,'idle',i,i===2||i===3);
+  sheet.refresh();
+  scene.anims.create({key:'dino-idle',frames:scene.anims.generateFrameNumbers('dino',{start:0,end:3}),frameRate:4,repeat:-1});
+  scene.anims.create({key:'dino-run',frames:scene.anims.generateFrameNumbers('dino',{start:6,end:11}),frameRate:12,repeat:-1});
+  scene.anims.create({key:'dino-jump',frames:scene.anims.generateFrameNumbers('dino',{start:12,end:13}),frameRate:5,repeat:0});
+  scene.anims.create({key:'dino-blink',frames:scene.anims.generateFrameNumbers('dino',{start:18,end:21}),frameRate:5,repeat:0});
 }
 function makeAppleTexture(scene){
  const g=scene.make.graphics({x:0,y:0,add:false});g.fillStyle(0x39834b,1);g.fillRect(15,1,4,10);
@@ -62,7 +120,7 @@ class ValleyScene extends Phaser.Scene {
   for(let i=0;i<8;i++)this.add.ellipse(1750+i*42,GROUND_Y-5,34,7,0xd7ffff).setDepth(1);
   this.river=this.add.zone(1900,GROUND_Y-22,330,70);this.physics.world.enable(this.river);this.river.body.setAllowGravity(false);this.river.body.setImmovable(true);
   makeDinoTexture(this); makeAppleTexture(this);
-  player=this.physics.add.sprite(110,GROUND_Y-40,'dino').setDepth(4);
+  player=this.physics.add.sprite(110,GROUND_Y-42,'dino',0).setDepth(4).setScale(1.05);player.anims.play('dino-idle');
   player.setCollideWorldBounds(true);player.setBounce(0.02);player.body.setSize(55,58).setOffset(17,12);
   this.physics.add.collider(player,ground);
   this.cameras.main.startFollow(player,true,0.12,0.12);this.cameras.main.setDeadzone(100,50);
@@ -81,7 +139,7 @@ class ValleyScene extends Phaser.Scene {
   const left=cursors.left.isDown||keys.A.isDown,right=cursors.right.isDown||keys.D.isDown;
   if(left){player.setVelocityX(-230);player.setFlipX(true);}else if(right){player.setVelocityX(230);player.setFlipX(false);}else{player.setVelocityX(0);}
   if((cursors.up.isDown||cursors.space.isDown||keys.SPACE.isDown)&&player.body.blocked.down)player.setVelocityY(-520);
-  if(Math.abs(player.body.velocity.x)>10){player.rotation=Math.sin(time/85)*.035;player.setScale(1,1+Math.sin(time/90)*.025);}else{player.rotation=0;player.setScale(1);}
+  if(!player.body.blocked.down){if(player.anims.currentAnim?.key!=='dino-jump')player.anims.play('dino-jump',true);}else if(Math.abs(player.body.velocity.x)>10){if(player.anims.currentAnim?.key!=='dino-run')player.anims.play('dino-run',true);}else if(player.anims.currentAnim?.key!=='dino-idle'){player.anims.play('dino-idle',true);}
   if(this.physics.overlap(player,this.river)){meters.thirst=Math.min(100,meters.thirst+.012*delta);meters.clean=Math.min(100,meters.clean+.018*delta);}
   if(time-lastHud>1000){meters.hunger=Math.max(0,meters.hunger-.16);meters.thirst=Math.max(0,meters.thirst-.2);meters.clean=Math.max(0,meters.clean-.04);meters.energy=Math.max(0,meters.energy-(Math.abs(player.body.velocity.x)>20?.12:.025));updateHud();lastHud=time;}
   const near=npcs.find(n=>Math.abs(n.x-player.x)<90);
