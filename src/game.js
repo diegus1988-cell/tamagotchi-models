@@ -183,7 +183,7 @@ function startGame(){
 $('#start').addEventListener('click',startGame);
 $('#jump').addEventListener('click',()=>{if(isSleeping)wakeUp();if(player?.body.blocked.down)player.setVelocityY(-520);});
 function wakeUp(){isSleeping=false;$('#rest').textContent='🌙 Dormir';if(player){player.clearTint();player.setAngle(0);player.setScale(1.05*ageInfo().scale);}toast('☀️ ¡A despertar, '+petName+'!');saveProgress();}
-$('#rest').addEventListener('click',()=>{if(!player)return;if(isSleeping){wakeUp();return;}isSleeping=true;touchDirection=0;$('#rest').textContent='☀️ Despertar';player.setVelocity(0,0);player.setTint(0xb7c9bd);player.setAngle(7);toast('🌙 '+petName+' está descansando. Pulsa Despertar para continuar.');saveProgress();});
+
 function performAction(kind){
  if(!player||!sceneRef)return;
  if(isSleeping){if(kind==='sleep'){wakeUp();return;}wakeUp();}
@@ -215,7 +215,7 @@ $('#wash').addEventListener('click',()=>performAction('wash'));
 $('#play').addEventListener('click',()=>performAction('play'));
 $('#act').addEventListener('click',()=>performAction('play'));
 $('#rest').addEventListener('click',()=>performAction('sleep'));
-$('#visit').addEventListener('click',()=>{if(!player||!sceneRef)return;if(isSleeping)wakeUp();const n=npcs.reduce((a,b)=>Math.abs(a.x-player.x)<Math.abs(b.x-player.x)?a:b);player.setX(n.x-70);toast('👋 ¡Has ido a saludar a '+n.name+'!');});
+$('#visit').addEventListener('click',()=>{if(!player||!sceneRef)return;const n=npcs.reduce((a,b)=>Math.abs(a.x-player.x)<Math.abs(b.x-player.x)?a:b);if(Math.abs(n.x-player.x)<115){meters.happiness=Math.min(100,meters.happiness+10);toast('👋 ¡Has saludado a '+n.name+'!');updateHud();saveProgress();return;}touchDirection=n.x>player.x?1:-1;const distance=Math.abs(n.x-player.x)-90;sceneRef.time.delayedCall(Math.min(6500,distance/230*1000),()=>{touchDirection=0;});toast('👣 ¡Acércate a '+n.name+' para saludar!');});
 $('#chat').addEventListener('click',()=>{if(!player)return;const n=npcs.find(p=>Math.abs(p.x-player.x)<115);if(!n){toast('💬 Acércate a Pipo, Luna o Tito para hablar.');return;}meters.happiness=Math.min(100,meters.happiness+8);toast(n.message);updateHud();saveProgress();});
 $('#map').addEventListener('click',()=>{if(!player||!sceneRef)return;const target=player.x<1500?1900:180;touchDirection=target>player.x?1:-1;sceneRef.time.delayedCall(Math.min(6500,Math.abs(target-player.x)/230*1000),()=>{touchDirection=0;});toast(target>1000?'🗺️ Ruta marcada hacia el riachuelo.':'🗺️ Ruta marcada hacia el valle.');});
 $('#rename').addEventListener('click',()=>{const v=prompt('¿Cómo quieres llamar a tu dinosaurio?',petName);if(v?.trim()){petName=v.trim().slice(0,16);$('#petTitle').textContent=petName;toast('💚 ¡Hola, '+petName+'!');saveProgress();}});
