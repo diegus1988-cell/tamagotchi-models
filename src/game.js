@@ -2,7 +2,7 @@ const Phaser = window.Phaser;
 
 const $ = (s) => document.querySelector(s);
 let sex = 'macho', color = '#69bd70', petName = 'Dino', gameStarted = false;
-let sceneRef, player, cursors, keys, apples, npcs = [], score = 0, lastHud = 0, lastBlink = 0, lastSave = 0, isSleeping = false, touchDirection = 0, bornAt = Date.now();
+let sceneRef, player, cursors, keys, apples, npcs = [], score = 0, lastHud = 0, lastBlink = 0, lastSave = 0, isSleeping = false, touchDirection = 0, lastAgeStage = '', bornAt = Date.now();
 const SAVE_KEY='dinomundo-save-v3';
 function loadProgress(){try{const s=JSON.parse(localStorage.getItem(SAVE_KEY)||'null');if(!s)return;score=Math.max(0,Number(s.score)||0);bornAt=Number(s.bornAt)||Date.now();for(const k of Object.keys(meters))meters[k]=Math.max(0,Math.min(100,Number(s.meters?.[k]??meters[k])));if(s.name)petName=String(s.name).slice(0,16);if(s.sex==='hembra'||s.sex==='macho')sex=s.sex;if(/^#[0-9a-f]{6}$/i.test(s.color||''))color=s.color;}catch(e){console.warn('No se pudo cargar el progreso',e);}}
 function saveProgress(){try{localStorage.setItem(SAVE_KEY,JSON.stringify({version:3,name:petName,sex,color,score,bornAt,meters,savedAt:Date.now()}));}catch(e){console.warn('No se pudo guardar el progreso',e);}}
@@ -103,7 +103,7 @@ function makeTree(scene,x,y,s=1){
 }
 function updateHud(){
  $('#appleCount').textContent=score;
- const age=ageInfo();const ageNode=$('#petAge');if(ageNode)ageNode.textContent=age.stage+' · '+age.days+' días';
+ const age=ageInfo();const ageNode=$('#petAge');if(ageNode)ageNode.textContent=age.stage+' · '+age.days+' días';if(player&&lastAgeStage&&age.stage!==lastAgeStage){player.setScale(1.05*age.scale);toast('🎉 ¡'+petName+' ha crecido! Ahora es '+age.stage.toLowerCase()+'.');}lastAgeStage=age.stage;
  for(const [k,v] of Object.entries(meters)) $('#'+k).value=Math.round(v);
  $('#quest').textContent=meters.hunger<35?'🍎 ¡Consigue manzanas!':meters.thirst<35?'💧 ¡Busca el riachuelo!':meters.clean<35?'🫧 ¡Date un baño!':'✨ Explora el valle y descubre sus secretos';
  $('#rank').textContent='Nivel '+(1+Math.floor(score/8))+' · '+(score>=16?'Gran explorador':'Explorador');
@@ -127,7 +127,7 @@ class ValleyScene extends Phaser.Scene {
   for(let i=0;i<8;i++)this.add.ellipse(1750+i*42,GROUND_Y-5,34,7,0xd7ffff).setDepth(1);
   this.river=this.add.zone(1900,GROUND_Y-22,330,70);this.physics.world.enable(this.river);this.river.body.setAllowGravity(false);this.river.body.setImmovable(true);
   makeDinoTexture(this); makeAppleTexture(this);
-  player=this.physics.add.sprite(110,GROUND_Y-42,'dino',0).setDepth(4).setScale(1.05*ageInfo().scale);player.anims.play('dino-idle');
+  lastAgeStage=ageInfo().stage;player=this.physics.add.sprite(110,GROUND_Y-42,'dino',0).setDepth(4).setScale(1.05*ageInfo().scale);player.anims.play('dino-idle');
   player.setCollideWorldBounds(true);player.setBounce(0.02);player.body.setSize(55,58).setOffset(17,12);
   this.physics.add.collider(player,ground);
   this.cameras.main.startFollow(player,true,0.12,0.12);this.cameras.main.setDeadzone(100,50);
