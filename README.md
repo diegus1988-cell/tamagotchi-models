@@ -1,35 +1,10 @@
-# Tamagotchi 3D — Model assets
+# Dinomundo — nueva base
 
-Repositorio público para los modelos 3D originales del minijuego de Telegram.
+Juego móvil de aventura y cuidado con una sola especie: dinosaurios. El inicio permite elegir nombre, sexo y color. El macho y la hembra tienen rasgos visuales distintos.
 
-## Requisitos de cada mascota
-- Archivo principal en formato GLB.
-- Personaje original, reconocible por su silueta y no construido con primitivas básicas.
-- Malla optimizada para móvil, materiales PBR y texturas incluidas.
-- Origen centrado, escala coherente y orientación frontal consistente.
-- Rig y clips de animación cuando el tipo de criatura lo permita (idle, walk/run, happy, sleep).
-- El fondo y los escenarios son independientes: nunca deben formar parte del modelo ni bloquear la interacción.
+La primera escena incluye exploración lateral, salto, manzanas coleccionables, río, necesidades y dinosaurios NPC con los que saludar y conversar.
 
-## Estructura prevista
+**Importante:** los personajes de la plaza son NPC locales en esta primera base. La plaza compartida real entre jugadores requiere sincronización de sesiones en el servidor (WebSocket/estado persistente); no se presenta como multijugador online hasta implementar y probar esa capa.
 
-```
-models/
-  unicorn.glb
-  fox.glb
-  dragon.glb
-  ...
-previews/
-  ...
-manifest.json
-prompts/
-  creatures.md
-```
-
-## Estado
-Los modelos todavía no se han generado ni subido. La clave de Tripo está configurada como secreto en Cloudflare; nunca debe guardarse aquí ni en el código del cliente.
-
-## Integración
-El juego carga los GLB desde una ruta pública estable. No se deben enlazar URLs temporales de descarga de Tripo como almacenamiento permanente.
-
-## Proveedor
-Tripo API v3: https://developers.tripo3d.ai/en/docs/quick-start
+## Ejecutar
+Servir la carpeta como sitio estático. Entrada: `index.html`.
