@@ -1,0 +1,45 @@
+name: Extract dinosaur sprite frames
+
+on:
+  push:
+    paths:
+      - "FreeDinoSprite (1).zip"
+      - ".github/workflows/extract-dino-sprites.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Extract PNG frames
+        shell: bash
+        run: |
+          set -euo pipefail
+          ZIP="FreeDinoSprite (1).zip"
+          test -f "$ZIP"
+          mkdir -p sprites-extracted
+          unzip -oq "$ZIP" -d sprites-extracted
+          COUNT=$(find sprites-extracted -type f -iname '*.png' | wc -l | tr -d ' ')
+          echo "PNG frames found: $COUNT"
+          test "$COUNT" -eq 48
+          find sprites-extracted -type f -iname '*.png' | sort
+
+      - name: Save extracted frames to repository
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add sprites-extracted
+          if git diff --cached --quiet; then
+            echo "No extracted files to commit."
+          else
+            git commit -m "Extract dinosaur sprite frames"
+            git push
+          fi
