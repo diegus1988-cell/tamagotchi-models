@@ -1,0 +1,10 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const s=fs.readFileSync('src/game.js','utf8');
+const range=s.slice(s.indexOf('function rexHue('),s.indexOf('// Age-specific neck anchors'));
+const {recolorRex}=vm.runInNewContext(range+'\n({recolorRex})');
+const input=[228,136,68,255,206,110,86,255,229,128,110,255,148,66,48,255,255,243,216,255];
+const data=new Uint8ClampedArray(input);
+recolorRex({getImageData(){return {data};},putImageData(){}},5,1,'#64a865');
+assert.ok(data[1]>data[0],'orange skin should become green');
+assert.deepEqual([...data.slice(4)],[...input.slice(4)],'tongue, mouth shadow and cream tones must not be dyed');
+console.log('✓ La personalización cambia la piel, no la lengua ni el interior de la boca.');

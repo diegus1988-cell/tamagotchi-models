@@ -22,6 +22,6 @@ assert.equal(JSON.parse(disk.get('dinomundo-neighbors-v1')).Pipo,2);
 run('homeInside=true');
 assert.equal(run("speakNeighbor(testNpc,'play',30000)"),false);
 const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
-assert(html.indexOf('id="neighborLine"')>html.indexOf('</section>',html.indexOf('<section class="world">')));
+assert(html.indexOf('id="hudNotices"')<html.indexOf('id="neighborLine"')&&html.indexOf('id="neighborLine"')<html.indexOf('<section class="world">'));
 assert(s.includes('n.obj.setVelocityX(dir*n.speed'));
 console.log('✓ Seis especies; rutinas por comida, sed, noche y lluvia; saludo por nombre y memoria local.');
