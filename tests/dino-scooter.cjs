@@ -1,0 +1,15 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const s=fs.readFileSync('src/game.js','utf8');
+const range=(a,b)=>s.slice(s.indexOf(a),s.indexOf(b,s.indexOf(a)+1));
+const motion=vm.runInNewContext(range('function scooterArtMotion','function updateScooter')+'\nscooterArtMotion');
+const base={vx:110,ax:920,x:22,previousX:15,previousSpeed:75,dt:16,scale:1,grounded:true};
+const forward=motion(base);assert.equal(forward.pose,'push');assert.ok(Math.abs(forward.spin-180/Math.PI)<.001);
+const backward=motion({...base,vx:-110,ax:-920,x:8});assert.equal(backward.spin,forward.spin);
+assert.equal(motion({...base,x:2000}).spin,0);
+assert.equal(motion({...base,vx:110,ax:0,previousSpeed:150}).pose,'brake');
+assert.equal(motion({...base,vx:110,ax:-920}).pose,'brake');
+assert.equal(motion({...base,vx:2,ax:0,previousSpeed:17,x:15}).pose,'glide');
+assert.equal(motion({...base,grounded:false}).pose,'glide');
+assert.equal(motion({...base,reduce:true}).spin,0);
+assert.equal(motion({...base,reduce:true}).pose,'glide');
+console.log('✓ Las ruedas giran por distancia, la postura distingue acelerar y frenar, y no toca la física.');

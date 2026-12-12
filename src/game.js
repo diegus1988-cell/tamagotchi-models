@@ -1759,9 +1759,12 @@ const DINO_BODY_FRAMES=Object.freeze({
  lean:[[66,.995,0],[66,.965,-.023],[66,.937,-.033]],
  soften:[[34,.980,0],[34,.998,0],[34,1.014,.003]],
  wake:[[34,1,0],[35,1.012,.003],[20,.72,.035,.98,-28],[19,.84,.026,1,-17],
-  [18,.92,.012,1,-7],[0,.97,.004],[0,.92,-.044,1.04],[0,.95,-.036,1.035],[1,1.015,-.012],[0,1,0]]
+  [18,.92,.012,1,-7],[0,.97,.004],[0,.92,-.044,1.04],[0,.95,-.036,1.035],[1,1.015,-.012],[0,1,0]],
+ 'scoot-glide':[[0,.96,-.021,1,-12],[1,.977,-.027,1,-12]],
+ 'scoot-push':[[0,.94,-.092,1,-12],[1,.955,-.106,1,-12]],
+ 'scoot-brake':[[0,.91,.068,1,-12],[1,.935,.083,1,-12]]
 });
-const DINO_BODY_TEMPOS={cold:10,pant:8,sorrow:2,lean:6,soften:2.5,wake:10};
+const DINO_BODY_TEMPOS={cold:10,pant:8,sorrow:2,lean:6,soften:2.5,wake:10,'scoot-glide':4,'scoot-push':6,'scoot-brake':6};
 function paintDinoBodyFrame(ctx,source,index,desc,w=160,h=144){
  const [frame,squash,lean,width=1,dy=0]=desc,x=index%6*w,y=Math.floor(index/6)*h,sole=132;
  ctx.save();ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip();
@@ -4240,7 +4243,8 @@ class ValleyScene extends Phaser.Scene {
    else if(time>=nextBlinkAt){nextBlinkAt=time+4600+Math.random()*5900;pose='dino-blink';}
   }
   if(!isSleeping&&time<(this.butterflyBiteUntil??0))pose='dino-eat';
-  if(this.scooter&&grounded&&!specialAnim&&!isSleeping)pose=Math.abs(player.body.velocity.x)>20?'dino-happy':'dino-idle';
+  updateScooter(this,delta);
+  if(this.scooter&&grounded&&!specialAnim&&!isSleeping)pose='dino-scoot-'+this.scooter.pose;
   if(!isSleeping&&!acting&&grounded&&!manual&&!route.direction&&time<(this.greetingUntil??0)&&['Contento','Feliz'].includes(currentMood))pose='dino-hello';
   if(this.reunionActive?.pose)pose=this.reunionActive.pose;
   if(rainCalm&&this.anims.exists('dino-soften'))pose='dino-soften';
@@ -4256,7 +4260,6 @@ class ValleyScene extends Phaser.Scene {
   if(['dino-hello','dino-affection','dino-cry','dino-sick','dino-lean','dino-soften','dino-sorrow'].includes(pose))player.setFlipX(false);
   updatePetExpression(this,time,pose);paintLitterOdor(this,time);updateFestiveDecor(this,pose);
   if(time>=(this.nextFestivalBadge??0)){this.nextFestivalBadge=time+60000;syncFestivalBadge();loadFestivalCalendar();}
-  updateScooter(this,delta);
   
   if(!acting&&!bed&&!this.scooter&&!route.direction&&!isSleeping&&!petBored&&grounded&&!manualLeft&&!manualRight&&Math.abs(player.body.velocity.x)<8&&!specialAnim&&cue!=='dino-lean'&&cue!=='dino-soften'&&time>=nextAutoBehavior){
    const age=ageInfo(),seed=(Math.floor(bornAt/1000)%101)/100,x=player.x;
@@ -4757,33 +4760,49 @@ function toggleScooter(){
  if(homeInside){toast('🛴 Sal al valle para usar el patinete.');return;}
  if(isSleeping)wakeUp();
  const scene=sceneRef;
- const deck=scene.add.container(player.x,player.y+46).setDepth(DINO_FRONT_DEPTH+.1);
+ const deck=scene.add.container(player.x,player.y+46).setDepth(DINO_FRONT_DEPTH+.1).setName('dino-scooter');
  const base=scene.add.roundedRect?.(0,0,74,7,3,0x446e65)??scene.add.rectangle(0,0,74,7,0x446e65);
  base.setStrokeStyle(2,0x233d3a);
  const grip=scene.add.rectangle(-7,-3,52,2,0xd7e6bf);
+ const accent=scene.add.rectangle(-6,2,35,1.6,0xcdbb7c,.9);
  const stem=scene.add.line(0,0,26,0,24,-33,0x264f4a).setLineWidth(4);
  const bars=scene.add.line(0,0,16,-32,33,-32,0xc0ad7b).setLineWidth(4);
  const wheels=[];
  for(const x of [-26,30]){
   const wheel=scene.add.container(x,5);
-  wheel.add([scene.add.circle(0,0,6,0x243b3b).setStrokeStyle(2,0x9ca7a1),scene.add.circle(0,0,2,0xe2ba75),scene.add.rectangle(0,0,1.3,9,0xc4cdad)]);
+  wheel.add([scene.add.circle(0,0,7,0x243b3b).setStrokeStyle(1.45,0xa5ad9e),
+   scene.add.rectangle(0,0,1.15,10,0xa6c0b4),scene.add.rectangle(0,0,1.15,10,0xa6c0b4).setAngle(60),
+   scene.add.rectangle(0,0,1.15,10,0xa6c0b4).setAngle(120),scene.add.circle(0,0,2.1,0xe2ba75),
+   scene.add.circle(0,-4.8,1.05,0xf5ebc7)]);
   wheels.push(wheel);
  }
- deck.add([base,grip,stem,bars,...wheels]);
- scene.scooter={deck,wheels,spin:0};
- if(scene.events?.once)scene.events.once('shutdown',()=>removeScooter(scene));
+ deck.add([...wheels,base,grip,accent,stem,bars]);
+ scene.scooter={deck,wheels,spin:0,previousX:player.x,previousSpeed:0,brakeFor:0,pose:'glide'};
+ if(!scene.scooterShutdownBound&&scene.events?.once){
+  scene.scooterShutdownBound=true;scene.events.once('shutdown',()=>{removeScooter(scene);scene.scooterShutdownBound=false;});
+ }
  const button=$('#skate');if(button){button.textContent='🛴 Bajar';button.setAttribute('aria-pressed','true');}
  toast('🛴 Patinete listo. Puedes conducir o tocar Ruta.');
  if(liveSocket?.readyState===1)sendLiveEmote('skate');
 }
+function scooterArtMotion({vx,ax,x,previousX,previousSpeed,brakeFor=0,spin=0,dt,scale,grounded,reduce=false}){
+ const elapsed=Math.max(0,Math.min(70,dt||0)),speed=Math.abs(vx);
+ const distance=Math.abs(x-previousX),rolling=Number.isFinite(distance)&&distance<95&&(speed>3||previousSpeed>3||distance>.15);
+ const angle=rolling&&!reduce?((spin+distance/(7*scale)*180/Math.PI+540)%360)-180:spin;
+ const loss=previousSpeed-speed,opposes=speed>30&&vx*ax<0;
+ const brake=grounded&&!reduce?(opposes||previousSpeed>95&&loss>7?180:Math.max(0,brakeFor-elapsed)):0;
+ const pushing=grounded&&!reduce&&speed>18&&vx*ax>0&&speed<290;
+ return {spin:angle,brakeFor:brake,pose:brake>0&&speed>23?'brake':pushing?'push':'glide',previousX:x,previousSpeed:speed};
+}
 function updateScooter(scene,delta){
- if(!scene.scooter)return;
- const ride=scene.scooter,velocity=player.body.velocity;
- ride.spin+=velocity.x*delta*.023;
- const scale=Math.min(1.02,player.scaleX);
- ride.deck.setPosition(player.x,player.y+57*scale).setScale(player.flipX?-scale:scale,scale);
- ride.deck.setRotation(Math.max(-.18,Math.min(.18,velocity.y*.00027)));
- ride.wheels.forEach(w=>w.setAngle(ride.spin));
+ const ride=scene.scooter;if(!ride)return;
+ const body=player.body,velocity=body.velocity;
+ const scale=Math.min(1.02,player.scaleX),face=player.flipX?-1:1,reduce=reduceWindMotion(scene);
+ const motion=scooterArtMotion({...ride,vx:velocity.x,ax:body.acceleration.x,x:player.x,dt:delta,scale,grounded:body.blocked.down,reduce});
+ Object.assign(ride,motion);
+ ride.deck.setPosition(player.x,body.bottom-12*scale).setScale(face*scale,scale);
+ ride.deck.setRotation(reduce||body.blocked.down?0:face*Math.max(-.15,Math.min(.15,velocity.y*.00024)));
+ ride.wheels.forEach(w=>{if(w.angle!==ride.spin)w.setAngle(ride.spin);});
 }
 function riverRescueX(x,lastSafe,direction=0){
  if(Number.isFinite(lastSafe)&&lastSafe>3760&&lastSafe<4480&&(lastSafe<=3910||lastSafe>=4320))return lastSafe;

@@ -23,10 +23,10 @@ const make=(key,w,h)=>({getContext:()=>canvas,getSourceImage:()=>({key}),frames:
 textures.set('dino-coat',make('dino-coat',960,1872));
 const scene={textures:{exists:k=>textures.has(k),remove:k=>textures.delete(k),get:k=>textures.get(k),createCanvas(k,w,h){const t=make(k,w,h);textures.set(k,t);return t;}},
 anims:{exists:k=>anims.has(k),remove:k=>anims.delete(k),create:v=>anims.set(v.key,v),generateFrameNumbers:(_,r)=>Array.from({length:r.end-r.start+1},(_,i)=>r.start+i)}};
-poses(scene,make('dino',960,1872));assert.equal(textures.get('dino-body').frames.size,28);assert.equal(textures.get('dino-body-coat').frames.size,28);
-assert.equal(anims.size,6);
+poses(scene,make('dino',960,1872));assert.equal(textures.get('dino-body').frames.size,34);assert.equal(textures.get('dino-body-coat').frames.size,34);
+assert.equal(anims.size,9);
 assert.equal(anims.get('dino-wake').repeat,0);
 assert.equal(anims.get('dino-wake').frames.length,10);
 assert.equal(anims.get('dino-wake').frameRate,10);
 for(const {frames} of anims.values())assert(frames.every(n=>textures.get('dino-body').frames.has(n)));
-console.log('✓ Gestos distintos con prioridades, patas ancladas y manchas alineadas en los 28 fotogramas.');
+console.log('✓ Gestos distintos con prioridades, patas ancladas y manchas alineadas en los 34 fotogramas.');
