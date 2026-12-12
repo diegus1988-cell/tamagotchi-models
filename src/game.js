@@ -3035,6 +3035,11 @@ function dinoBodyCue({pose='dino-idle',available,sick,mood,thermal,comfortMs=-1,
  return mood==='Triste'?'dino-sorrow':null;
 }
 const dinoCareAnimations={eat:'dino-eat',drink:'dino-drink',wash:'dino-wash',play:'dino-play'};
+function dinoLookAtButterfly(last,present,time){
+ if(!present)return last?.seen?{seen:false,until:0,next:last.next}:last;
+ if(last?.seen||time<(last?.next??0))return last;
+ return {seen:true,until:time+1050,next:time+6200};
+}
 function dinoMotionPose({sleep,bed,grounded,vy,vx,landing,action,mood,lookUp=false,hunting=false,seated=false}){
  if(sleep)return 'dino-sleep';
  if(bed)return 'dino-walk';
@@ -4669,7 +4674,8 @@ class ValleyScene extends Phaser.Scene {
   const landing=grounded&&time-this.landingAt<160;
   // Keep the physics sprite at its age scale. Breathing and landing are atlas frames,
   // not changes to the collider's size. Changing it here caused false airborne frames.
-  let pose=dinoMotionPose({sleep:isSleeping,bed,grounded,vy:player.body.velocity.y,vx:player.body.velocity.x,landing,action:specialAnim,mood:currentMood,lookUp:this.butterflyInSight,hunting:!!this.butterflyTarget,seated:petBored&&!this.scooter});
+  this.butterflyGlance=dinoLookAtButterfly(this.butterflyGlance,this.butterflyInSight&&grounded&&!landing&&!manual&&!route.direction&&Math.abs(player.body.velocity.x)<13,time);
+  let pose=dinoMotionPose({sleep:isSleeping,bed,grounded,vy:player.body.velocity.y,vx:player.body.velocity.x,landing,action:specialAnim,mood:currentMood,lookUp:time<(this.butterflyGlance?.until??0),hunting:!!this.butterflyTarget,seated:petBored&&!this.scooter});
   if(grounded&&!bed&&!isSleeping&&!specialAnim&&Math.abs(player.body.velocity.x)<13&&!landing&&pose==='dino-idle'){
    if(player.anims.currentAnim?.key==='dino-blink'&&player.anims.isPlaying)pose='dino-blink';
    else if(time>=nextBlinkAt){nextBlinkAt=time+4600+Math.random()*5900;pose='dino-blink';}
@@ -4677,8 +4683,8 @@ class ValleyScene extends Phaser.Scene {
   if(!isSleeping&&time<(this.butterflyBiteUntil??0))pose='dino-eat';
   updateScooter(this,delta);
   if(this.scooter&&grounded&&!specialAnim&&!isSleeping)pose='dino-scoot-'+this.scooter.pose;
-  if(!isSleeping&&!acting&&grounded&&!manual&&!route.direction&&time<(this.greetingUntil??0)&&['Contento','Feliz'].includes(currentMood))pose='dino-hello';
-  if(this.reunionActive?.pose)pose=this.reunionActive.pose;
+  if(!isSleeping&&!acting&&!bed&&!landing&&!this.scooter&&!waterContact&&grounded&&!manual&&!route.direction&&Math.abs(player.body.velocity.x)<13&&time<(this.greetingUntil??0)&&['Contento','Feliz'].includes(currentMood))pose='dino-hello';
+  if(this.reunionActive?.pose&&!this.scooter&&!landing&&!bed&&grounded)pose=this.reunionActive.pose;
   if(rainCalm&&this.anims.exists('dino-soften'))pose='dino-soften';
   if(fireflyPose&&grounded&&!acting)pose=fireflyPose;
   if(stonePose&&grounded&&!acting)pose=stonePose;
@@ -5430,7 +5436,7 @@ function toggleScooter(){
  if(sceneRef.scooter){removeScooter();toast('🛴 Patinete guardado.');return;}
  if(homeInside){toast('🛴 Sal al valle para usar el patinete.');return;}
  if(isSleeping)wakeUp();
- const scene=sceneRef;
+ const scene=sceneRef;stopDinoReunion(scene);scene.greetingUntil=0;scene.greetingPending=false;
  const deck=scene.add.container(player.x,player.y+46).setDepth(DINO_FRONT_DEPTH+.1).setName('dino-scooter');
  const base=scene.add.roundedRect?.(0,0,74,7,3,0x446e65)??scene.add.rectangle(0,0,74,7,0x446e65);
  base.setStrokeStyle(2,0x233d3a);

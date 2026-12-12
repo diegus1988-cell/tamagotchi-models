@@ -54,3 +54,15 @@ commands.length=0;api.makeDinoTexture(null,ctx);
 assert(commands.some(([p])=>p==='clearRect'));
 assert(commands.filter(([p])=>p==='fillRect').every(([,x,y])=>x<160&&y<144));
 console.log('✓ Las cuatro edades tienen sprites distintos; macho y hembra se distinguen con el mismo color; la vista previa usa el sprite.');
+
+const glanceSource=src.slice(src.indexOf('function dinoLookAtButterfly('),src.indexOf('function dinoMotionPose('));
+const glance=vm.runInNewContext(glanceSource+'\ndinoLookAtButterfly');
+const seen=glance(null,true,100);
+assert.equal(seen.until,1150);
+assert.equal(glance(seen,true,8000),seen,'no repite la mirada con la misma mariposa siempre delante');
+const clear=glance(seen,false,250);
+assert.equal(clear.until,0);
+assert.equal(glance(clear,true,300),clear,'hay un descanso entre miradas');
+assert.equal(glance(clear,true,6300).until,7350);
+assert.match(src,/!this\.scooter&&!waterContact&&grounded/);
+console.log('✓ Mirada breve hacia la mariposa y el saludo no sustituye al movimiento en patinete.');
