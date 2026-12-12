@@ -400,8 +400,8 @@ class ValleyScene extends Phaser.Scene {
    const code=Number(w?.weather_code??0),cloud=Number(w?.cloud_cover??0),wind=Number(w?.wind_speed_10m??0);
    this.weatherClouds?.forEach((cl,i)=>cl.setAlpha(Math.max(.04,Math.min(.92,cloud/100*.9+(i%3)*.025))));
    const rainy=[51,53,55,56,57,61,63,65,66,67,71,73,75,77,80,81,82,85,86,95,96,99].includes(code);
-   this.weatherRain?.forEach(d=>d.setVisible(rainy));
-   this.weatherWind?.forEach(d=>d.setVisible(wind>=18));
+   this.weatherRain?.forEach(d=>d.setVisible(rainy&&!homeInside));
+   this.weatherWind?.forEach(d=>d.setVisible(wind>=18&&!homeInside));
   }
   updateWeatherEffects(time,delta){
    const w=this.currentWeather||localWeather,now=w?.time?new Date(w.time):new Date(),hour=now.getHours()+now.getMinutes()/60;
@@ -417,7 +417,7 @@ class ValleyScene extends Phaser.Scene {
     const bottom=!isDay?0x35415e:rainy?0xa2adb2:cloudy?0xd2dfe0:0xd5eff5;
     this.skyLayer.clear();this.skyLayer.fillGradientStyle(top,top,bottom,bottom,1);this.skyLayer.fillRect(0,0,WORLD_W,GROUND_Y+30);this.lastSkyRefresh=time;
    }
-   const code=Number(w?.weather_code??0),snow=[71,73,75,77,85,86].includes(code),wind=Number(w?.wind_speed_10m??0),direction=Number(w?.wind_direction_10m??270);
+   const code=Number(w?.weather_code??0),snow=[71,73,75,77,85,86].includes(code),wind=Number(w?.wind_speed_10m??0),direction=Number(w?.wind_direction_10m??270);const precip=[51,53,55,56,57,61,63,65,66,67,71,73,75,77,80,81,82,85,86,95,96,99].includes(code);this.weatherRain?.forEach(d=>d.setVisible(precip&&!homeInside));this.weatherWind?.forEach(d=>d.setVisible(wind>=18&&!homeInside));
    const vx=Math.cos(direction*Math.PI/180)*wind*delta*.012;
    const width=this.scale.width,height=this.scale.height;
    this.weatherRain?.forEach((d,i)=>{if(!d.visible)return;let x=d.x+vx+delta*.015,y=d.y+delta*(snow?.12:.62);if(y>height+25){y=-20;x=Math.random()*width;}if(x< -20)x=width+20;if(x>width+20)x=-20;d.setPosition(x,y);d.setTo(0,0,snow?1:3,snow?5:15);});
