@@ -732,7 +732,7 @@ for(let i=0;i<9;i++){const x=400+i*1470,y=220+(i%4)*35,wing=this.add.container(x
     const personality=(Math.abs(Math.floor(bornAt/1000))%101)/100;
     const needs=[['thirst','💧'],['hunger','🍖'],['energy','🥱'],['clean','🫧'],['happiness','💚']].sort((a,b)=>meters[a[0]]-meters[b[0]]);
     const [need,icon]=needs[0];
-    const urgent=meters[need]<35;
+    const urgent=meters[need]<40;
     const tired=meters.energy<40;
     const curious=!urgent&&!tired&&(age.stage==='Bebé'||age.stage==='Joven'||personality>.55);
     const choice=Math.random();
@@ -740,8 +740,7 @@ for(let i=0;i<9;i++){const x=400+i*1470,y=220+(i%4)*35,wing=this.add.container(x
     const nearby=npcs.find(n=>Math.abs(n.x-x)<150);
     // Reacciones locales: no teletransportar ni consumir inventario.
     if(water&&meters.thirst<45){
-     meters.thirst=Math.min(100,meters.thirst+18);
-     specialAnim='dino-drink';specialAnimUntil=Date.now()+1800;showPetThought('💧');
+     specialAnim='dino-sad';specialAnimUntil=Date.now()+1100;showPetThought('💧');
     }else if(homeInside&&meters.energy<45){
      specialAnim='dino-sleep';specialAnimUntil=Date.now()+1600;showPetThought('🏡');
     }else if(!urgent&&nearby&&choice<.35){
