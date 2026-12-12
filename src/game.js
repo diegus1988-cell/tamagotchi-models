@@ -2839,6 +2839,92 @@ function updateFestiveDecor(scene,pose){
  layer.pet.setPosition(anchor.x,anchor.y).setScale(s).setRotation(player.rotation).setFlipX(player.flipX);
 }
 
+const VOLCANIC_SKY_X=365,VOLCANIC_VENT_Y=220,VOLCANIC_PARALLAX=.042;
+function mountVolcanicWildlife(scene){
+ const shape=(ctx,pts,color)=>{
+  ctx.fillStyle=color;ctx.beginPath();
+  pts.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();ctx.fill();
+ };
+ const line=(ctx,pts,color,width)=>{
+  ctx.strokeStyle=color;ctx.lineWidth=width;ctx.lineJoin='round';ctx.lineCap='round';ctx.beginPath();
+  pts.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.stroke();
+ };
+ const mountain=scene.textures.createCanvas('dm-volcano',740,250),c=mountain.getContext();
+ const slope=[[4,247],[103,209],[167,183],[229,145],[281,99],[321,54],[341,36],[358,45],[378,43],[399,33],[425,55],[467,112],[518,155],[592,194],[666,216],[738,246]];
+ const gradient=c.createLinearGradient(0,32,28,246);gradient.addColorStop(0,'#63545d');gradient.addColorStop(.44,'#71666f');gradient.addColorStop(1,'#879d91');
+ shape(c,slope,gradient);
+ c.save();c.beginPath();slope.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.closePath();c.clip();
+ shape(c,[[340,36],[361,48],[333,92],[304,123],[289,168],[203,207],[64,241],[103,211],[220,161]],'#ada3987d');
+ shape(c,[[400,33],[429,59],[467,112],[517,157],[646,222],[468,196],[426,172],[398,143],[398,112],[379,78]],'#4947518e');
+ shape(c,[[355,104],[366,143],[341,175],[296,204],[261,244],[137,248],[264,207],[314,166],[323,137]],'#5861689a');
+ shape(c,[[381,55],[404,98],[408,135],[439,169],[470,226],[353,243],[388,201],[403,161],[378,111]],'#554e56a9');
+ for(let i=0;i<38;i++){
+  const y=54+(i*53)%173,x=121+(i*97)%486,k=9+(i*19)%54;
+  line(c,[[x,y],[x+k*.47,y-3-i%7],[x+k,y-5]],i%3?'#dfcdbd33':'#33323e32',1.8);
+ }
+ line(c,[[366,49],[374,64],[365,77],[380,96],[373,110],[390,130],[386,148]],'#713936ae',10);
+ line(c,[[366,49],[374,64],[365,77],[380,96],[373,110],[390,130]],'#da80559c',4);
+ line(c,[[366,49],[374,64],[368,75],[377,90]],'#f7ad70ba',2);
+ c.restore();
+ shape(c,[[336,40],[343,35],[361,43],[382,42],[399,33],[408,41],[387,52],[360,55],[345,51]],'#4e3f47');
+ line(c,[[349,48],[363,51],[384,48],[395,43]],'#cc8d68',3);
+ mountain.refresh();
+ const smoke=scene.textures.createCanvas('dm-volcano-mist',80,80),p=smoke.getContext();
+ const haze=p.createRadialGradient(40,40,4,40,40,39);
+ haze.addColorStop(0,'#c7c2b9');haze.addColorStop(.50,'#bbb3ad9c');haze.addColorStop(1,'#b3a5ab00');p.fillStyle=haze;p.fillRect(0,0,80,80);smoke.refresh();
+ const range=scene.add.image(VOLCANIC_SKY_X,VOLCANIC_VENT_Y-38,'dm-volcano').setOrigin(.5,0).setScrollFactor(VOLCANIC_PARALLAX,1).setDepth(-7.55).setName('volcano-ridge');
+ const smokePuffs=Array.from({length:7},()=>scene.add.image(0,0,'dm-volcano-mist').setScrollFactor(VOLCANIC_PARALLAX,1).setDepth(-7.5).setName('volcanic-smoke'));
+ const wingBeats=[-14,-7,0,9,15,7];
+ for(let i=0;i<wingBeats.length;i++){
+  const t=scene.textures.createCanvas('dm-pterosaur-'+i,124,70),a=t.getContext(),b=wingBeats[i];
+  const wing=a.createLinearGradient(39,7,67,58);wing.addColorStop(0,'#be9c7d');wing.addColorStop(1,'#594e5d');
+  // Long membrane wings, narrow beak and swept crest, not feathered birds.
+  shape(a,[[59,38],[38,27],[21,20+b*.74],[8,22+b],[25,32+b*.65],[38,36+b*.32],[50,44],[61,44]],'#514e63');
+  shape(a,[[60,44],[64,30],[77,27],[77,19],[68,9],[84,20],[88,25],[109,34],[89,34],[81,38],[73,45],[57,49],[39,53],[51,44]],'#454353');
+  shape(a,[[64,44],[47,34],[31,21+b*.52],[15,11+b],[21,26+b*.79],[37,47+b*.37],[50,50],[55,54],[65,53],[69,46]],wing);
+  line(a,[[62,44],[46,35],[31,22+b*.51],[16,12+b]],'#d2b698',2);
+  line(a,[[34,27+b*.48],[40,42+b*.31],[49,47]],'#766173a5',1.5);
+  shape(a,[[64,37],[79,29],[88,27],[110,33],[91,35],[79,39],[70,48]],'#917675');
+  shape(a,[[73,33],[84,29],[105,33],[84,34]],'#b9a096');
+  a.fillStyle='#efe2b3';a.fillRect(82,29,2.5,2.5);
+  t.refresh();
+ }
+ const flock=[.98,.83,.72].map((scale,i)=>scene.add.image(0,0,'dm-pterosaur-2').setScale(scale).setOrigin(.5).setScrollFactor(VOLCANIC_PARALLAX,1).setDepth(-4.42+i*.04).setName('pterosaur-'+i));
+ scene.volcanicWildlife={range,smokePuffs,flock,shelter:0};
+}
+function volcanicFlightFrame(clock,wind,shelter,i,quiet=false){
+ const cycle=[12000,15000,20000][i],phase=(clock%cycle)/cycle*Math.PI*2+i*.57;
+ const wx=VOLCANIC_SKY_X+Math.cos(phase)*162+(i-1)*63+wind*57;
+ const wy=246+Math.sin(phase*2+i*.44)*22+i*12-wind*12;
+ const beat=Math.floor(((clock+i*262)%1630)/102);
+ return {
+  x:wx+(VOLCANIC_SKY_X+104+i*23-wx)*shelter, y:wy+(322+i*7-wy)*shelter,
+  flip:Math.sin(phase)>0, flap:quiet||beat>=6?2:[0,1,2,3,4,5][beat],
+  alpha:Math.max(0,1-Math.max(0,shelter-.64)/.36), tilt:quiet?0:Math.sin(phase*2)*.072
+ };
+}
+function updateVolcanicWildlife(scene,time,delta){
+ const group=scene.volcanicWildlife;if(!group)return;
+ const visible=!homeInside&&!plotReturn;
+ group.range.setVisible(visible);
+ if(!visible){for(const o of group.smokePuffs.concat(group.flock))o.setVisible(false);return;}
+ const clock=worldWeatherClock(),w=localWeather,wind=windAlongTrail(w,time,550),quiet=reduceWindMotion(scene);
+ const weatherCode=Number(w?.weather_code)||0;
+ const seekShelter=dinoRainNow(w)||[71,73,75,77,85,86,95,96,99].includes(weatherCode)||(w?.wind_speed_10m??0)>=55;
+ group.shelter+=((seekShelter?1:0)-group.shelter)*Math.min(.10,Math.max(0,delta)/680);
+ const dark=worldSceneLight?.isDay===false;
+ group.smokePuffs.forEach((smoke,i)=>{
+  const progress=quiet?i/7:((clock+i*960)%6850)/6850;
+  smoke.setVisible(true).setPosition(VOLCANIC_SKY_X+5+progress*(17+wind*152),VOLCANIC_VENT_Y+8-progress*97)
+   .setScale(.25+progress*.95,.18+progress*.63).setAlpha(Math.sin(progress*Math.PI)*(dark?.48:.73));
+ });
+ group.flock.forEach((bird,i)=>{
+  const f=volcanicFlightFrame(clock,wind,group.shelter,i,quiet),key='dm-pterosaur-'+f.flap;
+  bird.setVisible(f.alpha>.035).setPosition(f.x,f.y).setFlipX(f.flip).setRotation(f.tilt).setAlpha(f.alpha*(dark?.72:.94));
+  if(bird.texture.key!==key)bird.setTexture(key);
+ });
+}
+
 function mountDinoParallax(scene){
  [.16,.33,.56].forEach((speed,layer)=>{for(let i=0;i<=Math.ceil((WORLD_W*speed+1050)/700);i++){
   const p=Math.max(0,Math.min(WORLD_W,(i*700-500)/speed));
@@ -4608,6 +4694,7 @@ class ValleyScene extends Phaser.Scene {
   this.add.circle(12600,70,45,0xfff4c7,.12).setDepth(-9).setScrollFactor(.2,1);
   const night=this.add.rectangle(0,0,WORLD_W,GROUND_Y+30,0x111d42,0).setOrigin(0).setDepth(1.7);this.nightOverlay=night;this.stars=[];for(let i=0;i<46;i++){const star=this.add.circle((i*307)%WORLD_W,22+(i*53)%220,1+(i%2),0xffffff,.8).setDepth(1.75);this.stars.push(star);this.tweens.add({targets:star,alpha:.15,duration:700+(i%6)*180,yoyo:true,repeat:-1,delay:i*40});}
   mountDinoParallax(this);
+  mountVolcanicWildlife(this);
 
 
   // Casa permanente del jugador y habitación interior transitable.
@@ -4791,7 +4878,7 @@ class ValleyScene extends Phaser.Scene {
   const hidePublicLake=homeInside||!!plotReturn;
   if(this.lakeFront&&this.lakeFront.visible===hidePublicLake)this.lakeFront.setVisible(!hidePublicLake);
   if(!homeInside&&this.riverSurface&&Math.abs(player.x-4115)<850)this.riverSurface.tilePositionX=time*.021;
-  this.updateWeatherEffects(time,delta);updateWindScenery(this,time);drawTrailPuddles(this,time);paintForestFireflies(this,time);syncShelterWindow(this,time);updateLitterCleaning(this,time);
+  this.updateWeatherEffects(time,delta);updateVolcanicWildlife(this,time,delta);updateWindScenery(this,time);drawTrailPuddles(this,time);paintForestFireflies(this,time);syncShelterWindow(this,time);updateLitterCleaning(this,time);
   if(this.bowlTouch?.input)this.bowlTouch.input.enabled=homeInside;
   const dimBedroom=homeInside&&isSleeping&&worldSceneLight?.isDay===false;
   if(this.bedtimeShade?.visible!==dimBedroom)this.bedtimeShade?.setVisible(dimBedroom);
