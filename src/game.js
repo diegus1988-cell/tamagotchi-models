@@ -6,7 +6,39 @@ let sceneRef, player, cursors, keys, apples, npcs = [], score = 0, lastHud = 0, 
 const SAVE_KEY='dinomundo-save-v5';
 const meters = { hunger: 82, thirst: 82, clean: 92, energy: 90, happiness: 88 };
 let inventory=0, actionLock=false, crouching=false, currentMood='Contento', moodIcon=null, nextPetThought=0, pendingChallenge=null,outgoingChallenge=null;
+let homeInside=false,homeReturnX=1600,localWeather=null,weatherCoords=null,weatherClouds=[],rainStreaks=[],weatherTimer=null;
 let savedWorldX=110,gems=0,dailyQuest=null,liveSocket=null,liveRoom='world:dinomundo',plotReturnX=null,plotReturnY=null,livePeers={},peerSprites={},liveRetry=null,lastNetSend=0,lastNetX=-1,lastNetY=-1,lastNetState='',lastNetFacing=null,lastNetCrouching=null,specialAnim='',specialAnimUntil=0,onlineRegistered=false,lastNearbyNpc='';
+
+const WEATHER_LABELS={0:'☀️ Despejado',1:'🌤️ Poco nuboso',2:'⛅ Parcialmente nublado',3:'☁️ Nublado',45:'🌫️ Niebla',48:'🌫️ Niebla',51:'🌦️ Llovizna',53:'🌦️ Llovizna',55:'🌧️ Llovizna intensa',56:'🌧️ Llovizna helada',57:'🌧️ Llovizna helada',61:'🌧️ Lluvia',63:'🌧️ Lluvia',65:'🌧️ Lluvia fuerte',66:'🌧️ Lluvia helada',67:'🌧️ Lluvia helada',71:'❄️ Nieve',73:'❄️ Nieve',75:'❄️ Nevada intensa',77:'❄️ Granizo',80:'🌦️ Chubascos',81:'🌧️ Chubascos',82:'⛈️ Chubascos fuertes',85:'🌨️ Nieve',86:'🌨️ Nevada',95:'⛈️ Tormenta',96:'⛈️ Tormenta con granizo',99:'⛈️ Tormenta fuerte'};
+async function fetchLocalWeather(){
+ if(!weatherCoords)return;
+ try{
+  const {latitude,longitude}=weatherCoords;
+  const url='https://api.open-meteo.com/v1/forecast?latitude='+latitude+'&longitude='+longitude+'&current=temperature_2m,relative_humidity_2m,is_day,precipitation,weather_code,cloud_cover,wind_speed_10m,wind_direction_10m&timezone=auto';
+  const response=await fetch(url);if(!response.ok)throw Error('Servicio meteorológico no disponible');
+  const data=await response.json();localWeather=data.current;localWeather.timezone=data.timezone;
+  sceneRef?.applyLocalWeather(localWeather);
+  const label=WEATHER_LABELS[localWeather.weather_code]||'🌤️ Tiempo local';
+  const hud=$('#weatherHud');if(hud)hud.textContent=label+' · '+Math.round(localWeather.temperature_2m)+'°C · 💨 '+Math.round(localWeather.wind_speed_10m)+' km/h';
+ }catch(e){const hud=$('#weatherHud');if(hud)hud.textContent='🌍 Tiempo local no disponible';console.warn('Weather:',e);}
+}
+function activateLocalWeather(){
+ if(!navigator.geolocation){toast('Este navegador no permite consultar la ubicación.');return;}
+ const hud=$('#weatherHud');if(hud)hud.textContent='📍 Consultando tu ubicación…';
+ navigator.geolocation.getCurrentPosition(async pos=>{
+  weatherCoords={latitude:pos.coords.latitude,longitude:pos.coords.longitude};
+  await fetchLocalWeather();
+  if(weatherTimer)clearInterval(weatherTimer);weatherTimer=setInterval(fetchLocalWeather,15*60*1000);
+  toast('🌦️ Clima real de tu ubicación activado.');
+ },err=>{if(hud)hud.textContent='🌍 Activa el permiso de ubicación para ver tu clima';toast('No tengo permiso de ubicación. Actívalo en los permisos del navegador.');},{enableHighAccuracy:false,timeout:12000,maximumAge:10*60*1000});
+}
+function enterOrLeaveHome(){
+ if(!player||!sceneRef)return;
+ if(homeInside){homeInside=false;player.setPosition(homeReturnX,GROUND_Y-42);player.setVelocity(0,0);sceneRef.cameras.main.setBounds(0,0,WORLD_W,GROUND_Y+180);$('#home').textContent='🏡 Mi casa';toast('🌿 Has salido al valle.');}
+ else if(Math.abs(player.x-1600)<260){homeReturnX=player.x;homeInside=true;player.setPosition(13650,GROUND_Y-42);player.setVelocity(0,0);sceneRef.cameras.main.setBounds(13320,0,680,GROUND_Y+180);$('#home').textContent='🚪 Salir de casa';isSleeping=false;$('#rest').textContent='🌙 Dormir';toast('🏡 Bienvenido a tu refugio. Aquí estás protegido del tiempo.');}
+ else toast('🏡 Acércate a la cabaña del valle para entrar en tu casa.');
+}
+
 function initDailyQuest(){const day=new Date().toISOString().slice(0,10),tasks=[{kind:'apples',title:'Recoge 5 manzanas',target:5},{kind:'greet',title:'Saluda a 2 dinosaurios',target:2},{kind:'explore',title:'Descubre 3 regiones',target:3}];try{const old=JSON.parse(localStorage.getItem('dinomundo-daily-v1')||'null');if(old&&old.day===day){dailyQuest=old;return;}}catch(_){}const task=tasks[Math.floor(Date.now()/86400000)%tasks.length];dailyQuest={day:day,kind:task.kind,title:task.title,target:task.target,progress:0,claimed:false,visited:[]};saveDaily();}
 function saveDaily(){if(dailyQuest)localStorage.setItem('dinomundo-daily-v1',JSON.stringify(dailyQuest));}
 function updateDaily(){const el=$('#daily');if(el&&dailyQuest)el.textContent=dailyQuest.claimed?'🏆 ¡Misión diaria completada!':'🎯 '+dailyQuest.title+' · '+dailyQuest.progress+'/'+dailyQuest.target;}
@@ -278,13 +310,43 @@ class ValleyScene extends Phaser.Scene {
   const sky=this.add.graphics().setDepth(-10);
   sky.fillGradientStyle(0x78b9df,0x78b9df,0xd5eff5,0xd5eff5,1);
   sky.fillRect(0,0,WORLD_W,GROUND_Y+30);
-  this.add.circle(12600,70,30,0xfff4c7).setDepth(-8).setScrollFactor(.2,1);
+
+  this.localSun=this.add.container(0,0).setScrollFactor(0).setDepth(20);this.localSun.add([this.add.circle(0,0,24,0xffe58b),this.add.circle(0,0,38,0xffe58b,.18)]);
+  this.localMoon=this.add.container(0,0).setScrollFactor(0).setDepth(20);this.localMoon.add([this.add.circle(0,0,22,0xe5edff),this.add.circle(8,-7,19,0x17284d)]);
+  this.weatherClouds=[];
+  for(let i=0;i<18;i++){const x=170+i*760,y=80+(i%3)*34,cloud=this.add.container(x,y).setDepth(-5).setScrollFactor(.72,1);cloud.add([this.add.ellipse(0,0,96,28,0xffffff,.48),this.add.ellipse(-23,-8,48,31,0xffffff,.48),this.add.ellipse(18,-10,54,34,0xffffff,.48)]);this.weatherClouds.push(cloud);this.tweens.add({targets:cloud,x:x+260,duration:22000+(i%5)*5000,yoyo:true,repeat:-1,ease:'Sine.easeInOut'});}
+  this.weatherRain=[];for(let i=0;i<70;i++){const drop=this.add.line(0,0,0,0,0,15,0x9edbff,.72).setLineWidth(1.6).setScrollFactor(0).setDepth(19);drop.setVisible(false);this.weatherRain.push(drop);}
+  this.weatherWind=[];for(let i=0;i<16;i++){const gust=this.add.line(0,0,0,0,22,0,0xe9f7ff,.35).setLineWidth(2).setScrollFactor(0).setDepth(18);gust.setVisible(false);this.weatherWind.push(gust);}
+
   this.add.circle(12600,70,45,0xfff4c7,.12).setDepth(-9).setScrollFactor(.2,1);
   const night=this.add.rectangle(0,0,WORLD_W,GROUND_Y+30,0x111d42,0).setOrigin(0).setDepth(1.7);this.nightOverlay=night;this.stars=[];for(let i=0;i<46;i++){const star=this.add.circle((i*307)%WORLD_W,22+(i*53)%220,1+(i%2),0xffffff,.8).setDepth(1.75);this.stars.push(star);this.tweens.add({targets:star,alpha:.15,duration:700+(i%6)*180,yoyo:true,repeat:-1,delay:i*40});}
   const far=this.add.container(0,0).setDepth(-7).setScrollFactor(.16,1),mid=this.add.container(0,0).setDepth(-5).setScrollFactor(.38,1);
   for(let i=0;i<54;i++){const x=i*270-120;far.add(this.add.ellipse(x,340+(i%3)*15,520,250+(i%4)*22,i%2?0x648f83:0x739f8b,.8));far.add(this.add.ellipse(x+110,370,430,155,0x8eb58c,.78));mid.add(this.add.ellipse(x+80,395,330,125,i%2?0x4d8757:0x5b965d,.88));}
   for(let i=0;i<110;i++){const x=i*132+40;mid.add([this.add.rectangle(x,397,9,65,0x70503a).setOrigin(.5,1),this.add.ellipse(x,350-(i%4)*8,54,78,i%3?0x326b43:0x3e7b49)]);}
   for(let i=0;i<18;i++){const x=170+i*760,y=80+(i%3)*34;const cloud=this.add.container(x,y).setDepth(-5).setScrollFactor(.72,1);cloud.add([this.add.ellipse(0,0,96,28,0xffffff,.48),this.add.ellipse(-23,-8,48,31,0xffffff,.48),this.add.ellipse(18,-10,54,34,0xffffff,.48)]);this.tweens.add({targets:cloud,x:x+260,duration:22000+(i%5)*5000,yoyo:true,repeat:-1,ease:'Sine.easeInOut'});}for(let i=0;i<9;i++){const x=400+i*1470,y=220+(i%4)*35,wing=this.add.container(x,y).setDepth(2.4);wing.add([this.add.ellipse(-5,0,12,16,0xffd77b,.8),this.add.ellipse(6,0,12,16,0x9bd9ef,.8),this.add.line(0,-5,0,-5,0,8,0x40513c).setLineWidth(2)]);this.tweens.add({targets:wing,x:x+170,y:y-25,duration:4200+i*260,yoyo:true,repeat:-1,ease:'Sine.easeInOut'});}
+
+  // Casa permanente del jugador y habitación interior transitable.
+  const home=this.add.container(1600,GROUND_Y-4).setDepth(2);
+  const houseShadow=this.add.ellipse(0,2,300,28,0x263e2d,.24);
+  const houseBody=this.add.rectangle(0,-82,210,150,0xd9b987).setStrokeStyle(5,0x76513b);
+  const roof=this.add.triangle(0,-177, -130,75,130,75,0,-75,0x8e4d38).setStrokeStyle(5,0x633b30);
+  const door=this.add.rectangle(0,-53,43,91,0x714832).setStrokeStyle(4,0x4c3025);
+  const knob=this.add.circle(14,-55,4,0xf6d36c);
+  const winL=this.add.rectangle(-69,-103,40,38,0x9bd9e8).setStrokeStyle(4,0xffffff);
+  const winR=this.add.rectangle(69,-103,40,38,0x9bd9e8).setStrokeStyle(4,0xffffff);
+  const sign=this.add.text(0,-222,'MI CASA',{fontFamily:'system-ui',fontSize:'17px',fontStyle:'bold',color:'#fff4d6',stroke:'#553a2b',strokeThickness:5}).setOrigin(.5);
+  home.add([houseShadow,houseBody,roof,door,knob,winL,winR,sign]);
+  this.add.rectangle(13650,GROUND_Y-118,630,230,0x9b7758).setStrokeStyle(7,0x604733).setDepth(1.2);
+  this.add.rectangle(13650,GROUND_Y-9,610,18,0xc99d6d).setDepth(1.4);
+  this.add.rectangle(13650,GROUND_Y-224,630,14,0x6d4937).setDepth(1.3);
+  this.add.rectangle(13650,GROUND_Y-115,590,195,0xe9d5aa).setDepth(1.25);
+  this.add.rectangle(13785,GROUND_Y-45,130,48,0x8b5945).setStrokeStyle(4,0x5d392f).setDepth(2);
+  this.add.rectangle(13785,GROUND_Y-71,132,22,0xfff0d4).setStrokeStyle(3,0x8b5945).setDepth(2.1);
+  this.add.rectangle(13785,GROUND_Y-88,132,12,0xb6d8e6).setDepth(2.2);
+  this.add.rectangle(13500,GROUND_Y-142,90,68,0x9bd9e8).setStrokeStyle(6,0x8b5945).setDepth(2);
+  this.add.rectangle(13650,GROUND_Y-16,220,10,0xb85b53).setDepth(2);
+  this.add.text(13650,GROUND_Y-184,'DULCE HOGAR',{fontFamily:'system-ui',fontSize:'16px',fontStyle:'bold',color:'#76513b'}).setOrigin(.5).setDepth(2);
+
   makeWorldTextures(this);
   const ground=this.physics.add.staticGroup();
   const segments=[[0,3920],[4310,WORLD_W]];
@@ -331,13 +393,40 @@ class ValleyScene extends Phaser.Scene {
   // Phaser invoca update() automáticamente: no registrar un segundo listener.
   connectLive();
  }
+
+  applyLocalWeather(w){
+   this.currentWeather=w||null;
+   const code=Number(w?.weather_code??0),cloud=Number(w?.cloud_cover??0),wind=Number(w?.wind_speed_10m??0);
+   this.weatherClouds?.forEach((cl,i)=>cl.setAlpha(Math.max(.04,Math.min(.92,cloud/100*.9+(i%3)*.025))));
+   const rainy=[51,53,55,56,57,61,63,65,66,67,80,81,82,95,96,99].includes(code);
+   this.weatherRain?.forEach(d=>d.setVisible(rainy));
+   this.weatherWind?.forEach(d=>d.setVisible(wind>=18));
+  }
+  updateWeatherEffects(time,delta){
+   const w=this.currentWeather||localWeather,now=new Date(),hour=now.getHours()+now.getMinutes()/60;
+   const isDay=w&&typeof w.is_day==='number'?w.is_day===1:(hour>=6.5&&hour<20.5);
+   const sunX=this.scale.width-94,sunY=78;
+   this.localSun?.setPosition(sunX,sunY).setVisible(isDay);
+   this.localMoon?.setPosition(sunX,sunY).setVisible(!isDay);
+   this.nightOverlay?.setAlpha(isDay?0:.32);
+   this.stars?.forEach(st=>st.setAlpha(isDay?0:.72));
+   const code=Number(w?.weather_code??0),snow=[71,73,75,77,85,86].includes(code),wind=Number(w?.wind_speed_10m??0),direction=Number(w?.wind_direction_10m??270);
+   const vx=Math.cos(direction*Math.PI/180)*wind*delta*.012;
+   const width=this.scale.width,height=this.scale.height;
+   this.weatherRain?.forEach((d,i)=>{if(!d.visible)return;let x=d.x+vx+delta*.015,y=d.y+delta*(snow?.12:.62);if(y>height+25){y=-20;x=Math.random()*width;}if(x< -20)x=width+20;if(x>width+20)x=-20;d.setPosition(x,y);d.setTo(0,0,snow?1:3,snow?5:15);});
+   this.weatherWind?.forEach((d,i)=>{if(!d.visible)return;const y=(i*41+(time*.025))%height,x=(i*89+time*.12)%width;d.setPosition(x,y);d.setTo(0,0,18+Math.min(30,wind),0);});
+   if(homeInside){this.weatherRain?.forEach(d=>d.setVisible(false));this.weatherWind?.forEach(d=>d.setVisible(false));}
+  }
+
  update(time,delta){
   if(!player)return;
+  this.updateWeatherEffects(time,delta);
+  if(homeInside){player.x=Phaser.Math.Clamp(player.x,13400,13900);if(player.y>GROUND_Y-42)player.y=GROUND_Y-42;}
   player.setDepth(3+player.y/1000+0.001);if(moodIcon)moodIcon.setPosition(player.x,player.y-76).setDepth(12);
   npcs.forEach(n=>{n.obj.setDepth(3+n.obj.y/1000);n.label.setPosition(n.obj.x,n.obj.y-65).setDepth(5+n.obj.y/1000);});
   const breathe=1+Math.sin(time/460)*.012;player.setScale(1.05*ageInfo().scale*(crouching ? .84 : 1)*breathe);
   const left=!isSleeping&&(cursors.left.isDown||keys.A.isDown||touchDirection<0),right=!isSleeping&&(cursors.right.isDown||keys.D.isDown||touchDirection>0);
-  if(isSleeping){player.setVelocityX(0);meters.energy=Math.min(100,meters.energy+.22*delta/1000);}
+  if(isSleeping){player.setVelocityX(0);meters.energy=Math.min(100,meters.energy+(homeInside?1.15:.22)*delta/1000);}
   else if(left){player.setVelocityX(meters.energy<15?-125:-230);player.setFlipX(true);}else if(right){player.setVelocityX(meters.energy<15?125:230);player.setFlipX(false);}else{player.setVelocityX(0);}
   if(!isSleeping&&(cursors.up.isDown||cursors.space.isDown||keys.SPACE.isDown)&&player.body.blocked.down)player.setVelocityY(-570);
   if(!player.body.blocked.down){if(player.anims.currentAnim?.key!=='dino-jump')player.anims.play('dino-jump',true);}else if(Math.abs(player.body.velocity.x)>10){if(player.anims.currentAnim?.key!=='dino-run')player.anims.play('dino-run',true);}else if(specialAnim&&Date.now()<specialAnimUntil){if(player.anims.currentAnim?.key!==specialAnim)player.anims.play(specialAnim,true);}else if(specialAnim){specialAnim='';}else if(currentMood==='Dormido'){if(player.anims.currentAnim?.key!=='dino-sleep')player.anims.play('dino-sleep',true);}else if(currentMood==='Feliz'){if(player.anims.currentAnim?.key!=='dino-happy')player.anims.play('dino-happy',true);}else if(['Triste','Agotado','Sediento','Hambriento','Incómodo'].includes(currentMood)){if(player.anims.currentAnim?.key!=='dino-sad')player.anims.play('dino-sad',true);}else if(player.anims.currentAnim?.key==='dino-blink'&&player.anims.isPlaying){}else if(time-lastBlink>4200){lastBlink=time;player.anims.play('dino-blink',true);player.once('animationcomplete-dino-blink',()=>{if(player?.active&&player.body?.blocked.down&&Math.abs(player.body.velocity.x)<10)player.anims.play('dino-idle',true);});}else if(player.anims.currentAnim?.key!=='dino-idle'){player.anims.play('dino-idle',true);}
@@ -350,14 +439,14 @@ class ValleyScene extends Phaser.Scene {
    if(nearby&&Math.abs(nearby.x-player.x)<520){player.setFlipX(nearby.x<player.x);if(Math.abs(nearby.x-player.x)<180&&Math.random()<.45){showPetThought('👋');if(liveSocket?.readyState===1)liveSocket.send(JSON.stringify({type:'emote',action:'wave'}));}}
    if(currentMood==='Feliz'&&Math.random()<.38){specialAnim='dino-happy';specialAnimUntil=Date.now()+950;player.anims.play('dino-happy',true);sceneRef.tweens.add({targets:player,angle:player.flipX?-5:5,duration:140,yoyo:true,repeat:2,onComplete:()=>player?.setAngle(0)});}
   }
-  if(time-lastHud>1000){const seconds=Math.min(3,(time-lastHud)/1000);meters.hunger=Math.max(0,meters.hunger-.16*seconds);meters.thirst=Math.max(0,meters.thirst-.2*seconds);meters.clean=Math.max(0,meters.clean-.04*seconds);meters.happiness=Math.max(0,meters.happiness-.055*seconds);if(!isSleeping)meters.energy=Math.max(0,meters.energy-(Math.abs(player.body.velocity.x)>20?.12:.025)*seconds);updateHud();refreshMood();lastHud=time;}
+  if(time-lastHud>1000){const seconds=Math.min(3,(time-lastHud)/1000);meters.hunger=Math.max(0,meters.hunger-(homeInside ? .08 : .16)*seconds);meters.thirst=Math.max(0,meters.thirst-(homeInside ? .1 : .2)*seconds);meters.clean=Math.max(0,meters.clean-.04*seconds);meters.happiness=Math.max(0,meters.happiness-.055*seconds);if(!isSleeping)meters.energy=Math.max(0,meters.energy-(Math.abs(player.body.velocity.x)>20?.12:.025)*seconds);updateHud();refreshMood();lastHud=time;}
   if(time-lastSave>12000){savedWorldX=player.x;saveProgress();lastSave=time;}savedWorldX=player.x;
   npcs.forEach(n=>{if(time>n.nextMove){n.direction=Math.random()<.5?-1:1;n.moveUntil=time+900+Math.random()*1800;n.nextMove=n.moveUntil+1200+Math.random()*2400;n.obj.setFlipX(n.direction<0);}if(time<n.moveUntil){if(Math.abs(n.obj.x-n.homeX)>180)n.direction=n.obj.x>n.homeX?-1:1;n.obj.setVelocityX(n.direction*42);if(n.obj.anims.currentAnim?.key!==n.key+'-walk')n.obj.anims.play(n.key+'-walk',true);}else{n.obj.setVelocityX(0);if(n.obj.anims.currentAnim?.key!==n.key+'-idle')n.obj.anims.play(n.key+'-idle',true);}n.x=n.obj.x;});
   const near=npcs.find(n=>Math.abs(n.x-player.x)<90);
   if(near&&lastNearbyNpc!==near.name){lastNearbyNpc=near.name;near.obj.setFlipX(player.x<near.x);toast('💬 '+near.name+': '+near.message);}else if(!near)lastNearbyNpc='';
   if(liveSocket?.readyState===1&&time-lastNetSend>100){const nx=Math.round(player.x/WORLD_W*1000)/10,ny=Math.round(player.y),state=!player.body.blocked.down?'jump':isSleeping?'sleep':specialAnim&&Date.now()<specialAnimUntil?specialAnim.replace('dino-',''):Math.abs(player.body.velocity.x)>10?'run':currentMood==='Feliz'?'happy':['Triste','Agotado','Sediento','Hambriento','Incómodo'].includes(currentMood)?'sad':'idle',facing=!!player.flipX;if(Math.abs(nx-lastNetX)>.12||Math.abs(ny-lastNetY)>3||state!==lastNetState||facing!==lastNetFacing||!!crouching!==lastNetCrouching){liveSocket.send(JSON.stringify({type:'move',x:nx,y:ny,facing,state,crouching:!!crouching}));lastNetX=nx;lastNetY=ny;lastNetState=state;lastNetFacing=facing;lastNetCrouching=!!crouching;}lastNetSend=time;}
   Object.values(peerSprites).forEach(p=>{const moving=Math.abs(p.targetX-p.sprite.x)>3||Math.abs(p.targetY-p.sprite.y)>3;p.sprite.x=Phaser.Math.Linear(p.sprite.x,p.targetX,.22);p.sprite.y=Phaser.Math.Linear(p.sprite.y,p.targetY,.28);p.sprite.setFlipX(!!p.facing);const animMap={idle:'dino-idle',run:'dino-run',jump:'dino-jump',sleep:'dino-sleep',happy:'dino-happy',sad:'dino-sad',eat:'dino-eat',drink:'dino-drink',dance:'dino-dance',blink:'dino-blink'};const anim=animMap[p.state]||(moving?(p.key==='dino'?'dino-run':p.key+'-walk'):(p.key==='dino'?'dino-idle':p.key+'-idle'));if(p.sprite.anims.currentAnim?.key!==anim)p.sprite.anims.play(anim,true);p.sprite.setScale(1.05,p.crouching?.88:1.05);if(p.state==='sleep')p.sprite.setTint(0x9eb7d5);else if(p.state==='happy')p.sprite.setTint(0xffe39a);else if(p.state==='sad')p.sprite.setTint(0xb7c5d8);else p.sprite.clearTint();p.label.setPosition(p.sprite.x,p.sprite.y-66).setDepth(6+p.sprite.y/1000);if(p.bubble)p.bubble.setPosition(p.sprite.x,p.sprite.y-104);});
-  if(this.nightOverlay){const phase=(Date.now()%240000)/240000,nightLevel=Math.max(0,Math.sin(phase*Math.PI*2));this.nightOverlay.setAlpha(.03+nightLevel*.23);this.stars.forEach(st=>st.setAlpha(nightLevel*.75));}
+
   const zone=player.x>11800?'💎 Grutas Cristalinas':player.x>8500?'🪨 Cañón Rojo':player.x>4300?'🌲 Bosque Antiguo':player.x>3900&&player.x<4320?'💧 Riachuelo':player.x>2500?'🌄 Colinas Doradas':'🌳 Valle Verde';$('#zone').textContent=zone;if(dailyQuest?.kind==='explore'&&!dailyQuest.visited.includes(zone)){dailyQuest.visited.push(zone);progressDaily('explore');}
   this.nearNpc=near;
  }
@@ -390,6 +479,7 @@ async function startGame(){
  new Phaser.Game(config);updateHud();
 }
 $('#start').addEventListener('click',startGame);
+$('#weather').addEventListener('click',activateLocalWeather);$('#home').addEventListener('click',enterOrLeaveHome);
 $('#jump').addEventListener('pointerdown',e=>{e.preventDefault();if(isSleeping)wakeUp();if(player?.body?.blocked.down)player.setVelocityY(-610);});
 function wakeUp(){isSleeping=false;$('#rest').textContent='🌙 Dormir';if(player){player.clearTint();player.setAngle(0);player.setScale(1.05*ageInfo().scale);}toast('☀️ ¡A despertar, '+petName+'!');saveProgress();}
 
@@ -414,7 +504,7 @@ function performAction(kind){
    meters.happiness=Math.min(100,meters.happiness+30);meters.energy=Math.max(0,meters.energy-8);if(liveSocket?.readyState===1)liveSocket.send(JSON.stringify({type:'emote',action:'dance'}));
    animateAction('play');player.setVelocityY(-300);player.setTint(0xffd5ec);sceneRef.time.delayedCall(500,()=>player?.clearTint());toast('🎉 ¡Has jugado con '+nearNpc.name+'!');
  }else if(kind==='sleep'){
-   if(isSleeping){wakeUp();return;}isSleeping=true;touchDirection=0;$('#rest').textContent='☀️ Despertar';player.setVelocity(0,0);player.setTint(0xb7c9bd);player.setAngle(7);toast('🌙 '+petName+' se ha dormido.');
+   if(isSleeping){wakeUp();return;}if(!homeInside){toast('🏡 Para descansar bien, entra primero en tu casa.');return;}isSleeping=true;touchDirection=0;$('#rest').textContent='☀️ Despertar';player.setVelocity(0,0);player.setTint(0xb7c9bd);player.setAngle(7);toast('🌙 '+petName+' se ha dormido calentito en su cama.');
  }
  updateHud();saveProgress();
 }
