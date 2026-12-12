@@ -467,10 +467,10 @@ function readDinoAlbum(raw,today,habits=[]){
  }
  const albumNeighbors=[...guests].sort((a,b)=>a[0]-b[0]).slice(-DINO_ALBUM_NEIGHBOR_KEEP);
  const albumPlaces=raw?.albumPlaces?readDinoPlaceVisits(raw.albumPlaces,today):null;
- const albumFirefly=validDay(raw?.albumFirefly)?raw.albumFirefly:null,albumLakeStone=validDay(raw?.albumLakeStone)?raw.albumLakeStone:null,albumCrystal=validDay(raw?.albumCrystal)?raw.albumCrystal:null;
+ const albumFirefly=validDay(raw?.albumFirefly)?raw.albumFirefly:null,albumLakeStone=validDay(raw?.albumLakeStone)?raw.albumLakeStone:null,albumCrystal=validDay(raw?.albumCrystal)?raw.albumCrystal:null,albumLunaRace=validDay(raw?.albumLunaRace)?raw.albumLunaRace:null;
  const stage=raw?.albumAge,marks=raw?.albumMilestones;
  const albumMilestones=Array.from({length:3},(_,i)=>validDay(marks?.[i])?marks[i]:null);
- return {albumDays,albumMilestones,...(albumNeighbors.length?{albumNeighbors}:{}),...(albumPlaces&&Object.keys(albumPlaces).length?{albumPlaces}:{}),...(albumFirefly?{albumFirefly}:{}),...(albumLakeStone?{albumLakeStone}:{}),...(albumCrystal?{albumCrystal}:{}),albumAge:Number.isInteger(stage)&&stage>=0&&stage<=3?stage:null};
+ return {albumDays,albumMilestones,...(albumNeighbors.length?{albumNeighbors}:{}),...(albumPlaces&&Object.keys(albumPlaces).length?{albumPlaces}:{}),...(albumFirefly?{albumFirefly}:{}),...(albumLakeStone?{albumLakeStone}:{}),...(albumCrystal?{albumCrystal}:{}),...(albumLunaRace?{albumLunaRace}:{}),albumAge:Number.isInteger(stage)&&stage>=0&&stage<=3?stage:null};
 }
 function writeDinoAlbumMoment(memory,kind,today){
  if(!Object.hasOwn(DINO_ALBUM,kind))return memory;
@@ -525,6 +525,10 @@ function dinoAlbumRows(memory,today,{neighborDetail=true,showPlaces=true}={}){
  if(showPlaces&&a.albumCrystal){
   const day=a.albumCrystal,list=rows.get(day)??[];
   list.push({id:'cave-crystals',icon:'💎',line:'Repetisteis la secuencia de las Grutas Cristalinas.'});rows.set(day,list);
+ }
+ if(showPlaces&&a.albumLunaRace){
+  const day=a.albumLunaRace,list=rows.get(day)??[];
+  list.push({id:'race-luna',icon:'🏁',line:'Terminasteis una carrera con Luna en las Colinas Doradas.'});rows.set(day,list);
  }
  a.albumMilestones.forEach((day,i)=>{if(!day)return;const list=rows.get(day)??[];list.push({id:'age-'+(i+1),icon:'🎂',line:DINO_ALBUM_MILESTONE_TEXT[i]});rows.set(day,list);});
  return [...rows].sort((a,b)=>b[0]-a[0]);
@@ -651,7 +655,8 @@ const DINO_PLAN_LABELS={
  rematch:{icon:'🤝',button:'Jugar otra vez',line:'¿Otra ronda?'},
  fireflies:{icon:'✨',button:'Mirar las luciérnagas',line:'¿Ves esas lucecitas entre los árboles? ¿Nos quedamos un momento?'},
  stones:{icon:'💧',button:'Lanzar una piedrita',line:'Mira qué lisa es esta piedra. ¿La hacemos rebotar en el lago?'},
- crystals:{icon:'💎',button:'Jugar con los cristales',line:'¡Los cristales se encienden por turnos! ¿Puedes repetir el orden?'}
+ crystals:{icon:'💎',button:'Jugar con los cristales',line:'¡Los cristales se encienden por turnos! ¿Puedes repetir el orden?'},
+ hillrace:{icon:'🏁',button:'Correr con Luna',line:'¿Una carrera hasta la bandera? Sin prisas hasta que diga «¡Ya!».'}
 };
 const DINO_BEDTIME_COOLDOWN=18*3600000;
 const DINO_PLAN_COOLDOWN=12*60000,DINO_PLAN_PAUSE=90*1000,DINO_PLAN_LIFE=65000;
@@ -710,7 +715,7 @@ function canOfferDinoBedtime({inside,plot,dark,sick,meters={}}){
  return inside&&!plot&&dark===true&&!sick&&meters.hunger>=28&&meters.thirst>=30&&
    Number.isFinite(meters.energy)&&meters.energy>=12&&meters.energy<=48;
 }
-function chooseDinoPlan({now=Date.now(),x,inside=false,plot=false,ready=true,danger=false,weatherReady=false,sick=false,meters={},bored=false,idle=0,favorite=null,butterfly=null,dark=false,rain=false,rematch=null,fireflies=false,stones=false,crystals=false,history=null}={}){
+function chooseDinoPlan({now=Date.now(),x,inside=false,plot=false,ready=true,danger=false,weatherReady=false,sick=false,meters={},bored=false,idle=0,favorite=null,butterfly=null,dark=false,rain=false,rematch=null,fireflies=false,stones=false,crystals=false,hillrace=false,history=null}={}){
  if(!ready||plot||!Number.isFinite(x))return null;
  const h=readDinoPlanHistory(history,now);
  if(h.at&&now-h.at<DINO_PLAN_PAUSE)return null;
@@ -727,6 +732,7 @@ function chooseDinoPlan({now=Date.now(),x,inside=false,plot=false,ready=true,dan
  if(!inside&&dark&&!rain&&fireflies&&idle>=8000&&allowed('fireflies'))return {kind:'fireflies'};
  if(!inside&&!dark&&!rain&&stones&&idle>=7800&&allowed('stones'))return {kind:'stones'};
  if(!inside&&crystals&&idle>=6200&&allowed('crystals'))return {kind:'crystals'};
+ if(!inside&&!dark&&!rain&&hillrace&&idle>=6200&&allowed('hillrace'))return {kind:'hillrace'};
  const seeButterfly=!inside&&!dark&&dinoPlanDryGround(x)&&dinoPlanDryGround(butterfly)&&Math.abs(butterfly-x)>=115&&Math.abs(butterfly-x)<=400&&
   !(Math.min(x,butterfly)<3840&&Math.max(x,butterfly)>4410)&&!(Math.min(x,butterfly)<530&&Math.max(x,butterfly)>1170)&&allowed('butterfly');
  if(bored&&allowed('play')&&allowed('ball')&&allowed('pet')){
@@ -740,7 +746,7 @@ function syncDinoOffer(){
  const btn=$('#openDinoPlan'),panel=$('#dinoPlanPanel');
  if(!btn||!panel)return;
  const tone=dinoOffer?dinoPlanLabel(dinoOffer.kind,dinoOffer):null;
- const speaker=dinoOffer?.kind==='rematch'?dinoOffer.name:null;
+ const speaker=dinoOffer?.kind==='rematch'?dinoOffer.name:dinoOffer?.kind==='hillrace'?'Luna':null;
  btn.classList.toggle('has-idea',!!tone);btn.textContent=tone?tone.icon+' Plan':'🐾 Plan';
  btn.setAttribute('aria-label',speaker?speaker+' te invita a jugar':tone?'Dino tiene un plan':'Planes de Dino y del vecindario');
  const title=$('#dinoPlanTitle');if(title)title.textContent=speaker?'🤝 Invitación de '+speaker:'🐾 Un plan de Dino';
@@ -753,7 +759,10 @@ function closeDinoPlanPanel(){
 function clearDinoOffer(){if(dinoOffer){dinoOffer=null;syncDinoOffer();}}
 function openDinoPlanPanel(){
  closeNeedsPanel();closeFestivalPanel();
- if(!dinoOffer&&canPlayCaveMemory(sceneRef))dinoOffer={kind:'crystals',expires:Date.now()+DINO_PLAN_LIFE};
+ if(!dinoOffer){
+  const nearby=canPlayCaveMemory(sceneRef)?'crystals':hillRaceNeighbor(sceneRef)?'hillrace':null;
+  if(nearby)dinoOffer={kind:nearby,expires:Date.now()+DINO_PLAN_LIFE};
+ }
  syncDinoOffer();
  const panel=$('#dinoPlanPanel');if(panel)panel.hidden=false;syncTelegramBackButton();
 }
@@ -772,6 +781,7 @@ function startDinoPlan(){
  if(offer.kind==='fireflies'){startFireflyWatch(scene);return;}
  if(offer.kind==='stones'){startLakeStone(scene);return;}
  if(offer.kind==='crystals'){openCaveMemory(scene);return;}
+ if(offer.kind==='hillrace'){startHillRace(scene);return;}
  if(offer.kind==='rain'){startRainTogether(scene);return;}
  if(offer.kind==='bedtime'){
   if(canOfferDinoBedtime({inside:homeInside,plot:plotReturn,dark:worldSceneLight?.isDay===false,sick:petLife.sick,meters}))beginDinoSleep(scene,true);
@@ -812,10 +822,11 @@ function updateDinoInitiative(scene,time,ready){
     dinoOffer.kind==='fireflies'&&!canWatchFireflies(scene)||
     dinoOffer.kind==='stones'&&!canSkipLakeStone(scene)||
     dinoOffer.kind==='crystals'&&!canPlayCaveMemory(scene)||
+    dinoOffer.kind==='hillrace'&&!hillRaceNeighbor(scene)||
     dinoOffer.kind==='bedtime'&&!canOfferDinoBedtime({inside:homeInside,plot:plotReturn,dark:worldSceneLight?.isDay===false,sick:petLife.sick,meters}))clearDinoOffer();
   return;
  }
- if(!ready||hiddenAt||scene.mapRoute!=null||scene.neighborGame||scene.rainMoment||scene.fireflyWatch||scene.lakeStone||player?.active!==true||scene.reunionPending||scene.reunionActive||
+ if(!ready||hiddenAt||scene.mapRoute!=null||scene.neighborGame||scene.rainMoment||scene.fireflyWatch||scene.lakeStone||scene.hillRace||player?.active!==true||scene.reunionPending||scene.reunionActive||
     ['#socialHub','#shelterHub','#plazaChatOverlay','#privateChatOverlay','#plotGuestPanel','#needsPanel','#festivalPanel','#dinoPlanPanel','#dinoDestinations','#caveMemoryPanel'].some(id=>$(id)?.hidden===false)||
     $('#bubble')?.hidden===false||$('#dinoNeedAlert')?.hidden===false)return;
  const danger=!homeInside&&dinoShelterWeather(localWeather,lastThermalStatus,petThermal.wet);
@@ -827,11 +838,11 @@ function updateDinoInitiative(scene,time,ready){
  }
  const rematch=!homeInside&&!plotReturn&&!danger&&!scene.pendingNeighborGame&&idle>=6500?findNeighborRematch(npcs,x,time):null;
  const plan=chooseDinoPlan({now,x,inside:homeInside,plot:!!plotReturn,danger,weatherReady:scene.shelterSignalSince!=null&&time-scene.shelterSignalSince>=3500,
-  sick:petLife.sick,meters,bored:petBored,idle,favorite:favoriteDinoHabit(now)??(careMemory.moment?.kind==='ball'?'ball':null),butterfly,dark:worldSceneLight?.isDay===false,rain:dinoRainNow(localWeather),rematch,fireflies:canWatchFireflies(scene),stones:canSkipLakeStone(scene),crystals:canPlayCaveMemory(scene),history:dinoPlanHistory});
+  sick:petLife.sick,meters,bored:petBored,idle,favorite:favoriteDinoHabit(now)??(careMemory.moment?.kind==='ball'?'ball':null),butterfly,dark:worldSceneLight?.isDay===false,rain:dinoRainNow(localWeather),rematch,fireflies:canWatchFireflies(scene),stones:canSkipLakeStone(scene),crystals:canPlayCaveMemory(scene),hillrace:!!hillRaceNeighbor(scene),history:dinoPlanHistory});
  if(!plan)return;
  dinoOffer={...plan,expires:now+(plan.kind==='rematch'?25000:DINO_PLAN_LIFE)};
  dinoPlanHistory=readDinoPlanHistory(dinoPlanHistory,now);dinoPlanHistory.at=now;dinoPlanHistory.types[plan.kind]=now;
- syncDinoOffer();const label=dinoPlanLabel(plan.kind,plan),speaker=plan.kind==='rematch'?plan.name:petName;
+ syncDinoOffer();const label=dinoPlanLabel(plan.kind,plan),speaker=plan.kind==='rematch'?plan.name:plan.kind==='hillrace'?'Luna':petName;
  toast(label.icon+' '+speaker+': «'+label.line+'»');
  saveProgress();
 }
@@ -1092,6 +1103,71 @@ function closeCaveMemory(restore=true){
  clearTimeout(caveMemory?.timer);caveMemory=null;panel.hidden=true;
  if(restore)$('#openDinoPlan')?.focus();syncTelegramBackButton();
 }
+const HILL_RACE_COUNT_MS=3000,HILL_RACE_MAX_MS=18500;
+function hillRaceCourse(x,neighborX,adultSpeed){
+ const end=Math.min(3495,Math.max(3270,x+470));
+ const pace=Math.max(124,Math.min(245,(end-neighborX)/((end-x)/adultSpeed+.72)));
+ return {end,pace};
+}
+function hillRaceNumber(ms){return Math.max(0,Math.ceil(ms/1000));}
+function hillRaceNeighbor(scene){
+ if(!scene||scene.hillRace||scene.scooter||scene.neighborGame||scene.pendingNeighborGame||scene.mapRoute!=null||homeInside||plotReturn||isSleeping||
+    !player?.body?.blocked.down||player.x<2580||player.x>3080||petLife.sick||meters.energy<38||meters.hunger<32||meters.thirst<34||
+    worldSceneLight?.isDay!==true||!localWeather||dinoRainNow(localWeather))return null;
+ return npcs.find(n=>n.name==='Luna'&&n.obj?.active&&!n.joinedGame&&Math.abs(n.obj.x-player.x)<=134&&scene.time.now>=(n.noPrankUntil??0))??null;
+}
+function hillRaceHud(text){
+ const hud=$('#hillRaceHud'),status=$('#hillRaceStatus');if(!hud||!status)return;
+ hud.hidden=!text;if(status.textContent!==text)status.textContent=text;
+}
+function startHillRace(scene){
+ const n=hillRaceNeighbor(scene);if(!n){toast('🏁 Acércate a Luna durante el día para correr.');return;}
+ stopDinoReunion(scene);stopFireflyWatch(scene);stopLakeStone(scene);stopDinoWash(scene);stopDinoMealVisual(scene);
+ touchDirection=0;resetEdgeSteering();autoWalkDirection=0;specialAnim='';specialAnimUntil=0;
+ player.setVelocityX(0).setAccelerationX(0).setFlipX(false);
+ scene.petTouch=null;scene.greetingUntil=0;scene.greetingPending=false;scene.petComfortAt=null;
+ const pace={Bebé:260,Joven:310,Adulto:290,Anciano:205}[ageInfo().stage];
+ const course=hillRaceCourse(player.x,n.obj.x,pace);
+ const flag=scene.add.graphics().setName('hill-race-finish').setDepth(3.35);
+ flag.lineStyle(3,0x76513c,1);flag.lineBetween(course.end,GROUND_Y+2,course.end,GROUND_Y-49);
+ for(let i=0;i<6;i++){
+  flag.fillStyle(i%2?0x264944:0xffefc6,1);
+  flag.fillRect(course.end+(i%3)*8,GROUND_Y-49+Math.floor(i/3)*8,8,8);
+ }
+ n.joinedGame=true;n.obj.setVelocityX(0).setFlipX(false);npcGameAnimation(n,'idle');
+ scene.hillRace={n,startX:player.x,goAt:scene.time.now+HILL_RACE_COUNT_MS,opponentAt:null,flag,...course};
+ nextAutoBehavior=Math.max(nextAutoBehavior,scene.time.now+HILL_RACE_MAX_MS+HILL_RACE_COUNT_MS);
+ hillRaceHud('🏁 Con Luna · 3');syncTelegramBackButton();
+}
+function stopHillRace(scene=sceneRef,result=null){
+ const race=scene?.hillRace;if(!race)return;
+ scene.hillRace=null;race.flag?.destroy();
+ const n=race.n;
+ n.joinedGame=false;n.nextThink=0;
+ if(n.obj?.active){n.obj.setVelocityX(0);n.x=n.obj.x;n.target=n.x;n.intent='idle';n.arrived=true;n.replanAt=scene.time.now+2800;npcGameAnimation(n,'idle');}
+ hillRaceHud('');syncTelegramBackButton();
+ if(result){
+  if(!careMemory.albumLunaRace){careMemory={...careMemory,albumLunaRace:careCalendarDay()};renderDinoAlbum();saveProgress();}
+  toast(result==='win'?'🏁 ¡Llegaste primero! Luna ya quiere otra vuelta.':'🏁 Luna llegó primero. ¡Bien corrido!');
+ }
+}
+function updateHillRace(scene,time){
+ const r=scene.hillRace;if(!r)return false;
+ const n=r.n;
+ if(homeInside||plotReturn||isSleeping||petLife.sick||scene.scooter||scene.mapRoute!=null||!n.obj?.active||
+    dinoRainNow(localWeather)||player.x<r.startX-125||time>r.goAt+HILL_RACE_MAX_MS){stopHillRace(scene);return false;}
+ if(time<r.goAt){hillRaceHud('🏁 Con Luna · '+hillRaceNumber(r.goAt-time));return true;}
+ if(n.obj.x>=r.end){
+  if(r.opponentAt===null)r.opponentAt=time;
+  n.obj.setVelocityX(0);npcGameAnimation(n,'idle');
+ }else{
+  n.obj.setVelocityX(r.pace*(.94+.06*Math.sin((time-r.goAt)/520)));
+  npcGameAnimation(n,'walk');
+ }
+ if(player.x>=r.end){stopHillRace(scene,r.opponentAt===null?'win':'finish');return false;}
+ hillRaceHud(r.opponentAt===null?'🏁 ¡Ya! Mantén pulsada la flecha derecha.':'🏁 Luna llegó. ¡La bandera está delante!');
+ return false;
+}
 function paintRainOnGlass(scene,time){
  const visible=homeInside&&scene.roomWall&&rainHasWindow(shelterAppearance.type)&&dinoRainNow(localWeather);
  if(!visible){scene.rainGlass?.setVisible(false);return;}
@@ -1308,7 +1384,7 @@ function updateShelterButton(x=player?.x){
  if(b.dataset.homeMode!==mode){b.dataset.homeMode=mode;b.classList.toggle('home-active',homeInside);}
 }
 function stopToChangeRoom(){
- closeCaveMemory(false);stopLakeStone();stopFireflyWatch();stopDinoMealVisual();stopDinoBowl();stopLitterCleaning();stopDinoWash();cancelNeighborGame();stopDinoReunion();stopRainTogether();clearDinoOffer();closeDinoPlanPanel();
+ stopHillRace();closeCaveMemory(false);stopLakeStone();stopFireflyWatch();stopDinoMealVisual();stopDinoBowl();stopLitterCleaning();stopDinoWash();cancelNeighborGame();stopDinoReunion();stopRainTogether();clearDinoOffer();closeDinoPlanPanel();
  touchDirection=0;resetEdgeSteering();autoWalkDirection=0;autoWalkUntil=0;specialAnim='';specialAnimUntil=0;
  if(sceneRef){sceneRef.litterVisit?.remove(false);sceneRef.litterVisit=null;sceneRef.careBeatUntil=0;sceneRef.petComfortAt=null;sceneRef.petTouch=null;sceneRef.jumpBufferedUntil=-Infinity;}
 }
@@ -4424,7 +4500,8 @@ class ValleyScene extends Phaser.Scene {
   updateDinoWash(this,time,steering||keyboardLeft||keyboardRight);
   updateDinoBowl(this,time,steering||keyboardLeft||keyboardRight);
   updateDinoMealVisual(this,time,steering||keyboardLeft||keyboardRight);
-  const careBeat=readTime<(this.careBeatUntil??0);
+  const raceCountdown=updateHillRace(this,time);
+  const careBeat=raceCountdown||readTime<(this.careBeatUntil??0);
   const manualLeft=!careBeat&&(keyboardLeft||steering<0),manualRight=!careBeat&&(keyboardRight||steering>0);
   const manual=manualLeft||manualRight;
   const rainCalm=updateRainTogether(this,time,manual),fireflyPose=updateFireflyWatch(this,time,manual),stonePose=updateLakeStone(this,time,manual);paintRainOnGlass(this,time);
@@ -4777,6 +4854,7 @@ function beginDinoSleep(room,accompanied=false){
 }
 function performAction(kind,touchStroke=false){
  if(!player||!sceneRef)return;
+ stopHillRace(sceneRef);
  stopLakeStone(sceneRef);stopFireflyWatch(sceneRef);
  if((sceneRef.bowlSip||sceneRef.dinoPlanMotion?.kind==='bowl')&&kind==='drink')return;
  if(sceneRef.washRitual&&kind==='wash')return;
@@ -4901,6 +4979,7 @@ function finishNeighborGame(scene,completed){
  refreshMood();updateHud();saveProgress();
 }
 function startNeighborGame(kind,n=null){
+ stopHillRace();
  if(plotReturn){toast('🎮 En esta Tierra puedes jugar con las mascotas conectadas.');return;}
  if(!player?.active||!sceneRef||homeInside||isSleeping||sceneRef.bedWalk)return false;
  const scene=sceneRef;
@@ -5059,7 +5138,7 @@ function activeMapZone(x,inside=false,type='house'){
 }
 function setMapRoute(target=null,announce=false){
  if(!sceneRef)return;
- if(target!=null)stopDinoWash(sceneRef);
+ if(target!=null){stopHillRace(sceneRef);stopDinoWash(sceneRef);}
  sceneRef.mapRoute=target;if(target==null){sceneRef.dinoPlanMotion=null;sceneRef.destinationRoute=null;}
  const button=$('#map');if(button){
   const mapActive=target!=null&&sceneRef.dinoPlanMotion?.kind!=='bowl';
@@ -5085,7 +5164,7 @@ function removeScooter(scene=sceneRef){
 }
 function toggleScooter(){
  if(!sceneRef||!player)return;
- cancelNeighborGame();
+ stopHillRace(sceneRef);cancelNeighborGame();
  if(sceneRef.scooter){removeScooter();toast('🛴 Patinete guardado.');return;}
  if(homeInside){toast('🛴 Sal al valle para usar el patinete.');return;}
  if(isSleeping)wakeUp();
@@ -5356,7 +5435,7 @@ function hasDinoDetailPanel(){return $('#caveMemoryPanel')?.hidden===false||$('#
 function syncTelegramBackButton(){
  const back=window.Telegram?.WebApp?.BackButton;
  if(!back)return;
- if(hasDinoDetailPanel()||plazaOpen||$('#privateChatOverlay')?.hidden===false||!$('#socialHub')?.hidden||$('#shelterHub')?.hidden===false||mobileActionsOpen()||homeInside||liveRoom.startsWith('plot:')){back.show();}else{back.hide();}
+ if(sceneRef?.hillRace||hasDinoDetailPanel()||plazaOpen||$('#privateChatOverlay')?.hidden===false||!$('#socialHub')?.hidden||$('#shelterHub')?.hidden===false||mobileActionsOpen()||homeInside||liveRoom.startsWith('plot:')){back.show();}else{back.hide();}
  if(!backButtonBound){back.onClick(handleAppBack);backButtonBound=true;}
 }
 function openPlazaChat(){
@@ -5382,6 +5461,7 @@ function handleAppBack(){
  if(plazaOpen){closePlazaChat();return;}
  if(!$('#socialHub')?.hidden){closeSocialHub();return;}
  if(mobileActionsOpen()){toggleMobileActions(false,true);return;}
+ if(sceneRef?.hillRace){stopHillRace(sceneRef);return;}
  if(liveRoom.startsWith('plot:')){connectLive(WORLD_LIVE_REQUEST);return;}
  if(homeInside){leaveHome();return;}
 }
@@ -5409,6 +5489,7 @@ document.querySelectorAll('[data-dino-question]').forEach(button=>button.addEven
 }));
 $('#petChatText').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();sendPetChat();}});
 $('#openPlazaChat').addEventListener('click',()=>{closeSocialHub();openPlazaChat();});
+$('#leaveHillRace')?.addEventListener('click',()=>stopHillRace());
 $('#closeCaveMemory')?.addEventListener('click',()=>closeCaveMemory());
 $('#caveMemoryRepeat')?.addEventListener('click',repeatCaveMemory);
 $('#caveMemoryTiles')?.addEventListener('click',event=>{const b=event.target.closest('button[data-cave-crystal]');if(b)chooseCaveCrystal(b.dataset.caveCrystal);});
@@ -5484,7 +5565,7 @@ function restoreCloudProgress(){
  });
 }
 function suspendProgress(){
- closeCaveMemory(false);closeDinoDestinations(false);stopLakeStone();stopFireflyWatch();stopDinoMealVisual();stopDinoBowl();stopLitterCleaning();stopDinoWash();cancelNeighborGame();stopDinoReunion();stopRainTogether();if(sceneRef?.dinoPlanMotion)setMapRoute(null);clearDinoOffer();closeDinoPlanPanel();
+ stopHillRace();closeCaveMemory(false);closeDinoDestinations(false);stopLakeStone();stopFireflyWatch();stopDinoMealVisual();stopDinoBowl();stopLitterCleaning();stopDinoWash();cancelNeighborGame();stopDinoReunion();stopRainTogether();if(sceneRef?.dinoPlanMotion)setMapRoute(null);clearDinoOffer();closeDinoPlanPanel();
  if(hiddenAt)return;
  saveProgress();hiddenAt=Date.now();clearRegistrationRetry();if(sceneRef){sceneRef.jumpBufferedUntil=-Infinity;sceneRef.petTouch=null;}touchDirection=0;resetEdgeSteering();autoWalkDirection=0;autoWalkUntil=0;
 }

@@ -495,3 +495,6 @@ header>div:first-child{min-width:0;flex:1 1 125px}
 #game .cave-memory-tiles [data-lit=true] i{filter:brightness(1.45)}
 #game .cave-memory-tiles [aria-disabled=true]{cursor:default}
 #game #caveMemoryStatus{min-height:2.6em}
+
+#game .hill-race-hud{display:flex;align-items:center;gap:7px;max-width:100%;padding:3px 4px 3px 10px;border:1px solid #fff3ceaf;border-radius:12px;background:#233e34f4;color:#fff4d8;font-size:12px;font-weight:850}
+#game .hill-race-hud button{pointer-events:auto;min-width:44px;min-height:44px;padding:4px 7px;border-radius:8px;background:#ffedc5;color:#2c483a;font-size:11px;font-weight:850}

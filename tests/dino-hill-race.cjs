@@ -1,0 +1,12 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const s=fs.readFileSync('src/game.js','utf8');
+const range=(a,b)=>s.slice(s.indexOf(a),s.indexOf(b,s.indexOf(a)+1));
+const {course,count,plan}=vm.runInNewContext(range('const DINO_PLAN_LABELS','const LITTER_X=')+'\n({course:hillRaceCourse,count:hillRaceNumber,plan:chooseDinoPlan})');
+assert.equal(count(2999),3);assert.equal(count(1999),2);assert.equal(count(1),1);assert.equal(count(-1),0);
+const short=course(2580,2580,260),long=course(3080,3130,290);
+assert.ok(short.end<3840&&long.end<3840);assert.ok(short.end-2580>=400&&long.end-3080>=400);
+assert.ok(short.pace>125&&long.pace>125&&long.pace<=245);
+const base={x:2800,hillrace:true,idle:7500,meters:{energy:90,hunger:80,thirst:80}};
+assert.equal(plan(base).kind,'hillrace');
+for(const c of [{plot:true},{inside:true},{ready:false},{sick:true},{dark:true},{rain:true},{idle:620}])assert.notEqual(plan({...base,...c})?.kind,'hillrace');
+console.log('✓ La carrera empieza tras la cuenta atrás, se queda lejos del río y requiere a Luna de día.');
