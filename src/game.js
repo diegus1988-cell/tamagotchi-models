@@ -5,7 +5,7 @@ let sex = 'macho', color = '#69bd70', petName = 'Dino', gameStarted = false;
 let sceneRef, player, cursors, keys, apples, npcs = [], score = 0, lastHud = 0, lastBlink = 0, lastSave = 0, isSleeping = false, touchDirection = 0, lastAgeStage = '', bornAt = Date.now();
 const SAVE_KEY='dinomundo-save-v5';
 const meters = { hunger: 82, thirst: 82, clean: 92, energy: 90, happiness: 88 };
-let inventory=0, actionLock=false, crouching=false, currentMood='Contento';
+let inventory=0, actionLock=false, crouching=false, currentMood='Contento', moodIcon=null;
 function loadProgress(){try{const s=JSON.parse(localStorage.getItem(SAVE_KEY)||localStorage.getItem('dinomundo-save-v4')||'null');if(!s)return;score=Math.max(0,Number(s.score)||0);inventory=Math.max(0,Number(s.inventory)||0);bornAt=Number(s.bornAt)||Date.now();for(const k of Object.keys(meters))meters[k]=Math.max(0,Math.min(100,Number(s.meters?.[k]??meters[k])));if(s.name)petName=String(s.name).slice(0,16);if(s.sex==='hembra'||s.sex==='macho')sex=s.sex;if(/^#[0-9a-f]{6}$/i.test(s.color||''))color=s.color;}catch(e){console.warn('No se pudo cargar el progreso',e);}}
 function saveProgress(){try{localStorage.setItem(SAVE_KEY,JSON.stringify({version:5,name:petName,sex,color,score,inventory,bornAt,meters,savedAt:Date.now()}));}catch(e){console.warn('No se pudo guardar el progreso',e);} 
  try{const cloud=window.Telegram?.WebApp?.CloudStorage;if(cloud?.setItem)cloud.setItem('dinomundo-save-v5',JSON.stringify({name:petName,sex,color,score,inventory,bornAt,meters}));}catch(e){console.warn('CloudStorage no disponible',e);}}
@@ -165,7 +165,7 @@ function updateHud(){
  $('#rank').textContent='Nivel '+(1+Math.floor(score/8))+' · '+(score>=16?'Gran explorador':'Explorador');
 }
 function toast(message){const b=$('#bubble');b.textContent=message;b.style.display='block';clearTimeout(toast.timer);toast.timer=setTimeout(()=>b.style.display='none',2600);}
-function setMood(label,emoji,reason){if(currentMood===label)return;currentMood=label;const node=$('#petMood');if(node)node.textContent=emoji+' '+label;if(reason)toast(emoji+' '+petName+' '+reason);}
+function setMood(label,emoji,reason){if(currentMood===label)return;currentMood=label;const node=$('#petMood');if(node)node.textContent=emoji+' '+label;if(moodIcon){moodIcon.setText(emoji);sceneRef?.tweens?.add({targets:moodIcon,scale:1.35,duration:150,yoyo:true});}if(reason)toast(emoji+' '+petName+' '+reason);}
 function refreshMood(){let label='Contento',emoji='😊';if(isSleeping){label='Dormido';emoji='💤';}else if(meters.thirst<22){label='Sediento';emoji='🥵';}else if(meters.hunger<22){label='Hambriento';emoji='🥺';}else if(meters.energy<18){label='Agotado';emoji='😴';}else if(meters.clean<20){label='Incómodo';emoji='😖';}else if(meters.happiness<22){label='Triste';emoji='😢';}else if(meters.happiness>82&&meters.energy>35){label='Feliz';emoji='🤩';}setMood(label,emoji,'');}
 function animateAction(kind){if(!player||!sceneRef)return;const t=sceneRef.tweens;if(kind==='eat'){player.setAngle(-7);t.add({targets:player,angle:7,duration:95,yoyo:true,repeat:3,onComplete:()=>player?.setAngle(0)});}else if(kind==='drink'){player.setAngle(-12);sceneRef.time.delayedCall(650,()=>player?.setAngle(0));}else if(kind==='wash'){player.setVelocityY(-230);player.setAngle(8);t.add({targets:player,angle:-8,duration:120,yoyo:true,repeat:3,onComplete:()=>player?.setAngle(0)});}else if(kind==='play'){player.setVelocityY(-360);player.setFlipX(!player.flipX);}}
 
@@ -207,7 +207,7 @@ class ValleyScene extends Phaser.Scene {
   this.river=this.add.zone(1900,GROUND_Y-22,330,70);this.physics.world.enable(this.river);this.river.body.setAllowGravity(false);this.river.body.setImmovable(true);
   makeDinoTexture(this); makeAppleTexture(this);
   lastAgeStage=ageInfo().stage;player=this.physics.add.sprite(110,GROUND_Y-42,'dino',0).setDepth(4).setScale(1.05*ageInfo().scale);player.anims.play('dino-idle');
-  player.setCollideWorldBounds(true);player.setBounce(0.02);player.body.setSize(55,58).setOffset(17,12);
+  player.setCollideWorldBounds(true);player.setBounce(0.02);player.body.setSize(55,58).setOffset(17,12);moodIcon=this.add.text(player.x,player.y-72,'😊',{fontFamily:'system-ui',fontSize:'24px'}).setOrigin(.5).setDepth(12);
   this.physics.add.collider(player,ground);
   this.cameras.main.startFollow(player,true,0.12,0.12);this.cameras.main.setDeadzone(100,50);
   apples=this.physics.add.staticGroup();
@@ -228,7 +228,7 @@ class ValleyScene extends Phaser.Scene {
  }
  update(time,delta){
   if(!player)return;
-  player.setDepth(3+player.y/1000+0.001);
+  player.setDepth(3+player.y/1000+0.001);if(moodIcon)moodIcon.setPosition(player.x,player.y-76).setDepth(12);
   npcs.forEach(n=>{n.obj.setDepth(3+n.obj.y/1000);n.label.setPosition(n.obj.x,n.obj.y-65).setDepth(5+n.obj.y/1000);});
   player.setScale(1.05*ageInfo().scale*(crouching ? .84 : 1));
   const left=!isSleeping&&(cursors.left.isDown||keys.A.isDown||touchDirection<0),right=!isSleeping&&(cursors.right.isDown||keys.D.isDown||touchDirection>0);
