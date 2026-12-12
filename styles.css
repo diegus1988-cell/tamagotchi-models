@@ -122,3 +122,37 @@ header>div:first-child{min-width:0;flex:1 1 125px}
 .home-decor-panel .home-decor-options button{min-height:36px!important;padding:7px 5px!important;font-size:11px!important;}
 .home-decor-heading{font-size:13px!important;}
 .home-decor-heading button{flex:0 0 30px!important;min-width:30px!important;}
+
+
+/* GAME FEEL — acabado de videojuego para móvil */
+#game{background:linear-gradient(180deg,#eaf7df 0%,#d7edce 100%);color:#244b37}
+#game header{position:relative;z-index:20;margin:8px 9px 6px;padding:10px 12px;border:1px solid #ffffffd9;border-radius:18px;background:linear-gradient(145deg,#ffffffed,#f2f8e9ed);box-shadow:0 5px 16px #284d3020;align-items:center}
+#game header h2{font-size:clamp(17px,4.6vw,22px);font-weight:1000;letter-spacing:-.4px;color:#245b3c;text-shadow:0 1px #fff}
+#game header small{font-weight:800;letter-spacing:.3px}
+#game header>div:first-child>small:first-child{color:#72a27a;font-size:8px;letter-spacing:2px}
+#game .apples{padding:6px 8px;border:1px solid #e0ecd9;border-radius:12px;background:#f7fbf1;font-size:12px;box-shadow:inset 0 1px #fff}
+#game .online-pill{border:1px solid #cfe7d0;background:#eff9ec;color:#39734b}
+#game .stats{position:relative;z-index:12;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;margin:0 9px 7px;padding:9px 7px;border:1px solid #ffffffd9;border-radius:16px;background:#ffffffdf;box-shadow:0 4px 13px #284d3017}
+#game .stats label{display:flex;flex-direction:column;gap:4px;align-items:center;min-width:0;font-size:clamp(8px,2.2vw,10px);font-weight:900;color:#4e7054;white-space:nowrap}
+#game .stats meter{width:100%;height:8px;max-width:76px;border:0;border-radius:99px;overflow:hidden;background:#e4eadc}
+#game .stats meter::-webkit-meter-bar{height:8px;border:0;border-radius:99px;background:#e4eadc}
+#game .stats meter::-webkit-meter-optimum-value{border-radius:99px;background:linear-gradient(90deg,#9bd477,#3f9c60)}
+#game .stats meter::-moz-meter-bar{border-radius:99px;background:linear-gradient(90deg,#9bd477,#3f9c60)}
+#game .world{position:relative;margin:0 8px;border:2px solid #f8fff0;border-radius:20px;overflow:hidden;box-shadow:0 8px 22px #23492e35,inset 0 0 0 1px #3e784333;background:linear-gradient(#8ed0e9,#e4f2c9 72%,#7dbb69)}
+#game #scene canvas{display:block;image-rendering:auto;filter:saturate(1.08) contrast(1.025)}
+#game .quest,#game .daily{border:1px solid #ffffffc9;border-radius:12px;background:#fff9e8e8;color:#5a5639;box-shadow:0 3px 10px #23492e20;font-weight:900;backdrop-filter:blur(5px)}
+#game .zone{padding:6px 10px;border:1px solid #ffffffb8;border-radius:99px;background:#244b37c9;color:#fff;font-size:10px;font-weight:900;letter-spacing:.3px;box-shadow:0 3px 10px #173a2c30}
+#game .bubble{border:1px solid #fff;background:#fffdf1;color:#315b3d;box-shadow:0 6px 18px #183e2d38;font-weight:900}
+#game .toolbar{margin:7px 8px 0;padding:7px;border:1px solid #ffffffd9;border-radius:18px;background:linear-gradient(145deg,#ffffffed,#edf6e8ed);box-shadow:0 5px 16px #284d3020}
+#game .verbs{gap:6px}
+#game .verbs button{border:1px solid #dcebd6;border-radius:12px;background:linear-gradient(180deg,#fff,#edf6e8);color:#315d3d;font-weight:900;box-shadow:0 2px 0 #cbdcc5;transition:transform .12s,filter .12s}
+#game .verbs button:active{transform:translateY(2px);box-shadow:none;filter:brightness(.97)}
+#game .verbs button.primary,#game button.primary{background:linear-gradient(135deg,#34875a,#246c48);color:white}
+@media(max-width:430px){
+ #game header{gap:5px;padding:8px;margin:6px 6px 5px;border-radius:15px}
+ #game .stats{margin:0 6px 5px;padding:7px 4px;gap:3px}
+ #game .world{margin:0 5px;border-radius:16px}
+ #game .toolbar{margin:6px 5px 0;padding:6px;border-radius:15px}
+ #game .verbs{gap:5px}
+ #game .verbs button{min-height:38px;font-size:10px;padding:5px 2px}
+}
