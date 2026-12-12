@@ -169,36 +169,36 @@ function makeDinoTexture(scene) {
     ctx.translate(0,bob);
     // Al dormir se acuesta de lado: cabeza apoyada, cuerpo horizontal y patas recogidas.
     if(sleep){ctx.translate(82,82);ctx.rotate(.82);ctx.scale(.76,.76);ctx.translate(-82,-82);}
-    const stride=run?Math.sin(step*Math.PI/3)*10:pose==='jump'?-7:pose==='dance'?Math.sin(step*Math.PI/2)*7:0;
+    const stride=run?Math.sin(step*Math.PI/3)*7:pose==='jump'?-5:pose==='dance'?Math.sin(step*Math.PI/2)*5:0;
     const tailSway=run?Math.sin(step*Math.PI/3)*5:pose==='jump'?Math.sin(step*Math.PI/2)*4:Math.sin((step+1)*Math.PI/2)*3;
     // sombra suave
     ctx.fillStyle='rgba(55,38,25,.16)';ctx.beginPath();ctx.ellipse(82,132,52,7,0,0,Math.PI*2);ctx.fill();
     // cola curvada hacia arriba, con punta redonda
     ctx.lineCap='round';ctx.lineJoin='round';
-    ctx.strokeStyle=dark;ctx.lineWidth=25;ctx.beginPath();ctx.moveTo(91,94);ctx.bezierCurveTo(55,106,35,100,23,76);ctx.quadraticCurveTo(15,61,23+tailSway,48);ctx.stroke();
-    ctx.strokeStyle=base;ctx.lineWidth=19;ctx.beginPath();ctx.moveTo(91,92);ctx.bezierCurveTo(57,101,39,96,28,75);ctx.quadraticCurveTo(20,60,28+tailSway,49);ctx.stroke();
+    ctx.strokeStyle=dark;ctx.lineWidth=20;ctx.beginPath();ctx.moveTo(91,99);ctx.bezierCurveTo(58,111,38,105,25,88);ctx.quadraticCurveTo(17,77,23+tailSway,65);ctx.stroke();
+    ctx.strokeStyle=base;ctx.lineWidth=15;ctx.beginPath();ctx.moveTo(91,97);ctx.bezierCurveTo(59,106,42,101,29,87);ctx.quadraticCurveTo(21,77,28+tailSway,66);ctx.stroke();
     // patas traseras y pies
     for(const [x,dy] of [[62,stride],[106,-stride]]){
-      blob(x,111+dy,13,22,dark,dark,1);blob(x+1,108+dy,10,19,base,null);
-      blob(x+5,128+dy,16,7,light,dark,1.5);
+      blob(x,116+dy,11,17,dark,dark,1);blob(x+1,113+dy,9,14,base,null);
+      blob(x+4,127+dy,13,6,light,dark,1.3);
       for(let n=0;n<3;n++){ctx.strokeStyle='#fff0d6';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x-3+n*7,129+dy);ctx.lineTo(x-1+n*7,133+dy);ctx.stroke();}
     }
     // cuerpo voluminoso y cuello
     const bodyGrad=ctx.createRadialGradient(73,65,8,83,91,58);
     bodyGrad.addColorStop(0,light);bodyGrad.addColorStop(.58,base);bodyGrad.addColorStop(1,dark);
-    blob(83,88,49*bodyScale,34*bodyScale,bodyGrad,dark,3);
+    blob(86,91,43*bodyScale,43*bodyScale,bodyGrad,dark,3);
     // barriga crema prominente
     const bellyGrad=ctx.createLinearGradient(82,76,108,128);
     bellyGrad.addColorStop(0,'#fff5d5');bellyGrad.addColorStop(.65,belly);bellyGrad.addColorStop(1,bellyShade);
-    blob(91,100,30,30,bellyGrad,'#bd8b5c',1.5);
+    blob(91,105,29,34,bellyGrad,'#bd8b5c',1.5);
     // cuello elevado
     ctx.fillStyle=belly;ctx.beginPath();ctx.moveTo(87,87);ctx.bezierCurveTo(72,73,71,49,82,35);ctx.lineTo(111,38);ctx.bezierCurveTo(103,59,111,78,116,88);ctx.closePath();ctx.fill();
     ctx.strokeStyle='#bd8b5c';ctx.lineWidth=1.5;ctx.stroke();
     // placas dorsales redondeadas
-    const plates=sex==='macho'?[[51,62,9],[64,48,10],[79,39,10],[95,38,8]]:[[52,62,8],[66,49,9],[81,41,9],[96,41,7]];
+    const plates=[]; // Silueta lisa y redondeada como el Dino de referencia.
     plates.forEach(([x,y,sz],n)=>{ctx.fillStyle=dark;ctx.beginPath();ctx.moveTo(x-sz,y+7);ctx.quadraticCurveTo(x-sz*.65,y-sz*1.35,x,y-sz*1.55);ctx.quadraticCurveTo(x+sz*1.2,y-sz*.6,x+sz,y+7);ctx.closePath();ctx.fill();ctx.strokeStyle=dark;ctx.lineWidth=1.5;ctx.stroke();ctx.fillStyle=light;ctx.beginPath();ctx.ellipse(x-2,y-sz*.45,2,sz*.42,-.3,0,Math.PI*2);ctx.fill();});
     // manchas circulares grandes del lomo y cola
-    const spots=[[48,82,7],[64,69,6],[82,73,8],[103,83,7],[119,96,6],[40,71,4],[32,61,4],[71,105,5],[111,111,5]];
+    const spots=[]; // Sin manchas dorsales: piel limpia y uniforme.
     spots.forEach(([x,y,rad],n)=>{ctx.fillStyle=spotColor;ctx.beginPath();ctx.arc(x,y,rad,0,Math.PI*2);ctx.fill();ctx.strokeStyle='rgba(83,45,29,.28)';ctx.lineWidth=1.3;ctx.stroke();ctx.fillStyle='rgba(255,222,169,.42)';ctx.beginPath();ctx.ellipse(x-rad*.28,y-rad*.35,rad*.34,rad*.2,-.4,0,Math.PI*2);ctx.fill();});
     // brazos cortos delanteros con pequeñas uñas
     for(const [x,y,flip] of [[72,92,1],[119,91,-1]]){
@@ -209,12 +209,12 @@ function makeDinoTexture(scene) {
     // Cabeza y rostro rediseñados: mirada curiosa, segura y despierta.
     const headGrad=ctx.createRadialGradient(99,22,3,111,48,48);
     headGrad.addColorStop(0,'#ffd49a');headGrad.addColorStop(.24,light);headGrad.addColorStop(.7,base);headGrad.addColorStop(1,dark);
-    blob(108,43,39*headScale,36*headScale,headGrad,dark,3);
+    blob(109,43,43*headScale,42*headScale,headGrad,dark,3);
     // Mejillas suaves y hocico corto, ancho y con volumen.
     const muzzleGrad=ctx.createLinearGradient(112,48,146,82);
     muzzleGrad.addColorStop(0,'#fff5dc');muzzleGrad.addColorStop(.58,'#f5d9a8');muzzleGrad.addColorStop(1,'#d9a56e');
-    blob(132,67,28,18,muzzleGrad,'#a96c43',1.8);
-    blob(122,76,15,8,'rgba(255,244,218,.55)',null);
+    blob(136,66,23,15,muzzleGrad,'#a96c43',1.5);
+    blob(132,73,13,6,'rgba(255,244,218,.48)',null);
     // Boca relajada: no mantiene una sonrisa artificial.
     if(happy||pose==='eat'){
       ctx.fillStyle='#653b32';ctx.beginPath();ctx.moveTo(116,73);ctx.quadraticCurveTo(131,84,145,72);ctx.quadraticCurveTo(140,88,126,86);ctx.quadraticCurveTo(116,83,116,73);ctx.fill();
