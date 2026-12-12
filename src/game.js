@@ -509,7 +509,8 @@ $('#enterMyPlot').addEventListener('click',()=>{connectLive('plot:mine');toast('
 
 document.querySelectorAll('[data-social-tab]').forEach(b=>b.addEventListener('click',()=>{switchSocialTab(b.dataset.socialTab);if(b.dataset.socialTab==='players')loadFriends();if(b.dataset.socialTab==='pet')loadPetChat();}));
 document.querySelectorAll('[data-care-request]').forEach(b=>b.addEventListener('click',()=>requestCare(b.dataset.careRequest)));
-setInterval(()=>{if(!$('#playersSocialPanel')?.hidden)loadCareRequests();},12000);\n$('#petChatSend').addEventListener('click',sendPetChat);
+setInterval(()=>{if(!$('#playersSocialPanel')?.hidden)loadCareRequests();},12000);
+$('#petChatSend').addEventListener('click',sendPetChat);
 $('#petChatText').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();sendPetChat();}});
 $('#openPlazaChat').addEventListener('click',()=>{$('#socialHub').hidden=true;const p=$('#liveChatPanel');p.hidden=false;$('#liveText').focus();});
 $('#shareInvite').addEventListener('click',shareDinomundo);
