@@ -1402,14 +1402,14 @@ function reportPetSnapshot(force=false){
  fetch('/api/pet/snapshot',{method:'POST',headers:apiHeaders(),body:JSON.stringify(payload)})
   .catch(()=>{}).finally(()=>{thermalSending=false;});
 }
-function updateThermalStatus(seconds,water){
+function updateThermalStatus(seconds,water,forceReport=false){
  const prev=lastThermalStatus,next=advanceDinoThermal(petThermal,localWeather,seconds,{indoors:homeInside,water,ageStage:ageInfo().stage}).feeling;
  lastThermalStatus=next;
  if(next!==prev&&['cold','hot'].includes(next)&&!isSleeping){
   showPetThought(next==='cold'?'🥶':'🥵');
 
  }
- reportPetSnapshot();
+ reportPetSnapshot(forceReport);
 }
 
 const HOME_DOOR_X=1600,HOME_DOOR_REACH=92;
@@ -5162,6 +5162,11 @@ function beginDinoSleep(room,accompanied=false){
 }
 function performAction(kind,touchStroke=false){
  if(!player||!sceneRef)return;
+ const thermalCare=kind==='warm'||kind==='cool';
+ if(thermalCare&&lastThermalStatus!==(kind==='warm'?'cold':'hot')){
+  toast(lastThermalStatus==='unknown'?'🌡️ Todavía no sé cómo me afecta el clima.':kind==='warm'?'🧣 '+petName+' no necesita calor ahora.':'🧊 '+petName+' no necesita frío ahora.');
+  return;
+ }
  stopHillRace(sceneRef);
  stopLakeStone(sceneRef);stopFireflyWatch(sceneRef);
  if((sceneRef.bowlSip||sceneRef.dinoPlanMotion?.kind==='bowl')&&kind==='drink')return;
@@ -5185,6 +5190,15 @@ function performAction(kind,touchStroke=false){
    if(!recent)meters.happiness=Math.min(100,meters.happiness+9);
    if(!petLife.sick&&!specialAnim){sceneRef.petComfortAt=now;sceneRef.petComfortStroke=touchStroke;sceneRef.greetingUntil=0;sceneRef.greetingPending=false;}
    showPetThought('💚');
+ }else if(thermalCare){
+   const warming=kind==='warm';
+   // Relieve discomfort without pushing the pet to the opposite extreme.
+   petThermal.load*=.18;
+   updateThermalStatus(0,false,true);
+   beginCareBeat(750);
+   specialAnim=warming?'dino-affection':'dino-happy';specialAnimUntil=Date.now()+750;
+   showPetThought(warming?'🧣':'🧊');
+   toast(warming?'🧣 '+petName+' entra en calor.':'🧊 '+petName+' se refresca.');
  }else if(kind==='medicine'){
    if(!petLife.sick||petLife.treated)return;
    beginCareBeat(900);petLife.treated=true;petLife.remedy=34;petLife.strain=Math.min(62,petLife.strain);
@@ -5710,6 +5724,8 @@ function socialTrick(kind){
 $('#eat').addEventListener('click',()=>performAction('eat'));
 $('#drink').addEventListener('click',()=>performAction('drink'));
 $('#wash').addEventListener('click',()=>performAction('wash'));
+$('#warmPet').addEventListener('click',()=>performAction('warm'));
+$('#coolPet').addEventListener('click',()=>performAction('cool'));
 $('#petStroke')?.addEventListener('click',()=>performAction('pet'));
 $('#petMedicine')?.addEventListener('click',()=>performAction('medicine'));
 const cleanHomeButton=document.createElement('button');cleanHomeButton.id='cleanHome';cleanHomeButton.type='button';cleanHomeButton.textContent='🧹 Limpiar casa';cleanHomeButton.hidden=true;cleanHomeButton.style.display='none';$('#wash').insertAdjacentElement('afterend',cleanHomeButton);cleanHomeButton.addEventListener('click',cleanHouse);
