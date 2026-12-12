@@ -183,7 +183,7 @@ async function sendPetChat(){const input=$('#petChatText'),send=$('#petChatSend'
 function openSocialHub(tab='pet'){const hub=$('#socialHub');if(!hub)return;hub.hidden=false;switchSocialTab(tab);if(tab==='pet'){ $('#petChatName').textContent=petName;loadPetChat();$('#petChatText').focus();}if(tab==='players')loadFriends();}
 function switchSocialTab(tab){document.querySelectorAll('[data-social-tab]').forEach(b=>b.classList.toggle('active',b.dataset.socialTab===tab));$('#petSocialPanel').hidden=tab!=='pet';$('#playersSocialPanel').hidden=tab!=='players';$('#inviteSocialPanel').hidden=tab!=='invite';$('#privacySocialPanel').hidden=tab!=='privacy';$('#landSocialPanel').hidden=tab!=='land';if(tab==='privacy')loadSocialSettings();if(tab==='land')loadLandDesign();}
 
-let walletBalance={apples:0,diamonds:0,stars:0};
+let walletBalance={apples:0,diamonds:0,stars:0},seenCareRequests=new Set(),careRequestsInitialized=false;
 async function loadWallet(){
  const el=$('#walletSummary');if(!el)return;
  try{
@@ -203,6 +203,7 @@ async function loadCareRequests(){
   const r=await fetch('/api/care/requests',{headers:apiHeaders()});const d=await r.json();if(!r.ok)throw Error(d.error||'No se pudieron cargar las peticiones.');
   box.innerHTML='';
   (d.requests||[]).forEach(q=>{
+   if(careRequestsInitialized&&!seenCareRequests.has(String(q.id)))toast('🆘 '+String(q.name||'Una mascota')+' necesita ayuda.');seenCareRequests.add(String(q.id));
    const card=document.createElement('div');card.className='care-card';
    const info=document.createElement('div'),name=document.createElement('b'),desc=document.createElement('small');
    const labels={food:'🍎 Necesita comida',water:'💧 Necesita agua',clean:'🫧 Necesita limpieza',play:'🎾 Necesita compañía'};
@@ -210,7 +211,7 @@ async function loadCareRequests(){
    const actions=document.createElement('div');actions.className='care-card-actions';
    const btn=document.createElement('button');btn.textContent='💚 Ayudar (+1 ⭐)';btn.addEventListener('click',()=>helpCare(q,btn));actions.append(btn);card.append(info,actions);box.append(card);
   });
-  if(!box.children.length){const empty=document.createElement('div');empty.className='pet-chat-empty';empty.textContent='💚 No hay mascotas pidiendo ayuda ahora mismo.';box.append(empty);}
+  if(!box.children.length){const empty=document.createElement('div');empty.className='pet-chat-empty';empty.textContent='💚 No hay mascotas pidiendo ayuda ahora mismo.';box.append(empty);}careRequestsInitialized=true;
  }catch(e){box.innerHTML='<div class="pet-chat-empty">No se han podido cargar las peticiones.</div>';}
 }
 async function requestCare(kind){
