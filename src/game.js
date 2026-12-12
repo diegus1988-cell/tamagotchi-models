@@ -44,7 +44,7 @@ function saveDaily(){if(dailyQuest)localStorage.setItem('dinomundo-daily-v1',JSO
 function updateDaily(){const el=$('#daily');if(el&&dailyQuest)el.textContent=dailyQuest.claimed?'🏆 ¡Misión diaria completada!':'🎯 '+dailyQuest.title+' · '+dailyQuest.progress+'/'+dailyQuest.target;}
 function progressDaily(kind){if(!dailyQuest||dailyQuest.claimed||dailyQuest.kind!==kind)return;dailyQuest.progress=Math.min(dailyQuest.target,dailyQuest.progress+1);if(dailyQuest.progress>=dailyQuest.target){dailyQuest.claimed=true;gems+=5;score+=10;toast('🏆 ¡Misión completada! +5 gemas y +10 puntos.');saveProgress();}saveDaily();updateDaily();}
 function loadProgress(){try{const s=JSON.parse(localStorage.getItem(SAVE_KEY)||localStorage.getItem('dinomundo-save-v5')||localStorage.getItem('dinomundo-save-v4')||'null');if(!s)return;score=Math.max(0,Number(s.score)||0);inventory=Math.max(0,Number(s.inventory)||0);bornAt=Number(s.bornAt)||Date.now();for(const k of Object.keys(meters))meters[k]=Math.max(0,Math.min(100,Number(s.meters?.[k]??meters[k])));if(s.name)petName=String(s.name).slice(0,16);if(s.sex==='hembra'||s.sex==='macho')sex=s.sex;if(/^#[0-9a-f]{6}$/i.test(s.color||''))color=s.color;savedWorldX=Math.max(110,Math.min(WORLD_W-120,Number(s.worldX)||110));gems=Math.max(0,Number(s.gems)||0);}catch(e){console.warn('No se pudo cargar el progreso',e);}}
-function saveProgress(){try{localStorage.setItem(SAVE_KEY,JSON.stringify({version:6,name:petName,sex,color,score,inventory,bornAt,meters,worldX:player?.x??savedWorldX,gems,savedAt:Date.now()}));}catch(e){console.warn('No se pudo guardar el progreso',e);}try{const cloud=window.Telegram?.WebApp?.CloudStorage;if(cloud?.setItem)cloud.setItem('dinomundo-save-v6',JSON.stringify({name:petName,sex,color,score,inventory,bornAt,meters,worldX:player?.x??savedWorldX,gems}));}catch(e){console.warn('CloudStorage no disponible',e);}}
+function saveProgress(){try{localStorage.setItem(SAVE_KEY,JSON.stringify({version:6,name:petName,sex,color,score,inventory,bornAt,meters,worldX:homeInside?homeReturnX:(player?.x??savedWorldX),gems,savedAt:Date.now()}));}catch(e){console.warn('No se pudo guardar el progreso',e);}try{const cloud=window.Telegram?.WebApp?.CloudStorage;if(cloud?.setItem)cloud.setItem('dinomundo-save-v6',JSON.stringify({name:petName,sex,color,score,inventory,bornAt,meters,worldX:player?.x??savedWorldX,gems}));}catch(e){console.warn('CloudStorage no disponible',e);}}
 function saveCreation(){petName=($('#nameInput')?.value||petName).trim().slice(0,16)||'Dino';saveProgress();}
 function ageInfo(){const days=Math.floor(Math.max(0,Date.now()-bornAt)/86400000);return {days,stage:days<3?'Bebé':days<10?'Joven':'Adulto',scale:days<3?1:days<10?1.12:1.24};}
 const WORLD_W = 14000, GROUND_Y = 440;
@@ -362,7 +362,7 @@ class ValleyScene extends Phaser.Scene {
   this.add.tileSprite(4115,GROUND_Y+8,390,18,'river-surface').setOrigin(.5).setDepth(0);
   [3990,4080,4170,4260].forEach((x,i)=>{const stone=this.add.ellipse(x,GROUND_Y+2-(i%2)*8,66,22,0x8e9b91).setStrokeStyle(3,0x687a72);this.physics.add.existing(stone,true);stone.body.setSize(62,18);ground.add(stone);});
 
-  for(let i=0;i<166;i++){const tx=70+i*84;if((tx<3900||tx>4320)&&!(tx>8200&&tx<9500)&&!(tx>11800&&tx<12900)){const s=.55+(i%5)*.12;makeTree(this,tx,GROUND_Y-5,s);if(i%2===0)makeBush(this,tx+42,GROUND_Y-3,.62+(i%3)*.14);}}
+  for(let i=0;i<166;i++){const tx=70+i*84;if((tx<3900||tx>4320)&&!(tx>8200&&tx<9500)&&!(tx>11800&&tx<12900)&&!(tx>13300&&tx<14000)){const s=.55+(i%5)*.12;makeTree(this,tx,GROUND_Y-5,s);if(i%2===0)makeBush(this,tx+42,GROUND_Y-3,.62+(i%3)*.14);}}
   // Acantilados del Cañón Rojo y entrada de las Grutas Cristalinas.
   const canyon=this.add.graphics().setDepth(-3);canyon.fillStyle(0x9d6247,1);canyon.beginPath();canyon.moveTo(8050,395);canyon.lineTo(8260,245);canyon.lineTo(8410,300);canyon.lineTo(8640,135);canyon.lineTo(8840,270);canyon.lineTo(9050,190);canyon.lineTo(9290,395);canyon.closePath();canyon.fillPath();canyon.fillStyle(0xc1845d,.85);canyon.fillTriangle(8260,245,8340,305,8410,300);canyon.fillTriangle(8640,135,8760,265,8840,270);canyon.lineStyle(5,0x714832,.6);canyon.beginPath();canyon.moveTo(8480,310);canyon.lineTo(8510,250);canyon.lineTo(8560,220);canyon.moveTo(8920,330);canyon.lineTo(8960,270);canyon.strokePath();
   const cave=this.add.graphics().setDepth(-2);cave.fillStyle(0x69718a,1);cave.fillEllipse(12420,GROUND_Y-52,380,245);cave.fillStyle(0x34334c,1);cave.fillEllipse(12420,GROUND_Y-34,245,190);cave.fillStyle(0x11182d,1);cave.fillEllipse(12420,GROUND_Y-20,175,155);cave.fillStyle(0x5bc7c3,.3);cave.fillEllipse(12420,GROUND_Y-40,210,165);cave.fillStyle(0x62d8d0,1);for(let i=0;i<8;i++){const x=12280+i*40,y=GROUND_Y-74-(i%3)*22;cave.fillTriangle(x,y,x+12,y+43,x+24,y);}cave.fillStyle(0xa58bff,1);for(let i=0;i<6;i++){const x=12310+i*43,y=GROUND_Y-22-(i%2)*18;cave.fillTriangle(x,y,x+10,y+28,x+20,y);}this.add.circle(12420,GROUND_Y-70,150,0x76d9ff,.09).setDepth(-1.5);
@@ -399,12 +399,12 @@ class ValleyScene extends Phaser.Scene {
    this.currentWeather=w||null;
    const code=Number(w?.weather_code??0),cloud=Number(w?.cloud_cover??0),wind=Number(w?.wind_speed_10m??0);
    this.weatherClouds?.forEach((cl,i)=>cl.setAlpha(Math.max(.04,Math.min(.92,cloud/100*.9+(i%3)*.025))));
-   const rainy=[51,53,55,56,57,61,63,65,66,67,80,81,82,95,96,99].includes(code);
+   const rainy=[51,53,55,56,57,61,63,65,66,67,71,73,75,77,80,81,82,85,86,95,96,99].includes(code);
    this.weatherRain?.forEach(d=>d.setVisible(rainy));
    this.weatherWind?.forEach(d=>d.setVisible(wind>=18));
   }
   updateWeatherEffects(time,delta){
-   const w=this.currentWeather||localWeather,now=new Date(),hour=now.getHours()+now.getMinutes()/60;
+   const w=this.currentWeather||localWeather,now=w?.time?new Date(w.time):new Date(),hour=now.getHours()+now.getMinutes()/60;
    const isDay=w&&typeof w.is_day==='number'?w.is_day===1:(hour>=6.5&&hour<20.5);
    const sunX=this.scale.width-94,sunY=78;
    this.localSun?.setPosition(sunX,sunY).setVisible(isDay);
@@ -448,7 +448,7 @@ class ValleyScene extends Phaser.Scene {
    if(currentMood==='Feliz'&&Math.random()<.38){specialAnim='dino-happy';specialAnimUntil=Date.now()+950;player.anims.play('dino-happy',true);sceneRef.tweens.add({targets:player,angle:player.flipX?-5:5,duration:140,yoyo:true,repeat:2,onComplete:()=>player?.setAngle(0)});}
   }
   if(time-lastHud>1000){const seconds=Math.min(3,(time-lastHud)/1000);meters.hunger=Math.max(0,meters.hunger-(homeInside ? .08 : .16)*seconds);meters.thirst=Math.max(0,meters.thirst-(homeInside ? .1 : .2)*seconds);meters.clean=Math.max(0,meters.clean-.04*seconds);meters.happiness=Math.max(0,meters.happiness-.055*seconds);if(!isSleeping)meters.energy=Math.max(0,meters.energy-(Math.abs(player.body.velocity.x)>20?.12:.025)*seconds);updateHud();refreshMood();lastHud=time;}
-  if(time-lastSave>12000){savedWorldX=player.x;saveProgress();lastSave=time;}savedWorldX=player.x;
+  if(time-lastSave>12000){savedWorldX=homeInside?homeReturnX:player.x;saveProgress();lastSave=time;}savedWorldX=homeInside?homeReturnX:player.x;
   npcs.forEach(n=>{if(time>n.nextMove){n.direction=Math.random()<.5?-1:1;n.moveUntil=time+900+Math.random()*1800;n.nextMove=n.moveUntil+1200+Math.random()*2400;n.obj.setFlipX(n.direction<0);}if(time<n.moveUntil){if(Math.abs(n.obj.x-n.homeX)>180)n.direction=n.obj.x>n.homeX?-1:1;n.obj.setVelocityX(n.direction*42);if(n.obj.anims.currentAnim?.key!==n.key+'-walk')n.obj.anims.play(n.key+'-walk',true);}else{n.obj.setVelocityX(0);if(n.obj.anims.currentAnim?.key!==n.key+'-idle')n.obj.anims.play(n.key+'-idle',true);}n.x=n.obj.x;});
   const near=npcs.find(n=>Math.abs(n.x-player.x)<90);
   if(near&&lastNearbyNpc!==near.name){lastNearbyNpc=near.name;near.obj.setFlipX(player.x<near.x);toast('💬 '+near.name+': '+near.message);}else if(!near)lastNearbyNpc='';
