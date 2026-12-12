@@ -856,11 +856,17 @@ function advanceDinoThermal(body,weather,seconds,{indoors=false,water=false,ageS
 }
 let petThermal=normalizeThermal(null),lastThermalStatus='unknown',lastThermalSentAt=0,lastThermalSig='',thermalSending=false;
 let seenSocialEffects=[],appliedGameMeals=[];
+function dinoConversationMemory(now=Date.now()){
+ const today=careCalendarDay(now),memory=readCareMemory(careMemory,today,now);
+ return {offset:-new Date(now).getTimezoneOffset(),favorite:memory.habitChoice,
+  latest:memory.moment?{kind:memory.moment.kind,day:careCalendarDay(memory.moment.at)}:null,
+  rows:dinoAlbumRows(memory,today).filter(([date])=>date>=today-6).slice(0,3).map(([date,event])=>[date,event.slice(0,6).map(x=>x.id)])};
+}
 function reportPetSnapshot(force=false){
  if(!onlineRegistered||!window.Telegram?.WebApp?.initData||thermalSending)return;
- const now=Date.now(),feeling=lastThermalStatus,conditions=getDinoNeeds(now),sig=[feeling,homeInside,petThermal.wet>=.32,isSleeping,petLife.sick,petLife.treated,conditions.join(',')].join(':');
+ const now=Date.now(),feeling=lastThermalStatus,conditions=getDinoNeeds(now),memory=dinoConversationMemory(now),sig=[feeling,homeInside,petThermal.wet>=.32,isSleeping,petLife.sick,petLife.treated,conditions.join(','),JSON.stringify(memory)].join(':');
  if(!force&&now-lastThermalSentAt<(sig===lastThermalSig?120000:8000))return;
- const payload={feeling,conditions,indoors:homeInside,wet:petThermal.wet>=.32,sleeping:isSleeping,sick:petLife.sick,treated:petLife.treated,meter:Object.fromEntries(Object.entries(meters).map(([k,v])=>[k,Math.round(v)]))};
+ const payload={feeling,conditions,memory,indoors:homeInside,wet:petThermal.wet>=.32,sleeping:isSleeping,sick:petLife.sick,treated:petLife.treated,meter:Object.fromEntries(Object.entries(meters).map(([k,v])=>[k,Math.round(v)]))};
  thermalSending=true;lastThermalSentAt=now;lastThermalSig=sig;
  fetch('/api/pet/snapshot',{method:'POST',headers:apiHeaders(),body:JSON.stringify(payload)})
   .catch(()=>{}).finally(()=>{thermalSending=false;});
@@ -2472,7 +2478,7 @@ function showPetThought(icon){if(!sceneRef||!player?.active)return;const thought
 function apiHeaders(){const init=window.Telegram?.WebApp?.initData;return {'content-type':'application/json','x-telegram-init-data':init||''};}
 function addPetChatMessage(role,content){const log=$('#petChatLog');if(!log)return;const row=document.createElement('div');row.className='pet-chat-message '+(role==='user'?'human':'pet');const who=document.createElement('b'),body=document.createElement('span');who.textContent=role==='user'?'Tú':'🦖 '+petName;body.textContent=String(content||'').slice(0,700);row.append(who,body);log.append(row);log.scrollTop=log.scrollHeight;}
 async function loadPetChat(){const log=$('#petChatLog');if(!log||log.dataset.loaded==='1')return;log.innerHTML='<div class="pet-chat-empty">💚 Recuperando vuestra conversación…</div>';try{const r=await fetch('/api/chat/history',{headers:apiHeaders()});if(!r.ok)throw Error('No se pudo recuperar el historial.');const d=await r.json();log.innerHTML='';(d.messages||[]).forEach(m=>addPetChatMessage(m.role,m.content));if(!log.children.length){const empty=document.createElement('div');empty.className='pet-chat-empty';empty.textContent='💚 Aquí empieza vuestra conversación.';log.append(empty);}log.dataset.loaded='1';}catch(e){log.innerHTML='<div class="pet-chat-empty">No se pudo cargar el chat. Ábrelo desde Telegram y vuelve a intentarlo.</div>';}}
-async function sendPetChat(){const input=$('#petChatText'),send=$('#petChatSend'),message=input?.value.trim();if(!message||send?.disabled)return;if(!window.Telegram?.WebApp?.initData){toast('Abre Dinomundo desde Telegram para hablar con tu mascota.');return;}input.value='';send.disabled=true;addPetChatMessage('user',message);const log=$('#petChatLog'),typing=document.createElement('div');typing.className='pet-chat-typing';typing.textContent='🦖 '+petName+' está pensando…';log.append(typing);log.scrollTop=log.scrollHeight;try{const r=await fetch('/api/chat',{method:'POST',headers:apiHeaders(),body:JSON.stringify({message})});const d=await r.json();if(!r.ok)throw Error(d.error||'No se pudo enviar el mensaje.');typing.remove();addPetChatMessage('assistant',d.reply||'¡Estoy aquí contigo! 💚');meters.happiness=Math.min(100,meters.happiness+2);refreshMood();saveProgress();}catch(e){typing.remove();addPetChatMessage('assistant','Uy, he perdido un momento la conexión. ¿Me lo repites? 💚');}finally{send.disabled=false;input.focus();}}
+async function sendPetChat(){const input=$('#petChatText'),send=$('#petChatSend'),message=input?.value.trim();if(!message||send?.disabled)return;if(!window.Telegram?.WebApp?.initData){toast('Abre Dinomundo desde Telegram para hablar con tu mascota.');return;}input.value='';send.disabled=true;addPetChatMessage('user',message);const log=$('#petChatLog'),typing=document.createElement('div');typing.className='pet-chat-typing';typing.textContent='🦖 '+petName+' está pensando…';log.append(typing);log.scrollTop=log.scrollHeight;try{const r=await fetch('/api/chat',{method:'POST',headers:apiHeaders(),body:JSON.stringify({message,memory:dinoConversationMemory()})});const d=await r.json();if(!r.ok)throw Error(d.error||'No se pudo enviar el mensaje.');typing.remove();addPetChatMessage('assistant',d.reply||'¡Estoy aquí contigo! 💚');meters.happiness=Math.min(100,meters.happiness+2);refreshMood();saveProgress();}catch(e){typing.remove();addPetChatMessage('assistant','Uy, he perdido un momento la conexión. ¿Me lo repites? 💚');}finally{send.disabled=false;input.focus();}}
 function openSocialHub(tab='players',focusTo=''){closePrivateChat();const hub=$('#socialHub');if(!hub)return;closePlazaChat();hub.hidden=false;switchSocialTab(tab);syncTelegramBackButton();if(focusTo)requestAnimationFrame(()=>$('#'+focusTo)?.scrollIntoView?.({block:'start'}));if(tab==='pet'){ $('#petChatName').textContent=petName;loadPetChat();$('#petChatText').focus();}}
 function switchSocialTab(tab){document.querySelectorAll('[data-social-tab]').forEach(b=>b.classList.toggle('active',b.dataset.socialTab===tab));$('#petSocialPanel').hidden=tab!=='pet';$('#playersSocialPanel').hidden=tab!=='players';$('#inviteSocialPanel').hidden=tab!=='invite';$('#privacySocialPanel').hidden=tab!=='privacy';$('#landSocialPanel').hidden=tab!=='land';if(tab==='privacy')loadSocialSettings();if(tab==='land'){loadLandDesign();loadMyPlotNotes();}if(tab==='players')loadFriends();if(tab==='invite')prepareDinoInvite();}
 
@@ -4436,6 +4442,10 @@ document.querySelectorAll('[data-care-request]').forEach(b=>b.addEventListener('
 setInterval(()=>{if(liveSocket?.readyState===1)loadCareRequests();},15000);
 setInterval(()=>{if(liveRoom===WORLD_LIVE_REQUEST&&liveSocket?.readyState===1&&(!onlineDaily||onlineDaily.day!==new Date().toISOString().slice(0,10)))loadOnlineDaily();},60000);
 $('#petChatSend').addEventListener('click',sendPetChat);
+document.querySelectorAll('[data-dino-question]').forEach(button=>button.addEventListener('click',()=>{
+ const field=$('#petChatText');if(!field||field.value.trim()||$('#petChatSend')?.disabled)return;
+ field.value=button.dataset.dinoQuestion;sendPetChat();
+}));
 $('#petChatText').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();sendPetChat();}});
 $('#openPlazaChat').addEventListener('click',()=>{closeSocialHub();openPlazaChat();});
 $('#openDinoPlan')?.addEventListener('click',openDinoPlanPanel);$('#closeDinoPlan')?.addEventListener('click',closeDinoPlanPanel);

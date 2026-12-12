@@ -6,7 +6,7 @@ const DINO_SNAPSHOT_CONDITIONS=Object.freeze({sick:'🏥 Está enfermo',recovery
 function snapshotConditionText(snapshot){
  return (snapshot.conditions??[]).filter(key=>Object.hasOwn(DINO_SNAPSHOT_CONDITIONS,key)).map(key=>DINO_SNAPSHOT_CONDITIONS[key]).join(' · ');
 }
-function normalizePetSnapshot(input){
+function normalizePetSnapshot(input,now=Date.now()){
  if(!input||!['cold','hot','comfortable','unknown'].includes(input.feeling)||!input.meter)return null;
  const conditions=Array.isArray(input.conditions)?[...new Set(input.conditions.slice(0,20).filter(key=>typeof key==='string'&&Object.hasOwn(DINO_SNAPSHOT_CONDITIONS,key)))]:[];
  const meter={};
@@ -14,7 +14,8 @@ function normalizePetSnapshot(input){
   const v=input.meter[k];if(typeof v!=='number'||!Number.isFinite(v)||v<0||v>100)return null;
   meter[k]=Math.round(v);
  }
- return {feeling:input.feeling,conditions,indoors:input.indoors===true,wet:input.wet===true,sleeping:input.sleeping===true,sick:input.sick===true,treated:input.sick===true&&input.treated===true,meter};
+ const memory=typeof normalizeDinoMemory==='function'?normalizeDinoMemory(input.memory,now):null;
+ return {feeling:input.feeling,...(memory?{memory}:{}),conditions,indoors:input.indoors===true,wet:input.wet===true,sleeping:input.sleeping===true,sick:input.sick===true,treated:input.sick===true&&input.treated===true,meter};
 }
 async function readTinyPetSnapshot(request){
  const reader=request.body?.getReader();if(!reader)return null;
@@ -38,7 +39,7 @@ async function readFreshPetSnapshot(env,ownerId,now=Date.now()){
  try{
   const result=await env.DB.prepare('SELECT s.payload,s.updated_at FROM pet_display_snapshot s JOIN pets p ON p.telegram_id=s.owner_id WHERE s.owner_id=? AND p.birth_at IS NOT NULL AND s.updated_at>=unixepoch(p.birth_at)*1000').bind(String(ownerId)).first();
   if(!result||!Number.isFinite(result.updated_at)||result.updated_at>now||now-result.updated_at>PET_SNAPSHOT_FRESH_MS)return null;
-  const snapshot=normalizePetSnapshot(JSON.parse(result.payload));
+  const snapshot=normalizePetSnapshot(JSON.parse(result.payload),result.updated_at);
   return snapshot?{...snapshot,updatedAt:result.updated_at}:null;
  }catch(_){return null;}
 }
