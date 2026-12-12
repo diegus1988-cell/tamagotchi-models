@@ -113,3 +113,12 @@ header>div:first-child{min-width:0;flex:1 1 125px}
 /* Sin cruceta: controles táctiles directos sobre el escenario. */
 .toolbar{grid-template-columns:minmax(0,1fr)!important}.gamepad{display:none!important}.verbs{width:100%;}
 @media(min-width:700px){.toolbar{grid-template-columns:minmax(0,1fr)!important}}
+
+
+/* Decoración: botón y panel siempre legibles, separados de los controles y del botón de salida. */
+.home-decor-toggle{position:absolute!important;z-index:22!important;top:88px!important;right:10px!important;left:auto!important;bottom:auto!important;min-height:40px;padding:10px 14px!important;border:2px solid #fff!important;border-radius:13px!important;background:#fff2d6!important;color:#50371f!important;font-size:12px!important;font-weight:1000!important;box-shadow:0 4px 14px #273c2c55!important;}
+.home-decor-panel{position:absolute!important;z-index:24!important;top:136px!important;right:10px!important;left:auto!important;bottom:auto!important;width:min(270px,calc(100% - 20px))!important;max-height:min(230px,48%)!important;overflow:auto!important;padding:10px!important;border:2px solid #b99a67!important;border-radius:14px!important;background:#fff9ebf5!important;box-shadow:0 7px 22px #273c2c66!important;}
+.home-decor-panel .home-decor-options{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:6px!important;}
+.home-decor-panel .home-decor-options button{min-height:36px!important;padding:7px 5px!important;font-size:11px!important;}
+.home-decor-heading{font-size:13px!important;}
+.home-decor-heading button{flex:0 0 30px!important;min-width:30px!important;}
