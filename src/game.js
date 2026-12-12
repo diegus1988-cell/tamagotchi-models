@@ -216,194 +216,149 @@ cloudRestorePending=!!telegramCloud()?.getItem;
 initDailyQuest();
 
 function hexColor(hex) { return Number.parseInt(hex.replace('#',''),16); }
-function makeDinoTexture(scene) {
-  // Modelo renovado: dinosaurio bebé naranja, volumétrico y expresivo.
+function makeDinoTexture(scene,previewCtx=null) {
+  // Original 16-bit character: polygons are rasterized onto an 80×72 pixel grid.
+  // Existing frame numbers, palette choice and save/age data stay compatible.
   const fw=160,fh=144,cols=6,rows=10;
-  const sheet=scene.textures.createCanvas('dino',fw*cols,fh*rows);
-  const ctx=sheet.getContext();
-  const ageStage=ageInfo().stage;
-  const original=parseInt(color.slice(1),16),fade=ageStage==='Anciano'?.22:0;
-  const base='#'+[original>>16&255,original>>8&255,original&255].map(v=>Math.round(v*(1-fade)+165*fade).toString(16).padStart(2,'0')).join('');
-  const rgb=parseInt(base.slice(1),16),r=(rgb>>16)&255,g=(rgb>>8)&255,b=rgb&255;
-  const light='rgb('+Math.min(255,r+55)+','+Math.min(255,g+55)+','+Math.min(255,b+55)+')';
-  const dark='rgb('+Math.max(0,r-62)+','+Math.max(0,g-62)+','+Math.max(0,b-62)+')';
-  const belly='#ffe8b5',bellyShade='#d9ad78',ink='#633b2c';
-  const headScale=({Bebé:1.10,Joven:1.05,Adulto:1.02,Anciano:1.02})[ageStage];
-  const bodyScale=({Bebé:.90,Joven:1.00,Adulto:1.12,Anciano:1.06})[ageStage];
-  const spotColor=sex==='hembra'?'#b85c37':'#a94f2c';
-  function blob(x,y,rx,ry,fill,stroke=dark,lw=2){
-    ctx.beginPath();ctx.ellipse(x,y,rx,ry,0,0,Math.PI*2);
-    ctx.fillStyle=fill;ctx.fill();if(stroke){ctx.lineWidth=lw;ctx.strokeStyle=stroke;ctx.stroke();}
+  const sheet=previewCtx?null:scene.textures.createCanvas('dino',fw*cols,fh*rows);
+  const ctx=previewCtx??sheet.getContext(), stage=ageInfo().stage;
+  const baby=stage==='Bebé', adult=stage==='Adulto', elder=stage==='Anciano';
+  const baseRgb=[1,3,5].map(i=>parseInt(color.slice(i,i+2),16));
+  const mix=(rgb,target,t)=>rgb.map((v,i)=>Math.round(v+(target[i]-v)*t));
+  const rgb=v=>'#'+v.map(n=>n.toString(16).padStart(2,'0')).join('');
+  const tone=elder?mix(baseRgb,[146,180,157],.38):baseRgb;
+  const skin=rgb(tone), highlight=rgb(mix(tone,[255,246,191],.43));
+  const shadow=rgb(mix(tone,[42,30,78],.36)), outline='#23243a';
+  const crest=rgb(mix(tone,[65,45,94],.42));
+  const tummy=elder?'#f4e3bd':'#ffe6a3',tummyShade='#d99c67';
+  let ox=0,oy=0;
+  function px(x,y,w,h,fill){
+    if(w<=0||h<=0)return;
+    const x0=Math.max(0,x), x1=Math.min(80,x+w), y0=Math.max(0,y), y1=Math.min(72,y+h);
+    if(x1<=x0||y1<=y0)return;
+    ctx.fillStyle=fill;ctx.fillRect(ox+x0*2,oy+y0*2,(x1-x0)*2,(y1-y0)*2);
+  }
+  function poly(fill,pts){
+    const first=Math.max(0,Math.floor(Math.min(...pts.map(p=>p[1]))));
+    const last=Math.min(72,Math.ceil(Math.max(...pts.map(p=>p[1]))));
+    for(let y=first;y<last;y++){
+      const scan=y+.5,cross=[];
+      for(let i=0,j=pts.length-1;i<pts.length;j=i++){
+        const [ax,ay]=pts[j],[bx,by]=pts[i];
+        if((ay>scan)!==(by>scan))cross.push(ax+(scan-ay)*(bx-ax)/(by-ay));
+      }
+      cross.sort((a,b)=>a-b);
+      for(let j=0;j+1<cross.length;j+=2){
+        const x=Math.ceil(cross[j]-.5);px(x,y,Math.ceil(cross[j+1]-.5)-x,1,fill);
+      }
+    }
   }
   function drawFrame(index,pose,step,blink){
-    const ox=(index%cols)*fw,oy=Math.floor(index/cols)*fh;
-    ctx.save();ctx.translate(ox,oy);
-    const run=pose==='run',happy=pose==='happy',sleep=pose==='sleep',eat=pose==='eat',drink=pose==='drink',sad=pose==='sad',dance=pose==='dance';
-    const walk=pose==='walk',wash=pose==='wash',play=pose==='play',fall=pose==='fall',rise=pose==='jump',land=pose==='land';
-    const wave=Math.sin(step*Math.PI/2), gait=Math.sin(step*Math.PI/3),chew=Math.abs(wave);
-    const tailSwing=run?gait*7:walk?gait*5:dance||play?wave*10:wash?wave*6:wave*2.5;
-    const bob=run?gait*3:walk?Math.abs(gait)*2:land?4-step*2:play?(-chew*7):happy?chew*4:wave*(sleep?1:1.2);
-    ctx.translate(0,bob);
-    if(sleep){
-      // Postura de sueño propia: Dino se tumba de lado y se hace una bolita.
-      ctx.fillStyle='rgba(55,38,25,.18)';ctx.beginPath();ctx.ellipse(84,140,51,7,0,0,Math.PI*2);ctx.fill();
-      // Cola rodeando la espalda y acercándose al vientre.
-      ctx.lineCap='round';ctx.lineJoin='round';
-      ctx.strokeStyle=dark;ctx.lineWidth=23;ctx.beginPath();ctx.moveTo(53,111);ctx.bezierCurveTo(25,123,20,99,34,83);ctx.bezierCurveTo(46,68,62,79,63,94);ctx.stroke();
-      ctx.strokeStyle=base;ctx.lineWidth=16;ctx.beginPath();ctx.moveTo(53,109);ctx.bezierCurveTo(31,117,28,99,39,86);ctx.bezierCurveTo(48,77,57,84,59,96);ctx.stroke();
-      // Cuerpo tumbado en horizontal.
-      const restGrad=ctx.createRadialGradient(73,83,7,83,105,58);
-      restGrad.addColorStop(0,light);restGrad.addColorStop(.58,base);restGrad.addColorStop(1,dark);
-      blob(82,105,49*bodyScale,29*bodyScale,restGrad,dark,3);
-      // Barriguita visible, recogida hacia las patas.
-      const restBelly=ctx.createLinearGradient(76,99,103,133);
-      restBelly.addColorStop(0,'#fff5d5');restBelly.addColorStop(.7,belly);restBelly.addColorStop(1,bellyShade);
-      blob(91,119,30,15,restBelly,'#bd8b5c',1.5);
-      // Placas dorsales siguiendo la curva del lomo.
-      [[49,88,7],[64,78,8],[80,74,8],[96,77,7]].forEach(([x,y,z])=>{
-        ctx.fillStyle=dark;ctx.beginPath();ctx.moveTo(x-z,y+8);ctx.quadraticCurveTo(x-z*.6,y-z,x,y-z*1.35);ctx.quadraticCurveTo(x+z,y-z*.55,x+z,y+8);ctx.closePath();ctx.fill();
-        ctx.fillStyle=light;ctx.beginPath();ctx.ellipse(x-2,y-z*.35,2,z*.3,-.3,0,Math.PI*2);ctx.fill();
-      });
-      // Manchas de la piel en el costado.
-      [[57,101,5],[74,91,6],[91,99,5],[109,111,4],[67,117,4]].forEach(([x,y,z])=>{
-        ctx.fillStyle=spotColor;ctx.beginPath();ctx.arc(x,y,z,0,Math.PI*2);ctx.fill();
-        ctx.fillStyle='rgba(255,222,169,.42)';ctx.beginPath();ctx.arc(x-1,y-1,z*.28,0,Math.PI*2);ctx.fill();
-      });
-      // Patas dobladas y metidas debajo del cuerpo.
-      blob(62,126,17,10,dark,dark,1);blob(62,124,14,7,base,null);
-      blob(91,130,17,9,dark,dark,1);blob(91,128,14,6,base,null);
-      blob(54,130,12,5,light,dark,1);blob(84,134,12,5,light,dark,1);
-      // Cuello recogido y cabeza descansando sobre el vientre.
-      ctx.fillStyle=belly;ctx.beginPath();ctx.moveTo(96,103);ctx.quadraticCurveTo(100,88,111,86);ctx.quadraticCurveTo(123,91,125,108);ctx.lineTo(108,119);ctx.closePath();ctx.fill();
-      ctx.strokeStyle='#bd8b5c';ctx.lineWidth=1.5;ctx.stroke();
-      const restHead=ctx.createRadialGradient(105,71,3,116,91,36);
-      restHead.addColorStop(0,light);restHead.addColorStop(.62,base);restHead.addColorStop(1,dark);
-      blob(115,89,29*headScale,25*headScale,restHead,dark,3);
-      const restMuzzle=ctx.createLinearGradient(119,91,148,111);
-      restMuzzle.addColorStop(0,'#fff0c8');restMuzzle.addColorStop(1,'#e5b879');
-      blob(137,105,17,10,restMuzzle,'#a96c43',1.5);
-      // Brazos abrazando la barriga.
-      ctx.lineCap='round';ctx.strokeStyle=dark;ctx.lineWidth=11;ctx.beginPath();ctx.moveTo(105,108);ctx.quadraticCurveTo(93,119,83,114);ctx.stroke();
-      ctx.strokeStyle=base;ctx.lineWidth=7;ctx.beginPath();ctx.moveTo(105,108);ctx.quadraticCurveTo(94,116,84,112);ctx.stroke();
-      // Ojos cerrados del todo y sonrisa tranquila.
-      ctx.strokeStyle=dark;ctx.lineWidth=3;ctx.lineCap='round';
-      ctx.beginPath();ctx.moveTo(105,86);ctx.quadraticCurveTo(112,92,119,86);ctx.stroke();
-      ctx.beginPath();ctx.moveTo(122,88);ctx.quadraticCurveTo(128,93,134,88);ctx.stroke();
-      ctx.strokeStyle='#75452e';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(131,112);ctx.quadraticCurveTo(138,115,144,110);ctx.stroke();
-      ctx.fillStyle='#78452f';ctx.beginPath();ctx.ellipse(146,100,2,1.5,-.2,0,Math.PI*2);ctx.fill();
-      ctx.fillStyle='rgba(255,153,139,.55)';ctx.beginPath();ctx.ellipse(121,101,6,3,0,0,Math.PI*2);ctx.fill();
-      // Respiración muy suave y zzz.
-      ctx.fillStyle='#547d69';ctx.font='bold 12px sans-serif';ctx.fillText('z',145,76);ctx.font='bold 9px sans-serif';ctx.fillText('z',153,66);
-      ctx.restore();return;
-    }
-    // El resto de posturas conserva el dibujo habitual.
-    if(sleep){ctx.translate(82,88);ctx.rotate(.34);ctx.scale(.91,.78);ctx.translate(-82,-82);}
-    const stride=run?gait*10:walk?gait*6:rise?-7:fall?5:dance||play?wave*7:0;
-    // sombra suave
-    ctx.fillStyle='rgba(55,38,25,.16)';ctx.beginPath();ctx.ellipse(82,132,52,7,0,0,Math.PI*2);ctx.fill();
-    // Cola recogida alrededor de la parte trasera al dormir.
-    ctx.lineCap='round';ctx.lineJoin='round';
-    if(sleep){
-      ctx.strokeStyle=dark;ctx.lineWidth=24;ctx.beginPath();ctx.moveTo(91,96);ctx.bezierCurveTo(53,119,29,111,39,87);ctx.bezierCurveTo(45,72,61,77,69,91);ctx.stroke();
-      ctx.strokeStyle=base;ctx.lineWidth=18;ctx.beginPath();ctx.moveTo(91,94);ctx.bezierCurveTo(56,112,37,106,46,88);ctx.bezierCurveTo(51,78,61,82,69,93);ctx.stroke();
-    }else{
-      ctx.strokeStyle=dark;ctx.lineWidth=25;ctx.beginPath();ctx.moveTo(91,94);ctx.bezierCurveTo(55,106,35,100,23,76);ctx.quadraticCurveTo(15,61,23+tailSwing,48);ctx.stroke();
-      ctx.strokeStyle=base;ctx.lineWidth=19;ctx.beginPath();ctx.moveTo(91,92);ctx.bezierCurveTo(57,101,39,96,28,75);ctx.quadraticCurveTo(20,60,28+tailSwing,49);ctx.stroke();
-    }
-    // Patitas recogidas debajo del vientre, en vez de quedar estiradas.
-    if(sleep){
-      blob(61,111,17,10,dark,dark,1);blob(61,109,14,7,base,null);
-      blob(91,115,17,10,dark,dark,1);blob(91,113,14,7,base,null);
-      blob(54,118,17,6,light,dark,1);blob(84,122,17,6,light,dark,1);
-    }else{
-      for(const [x,dy] of [[62,stride],[106,-stride]]){
-        blob(x,111+dy,13,22,dark,dark,1);blob(x+1,108+dy,10,19,base,null);
-        blob(x+5,128+dy,16,7,light,dark,1.5);
-        for(let n=0;n<3;n++){ctx.strokeStyle='#fff0d6';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x-3+n*7,129+dy);ctx.lineTo(x-1+n*7,133+dy);ctx.stroke();}
+    ox=(index%cols)*fw;oy=Math.floor(index/cols)*fh;
+    const run=pose==='run',walk=pose==='walk',jump=pose==='jump',fall=pose==='fall',land=pose==='land';
+    const eat=pose==='eat',drink=pose==='drink',sad=pose==='sad',happy=pose==='happy';
+    const wash=pose==='wash',play=pose==='play',dance=pose==='dance',sleep=pose==='sleep';
+    const cycle=Math.sin(step*Math.PI/2),stride=Math.round(Math.sin(step*Math.PI/3)*(run?8:walk?4:0));
+    const bob=run?-Math.round(Math.abs(stride)/3):walk?-(step%3===1?1:0):land?2-step:play?-Math.round(Math.abs(cycle)*4):Math.round(cycle);
+    const tail=Math.round(run?cycle*4:walk||wash?cycle*2:jump?4:fall?-4:cycle);
+    const headSize=baby?1.13:adult?.97:elder?.96:1.04;
+    const bulk=adult?4:elder?1:baby?-2:0;
+    const offsetFace=(fill,points,hx,hy,k=headSize)=>poly(fill,points.map(([x,y])=>[hx+Math.round(x*k),hy+Math.round(y*k)]));
+    function head(hx,hy,k=headSize){
+      const shape=(fill,points)=>offsetFace(fill,points,hx,hy,k);
+      const mark=(x,y,w,h,fill)=>px(hx+Math.round(x*k),hy+Math.round(y*k),Math.max(1,Math.round(w*k)),Math.max(1,Math.round(h*k)),fill);
+      const mouthOpen=!sleep&&((eat&&step%2===1)||(drink&&step%2===0)||happy||play||dance);
+      // A chunky snout, brow ridge and underjaw keep the face readable at phone size.
+      shape(outline,[[0,8],[4,3],[8,2],[9,-1],[sex==='macho'?13:15,0],[16,3],[25,3],[29,7],[30,12],[37,13],[42,17],[42,24],[39,28],[33,29],[30,33],[14,34],[7,31],[3,26],[0,20]]);
+      shape(shadow,[[2,9],[7,5],[15,4],[25,5],[28,9],[29,15],[36,15],[40,18],[40,23],[37,27],[32,27],[29,31],[14,32],[8,29],[4,25],[2,19]]);
+      shape(skin,[[3,9],[8,5],[16,4],[25,5],[28,10],[28,16],[36,15],[39,18],[39,22],[34,25],[21,26],[15,29],[8,26],[4,21]]);
+      shape(highlight,[[5,10],[11,6],[24,6],[27,10],[18,10],[10,11],[6,14]]);
+      if(sex==='macho'){
+        // Macho: angular, swept double crest and darker cheek stripes.
+        const crown=adult?-5:elder?-2:-3;
+        shape(outline,[[3,8],[6,0],[12,crown],[13,1],[18,crown+2],[19,4],[12,7]]);
+        shape(crest,[[6,6],[8,0],[11,crown+3],[11,3],[16,crown+4],[17,4],[11,6]]);
+        mark(5,19,5,2,crest);mark(8,22,4,2,crest);
+      }else{
+        // Hembra: rounded double crest and a pale cluster of cheek scales.
+        const crown=adult?-4:elder?-2:-3;
+        shape(outline,[[4,8],[4,2],[8,crown],[14,crown],[17,0],[22,0],[26,3],[26,7],[16,9]]);
+        shape(crest,[[6,6],[6,3],[9,crown+2],[13,crown+2],[16,3],[21,2],[24,4],[24,6],[15,7]]);
+        mark(9,crown+3,4,2,highlight);mark(7,18,3,3,tummy);mark(11,21,3,2,tummy);mark(7,23,2,2,tummy);
       }
-    }
-    // cuerpo voluminoso y cuello
-    const bodyGrad=ctx.createRadialGradient(73,65,8,83,91,58);
-    bodyGrad.addColorStop(0,light);bodyGrad.addColorStop(.58,base);bodyGrad.addColorStop(1,dark);
-    blob(83,88,49*bodyScale,34*bodyScale,bodyGrad,dark,3);
-    // barriga crema prominente
-    const bellyGrad=ctx.createLinearGradient(82,76,108,128);
-    bellyGrad.addColorStop(0,'#fff5d5');bellyGrad.addColorStop(.65,belly);bellyGrad.addColorStop(1,bellyShade);
-    blob(91,100,30,30,bellyGrad,'#bd8b5c',1.5);
-    // cuello elevado
-    ctx.fillStyle=belly;ctx.beginPath();ctx.moveTo(87,87);ctx.bezierCurveTo(72,73,71,49,82,35);ctx.lineTo(111,38);ctx.bezierCurveTo(103,59,111,78,116,88);ctx.closePath();ctx.fill();
-    ctx.strokeStyle='#bd8b5c';ctx.lineWidth=1.5;ctx.stroke();
-    // placas dorsales redondeadas
-    const plates=sex==='macho'?[[51,62,9],[64,48,10],[79,39,10],[95,38,8]]:[[52,62,8],[66,49,9],[81,41,9],[96,41,7]];
-    plates.forEach(([x,y,sz],n)=>{ctx.fillStyle=dark;ctx.beginPath();ctx.moveTo(x-sz,y+7);ctx.quadraticCurveTo(x-sz*.65,y-sz*1.35,x,y-sz*1.55);ctx.quadraticCurveTo(x+sz*1.2,y-sz*.6,x+sz,y+7);ctx.closePath();ctx.fill();ctx.strokeStyle=dark;ctx.lineWidth=1.5;ctx.stroke();ctx.fillStyle=light;ctx.beginPath();ctx.ellipse(x-2,y-sz*.45,2,sz*.42,-.3,0,Math.PI*2);ctx.fill();});
-    // manchas circulares grandes del lomo y cola
-    const spots=[[48,82,7],[64,69,6],[82,73,8],[103,83,7],[119,96,6],[40,71,4],[32,61,4],[71,105,5],[111,111,5]];
-    spots.forEach(([x,y,rad],n)=>{ctx.fillStyle=spotColor;ctx.beginPath();ctx.arc(x,y,rad,0,Math.PI*2);ctx.fill();ctx.strokeStyle='rgba(83,45,29,.28)';ctx.lineWidth=1.3;ctx.stroke();ctx.fillStyle='rgba(255,222,169,.42)';ctx.beginPath();ctx.ellipse(x-rad*.28,y-rad*.35,rad*.34,rad*.2,-.4,0,Math.PI*2);ctx.fill();});
-    // brazos cortos delanteros con pequeñas uñas
-    for(const [x,y,flip] of [[72,92,1],[119,91,-1]]){
-      const lift=wash?8+flip*wave*6:play?12+flip*wave*7:rise?5:0;
-      ctx.strokeStyle=dark;ctx.lineWidth=13;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(x,y);ctx.quadraticCurveTo(x+flip*10,y+8-lift*.45,x+flip*7,y+20-lift);ctx.stroke();
-      ctx.strokeStyle=base;ctx.lineWidth=9;ctx.beginPath();ctx.moveTo(x,y);ctx.quadraticCurveTo(x+flip*9,y+8-lift*.45,x+flip*6,y+18-lift);ctx.stroke();
-      for(let n=0;n<2;n++){ctx.strokeStyle='#fff0d6';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x+flip*6+n*3,y+17-lift);ctx.lineTo(x+flip*8+n*3,y+21-lift);ctx.stroke();}
-    }
-    // La cabeza baja hacia el pecho al acurrucarse.
-    ctx.save();ctx.translate(108,43);ctx.translate(0,drink?8+chew*6:eat?chew*3:sad?4:0);ctx.rotate(drink?.14+chew*.07:eat?wave*.035:sad?.07:dance||wash||play?wave*.065:rise?-.14:fall?.12:land?.08:0);ctx.translate(-108,-43);
-    const headGrad=ctx.createRadialGradient(105,28,4,112,48,42);
-    headGrad.addColorStop(0,light);headGrad.addColorStop(.62,base);headGrad.addColorStop(1,dark);
-    blob(108,43,37*headScale,34*headScale,headGrad,dark,3);
-    // hocico ancho y amable
-    const muzzleGrad=ctx.createLinearGradient(103,47,146,78);
-    muzzleGrad.addColorStop(0,'#fff0c8');muzzleGrad.addColorStop(1,'#e5b879');
-    blob(132,67,27,17,muzzleGrad,'#a96c43',2);
-    // mandíbula inferior y boca sonriente
-    if(sleep||sad||(eat&&step%2===0)||(drink&&step%2===0)){
-      ctx.strokeStyle='#75452e';ctx.lineWidth=2.4;ctx.beginPath();ctx.moveTo(119,78);ctx.quadraticCurveTo(130,sad?73:82,140,sad?81:76);ctx.stroke();
-    }else{
-      ctx.fillStyle='#653b32';ctx.beginPath();ctx.moveTo(109,68);ctx.quadraticCurveTo(128,87,148,69);ctx.quadraticCurveTo(143,91,121,88);ctx.quadraticCurveTo(108,83,109,68);ctx.fill();
-      ctx.fillStyle='#e98786';ctx.beginPath();ctx.ellipse(130,82,10,4,0,0,Math.PI);ctx.fill();
-    }
-    // ojos grandes con iris azul verdoso y reflejos
-    for(const [x,y,scale] of [[93,34,1],[121,39,.94]]){
-      blob(x,y,11*scale,14*scale,'#fffdf2','#75452e',1.7);
-      const iris=ctx.createRadialGradient(x-2,y-2,1,x,y,8*scale);
-      iris.addColorStop(0,'#9be1d8');iris.addColorStop(.55,'#267d83');iris.addColorStop(1,'#16434b');
-      blob(x+1,y+1,7*scale,9*scale,iris,'#17464b',.8);
-      blob(x+2,y+2,3.8*scale,6*scale,'#102d30',null);
-      blob(x-2,y-4,2.8*scale,3.2*scale,'#fff',null);
-      blob(x+5,y+5,1.3,1.5,'rgba(255,255,255,.8)',null);
-      if(blink||sleep||(drink&&step===2)||(happy&&step===2)){
-        // Párpado completo: tapa iris, pupila y blanco, sin dejar el ojo entreabierto.
-        ctx.fillStyle=base;ctx.beginPath();ctx.ellipse(x,y,12.5*scale,15.5*scale,0,0,Math.PI*2);ctx.fill();
-        ctx.strokeStyle=dark;ctx.lineWidth=2.8;ctx.beginPath();
-        ctx.moveTo(x-11*scale,y+1*scale);ctx.quadraticCurveTo(x,y+8*scale,x+11*scale,y+1*scale);ctx.stroke();
-        ctx.strokeStyle=light;ctx.lineWidth=1.2;ctx.beginPath();ctx.moveTo(x-7*scale,y-3*scale);ctx.quadraticCurveTo(x,y+1*scale,x+7*scale,y-3*scale);ctx.stroke();
+      shape(tummy,[[20,25],[30,24],[38,23],[36,27],[31,27],[28,31],[17,32],[14,30]]);
+      mark(35,17,3,2,outline);mark(34,20,3,1,highlight);
+      if(sleep||blink){
+        shape(outline,[[18,15],[20,15],[21,18],[24,18],[25,16],[27,16],[26,19],[24,20],[20,20],[18,18]]);
+      }else{
+        const y=sad?1:0;
+        shape(outline,[[17,10+y],[23,9+y],[27,11+y],[28,16],[26,21],[20,22],[17,19]]);
+        shape('#fff5cc',[[19,11+y],[23,11+y],[26,13+y],[26,17],[24,20],[20,20],[19,18]]);
+        mark(jump?22:23,jump?12:14,3,5,elder?'#526e72':'#176d65');mark(jump?23:24,jump?13:15,2,3,outline);mark(21,12+y,2,2,'#ffffff');
+        if(sad||elder)mark(17,9,7,2,shadow);
       }
+      if(mouthOpen){
+        shape(outline,[[25,24],[30,25],[39,23],[36,28],[30,30],[25,28]]);
+        mark(29,27,5,2,'#e9877c');mark(36,24,2,2,'#fff2d6');
+      }else if(!sleep){
+        mark(29,25,6,1,outline);mark(35,sad?26:24,2,1,outline);
+      }else mark(31,26,6,1,shadow);
+      mark(15,21,4,2,elder?'#d2b69a':'#ef9a79');
+      if(elder){mark(17,9,7,2,'#ede7cc');mark(12,13,3,1,'#e3e3d8');mark(14,15,3,1,'#e3e3d8');mark(27,21,3,1,shadow);mark(12,26,4,2,'#ede7cc');}
+      else if(baby){mark(10,18,2,2,highlight);mark(12,16,2,2,highlight);}
+      else if(sex==='hembra'){mark(13,13,2,2,tummy);mark(10,16,2,2,tummy);}
     }
-    // cejas expresivas y fosas nasales
-    ctx.strokeStyle=sex==='hembra'?'#8b4b36':'#6d3828';ctx.lineWidth=4;ctx.lineCap='round';
-    ctx.beginPath();ctx.moveTo(83,17);ctx.quadraticCurveTo(95,8,105,17);ctx.stroke();
-    ctx.beginPath();ctx.moveTo(111,20);ctx.quadraticCurveTo(123,12,132,24);ctx.stroke();
-    ctx.fillStyle='#78452f';ctx.beginPath();ctx.ellipse(145,60,2.5,1.8,-.2,0,Math.PI*2);ctx.fill();
-    ctx.fillStyle='rgba(255,153,139,.55)';ctx.beginPath();ctx.ellipse(91,57,7,4,0,0,Math.PI*2);ctx.fill();
-    // La cresta acompaña el movimiento de la cabeza.
-    // sexo: macho con cresta más puntiaguda; hembra con copete redondeado y pequeñas marcas claras
-    if(sex==='macho'){
-      ctx.fillStyle=dark;ctx.beginPath();ctx.moveTo(79,20);ctx.lineTo(85,3);ctx.lineTo(94,18);ctx.lineTo(104,0);ctx.lineTo(112,19);ctx.closePath();ctx.fill();
-      ctx.fillStyle=light;ctx.beginPath();ctx.moveTo(85,17);ctx.lineTo(87,8);ctx.lineTo(94,18);ctx.lineTo(104,6);ctx.lineTo(108,19);ctx.closePath();ctx.fill();
-    }else{
-      blob(96,10,15,7,light,dark,1.5);
-      ctx.fillStyle='rgba(255,245,219,.8)';for(let n=0;n<3;n++){ctx.beginPath();ctx.arc(57+n*11,83+(n%2)*5,3,0,Math.PI*2);ctx.fill();}
+    function plate(x,y,h){
+      const rounded=sex==='hembra';
+      const end=rounded?[[x+2,y-h],[x+5,y-h+1],[x+7,y]]:[[x+5,y-h],[x+6,y-h+1],[x+8,y]];
+      poly(outline,[[x-2,y+2],[x,y-h+3],...end,[x+9,y+3]]);
+      poly(crest,[[x,y+1],[x+2,y-h+3],[x+5,y-h+2],[x+7,y+1]]);
+      px(x+3,y-h+3,2,2,highlight);
     }
-    ctx.restore();
-    // brillo de piel y pequeñas escamas
-    ctx.save();ctx.globalAlpha=.23;ctx.strokeStyle='#fff7dc';ctx.lineWidth=1.5;
-    for(let n=0;n<9;n++){const x=52+(n%3)*13,y=76+Math.floor(n/3)*10;ctx.beginPath();ctx.arc(x,y,3,.2,Math.PI-.2);ctx.stroke();}
-    ctx.restore();
-    // etapa anciana: arrugas suaves
-    if(ageStage==='Anciano'){ctx.strokeStyle='rgba(111,73,47,.45)';ctx.lineWidth=1.3;for(let n=0;n<3;n++){ctx.beginPath();ctx.moveTo(85,51+n*4);ctx.lineTo(95,53+n*4);ctx.stroke();}}
-    if(pose==='sleep'){ctx.fillStyle='#fff';ctx.font='bold 15px sans-serif';ctx.fillText('z',145,16);}
-    ctx.restore();
+    if(sleep){
+      // A real curled body in the bed: folded back foot, tail loop and resting muzzle.
+      poly(outline,[[8,54],[10,47],[16,44],[22,45],[28,39],[37,38],[47,40],[55,45],[60,53],[60,61],[55,65],[21,66],[12,63],[8,59]]);
+      poly(shadow,[[10,54],[12,48],[18,46],[23,48],[28,42],[39,40],[51,44],[57,53],[58,59],[54,63],[22,64],[13,61],[10,58]]);
+      poly(skin,[[21,50],[26,45],[33,42],[44,43],[51,47],[52,54],[48,59],[26,60],[20,57]]);
+      poly(tummyShade,[[25,54],[42,53],[49,56],[47,61],[27,62],[24,60]]);
+      px(31,58,14,4,tummy);px(40,61,7,2,highlight);
+      poly(skin,[[13,47],[17,47],[20,49],[19,52],[15,54],[17,58],[27,60],[26,63],[18,63],[13,61],[11,57],[11,52]]);
+      px(18,53,3,3,highlight);plate(25,45,4);plate(34,42,baby?4:6);plate(43,45,elder?4:6);
+      head(40,43+Math.round(cycle*.7),.76);
+      const zy=37-Math.round(Math.abs(cycle)*3);
+      for(const [x,y] of [[70,zy],[75,zy-6]]){px(x,y,4,1,'#fff5cd');px(x+2,y+1,1,1,'#fff5cd');px(x+1,y+2,1,1,'#fff5cd');px(x,y+3,4,1,'#fff5cd');}
+      return;
+    }
+    const leg=(x,forward,far)=>{
+      const lift=jump?-9:fall?-3:run?-Math.max(0,forward/2):walk?-Math.max(0,forward/2):0;
+      const foot=x+forward,y=Math.min(65,64+Math.round(lift)+Math.min(0,bob));
+      const hip=49+bob;
+      poly(outline,[[x-6,hip],[x+6,hip-1],[x+8,hip+5],[foot+5,y-7],[foot+12,y-7],[foot+14,y-4],[foot+14,y],[foot-5,y],[foot-7,y-4],[x-8,hip+6]]);
+      poly(far?shadow:skin,[[x-5,hip+1],[x+5,hip],[x+6,hip+5],[foot+3,y-6],[foot+11,y-6],[foot+12,y-3],[foot+11,y-2],[foot-4,y-2],[foot-5,y-5],[x-6,hip+7]]);
+      if(!far){px(foot+8,y-5,3,2,tummy);px(foot+4,y-5,2,1,highlight);}
+    };
+    leg(41,-stride-3,true);
+    poly(outline,[[33,42+bob],[23,46+bob],[15,44+bob],[8,41+tail],[3,34+tail],[4,31+tail],[8,32+tail],[15,36+tail],[24,38+bob],[32,36+bob]]);
+    poly(skin,[[31,39+bob],[23,44+bob],[15,42+bob],[9,39+tail],[5,34+tail],[7,34+tail],[15,38+tail],[24,40+bob],[31,38+bob]]);
+    px(19,40+bob,4,1,highlight);
+    plate(20,40+bob,baby?4:5);plate(27,36+bob,baby?6:8);plate(35,32+bob,adult?10:elder?6:7);
+    poly(outline,[[27-bulk,43+bob],[31-bulk,37+bob],[40,32+bob],[48,31+bob],[55,35+bob],[58,43+bob],[58,53+bob],[53,59+bob],[41,61+bob],[31-bulk,57+bob],[26-bulk,52+bob]]);
+    poly(shadow,[[29-bulk,43+bob],[34-bulk,38+bob],[41,34+bob],[48,33+bob],[53,37+bob],[56,44+bob],[56,52+bob],[51,57+bob],[41,59+bob],[32-bulk,55+bob],[28-bulk,51+bob]]);
+    poly(skin,[[29-bulk,44+bob],[35-bulk,38+bob],[43,34+bob],[49,35+bob],[54,39+bob],[54,47+bob],[50,54+bob],[39,55+bob],[31-bulk,52+bob]]);
+    poly(tummyShade,[[47,40+bob],[53,39+bob],[55,44+bob],[54,53+bob],[48,57+bob],[40,56+bob],[42,52+bob]]);
+    poly(tummy,[[48,41+bob],[52,41+bob],[54,44+bob],[53,51+bob],[48,55+bob],[43,54+bob],[45,49+bob]]);
+    px(49,45+bob,4,1,tummyShade);px(47,50+bob,5,1,tummyShade);
+    px(32-bulk,42+bob,4,2,highlight);px(37,39+bob,4,2,highlight);
+    px(33-bulk,47+bob,4,2,crest);px(39,44+bob,2,2,crest);if(adult||elder)px(30,50+bob,3,2,crest);
+    leg(33,stride,false);
+    const arm=Math.round(wash?cycle*6:play?(-5-cycle*4):jump?-4:eat?-4:0);
+    poly(outline,[[46,43+bob],[50,43+bob],[53,47+bob+arm],[59,46+bob+arm],[60,50+bob+arm],[53,52+bob+arm],[48,49+bob]]);
+    poly(skin,[[47,44+bob],[49,44+bob],[53,49+bob+arm],[58,48+bob+arm],[58,49+bob+arm],[53,51+bob+arm],[48,48+bob]]);
+    px(57,47+bob+arm,2,1,tummy);
+    const dip=drink?8+Math.round(Math.abs(cycle)*4):eat?Math.round(Math.abs(cycle)*3):sad?3:jump?-4:fall?2:0;
+    head(baby?32:elder?36:35,(baby?11:elder?17:14)+bob+dip);
   }
+  if(previewCtx){previewCtx.clearRect(0,0,fw,fh);drawFrame(0,'idle',0,false);return;}
   for(let i=0;i<4;i++)drawFrame(i,'idle',i,false);
   for(let i=0;i<6;i++)drawFrame(6+i,'run',i,false);
   drawFrame(12,'jump',0,false);drawFrame(13,'fall',0,false);
@@ -1175,8 +1130,14 @@ function setCreationLoading(loading){
  const button=$('#start');
  if(button){button.textContent=loading?'☁️ Recuperando tu partida…':'✨ Comenzar aventura';button.setAttribute('aria-busy',String(loading));}
 }
+function renderDinoAdoption(){
+ const canvas=$('#previewSprite'),context=canvas?.getContext?.('2d');
+ if(!context)return;
+ makeDinoTexture(null,context);
+ canvas.setAttribute('aria-label','Vista previa: dinosaurio '+sex+', etapa '+ageInfo().stage.toLowerCase());
+}
 function reflectRestoredCreation(){
- $('#nameInput').value=petName;$('#preview').textContent=sex==='macho'?'🦖':'🦕';$('#preview').style.color=color;
+ $('#nameInput').value=petName;renderDinoAdoption();
  document.querySelectorAll('[data-sex]').forEach(x=>x.classList.toggle('selected',x.dataset.sex===sex));
  document.querySelectorAll('[data-color]').forEach(x=>x.classList.toggle('selected',x.dataset.color===color));
 }
@@ -1223,8 +1184,8 @@ function resumeProgress(){
 window.addEventListener('pagehide',()=>{suspendProgress();try{liveSocket?.close();}catch(_){}});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)suspendProgress();else resumeProgress();});
 window.addEventListener('pageshow',resumeProgress);
-document.querySelectorAll('[data-sex]').forEach(b=>b.addEventListener('click',()=>{if(cloudRestorePending)return;sex=b.dataset.sex;document.querySelectorAll('[data-sex]').forEach(x=>x.classList.toggle('selected',x===b));$('#preview').textContent=sex==='macho'?'🦖':'🦕';saveCreation();}));
-document.querySelectorAll('[data-color]').forEach(b=>b.addEventListener('click',()=>{if(cloudRestorePending)return;color=b.dataset.color;document.querySelectorAll('[data-color]').forEach(x=>x.classList.toggle('selected',x===b));$('#preview').style.color=color;saveCreation();}));
-$('#preview').textContent=sex==='hembra'?'🦕':'🦖';$('#preview').style.color=color;
+document.querySelectorAll('[data-sex]').forEach(b=>b.addEventListener('click',()=>{if(cloudRestorePending)return;sex=b.dataset.sex;document.querySelectorAll('[data-sex]').forEach(x=>x.classList.toggle('selected',x===b));renderDinoAdoption();saveCreation();}));
+document.querySelectorAll('[data-color]').forEach(b=>b.addEventListener('click',()=>{if(cloudRestorePending)return;color=b.dataset.color;document.querySelectorAll('[data-color]').forEach(x=>x.classList.toggle('selected',x===b));renderDinoAdoption();saveCreation();}));
+renderDinoAdoption();
 restoreCloudProgress();
 $('#nameInput').value=petName;$('#nameInput').addEventListener('change',saveCreation);$('#nameInput').addEventListener('input',()=>{if(cloudRestorePending)return;petName=$('#nameInput').value.slice(0,16);saveCreation();});document.querySelectorAll('[data-sex]').forEach(x=>x.classList.toggle('selected',x.dataset.sex===sex));document.querySelectorAll('[data-color]').forEach(x=>x.classList.toggle('selected',x.dataset.color===color));

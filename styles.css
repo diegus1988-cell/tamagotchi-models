@@ -175,3 +175,7 @@ header>div:first-child{min-width:0;flex:1 1 125px}
 #game .toolbar #home:not(.home-active){background:linear-gradient(135deg,#f6dfaa,#dfb96e)!important;color:#51391f!important;border-color:#fff!important;}
 
 #game.home-mode #jumpMotion{display:none}
+
+.start-form #preview{display:grid;place-items:center;height:90px;padding:0;filter:none;background:radial-gradient(ellipse at 50% 77%,#d1e6ae 0 25%,#e9f4d5 26% 50%,transparent 51%);border-radius:16px}
+#previewSprite{width:96px;height:auto;image-rendering:pixelated;filter:drop-shadow(0 3px 0 #536d422e)}
+@media(max-height:700px){.start-form #preview{height:68px}#previewSprite{width:72px}}
