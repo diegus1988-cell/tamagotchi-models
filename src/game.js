@@ -67,10 +67,10 @@ function enterOrLeaveHome(){
  if(!player||!sceneRef)return;
  if(homeInside){
   if(isSleeping)wakeUp();homeInside=false;sceneRef.finalHouseFacade?.setVisible(true);document.querySelector('#game')?.classList.remove('home-mode');player.body?.setAllowGravity(true);player.setPosition(homeReturnX,GROUND_Y-42);player.body?.reset(homeReturnX,GROUND_Y-42);player.setVelocity(0,0);player.setAcceleration(0,0);player.setBounce(0);player.setDragX(1050);
-  sceneRef.cameras.main.setBounds(0,0,WORLD_W,GROUND_Y+180);$('#home').textContent='🏡 Mi casa';toast('🌿 Has salido al valle.');updateHomeDecorUI();saveProgress();
- }else if(Math.abs(player.x-1600)<260){
+  sceneRef.cameras.main.setBounds(0,0,WORLD_W,GROUND_Y+180);$('#home').textContent='🏡 Mi casa';const quickHome=$('#homeQuick');if(quickHome)quickHome.textContent='🏡 Mi casa';toast('🌿 Has salido al valle.');updateHomeDecorUI();saveProgress();
+ }else{
   homeReturnX=player.x;homeInside=true;sceneRef.finalHouseFacade?.setVisible(false);document.querySelector('#game')?.classList.add('home-mode');isSleeping=false;player.setPosition(13650,GROUND_Y-62);player.body?.setAllowGravity(false);player.body?.setBounce(0);player.body?.setVelocity(0,0);player.body?.setAcceleration(0,0);player.body?.reset(13650,GROUND_Y-62);
-  sceneRef.cameras.main.setBounds(13320,0,680,GROUND_Y+180);$('#home').textContent='🚪 Salir';$('#rest').textContent='🌙 Dormir';toast('🏡 Bienvenido a tu refugio. Aquí estás protegido del tiempo.');updateHomeDecorUI();saveProgress();
+  sceneRef.cameras.main.setBounds(13320,0,680,GROUND_Y+180);$('#home').textContent='🚪 Salir';const quickHome=$('#homeQuick');if(quickHome)quickHome.textContent='🚪 Salir';$('#rest').textContent='🌙 Dormir';toast('🏡 Bienvenido a tu refugio. Aquí estás protegido del tiempo.');updateHomeDecorUI();saveProgress();
  }else toast('🏡 Acércate a la cabaña del valle para entrar en tu casa.');
 }
 
@@ -645,7 +645,7 @@ async function startGame(){
  if(window.__dinomundoPhaserGame){try{window.__dinomundoPhaserGame.destroy(true);}catch(_){}}window.__dinomundoPhaserGame=new Phaser.Game(config);updateHud();
 }
 $('#start').addEventListener('click',startGame);
-$('#weather').addEventListener('click',activateLocalWeather);$('#home').addEventListener('click',enterOrLeaveHome);
+$('#weather').addEventListener('click',activateLocalWeather);$('#home').addEventListener('click',enterOrLeaveHome);$('#homeQuick')?.addEventListener('click',enterOrLeaveHome);
 document.querySelectorAll('[data-home-decor]').forEach(b=>b.addEventListener('click',()=>toggleHomeDecor(b.dataset.homeDecor)));
 // El salto es automático al cruzar el riachuelo; no hay botón dedicado.
 function wakeUp(){isSleeping=false;$('#rest').textContent='🌙 Dormir';if(player){player.clearTint();player.setAngle(0);player.setScale(1.05*ageInfo().scale);}toast('☀️ ¡A despertar, '+petName+'!');saveProgress();}
