@@ -28,6 +28,11 @@ assert.equal(pick({grounded:false,vy:-310}),'dino-jump');
 assert.equal(pick({grounded:false,vy:200}),'dino-fall');
 assert.equal(pick({landing:true,vx:220}),'dino-land');
 assert.equal(pick({action:'dino-wash',mood:'Triste'}),'dino-wash');
+assert.equal(pick({lookUp:true}),'dino-look-up');
+assert.equal(pick({lookUp:true,vx:150}),'dino-run');
+assert.equal(pick({lookUp:true,action:'dino-drink'}),'dino-drink');
+assert.equal(pick({grounded:false,vy:-250,hunting:true}),'dino-hunt-jump');
+assert.equal(pick({grounded:false,vy:100,hunting:true}),'dino-fall');
 for(const [a,b] of [['dino-jump','dino-fall'],['dino-wash','dino-play'],['dino-walk','dino-run'],['dino-land','dino-jump']]){
  assert(poses.get(a).frames.every(i=>!poses.get(b).frames.includes(i)));
 }

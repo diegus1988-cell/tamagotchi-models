@@ -349,6 +349,62 @@ function recolorRex(ctx,w,h,paint,elder=false){
  }
  ctx.putImageData(data,0,0);
 }
+// Age-specific neck anchors for the painted 160×144 atlas. Only the head
+// and upper neck are retargeted; feet, torso, tail and collision stay intact.
+const REX_NECK_RIGS=[
+ {x:87,y:84,minX:47,fullX:67,fullY:83,maxY:120,flat:.29},
+ {x:109,y:70,minX:91,fullX:110,fullY:62,maxY:94,flat:.12},
+ {x:107,y:76,minX:88,fullX:109,fullY:68,maxY:99,flat:.10},
+ {x:105,y:76,minX:85,fullX:108,fullY:66,maxY:99,flat:.07}
+];
+function rexHeadPose(frame,rig){
+ if(frame>=32&&frame<=35)return null;
+ if(frame===4||frame===5)return {turn:frame===4?-.07:-.15,dip:-2};
+ if(frame===58||frame===59)return {turn:frame===58?-.08:-.15,dip:-2};
+ if(frame>=36&&frame<=39)return {turn:rig.flat+.015+[0,.065,.045,.02][frame-36],dip:[4,8,7,5][frame-36]};
+ if(frame>=40&&frame<=43)return {turn:Math.max(.22,rig.flat)+[.055,.10,.10,.06][frame-40],dip:[8,12,12,9][frame-40]};
+ if(frame===12)return {turn:rig.flat*.72,dip:0};
+ return {turn:rig.flat,dip:rig===REX_NECK_RIGS[0]?2:0};
+}
+function retargetRexHead(ctx,w,h,cols,rows,ageId){
+ const W=w*cols,H=h*rows,rig=REX_NECK_RIGS[ageId]??REX_NECK_RIGS[0];
+ const pixels=ctx.getImageData(0,0,W,H),dst=pixels.data;
+ if(dst.length!==W*H*4)return;
+ const src=new Uint8ClampedArray(dst);
+ const smooth=(v,a,b)=>{const t=Math.max(0,Math.min(1,(v-a)/(b-a)));return t*t*(3-2*t);};
+ const colWeight=Array.from({length:w},(_,x)=>smooth(x,rig.minX,rig.fullX));
+ const rowWeight=Array.from({length:h},(_,y)=>1-smooth(y,rig.fullY,rig.maxY));
+ for(let f=0;f<cols*rows;f++){
+  if(cols===6&&rows===10&&(f===4||f===5||f===58||f===59)){
+   const base=f===4?0:f===5?2:12;
+   const bx=(base%cols)*w,by=Math.floor(base/cols)*h,fx=(f%cols)*w,fy=Math.floor(f/cols)*h;
+   for(let y=0;y<h;y++)dst.set(src.subarray(((by+y)*W+bx)*4,((by+y)*W+bx+w)*4),((fy+y)*W+fx)*4);
+  }
+  const pose=rexHeadPose(f,rig);if(!pose)continue;
+  const base=f===4?0:f===5?2:f===58||f===59?12:f;
+  const bx=(base%cols)*w,by=Math.floor(base/cols)*h,fx=(f%cols)*w,fy=Math.floor(f/cols)*h;
+  for(let y=0;y<rig.maxY;y++)for(let x=rig.minX+1;x<w;x++){
+   let k=colWeight[x]*rowWeight[y];if(k<.002)continue;
+   let sx=x,sy=y;
+   // Solve the local inverse using the source weight, not the destination
+   // weight, to keep the cheeks and jaw from flattening as the neck bends.
+   for(let iter=0;iter<3;iter++){
+    const ang=pose.turn*k,ang2=ang*ang,cos=1-ang2*.5+ang2*ang2/24,sin=ang*(1-ang2/6);
+    const shiftX=-Math.max(0,pose.turn)*15*k,dx=x-rig.x-shiftX,dy=y-rig.y-pose.dip*k;
+    sx=rig.x+dx*cos+dy*sin;sy=rig.y-dx*sin+dy*cos;
+    k=(k+smooth(sx,rig.minX,rig.fullX)*(1-smooth(sy,rig.fullY,rig.maxY)))*.5;
+   }
+   const idx=((fy+y)*W+fx+x)*4;
+   if(sx<0||sx>=w-1||sy<0||sy>=h-1){dst[idx+3]=0;continue;}
+   const ix=Math.floor(sx),iy=Math.floor(sy),u=sx-ix,v=sy-iy;
+   const j=((by+iy)*W+bx+ix)*4,jx=j+4,jy=j+W*4,jxy=jy+4;
+   const a=src[j+3]*(1-u)*(1-v),b=src[jx+3]*u*(1-v),c=src[jy+3]*(1-u)*v,d=src[jxy+3]*u*v,sum=a+b+c+d;
+   dst[idx+3]=sum;
+   if(sum>.5)for(let q=0;q<3;q++)dst[idx+q]=(src[j+q]*a+src[jx+q]*b+src[jy+q]*c+src[jxy+q]*d)/sum;
+  }
+ }
+ ctx.putImageData(pixels,0,0);
+}
 function makeDinoTexture(scene,previewCtx=null) {
  const art=typeof getReadyRexArt==='function'?getReadyRexArt():null;
  if(!art)return makeLegacyDinoTexture(scene,previewCtx);
@@ -356,6 +412,7 @@ function makeDinoTexture(scene,previewCtx=null) {
  if(previewCtx){
   previewCtx.clearRect(0,0,w,h);
   previewCtx.drawImage(art,0,0,w,h,0,0,w,h);
+  retargetRexHead(previewCtx,w,h,1,1,rexAgeIds[age.stage]);
   recolorRex(previewCtx,w,h,color,elder);
   return;
  }
@@ -370,6 +427,7 @@ function makeDinoTexture(scene,previewCtx=null) {
   ctx.drawImage(art,x,y,w,h,x+(w-w*fit)/2,y+75-132*fit,w*fit,h*fit);
   ctx.restore();
  }
+ retargetRexHead(ctx,w,h,6,10,rexAgeIds[age.stage]);
  recolorRex(ctx,w*6,h*10,color,elder);
  registerDinoFrames(scene,sheet,w,h,6,10);
  scene.rexVisualKey=rexArtKey();
@@ -519,7 +577,8 @@ function makeLegacyDinoTexture(scene,previewCtx=null) {
   if(previewCtx){previewCtx.clearRect(0,0,fw,fh);drawFrame(0,'idle',0,false);return;}
   for(let i=0;i<4;i++)drawFrame(i,'idle',i,false);
   for(let i=0;i<6;i++)drawFrame(6+i,'run',i,false);
-  drawFrame(12,'jump',0,false);drawFrame(13,'fall',0,false);
+  drawFrame(4,'jump',0,false);drawFrame(5,'jump',1,false);
+  drawFrame(12,'jump',0,false);drawFrame(13,'fall',0,false);drawFrame(58,'jump',0,false);drawFrame(59,'jump',1,false);
   for(let i=0;i<6;i++)drawFrame(48+i,'walk',i,false);
   for(let i=0;i<4;i++){drawFrame(14+i,'wash',i,false);drawFrame(54+i,'play',i,false);}
   drawFrame(22,'land',0,false);drawFrame(23,'land',2,false);
@@ -530,11 +589,11 @@ function makeLegacyDinoTexture(scene,previewCtx=null) {
 function registerDinoFrames(scene,sheet,fw,fh,cols,rows){
   for(let i=0;i<cols*rows;i++)sheet.add(i,0,(i%cols)*fw,Math.floor(i/cols)*fh,fw,fh);
   sheet.refresh();
-  ['dino-idle','dino-run','dino-jump','dino-blink','dino-happy','dino-sad','dino-sleep','dino-eat','dino-drink','dino-dance','dino-walk','dino-fall','dino-land','dino-wash','dino-play'].forEach(key=>{if(scene.anims.exists(key))scene.anims.remove(key);});
+  ['dino-idle','dino-run','dino-jump','dino-blink','dino-happy','dino-sad','dino-sleep','dino-eat','dino-drink','dino-dance','dino-walk','dino-fall','dino-land','dino-wash','dino-play','dino-look-up','dino-hunt-jump'].forEach(key=>{if(scene.anims.exists(key))scene.anims.remove(key);});
   scene.anims.create({key:'dino-idle',frames:scene.anims.generateFrameNumbers('dino',{start:0,end:3}),frameRate:4,repeat:-1});
   scene.anims.create({key:'dino-run',frames:scene.anims.generateFrameNumbers('dino',{start:6,end:11}),frameRate:12,repeat:-1});
   for(const [key,start,end,frameRate,repeat] of [
-    ['jump',12,12,10,0],['fall',13,13,10,0],['land',22,23,12,0],
+    ['jump',12,12,10,0],['look-up',4,5,5,-1],['hunt-jump',58,59,9,-1],['fall',13,13,10,0],['land',22,23,12,0],
     ['walk',48,53,9,-1],['wash',14,17,9,-1],['play',54,57,9,-1]
   ])scene.anims.create({key:'dino-'+key,frames:scene.anims.generateFrameNumbers('dino',{start,end}),frameRate,repeat});
   scene.anims.create({key:'dino-blink',frames:scene.anims.generateFrameNumbers('dino',{start:18,end:21}),frameRate:12,repeat:0});
@@ -1027,13 +1086,14 @@ function toast(message){const b=$('#bubble');if(!b)return;clearTimeout(toast.tim
 function setMood(label,emoji,reason){if(currentMood===label)return;currentMood=label;const node=$('#petMood');if(node)node.textContent=emoji+' '+label;if(moodIcon){moodIcon.setText(emoji);sceneRef?.tweens?.add({targets:moodIcon,scale:1.35,duration:150,yoyo:true});}if(player?.active){if(label==='Dormido')player.setTint(0xb7c9bd);else if(label==='Triste'||label==='Agotado'||label==='Sediento'||label==='Hambriento')player.setTint(0xc5c9d8);else if(label==='Feliz')player.setTint(0xfff0b3);else player.clearTint();}if(reason)toast(emoji+' '+petName+' '+reason);}
 function refreshMood(){let label='Contento',emoji='😊';if(isSleeping){label='Dormido';emoji='💤';}else if(meters.thirst<22){label='Sediento';emoji='🥵';}else if(meters.hunger<22){label='Hambriento';emoji='🥺';}else if(meters.energy<18){label='Agotado';emoji='😴';}else if(meters.clean<20||(homeInside&&poopCount>=3)){label='Incómodo';emoji='😖';}else if(meters.happiness<22){label='Triste';emoji='😢';}else if(meters.happiness>82&&meters.energy>35){label='Feliz';emoji='🤩';}setMood(label,emoji,'');}
 const dinoCareAnimations={eat:'dino-eat',drink:'dino-drink',wash:'dino-wash',play:'dino-play'};
-function dinoMotionPose({sleep,bed,grounded,vy,vx,landing,action,mood}){
+function dinoMotionPose({sleep,bed,grounded,vy,vx,landing,action,mood,lookUp=false,hunting=false}){
  if(sleep)return 'dino-sleep';
  if(bed)return 'dino-walk';
- if(!grounded)return vy<0?'dino-jump':'dino-fall';
+ if(!grounded)return vy<0?(hunting?'dino-hunt-jump':'dino-jump'):'dino-fall';
  if(landing)return 'dino-land';
  if(action)return action;
  if(Math.abs(vx)>13)return Math.abs(vx)<145?'dino-walk':'dino-run';
+ if(lookUp)return 'dino-look-up';
  if(mood==='Feliz')return 'dino-happy';
  if(['Triste','Agotado','Sediento','Hambriento','Incómodo'].includes(mood))return 'dino-sad';
  return 'dino-idle';
@@ -1262,7 +1322,7 @@ class ValleyScene extends Phaser.Scene {
  }
  updateButterflies(time){
   const canHunt=!homeInside&&!isSleeping&&!this.scooter&&this.mapRoute==null&&player?.active&&!this.bedWalk;
-  let hop=false;
+  let hop=false;this.butterflyInSight=false;
   if(!canHunt||time>(this.huntUntil??0))this.butterflyTarget=null;
   for(const b of this.butterflies??[]){
    const visible=!homeInside&&b.active&&Math.abs(b.baseX-player.x)<960;
@@ -1272,6 +1332,7 @@ class ValleyScene extends Phaser.Scene {
    b.obj.setPosition(x,y);const frame=Math.floor(time/74+b.phase)%4;if(b.obj.frame.name!==frame)b.obj.setFrame(frame);
    if(!canHunt)continue;
    const dx=x-player.x,dy=y-(player.y-28);
+   if(Math.abs(dx)>55&&Math.abs(dx)<165&&dy< -12&&dy> -100&&(player.flipX?dx<0:dx>0))this.butterflyInSight=true;
    if(!this.butterflyTarget&&player.body?.blocked.down&&Math.abs(dx)<87&&Math.abs(dy)<85&&time>=(this.nextButterflyJumpAt??0)){
     this.butterflyTarget=b;this.huntUntil=time+720;this.huntStarted=time;this.nextButterflyJumpAt=time+1350;hop=true;
     if(!steeringDirection()&&!cursors?.left.isDown&&!cursors?.right.isDown&&!keys?.A.isDown&&!keys?.D.isDown){
@@ -1493,7 +1554,7 @@ class ValleyScene extends Phaser.Scene {
   const landing=grounded&&time-this.landingAt<160;
   // Keep the physics sprite at its age scale. Breathing and landing are atlas frames,
   // not changes to the collider's size. Changing it here caused false airborne frames.
-  let pose=dinoMotionPose({sleep:isSleeping,bed,grounded,vy:player.body.velocity.y,vx:player.body.velocity.x,landing,action:specialAnim,mood:currentMood});
+  let pose=dinoMotionPose({sleep:isSleeping,bed,grounded,vy:player.body.velocity.y,vx:player.body.velocity.x,landing,action:specialAnim,mood:currentMood,lookUp:this.butterflyInSight,hunting:!!this.butterflyTarget});
   if(grounded&&!bed&&!isSleeping&&!specialAnim&&Math.abs(player.body.velocity.x)<13&&!landing){
    if(player.anims.currentAnim?.key==='dino-blink'&&player.anims.isPlaying)pose='dino-blink';
    else if(time>=nextBlinkAt){nextBlinkAt=time+3600+Math.random()*5200;pose='dino-blink';}
