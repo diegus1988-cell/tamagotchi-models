@@ -2,14 +2,19 @@
 // Never changes gameplay stats, alert scheduling, inventory, or purchases.
 const PET_SNAPSHOT_FRESH_MS=6*60000;
 const PET_SNAPSHOT_KEYS=['hunger','thirst','clean','energy','happiness'];
+const DINO_SNAPSHOT_CONDITIONS=Object.freeze({sick:'🏥 Está enfermo',recovery:'🤍 Se está recuperando',crying:'😢 Está llorando',sad:'🥺 Está triste',bored:'🎾 Está aburrido',dirty:'🫧 Está manchado',odor:'🟢 La casa huele mal',hunger:'🍎 Tiene hambre',thirst:'💧 Tiene sed',cold:'🥶 Tiene frío',hot:'🥵 Tiene calor',tired:'😴 Está cansado',wet:'💦 Está mojado',sleeping:'💤 Está durmiendo'});
+function snapshotConditionText(snapshot){
+ return (snapshot.conditions??[]).filter(key=>Object.hasOwn(DINO_SNAPSHOT_CONDITIONS,key)).map(key=>DINO_SNAPSHOT_CONDITIONS[key]).join(' · ');
+}
 function normalizePetSnapshot(input){
  if(!input||!['cold','hot','comfortable','unknown'].includes(input.feeling)||!input.meter)return null;
+ const conditions=Array.isArray(input.conditions)?[...new Set(input.conditions.slice(0,20).filter(key=>typeof key==='string'&&Object.hasOwn(DINO_SNAPSHOT_CONDITIONS,key)))]:[];
  const meter={};
  for(const k of PET_SNAPSHOT_KEYS){
   const v=input.meter[k];if(typeof v!=='number'||!Number.isFinite(v)||v<0||v>100)return null;
   meter[k]=Math.round(v);
  }
- return {feeling:input.feeling,indoors:input.indoors===true,wet:input.wet===true,sleeping:input.sleeping===true,sick:input.sick===true,treated:input.sick===true&&input.treated===true,meter};
+ return {feeling:input.feeling,conditions,indoors:input.indoors===true,wet:input.wet===true,sleeping:input.sleeping===true,sick:input.sick===true,treated:input.sick===true&&input.treated===true,meter};
 }
 async function readTinyPetSnapshot(request){
  const reader=request.body?.getReader();if(!reader)return null;
@@ -45,6 +50,7 @@ function petSnapshotText(name,snapshot,now=Date.now()){
  const m=snapshot.meter,age=Math.max(0,Math.floor((now-snapshot.updatedAt)/60000));
  return ['🦖 '+name+' · Último estado del juego',petSnapshotSensation(snapshot)+(snapshot.wet?' · Está mojado':''),
   (snapshot.indoors?'🏡 A cubierto':'🌿 Al aire libre')+(snapshot.sleeping?' · Durmiendo':'')+(snapshot.sick?(snapshot.treated?' · Recuperándose':' · Está enfermo'):''),
+  ...(snapshotConditionText(snapshot)?[snapshotConditionText(snapshot)]:[]),
   '🍎 Hambre: '+(100-m.hunger)+'% · 💧 Sed: '+(100-m.thirst)+'%',
   '🫧 Aseo: '+m.clean+'% · ⚡ Energía: '+m.energy+'% · 💚 Felicidad: '+m.happiness+'%',
   age===0?'Actualizado hace menos de un minuto.':'Actualizado hace '+age+' min.'].join('\n');
@@ -59,5 +65,5 @@ function petSnapshotPrompt(snapshot){
  if(!snapshot)return ' No tienes un estado reciente del juego. No inventes si tu Dino está ahora mismo en casa, mojado o con frío o calor.';
  const m=snapshot.meter;
  return ' Estado reciente del juego: '+petSnapshotSensation(snapshot)+(snapshot.indoors?', a cubierto':', al aire libre')+(snapshot.wet?', mojado':'')+(snapshot.sleeping?', dormido':'')+(snapshot.sick?(snapshot.treated?', recuperándose':', enfermo'):', sin enfermedad registrada')+
-  '. Saciedad '+m.hunger+', hidratación '+m.thirst+', aseo '+m.clean+', energía '+m.energy+' y felicidad '+m.happiness+' (0 a 100, más alto es mejor). Si preguntan por lo que sientes ahora, usa este estado del juego en vez de las otras cifras.';
+  (snapshotConditionText(snapshot)?'. También se ve: '+snapshotConditionText(snapshot):'')+'. Saciedad '+m.hunger+', hidratación '+m.thirst+', aseo '+m.clean+', energía '+m.energy+' y felicidad '+m.happiness+' (0 a 100, más alto es mejor). Si preguntan por lo que sientes ahora, usa este estado del juego en vez de las otras cifras.';
 }

@@ -417,3 +417,30 @@ header>div:first-child{min-width:0;flex:1 1 125px}
 #game .invite-fallback{display:flex;gap:12px;font-size:13px;font-weight:800}
 #game .invite-fallback[hidden],#game #inviteRetry[hidden]{display:none!important}
 #game .invite-fallback a{padding:9px;color:#245942}
+
+#game .dino-need-strip{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px;align-items:center;margin:0 6px;flex:none}
+#game .dino-need-strip button,#game .dino-detail-card button{min-height:44px;border-radius:10px;color:#294a38;background:#e4eed0;border:1px solid #c5d6ac;font-size:12px;font-weight:850;padding:4px 7px}
+#game .dino-need-chips{display:flex;gap:4px;overflow-x:auto;scrollbar-width:thin;touch-action:pan-x;white-space:nowrap;min-width:0}
+#game .dino-need-chip{display:block;color:#364b3c;background:#f8f2d5;border:1px solid #d9d4a9;border-radius:9px;padding:4px 6px;font-size:11px;font-weight:780}
+#game .dino-need-chip[data-need=sick],#game .dino-need-chip[data-need=crying]{background:#f5dcce;color:#794534}
+#game .dino-need-alert{padding:7px 10px;border-radius:10px;background:#fff2cd;color:#3c4a34;border:1px solid #d7ce9e;box-shadow:0 2px 6px #19322545;font-size:12px;text-align:center}
+#game .dino-detail-panel{position:absolute;inset:0;z-index:62;background:#172b2a7a;display:grid;place-items:center;overflow:auto;touch-action:pan-y;padding:10px}
+#game .dino-detail-panel[hidden]{display:none}
+#game .dino-detail-card{padding:10px;width:min(100%,500px);max-height:100%;overflow:auto;background:#fff9e6;border:1px solid #d7cfa9;border-radius:15px;color:#304b3d;box-shadow:0 6px 24px #172b2a45}
+#game .dino-detail-card header{margin:0 0 6px;padding:3px 4px;justify-content:space-between}
+#game .dino-detail-card header button{min-width:44px}
+#game .dino-need-details{padding:0;margin:0;display:grid;gap:4px;list-style:none}
+#game .dino-need-details .dino-need-chip{font-size:13px;padding:8px}
+#game.dino-short .dino-need-strip button{font-size:10px;padding-inline:4px}
+
+#game .dino-festival-context{margin:6px 0;color:#465c43;font-size:12px}
+#game .dino-festival-events{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;padding:0;list-style:none;margin:6px 0}
+#game .dino-festival-events button{width:100%;text-align:left;overflow-wrap:anywhere}
+#game .dino-festival-theme{display:flex;align-items:center;gap:7px;margin:6px 0;color:#40573e;font-weight:800;font-size:12px}
+#game .dino-festival-theme select{min-height:44px;background:#fff9ed;border:1px solid #c2cc9c;border-radius:8px;color:#294a38;font-size:12px}
+#game #openDinoFestivals{max-width:108px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#game #festivalSources[hidden]{display:none}
+
+#game #plotGuestText{width:100%;min-height:74px;padding:8px;margin:6px 0;border:1px solid #c9cea9;border-radius:9px;color:#294a36;background:#fffdf5;user-select:text;-webkit-user-select:text}
+#game .plot-notes-details{margin:5px 0;padding:7px;border-radius:9px;background:#eff4df}
+#game #plotMyNotes{padding-left:18px;font-size:12px;overflow-wrap:anywhere}
