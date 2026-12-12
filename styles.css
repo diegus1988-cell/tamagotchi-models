@@ -266,3 +266,10 @@ header>div:first-child{min-width:0;flex:1 1 125px}
 @media(max-width:600px){
  #game .world{flex:0 1 auto;aspect-ratio:4/3;min-height:145px;max-height:min(350px,53svh)}
 }
+
+/* Visible steering hints over the two edge hit zones, independent of framing. */
+#game .edge-move{position:absolute;top:61%;z-index:5;transform:translateY(-50%);display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;border-radius:12px;color:#fff9dc;background:transparent;touch-action:none}
+#game .edge-left{left:4px}#game .edge-right{right:4px}
+#game .edge-move span{display:grid;place-content:center;width:32px;height:32px;border:1px solid #fff9dc9e;border-radius:10px;background:#1f3b31c9;box-shadow:0 2px 6px #152b2d55;font-size:28px;line-height:1;font-weight:800;pointer-events:none}
+#game .edge-move:active span{background:#386b4d;transform:scale(.94)}
+#game .edge-move:focus-visible{outline:2px solid #fff7cf;outline-offset:-3px}

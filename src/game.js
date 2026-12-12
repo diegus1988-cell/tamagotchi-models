@@ -149,6 +149,7 @@ function followDinoOutdoors(scene=sceneRef){
 }
 function enterOrLeaveHome(){
  if(!player||!sceneRef)return;
+ resetEdgeSteering();
  if(homeInside){
   if(sceneRef.bedWalk){sceneRef.bedWalk.stop();sceneRef.bedWalk=null;}if(isSleeping)wakeUp();homeInside=false;document.querySelector('#game')?.classList.remove('home-mode');sceneRef.homeExterior?.setVisible(true);sceneRef.homeInterior?.setVisible(false);sceneRef.renderHomeDecor?.();player.body?.setAllowGravity(true);player.setPosition(outdoorSpawnX(homeReturnX),OUTDOOR_SPAWN_Y);player.body?.reset(player.x,OUTDOOR_SPAWN_Y);player.setVelocity(0,0);player.setAcceleration(0,0);player.setBounce(0);player.setDragX(1050);
   followDinoOutdoors();$('#home').textContent=activeMapZone(player.x,true,shelterAppearance.type);$('#home').classList.toggle('home-active',false);toast('🌿 Has salido al valle.');updateHomeDecorUI();saveProgress();
@@ -1008,6 +1009,34 @@ function animateAction(kind){
   }
  }
 }
+const EDGE_TAP_MS=180;
+let edgeSteering=null;
+function resetEdgeSteering(){edgeSteering=null;}
+function steeringDirection(){
+ if(edgeSteering&&(edgeSteering.pointerId!==null||performance.now()<edgeSteering.until))return edgeSteering.direction;
+ edgeSteering=null;return touchDirection;
+}
+function bindEdgeSteering(button,direction){
+ if(!button)return;
+ button.addEventListener('pointerdown',event=>{
+  if(event.button!==0||!player||hiddenAt||isSleeping||seekingShelter||$('#shelterHub')?.hidden===false)return;
+  edgeSteering={direction,pointerId:event.pointerId,until:performance.now()+EDGE_TAP_MS};
+  button.setPointerCapture?.(event.pointerId);
+  if(mobileActionsOpen())toggleMobileActions(false);
+ });
+ button.addEventListener('pointerup',event=>{
+  if(edgeSteering?.pointerId===event.pointerId)edgeSteering.pointerId=null;
+ });
+ const cancel=event=>{if(edgeSteering?.pointerId===event.pointerId)resetEdgeSteering();};
+ button.addEventListener('pointercancel',cancel);
+ button.addEventListener('lostpointercapture',cancel);
+ // Native clicks from keyboard or assistive technology have no pointer press.
+ button.addEventListener('click',event=>{
+  if(event.detail===0&&player&&!hiddenAt&&!isSleeping&&!seekingShelter&&$('#shelterHub')?.hidden!==false)edgeSteering={direction,pointerId:null,until:performance.now()+EDGE_TAP_MS};
+ });
+}
+bindEdgeSteering($('#moveLeft'),-1);bindEdgeSteering($('#moveRight'),1);
+window.addEventListener('blur',resetEdgeSteering);
 function queueDinoJump(){
  if(!sceneRef||!player||homeInside||isSleeping||hiddenAt)return;
  sceneRef.jumpBufferedUntil=sceneRef.time.now+135;
@@ -1141,10 +1170,10 @@ class ValleyScene extends Phaser.Scene {
    b.obj.setPosition(x,y);
    // La mascota detecta una mariposa cercana y da un salto automático para intentar cazarla.
    const dx=x-player?.x,dy=y-player?.y;
-   if(!homeInside&&!isSleeping&&!this.scooter&&this.mapRoute==null&&!touchDirection&&!cursors?.left.isDown&&!cursors?.right.isDown&&!keys?.A.isDown&&!keys?.D.isDown&&player?.active&&Math.abs(dx)<205&&Math.abs(dy)<190&&player.body?.blocked.down&&time>(this.nextButterflyJumpAt||0)){
+   if(!homeInside&&!isSleeping&&!this.scooter&&this.mapRoute==null&&!steeringDirection()&&!cursors?.left.isDown&&!cursors?.right.isDown&&!keys?.A.isDown&&!keys?.D.isDown&&player?.active&&Math.abs(dx)<205&&Math.abs(dy)<190&&player.body?.blocked.down&&time>(this.nextButterflyJumpAt||0)){
     player.setFlipX(dx<0);player.setVelocityY(-520);player.anims.play('dino-jump',true);this.nextButterflyJumpAt=time+1550;
    }
-   if(!homeInside&&!this.scooter&&this.mapRoute==null&&!touchDirection&&!cursors?.left.isDown&&!cursors?.right.isDown&&!keys?.A.isDown&&!keys?.D.isDown&&player?.active&&Math.abs(player.x-x)<112&&Math.abs(player.y-y)<190){
+   if(!homeInside&&!this.scooter&&this.mapRoute==null&&!steeringDirection()&&!cursors?.left.isDown&&!cursors?.right.isDown&&!keys?.A.isDown&&!keys?.D.isDown&&player?.active&&Math.abs(player.x-x)<112&&Math.abs(player.y-y)<190){
     b.active=false;b.obj.setVisible(false);
     meters.hunger=Math.min(100,meters.hunger+18);meters.happiness=Math.min(100,meters.happiness+7);
     animateAction('eat');this.createPickupSpark(x,y,0xffa6d9);
@@ -1311,7 +1340,8 @@ this.ambientWings=[];for(let i=0;i<9;i++){const x=400+i*1470,y=220+(i%4)*35,wing
   if(homeInside){player.setX(Phaser.Math.Clamp(player.x,1300,1900));player.setY(GROUND_Y-62);player.body?.setAllowGravity(false);player.body?.setVelocityY(0);player.body?.setAccelerationY(0);}else if(player.body&&!player.body.allowGravity){player.body.setAllowGravity(true);}
   for(const n of npcs)changeDepth(n.obj,3+Math.round(n.obj.y/8)*.008);
   const lifeStage=ageInfo().stage,readTime=Date.now();
-  const manualLeft=cursors.left.isDown||keys.A.isDown||touchDirection<0,manualRight=cursors.right.isDown||keys.D.isDown||touchDirection>0;
+  const steering=steeringDirection();
+  const manualLeft=cursors.left.isDown||keys.A.isDown||steering<0,manualRight=cursors.right.isDown||keys.D.isDown||steering>0;
   const manual=manualLeft||manualRight;
   const route=routeDecision(player.x,this.mapRoute,manual);
   if(route.finish||route.cancel){
@@ -1558,7 +1588,7 @@ function toggleMapRoute(){
  if(sceneRef.mapRoute!=null){setMapRoute(null);player.setVelocityX(0);return;}
  if(homeInside)enterOrLeaveHome();
  if(isSleeping)wakeUp();
- touchDirection=0;autoWalkDirection=0;specialAnim='';
+ touchDirection=0;resetEdgeSteering();autoWalkDirection=0;specialAnim='';
  setMapRoute(player.x>=MAP_ROUTE_RIGHT-140?MAP_ROUTE_LEFT:MAP_ROUTE_RIGHT,true);
 }
 function removeScooter(scene=sceneRef){
@@ -1744,7 +1774,7 @@ function openShelterEditor(){
  const box=$('#shelterHub');if(!box)return;
  if(typeof closePlazaChat==='function')closePlazaChat();const social=$('#socialHub');if(social)social.hidden=true;
  shelterFocus=document.activeElement;shelterDraft={...shelterAppearance};shelterMode='edit';box.hidden=false;
- setMapRoute(null);touchDirection=0;autoWalkDirection=0;setShelterStatus('');
+ setMapRoute(null);touchDirection=0;resetEdgeSteering();autoWalkDirection=0;setShelterStatus('');
  renderShelterEditor();syncTelegramBackButton();
  $('#closeShelter')?.focus?.();
 }
@@ -1925,7 +1955,7 @@ function restoreCloudProgress(){
 }
 function suspendProgress(){
  if(hiddenAt)return;
- saveProgress();hiddenAt=Date.now();if(sceneRef)sceneRef.jumpBufferedUntil=-Infinity;touchDirection=0;autoWalkDirection=0;autoWalkUntil=0;
+ saveProgress();hiddenAt=Date.now();if(sceneRef)sceneRef.jumpBufferedUntil=-Infinity;touchDirection=0;resetEdgeSteering();autoWalkDirection=0;autoWalkUntil=0;
 }
 function resumeProgress(){
  if(hiddenAt){const since=hiddenAt;hiddenAt=0;applyOfflineProgress(since);resumeClock=true;refreshMood();updateHud();if(gameStarted||localProgressLoaded)saveProgress();}
