@@ -75,3 +75,37 @@ header>div:first-child{min-width:0;flex:1 1 125px}
 
 .home-mode .verbs{grid-template-columns:repeat(3,minmax(0,1fr));max-height:38dvh;}
 .home-mode .verbs button{min-height:36px;padding:6px 3px;white-space:normal;line-height:1.15;}
+
+
+/* Nueva identidad visual de Tamagotchi: pantalla de bienvenida */
+#creation{min-height:100dvh;height:100dvh;overflow-y:auto;justify-content:flex-start;gap:0;padding:calc(18px + env(safe-area-inset-top)) 20px calc(16px + env(safe-area-inset-bottom));background:radial-gradient(ellipse at 50% 12%,#f8ffe9 0,#e5f4d9 42%,#c2e3c2 100%);color:#244b37}
+.start-brand{width:min(100%,430px);display:flex;align-items:center;justify-content:center;gap:11px;margin:2px auto 10px}
+.brand-mark{width:43px;height:43px;border-radius:15px;display:grid;place-items:center;background:linear-gradient(145deg,#fff,#e0f4dc);box-shadow:0 5px 15px #426e3822;font-size:25px}
+.brand{font-size:21px;font-weight:1000;letter-spacing:3.5px;color:#276b48;line-height:1.2}
+.start-brand small{display:block;font-size:8px;letter-spacing:1.5px;font-weight:900;color:#75957b;margin-top:3px}
+.start-hero{position:relative;width:min(100%,430px);height:clamp(142px,22vh,190px);margin:0 auto 10px;border-radius:28px;overflow:hidden;display:grid;place-items:center;background:linear-gradient(155deg,#a8d9ba,#d7efc5 62%,#f3edc8);box-shadow:inset 0 0 0 1px #ffffffa8,0 9px 22px #3f70401c}
+.hero-pet{position:relative;z-index:2;font-size:clamp(82px,22vw,118px);line-height:1;filter:drop-shadow(0 10px 4px #315d3b48);animation:welcomePet 2.8s ease-in-out infinite}
+@keyframes welcomePet{0%,100%{transform:translateY(3px) rotate(-3deg)}50%{transform:translateY(-8px) rotate(3deg)}}
+.hero-ground{position:absolute;bottom:30px;width:180px;height:17px;border-radius:50%;background:#4f92564d;filter:blur(5px)}
+.hero-orbit{position:absolute;border:1px solid #ffffff88;border-radius:50%;width:180px;height:110px;transform:rotate(-18deg)}
+.orbit-two{width:250px;height:145px;transform:rotate(22deg)}
+.hero-spark{position:absolute;color:#fff9b7;text-shadow:0 2px 8px #fff;font-size:22px;animation:sparkle 2s ease-in-out infinite}
+.spark-one{top:22%;left:24%}.spark-two{top:32%;right:22%;animation-delay:.8s}
+@keyframes sparkle{50%{opacity:.35;transform:scale(.7) rotate(35deg)}}
+.hero-caption{position:absolute;bottom:12px;z-index:3;font-size:9px;font-weight:1000;letter-spacing:2px;color:#39734d}
+.start-copy{text-align:center;width:min(100%,430px);margin:0 auto 12px}
+#creation .start-copy h1{font-size:clamp(22px,6vw,27px);letter-spacing:-.6px;color:#214b36;margin:0 0 5px}
+#creation .start-copy p{font-size:12px;line-height:1.45;max-width:330px;margin:0 auto;color:#62806a}
+.start-form{width:min(100%,430px);padding:15px 16px 14px;margin:0 auto;border:1px solid #ffffffd9;border-radius:23px;background:#ffffffc9;box-shadow:0 9px 28px #315c3618;backdrop-filter:blur(10px)}
+.start-form label{display:block;width:100%;font-size:12px;font-weight:900;color:#3e684b}
+.start-form input{margin-top:6px;padding:12px 13px;border:1.5px solid #d5e8d2;border-radius:13px;background:#fbfff9;outline:none}
+.start-form input:focus{border-color:#65a879;box-shadow:0 0 0 3px #8bc69b30}
+.start-form .pick{margin-top:12px;gap:7px}
+.start-form .pick>span{font-size:11px;color:#52745a}
+.start-form .choice{padding:8px 13px;border:1px solid #e0eadc;box-shadow:none;font-size:12px}
+.start-form .choice.selected{outline:2px solid #4d9a64;background:#eff9ed}
+.start-form .swatch{width:31px;height:31px}
+.start-form .preview{height:55px;width:100%;font-size:48px;filter:drop-shadow(0 4px 2px #6688)}
+.start-form .primary{display:block;width:100%;padding:13px 15px;border-radius:14px;background:linear-gradient(135deg,#34875a,#246c48);box-shadow:0 4px #1b5839;font-size:14px}
+.start-foot{margin:12px auto 0;color:#6b8c70;font-size:9px;font-weight:800;letter-spacing:.5px;text-align:center}
+@media(max-height:700px){#creation{padding-top:8px;padding-bottom:8px}.start-brand{margin-bottom:5px}.start-hero{height:115px;margin-bottom:6px}.hero-pet{font-size:78px}.start-copy{margin-bottom:7px}.start-form{padding:10px 13px}.start-form .pick{margin-top:7px}.start-form .preview{height:38px;font-size:38px}.start-foot{margin-top:7px}}
