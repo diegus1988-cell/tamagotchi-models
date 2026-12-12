@@ -1,0 +1,15 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const s=fs.readFileSync('src/game.js','utf8');
+const range=(a,b)=>s.slice(s.indexOf(a),s.indexOf(b,s.indexOf(a)+1));
+const {step,ms}=vm.runInNewContext(range('const LITTER_SCOOP_MS=','function cleanHouse')+'\n({step:litterScoopStep,ms:LITTER_SCOOP_MS})');
+assert.equal(step(0).picked,false);
+assert.ok(step(180).y<0);
+assert.equal(step(187.2).picked,true);
+assert.equal(step(250).done,false);
+assert.ok(step(320).x<step(260).x);
+assert.ok(step(320).alpha<step(260).alpha);
+assert.equal(step(ms).done,true);
+assert.equal(step(ms+100).done,true);
+assert.match(s,/if\(step\.picked&&!r\.picked&&poopCount\)/);
+assert.match(s,/if\(!poopCount\)firstLitterAt=0/);
+console.log('✓ La pala elimina un solo resto por pasada y conserva el mal olor solo mientras hay suciedad.');

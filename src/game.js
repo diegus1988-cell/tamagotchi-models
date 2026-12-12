@@ -190,10 +190,10 @@ function closeNeedsPanel(){
  const panel=$('#needsPanel');if(panel)panel.hidden=true;syncTelegramBackButton();
 }
 function paintLitterOdor(scene,time){
- if(!homeInside||!activeDinoNeeds.includes('odor')||time<(scene.nextLitterOdor??0))return;
+ if(!homeInside||!poopCount||!activeDinoNeeds.includes('odor')||time<(scene.nextLitterOdor??0))return;
  scene.nextLitterOdor=time+3700;
  for(let i=0;i<2;i++){
-  const wisp=scene.add.ellipse(LITTER_X+11+i*12,GROUND_Y-49-i*6,7,10,i?0xa9a86b:0x9ab373,.43).setName('litter-odor').setDepth(DINO_FRONT_DEPTH+.09);
+  const wisp=scene.add.ellipse(LITTER_X+11+i*12,GROUND_Y-49-i*6,7,10,i?0xa9a86b:0x9ab373,.19+.048*poopCount).setName('litter-odor').setDepth(DINO_FRONT_DEPTH+.09);
   scene.tweens.add({targets:wisp,x:wisp.x+(i?9:-9),y:wisp.y-24,alpha:0,scaleX:1.55,scaleY:1.1,duration:950+i*180,onComplete:()=>wisp.destroy()});
  }
 }
@@ -1058,7 +1058,7 @@ function updateShelterButton(x=player?.x){
  if(b.dataset.homeMode!==mode){b.dataset.homeMode=mode;b.classList.toggle('home-active',homeInside);}
 }
 function stopToChangeRoom(){
- stopDinoWash();cancelNeighborGame();stopDinoReunion();stopRainTogether();clearDinoOffer();closeDinoPlanPanel();
+ stopLitterCleaning();stopDinoWash();cancelNeighborGame();stopDinoReunion();stopRainTogether();clearDinoOffer();closeDinoPlanPanel();
  touchDirection=0;resetEdgeSteering();autoWalkDirection=0;autoWalkUntil=0;specialAnim='';specialAnimUntil=0;
  if(sceneRef){sceneRef.litterVisit?.remove(false);sceneRef.litterVisit=null;sceneRef.careBeatUntil=0;sceneRef.petComfortAt=null;sceneRef.petTouch=null;sceneRef.jumpBufferedUntil=-Infinity;}
 }
@@ -1147,14 +1147,62 @@ function updateExplorerQuest(zone){
 }
 
 function updateHomeCareUI(){
- const btn=$('#cleanHome');if(btn){btn.hidden=!homeInside;btn.style.display=homeInside?'':'none';btn.textContent=poopCount?'🧹 Limpiar casa ('+poopCount+')':'🧹 Limpiar casa';}
+ const btn=$('#cleanHome');if(btn){
+  const progress=homeInside&&!!sceneRef?.litterClean;
+  btn.hidden=!homeInside;btn.style.display=homeInside?'':'none';btn.disabled=progress;
+  btn.textContent=progress?'🧹 Limpiando… ('+poopCount+')':poopCount?'🧹 Limpiar casa ('+poopCount+')':'🧹 Limpiar casa';
+ }
  sceneRef?.litterWaste?.forEach((obj,i)=>obj.setVisible(i<poopCount));
 }
+const LITTER_SCOOP_MS=390;
+function litterScoopStep(elapsed){
+ const t=Math.max(0,Math.min(1,elapsed/LITTER_SCOOP_MS)),lift=Math.max(0,(t-.48)/.52);
+ return {picked:t>=.48,done:t>=1,x:t<.48?12*(1-t/.48):-27*lift,y:t<.48?-22*(1-t/.48):-Math.sin(lift*Math.PI/2)*49,alpha:1-.81*lift};
+}
 function cleanHouse(){
- if(!homeInside||!player||!sceneRef)return;
+ const scene=sceneRef;
+ if(!homeInside||plotReturn||!player?.active||!scene||scene.litterClean)return;
+ if(scene.litterVisit){toast('🧹 Espera a que '+petName+' termine de usar la caja.');return;}
  if(!poopCount){toast('✨ Tu casa ya está limpia.');return;}
- poopCount=0;firstLitterAt=0;meters.happiness=Math.min(100,meters.happiness+12);lastActivity='cleanHome';
- rememberPetCare('cleanHome');showPetThought('💚');updateHud();refreshMood();saveProgress();toast('🧹 ¡Casa y arena limpias! '+petName+' está más contento.');
+ const g=scene.litterScoop??=(scene.add.graphics().setName('litter-scoop').setDepth(DINO_FRONT_DEPTH+.26));
+ g.clear().setVisible(true);
+ scene.litterClean={at:scene.time.now,x:0,y:0,picked:false};
+ prepareLitterScoop(scene);updateHomeCareUI();
+}
+function prepareLitterScoop(scene){
+ const r=scene.litterClean,pile=scene.litterWaste?.[poopCount-1];
+ r.x=LITTER_X+(pile?.x??0);r.y=GROUND_Y-39+(pile?.y??0);
+ r.picked=false;
+}
+function stopLitterCleaning(scene=sceneRef,complete=false){
+ if(!scene?.litterClean)return;
+ scene.litterClean=null;scene.litterScoop?.clear().setVisible(false);updateHomeCareUI();
+ if(!complete)saveProgress();
+}
+function updateLitterCleaning(scene,time){
+ const r=scene.litterClean;if(!r)return;
+ if(!homeInside||plotReturn||!player?.active){stopLitterCleaning(scene);return;}
+ const step=litterScoopStep(time-r.at),g=scene.litterScoop;
+ if(step.picked&&!r.picked&&poopCount){
+  r.picked=true;poopCount--;
+  if(!poopCount)firstLitterAt=0;
+  updateHomeCareUI();refreshMood();
+ }
+ if(step.done){
+  if(poopCount){r.at=time;prepareLitterScoop(scene);return;}
+  stopLitterCleaning(scene,true);meters.happiness=Math.min(100,meters.happiness+12);lastActivity='cleanHome';
+  rememberPetCare('cleanHome');if(!isSleeping)showPetThought('💚');
+  updateHud();refreshMood();saveProgress();toast('🧹 ¡La caja de arena ya está limpia!');return;
+ }
+ const x=r.x+step.x,y=r.y+step.y,alpha=step.alpha;
+ g.clear();
+ g.lineStyle(5,0x704f3c,alpha);g.lineBetween(x-21,y-20,x-3,y-2);
+ g.lineStyle(2.2,0xd3a36a,alpha);g.lineBetween(x-21,y-20,x-3,y-2);
+ g.fillStyle(0x567c78,alpha);g.fillRoundedRect(x-11,y-6,23,11,3);
+ g.fillStyle(0x9cc8b6,alpha);g.fillRoundedRect(x-10,y-8,20,7,3);
+ g.lineStyle(1,0x395954,alpha);
+ for(let i=0;i<3;i++)g.lineBetween(x-6+i*5,y-6,x-5+i*5,y-2);
+ if(step.picked){g.fillStyle(0x805038,alpha);g.fillEllipse(x,y-8,11,5);}
 }
 function addLitterWaste(now=Date.now()){
  if(poopCount>=5){nextPottyAt=now+POTTY_INTERVAL;return;}
@@ -1162,7 +1210,7 @@ function addLitterWaste(now=Date.now()){
  updateHomeCareUI();toast('💩 '+petName+' ha usado su caja de arena.');saveProgress();
 }
 function beginLitterVisit(scene){
- if(scene.litterVisit||!homeInside||!player?.active||isSleeping)return;
+ if(scene.litterVisit||scene.litterClean||!homeInside||!player?.active||isSleeping)return;
  if(poopCount>=5){nextPottyAt=Date.now()+POTTY_INTERVAL;return;}
  beginCareBeat(750);specialAnim='dino-seated';specialAnimUntil=Date.now()+740;
  scene.litterVisit=scene.time.delayedCall(500,()=>{
@@ -3833,7 +3881,7 @@ class ValleyScene extends Phaser.Scene {
   const hidePublicLake=homeInside||!!plotReturn;
   if(this.lakeFront&&this.lakeFront.visible===hidePublicLake)this.lakeFront.setVisible(!hidePublicLake);
   if(!homeInside&&this.riverSurface&&Math.abs(player.x-4115)<850)this.riverSurface.tilePositionX=time*.021;
-  this.updateWeatherEffects(time,delta);syncShelterWindow(this,time);
+  this.updateWeatherEffects(time,delta);syncShelterWindow(this,time);updateLitterCleaning(this,time);
   const dimBedroom=homeInside&&isSleeping&&worldSceneLight?.isDay===false;
   if(this.bedtimeShade?.visible!==dimBedroom)this.bedtimeShade?.setVisible(dimBedroom);
   const butterflyJump=this.updateButterflies(time);
@@ -4796,7 +4844,7 @@ function restoreCloudProgress(){
  });
 }
 function suspendProgress(){
- stopDinoWash();cancelNeighborGame();stopDinoReunion();stopRainTogether();if(sceneRef?.dinoPlanMotion)setMapRoute(null);clearDinoOffer();closeDinoPlanPanel();
+ stopLitterCleaning();stopDinoWash();cancelNeighborGame();stopDinoReunion();stopRainTogether();if(sceneRef?.dinoPlanMotion)setMapRoute(null);clearDinoOffer();closeDinoPlanPanel();
  if(hiddenAt)return;
  saveProgress();hiddenAt=Date.now();clearRegistrationRetry();if(sceneRef)sceneRef.jumpBufferedUntil=-Infinity;touchDirection=0;resetEdgeSteering();autoWalkDirection=0;autoWalkUntil=0;
 }
