@@ -1708,18 +1708,20 @@ const DINO_BODY_FRAMES=Object.freeze({
  pant:[[0,1.016,-.027],[0,1.052,-.038],[1,1.003,-.045],[0,1.041,-.028]],
  sorrow:[[60,.97,.009],[60,.945,.020],[60,.938,.023],[60,.956,.012]],
  lean:[[66,.995,0],[66,.965,-.023],[66,.937,-.033]],
- soften:[[34,.980,0],[34,.998,0],[34,1.014,.003]]
+ soften:[[34,.980,0],[34,.998,0],[34,1.014,.003]],
+ wake:[[34,1,0],[35,1.012,.003],[20,.72,.035,.98,-28],[19,.84,.026,1,-17],
+  [18,.92,.012,1,-7],[0,.97,.004],[0,.92,-.044,1.04],[0,.95,-.036,1.035],[1,1.015,-.012],[0,1,0]]
 });
-const DINO_BODY_TEMPOS={cold:10,pant:8,sorrow:2,lean:6,soften:2.5};
+const DINO_BODY_TEMPOS={cold:10,pant:8,sorrow:2,lean:6,soften:2.5,wake:10};
 function paintDinoBodyFrame(ctx,source,index,desc,w=160,h=144){
- const [frame,squash,lean]=desc,x=index%6*w,y=Math.floor(index/6)*h,sole=132;
+ const [frame,squash,lean,width=1,dy=0]=desc,x=index%6*w,y=Math.floor(index/6)*h,sole=132;
  ctx.save();ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip();
- ctx.translate(x+w/2,y+sole);ctx.transform(1,0,lean,squash,0,0);
+ ctx.translate(x+w/2,y+sole);ctx.transform(width,0,lean,squash,0,dy);
  ctx.drawImage(source,frame%6*w,Math.floor(frame/6)*h,w,h,-w/2,-sole,w,h);
  ctx.restore();
 }
 function makeDinoBodyPoses(scene,sheet){
- const w=160,h=144,cols=6,rows=3,base=sheet.getSourceImage();
+ const w=160,h=144,cols=6,rows=Math.ceil(Object.values(DINO_BODY_FRAMES).reduce((sum,frames)=>sum+frames.length,0)/cols),base=sheet.getSourceImage();
  const coatSource=scene.textures.get('dino-coat')?.getSourceImage?.();
  for(const tex of ['dino-body','dino-body-coat'])if(scene.textures.exists(tex))scene.textures.remove(tex);
  const body=scene.textures.createCanvas('dino-body',w*cols,h*rows),coat=coatSource?scene.textures.createCanvas('dino-body-coat',w*cols,h*rows):null;
@@ -1735,7 +1737,7 @@ function makeDinoBodyPoses(scene,sheet){
    index++;
   }
   const key='dino-'+name;if(scene.anims.exists(key))scene.anims.remove(key);
-  scene.anims.create({key,frames:scene.anims.generateFrameNumbers('dino-body',{start,end:index-1}),frameRate:DINO_BODY_TEMPOS[name],repeat:name==='lean'?0:-1});
+  scene.anims.create({key,frames:scene.anims.generateFrameNumbers('dino-body',{start,end:index-1}),frameRate:DINO_BODY_TEMPOS[name],repeat:['lean','wake'].includes(name)?0:-1});
  }
  body.refresh();coat?.refresh();
 }
@@ -3791,8 +3793,8 @@ class ValleyScene extends Phaser.Scene {
   }
   const grounded=onFloor&&!jump;
   if(!nextAutoBehavior)nextAutoBehavior=time+26000+Math.random()*12000;
-  offerCareMemoryGreeting(this,time,grounded&&!bed&&!acting&&!isSleeping&&!manual&&!route.direction&&!this.scooter&&!waterContact&&!plotReturn&&Math.abs(player.body.velocity.x)<12);
-  updateDinoInitiative(this,time,grounded&&!bed&&!acting&&!isSleeping&&!manual&&!route.direction&&!this.scooter&&!waterContact&&!this.butterflyTarget&&Math.abs(player.body.velocity.x)<12);
+  offerCareMemoryGreeting(this,time,specialAnim!=='dino-wake'&&grounded&&!bed&&!acting&&!isSleeping&&!manual&&!route.direction&&!this.scooter&&!waterContact&&!plotReturn&&Math.abs(player.body.velocity.x)<12);
+  updateDinoInitiative(this,time,specialAnim!=='dino-wake'&&grounded&&!bed&&!acting&&!isSleeping&&!manual&&!route.direction&&!this.scooter&&!waterContact&&!this.butterflyTarget&&Math.abs(player.body.velocity.x)<12);
   if(grounded&&this.greetingPending){this.greetingPending=false;this.greetingUntil=time+3650;this.lastPlayerContact=time;}
   const height=Math.max(0,GROUND_Y-player.body.bottom);
   this.rexGroundShadow?.setPosition(player.x,GROUND_Y+1).setScale(Math.max(.45,1-height/220),1).setAlpha(Math.max(.08,.26-height/700)).setVisible(!homeInside&&(player.x<=3920||player.x>=4310));
@@ -4018,7 +4020,21 @@ $('#plotMess')?.addEventListener('click',()=>confirmPlotPrank('mess'));$('#plotS
 $('#weather').addEventListener('click',showWorldWeather);$('#home').addEventListener('click',useHomeButton);
 document.querySelectorAll('[data-home-decor]').forEach(b=>b.addEventListener('click',()=>toggleHomeDecor(b.dataset.homeDecor)));
 // El salto es automático al cruzar el riachuelo; no hay botón dedicado.
-function wakeUp(){isSleeping=false;if(homeInside)markDinoPlacement();lastActivity='awake';$('#rest').textContent='🌙 Dormir';if(player){player.clearTint();player.setAngle(0);player.setScale(1.05*ageInfo().scale);}toast('☀️ ¡A despertar, '+petName+'!');saveProgress();}
+const DINO_WAKE_MS=1010;
+function wakeUp(animate=false){
+ const wasSleeping=isSleeping,scene=sceneRef;isSleeping=false;
+ if(homeInside)markDinoPlacement();
+ lastActivity='awake';$('#rest').textContent='🌙 Dormir';const quick=$('#quickWake');if(quick)quick.hidden=true;
+ if(player){player.clearTint();player.setAngle(0);player.setScale(1.05*ageInfo().scale);}
+ if(animate&&wasSleeping&&homeInside&&player?.active&&scene?.anims?.exists('dino-wake')&&
+    !petLife.sick&&!window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches){
+  stopDinoReunion(scene);scene.greetingUntil=0;scene.greetingPending=false;scene.petComfortAt=null;
+  nextBlinkAt=scene.time.now+5000;specialAnim='dino-wake';specialAnimUntil=Date.now()+DINO_WAKE_MS;
+  player.anims.play('dino-wake',true);
+ }
+ if(wasSleeping)toast('☀️ ¡A despertar, '+petName+'!');
+ saveProgress();
+}
 
 let onlineMealPending=null,onlineMealBusy=false;
 function applyAppleMeal(receipt=null){
@@ -4072,13 +4088,14 @@ function beginDinoSleep(room,accompanied=false){
 }
 function performAction(kind){
  if(!player||!sceneRef)return;
+ if(specialAnim==='dino-wake')specialAnim='';
  stopRainTogether(sceneRef);
  if(kind==='sleep'&&sceneRef.bedWalk){cancelDinoBedWalk(sceneRef);wakeUp();return;}
  if(sceneRef.bedWalk){toast('🌙 Dino va hacia su cama. Puedes tocar Dormir otra vez para pararlo.');return;}
  if(kind==='play'&&!homeInside&&!plotReturn&&closestGameNeighbor(npcs,player.x,185)){if(isSleeping)wakeUp();startNeighborGame('play');return;}
  cancelNeighborGame();
  lastActivity=kind;
- if(isSleeping){if(kind==='sleep'){wakeUp();return;}wakeUp();}
+ if(isSleeping){if(kind==='sleep'){wakeUp(true);return;}wakeUp();}
  if(actionLock&&lastCareCommand===kind)return;
  actionLock=true;lastCareCommand=kind;clearTimeout(careUnlockTimer);
  careUnlockTimer=setTimeout(()=>{actionLock=false;lastCareCommand='';},420);

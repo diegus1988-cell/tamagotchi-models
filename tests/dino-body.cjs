@@ -15,7 +15,7 @@ Object.entries(clips).forEach(([name,frames])=>frames.forEach((f,i)=>{
  tx.length=0;paint(canvas,{},i,f);
  // Shear and compression occur above an invariant baseline, not to the hitbox.
  const [_,x,y]=tx.find(([cmd])=>cmd==='translate');
- assert.equal(y,132);assert.equal(x,i*160+80);
+ assert.equal(y,Math.floor(i/6)*144+132);assert.equal(x,(i%6)*160+80);
  assert.equal(tx.find(([cmd])=>cmd==='drawImage')[8],160);
 }));
 const textures=new Map(), anims=new Map();
@@ -23,7 +23,10 @@ const make=(key,w,h)=>({getContext:()=>canvas,getSourceImage:()=>({key}),frames:
 textures.set('dino-coat',make('dino-coat',960,1872));
 const scene={textures:{exists:k=>textures.has(k),remove:k=>textures.delete(k),get:k=>textures.get(k),createCanvas(k,w,h){const t=make(k,w,h);textures.set(k,t);return t;}},
 anims:{exists:k=>anims.has(k),remove:k=>anims.delete(k),create:v=>anims.set(v.key,v),generateFrameNumbers:(_,r)=>Array.from({length:r.end-r.start+1},(_,i)=>r.start+i)}};
-poses(scene,make('dino',960,1872));assert.equal(textures.get('dino-body').frames.size,18);assert.equal(textures.get('dino-body-coat').frames.size,18);
-assert.equal(anims.size,5);
+poses(scene,make('dino',960,1872));assert.equal(textures.get('dino-body').frames.size,28);assert.equal(textures.get('dino-body-coat').frames.size,28);
+assert.equal(anims.size,6);
+assert.equal(anims.get('dino-wake').repeat,0);
+assert.equal(anims.get('dino-wake').frames.length,10);
+assert.equal(anims.get('dino-wake').frameRate,10);
 for(const {frames} of anims.values())assert(frames.every(n=>textures.get('dino-body').frames.has(n)));
-console.log('✓ Gestos distintos con prioridades, patas ancladas y manchas alineadas en los 18 fotogramas.');
+console.log('✓ Gestos distintos con prioridades, patas ancladas y manchas alineadas en los 28 fotogramas.');
