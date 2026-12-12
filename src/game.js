@@ -524,7 +524,6 @@ for(let i=0;i<9;i++){const x=400+i*1470,y=220+(i%4)*35,wing=this.add.container(x
   npcs.forEach(n=>{n.obj.setDepth(3+n.obj.y/1000);n.label.setPosition(n.obj.x,n.obj.y-65).setDepth(5+n.obj.y/1000);});
   const breathe=1+Math.sin(time/460)*.012;
    const baseScale=1.05*ageInfo().scale*(crouching?.84:1);
-   const idleBob=(!isSleeping&&player.body.blocked.down&&Math.abs(player.body.velocity.x)<8)?Math.sin(time/720)*.8:0;
    player.setScale(baseScale*petPose.sx*breathe,baseScale*petPose.sy*breathe);
    if(player.body.blocked.down)player.setAngle(petPose.angle);
    if(!isSleeping&&player.body.blocked.down&&Math.abs(player.body.velocity.x)<8&&time>nextIdleGesture){
@@ -532,7 +531,6 @@ for(let i=0;i<9;i++){const x=400+i*1470,y=220+(i%4)*35,wing=this.add.container(x
     const gestures=[{sx:.96,sy:1.05,angle:-4},{sx:1.06,sy:.95,angle:5},{sx:.92,sy:1.08,angle:-7},{sx:1.08,sy:.94,angle:3}];
     playPetPose(gestures[Math.floor(Math.random()*gestures.length)],260+Math.random()*180);
    }
-   player.y+=idleBob;
   const left=!isSleeping&&(cursors.left.isDown||keys.A.isDown||touchDirection<0),right=!isSleeping&&(cursors.right.isDown||keys.D.isDown||touchDirection>0);
   if(isSleeping){player.setAccelerationX(0);player.setVelocityX(0);meters.energy=Math.min(100,meters.energy+(homeInside?1.15:.22)*delta/1000);}
   else if(left){player.setAccelerationX(meters.energy<15?-620:-920);player.setFlipX(true);}else if(right){player.setAccelerationX(meters.energy<15?620:920);player.setFlipX(false);}else{player.setAccelerationX(0);}
