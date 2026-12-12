@@ -5059,7 +5059,57 @@ const DINO_DESTINATIONS=[
  {key:'forest',x:6420,title:'Bosque Antiguo'},{key:'canyon',x:9540,title:'Cañón Rojo'},
  {key:'caves',x:12800,title:'Grutas Cristalinas'}
 ];
+// Routes to activities target dry, playable spots, not the general map markers.
+const DINO_MAP_GUIDE=[
+ {key:'stones',x:487,reach:12,area:'Orilla del Lago de los Juncos',title:'Piedras saltarinas',hint:'De día y sin lluvia ni viento fuerte',near:x=>!!lakeStoneDirection(x),min:[32,30,32],ready:s=>canSkipLakeStone(s),start:s=>startLakeStone(s)},
+ {key:'hillrace',x:2800,reach:22,area:'Colinas Doradas',title:'Carrera con Luna',hint:'Acércate a Luna de día, sin lluvia',near:x=>x>=2580&&x<=3080,min:[38,32,34],ready:s=>hillRaceNeighbor(s),start:s=>startHillRace(s)},
+ {key:'fireflies',x:6460,reach:22,area:'Bosque Antiguo',title:'Mirar luciérnagas',hint:'En noches tranquilas y secas',near:x=>nearForestLights(x),min:[32,30,32],ready:s=>canWatchFireflies(s),start:s=>startFireflyWatch(s)},
+ {key:'crystals',x:12800,reach:24,area:'Grutas Cristalinas',title:'Memoria de cristales',hint:'Repite el orden de las luces',near:x=>x>=12570&&x<=13010,min:[30,30,30],ready:s=>canPlayCaveMemory(s),start:s=>openCaveMemory(s)}
+];
 function dinoDestination(key){return DINO_DESTINATIONS.find(point=>point.key===key)??null;}
+function mapGuideState(guide,scene){
+ if(!scene||!player?.active||homeInside||plotReturn)return {key:'wait',label:'No disponible',hint:guide.hint};
+ if(!guide.near(player.x))return {key:'route',label:'Ir →',hint:guide.hint};
+ if(scene.scooter)return {key:'wait',label:'A pie',hint:'Baja del patinete para empezar'};
+ if(scene.mapRoute!=null||scene.neighborGame||scene.pendingNeighborGame||scene.hillRace||caveMemory||scene.fireflyWatch||scene.lakeStone||scene.bedWalk||!player.body?.blocked.down)
+  return {key:'wait',label:'En pausa',hint:'Termina lo que está haciendo Dino'};
+ const [energy,hunger,thirst]=guide.min;
+ if(isSleeping||petLife.sick||meters.energy<energy||meters.hunger<hunger||meters.thirst<thirst)
+  return {key:'wait',label:'En pausa',hint:'Dino necesita cuidados antes de jugar'};
+ return guide.ready(scene)?{key:'play',label:'Empezar',hint:guide.hint}:{key:'wait',label:'Aún no',hint:guide.hint};
+}
+function renderDinoMapGuide(){
+ const list=$('#dinoMapGuide');if(!list||list.hidden)return;
+ if(!list.children.length)for(const guide of DINO_MAP_GUIDE){
+  const button=document.createElement('button');button.type='button';button.dataset.mapGuide=guide.key;
+  const icon=document.createElement('span');icon.className='map-guide-icon';icon.setAttribute('aria-hidden','true');icon.textContent=DINO_PLAN_LABELS[guide.key].icon;
+  const text=document.createElement('span'),title=document.createElement('b'),detail=document.createElement('small'),action=document.createElement('span');
+  title.className='map-guide-title';title.textContent=guide.title;action.className='map-guide-action';
+  text.append(title,detail);button.append(icon,text,action);list.append(button);
+ }
+ for(let i=0;i<DINO_MAP_GUIDE.length;i++){
+  const guide=DINO_MAP_GUIDE[i],button=list.children[i],state=mapGuideState(guide,sceneRef),detail=guide.area+' · '+state.hint;
+  if(button.dataset.state===state.key&&button.dataset.guideDetail===detail&&button.lastElementChild.textContent===state.label)continue;
+  button.dataset.state=state.key;button.dataset.guideDetail=detail;
+  button.setAttribute('aria-disabled',String(state.key==='wait'));
+  button.querySelector('small').textContent=detail;button.lastElementChild.textContent=state.label;
+ }
+}
+function selectDinoMapView(guide=false){
+ $('#dinoMapDestinations')?.setAttribute('aria-pressed',String(!guide));
+ $('#dinoMapActivities')?.setAttribute('aria-pressed',String(guide));
+ $('#dinoMapTravel').hidden=guide;$('#dinoMapGuide').hidden=!guide;
+ renderDinoMapGuide();
+}
+function useDinoMapGuide(key){
+ const guide=DINO_MAP_GUIDE.find(entry=>entry.key===key);if(!guide)return;
+ const state=mapGuideState(guide,sceneRef);
+ if(state.key==='route'){travelToDinoSpot(guide,guide.area);return;}
+ if(state.key!=='play')return;
+ closeDinoDestinations(false);
+ if(dinoOffer?.kind===guide.key)clearDinoOffer();
+ guide.start(sceneRef);
+}
 const DINO_ZONE_KEYS=new Map(DINO_DESTINATIONS.map(p=>[activeMapZone(p.x),p.key]));
 function observeDinoPlace(scene,zone,time,outdoors){
  const key=outdoors?DINO_ZONE_KEYS.get(zone):null;
@@ -5076,6 +5126,7 @@ function closeDinoDestinations(restoreFocus=true){
  if(restoreFocus)$('#zone')?.focus();syncTelegramBackButton();
 }
 function renderDinoDestinations(zone){
+ renderDinoMapGuide();
  const list=$('#dinoDestinationList'),where=$('#dinoDestinationNow'),trail=$('#dinoDestinationTrail');
  if(trail&&Number.isFinite(player?.x)){
   const position=Math.round(Math.max(0,Math.min(1,player.x/WORLD_W))*1000)/10;
@@ -5111,8 +5162,10 @@ function openDinoDestinations(){
  syncTelegramBackButton();
 }
 function goToDinoDestination(key){
- const place=dinoDestination(key);
- if(!place||!sceneRef||!player?.active||plotReturn)return;
+ const place=dinoDestination(key);if(place)travelToDinoSpot(place,place.title);
+}
+function travelToDinoSpot(place,title){
+ if(!sceneRef||!player?.active||plotReturn)return;
  closeDinoDestinations();
  cancelNeighborGame();stopDinoBowl();stopDinoWash();stopDinoMealVisual();
  clearDinoOffer();stopDinoReunion();
@@ -5121,9 +5174,9 @@ function goToDinoDestination(key){
  touchDirection=0;resetEdgeSteering();autoWalkDirection=0;specialAnim='';
  sceneRef.careBeatUntil=0;sceneRef.petTouch=null;
  setMapRoute(null);
- if(Math.abs(player.x-place.x)<(place.reach??32)){toast('📍 Ya estás en '+place.title+'.');return;}
- setMapRoute(place.x);sceneRef.destinationRoute=place;
- toast('🗺️ Rumbo a '+place.title+'.');
+ if(Math.abs(player.x-place.x)<(place.reach??32)){toast('📍 Ya estás en '+title+'.');return;}
+ setMapRoute(place.x);sceneRef.destinationRoute={key:place.key,x:place.x,reach:place.reach,title};
+ toast('🗺️ Rumbo a '+title+'.');
 }
 function routeDecision(x,target,manual=false,reach=32){
  if(target==null)return {direction:0,finish:false,cancel:false};
@@ -5495,6 +5548,9 @@ $('#caveMemoryRepeat')?.addEventListener('click',repeatCaveMemory);
 $('#caveMemoryTiles')?.addEventListener('click',event=>{const b=event.target.closest('button[data-cave-crystal]');if(b)chooseCaveCrystal(b.dataset.caveCrystal);});
 $('#zone')?.addEventListener('click',openDinoDestinations);
 $('#closeDinoDestinations')?.addEventListener('click',()=>closeDinoDestinations());
+$('#dinoMapDestinations')?.addEventListener('click',()=>selectDinoMapView(false));
+$('#dinoMapActivities')?.addEventListener('click',()=>selectDinoMapView(true));
+$('#dinoMapGuide')?.addEventListener('click',e=>{const target=e.target.closest('button[data-map-guide]');if(target)useDinoMapGuide(target.dataset.mapGuide);});
 $('#dinoDestinationList')?.addEventListener('click',e=>{const target=e.target.closest('button[data-destination]');if(target)goToDinoDestination(target.dataset.destination);});
 $('#openDinoPlan')?.addEventListener('click',openDinoPlanPanel);$('#closeDinoPlan')?.addEventListener('click',closeDinoPlanPanel);
 $('#acceptDinoPlan')?.addEventListener('click',startDinoPlan);$('#skipDinoPlan')?.addEventListener('click',skipDinoPlan);

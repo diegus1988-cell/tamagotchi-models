@@ -472,6 +472,18 @@ header>div:first-child{min-width:0;flex:1 1 125px}
 #game button.zone{pointer-events:auto;min-height:44px;touch-action:manipulation;cursor:pointer}
 #game button.zone:not(:disabled)::after{content:'⌄';margin-left:.5em;opacity:.85}
 #game button.zone:disabled{opacity:1;cursor:default}
+#game .dino-map-views{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:6px 0}
+#game .dino-map-views button[aria-pressed=true]{background:#325840;color:#fff9e6;border-color:#325840}
+#game .dino-map-guide:not([hidden]){display:grid;gap:6px;margin-top:8px}
+#game .dino-map-guide button{display:grid;grid-template-columns:24px minmax(0,1fr) auto;align-items:center;gap:5px;text-align:left;min-height:53px;padding:5px 7px;background:#f4efd6}
+#game .dino-map-guide button:not([aria-disabled=true]){background:#e4eed0}
+#game .dino-map-guide button[data-state=play]{background:#dfad65;border-color:#946a48;color:#233c31}
+#game .dino-map-guide button[aria-disabled=true]{cursor:default}
+#game .dino-map-guide button:focus-visible,#game .dino-map-views button:focus-visible{outline:2px solid #8a512c;outline-offset:1px}
+#game .dino-map-guide .map-guide-icon{font-size:18px;text-align:center}
+#game .dino-map-guide .map-guide-title,#game .dino-map-guide small{display:block;line-height:1.28}
+#game .dino-map-guide small,#game .dino-map-guide .map-guide-action{font-size:10px;color:#375443}
+#game .dino-map-guide .map-guide-action{font-weight:850;text-align:right}
 #game .dino-destination-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:9px 0}
 #game .dino-destination-list button{text-align:left;padding:7px 10px;overflow-wrap:anywhere}
 #game .dino-destination-list button[aria-current=location]{background:#dfad65;color:#233c31;border-color:#946a48}
