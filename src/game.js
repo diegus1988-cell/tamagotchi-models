@@ -477,7 +477,7 @@ function readDinoAlbum(raw,today,habits=[]){
  const planted=raw?.homeTreeAt,homeTreeAt=Number.isSafeInteger(planted)&&planted>=946684800000&&careCalendarDay(planted)<=today?planted:null;
  const stage=raw?.albumAge,marks=raw?.albumMilestones;
  const albumMilestones=Array.from({length:3},(_,i)=>validDay(marks?.[i])?marks[i]:null);
- return {albumDays,albumMilestones,...(albumNeighbors.length?{albumNeighbors}:{}),...(albumPlaces&&Object.keys(albumPlaces).length?{albumPlaces}:{}),...(albumFirefly?{albumFirefly}:{}),...(albumLakeStone?{albumLakeStone}:{}),...(albumCrystal?{albumCrystal}:{}),...(albumLunaRace?{albumLunaRace}:{}),...(albumFossils?{albumFossils}:{}),...(albumCoopFossils?{albumCoopFossils}:{}),...(albumObsidian?{albumObsidian}:{}),...(albumHerd?{albumHerd}:{}),...(albumPteroTrail?{albumPteroTrail}:{}),...(homeTreeAt?{homeTreeAt}:{}),...(albumMudTrail?{albumMudTrail}:{}),...(albumGardenNook?{albumGardenNook}:{}),albumAge:Number.isInteger(stage)&&stage>=0&&stage<=3?stage:null};
+ return {albumDays,albumMilestones,...(albumNeighbors.length?{albumNeighbors}:{}),...(albumPlaces&&Object.keys(albumPlaces).length?{albumPlaces}:{}),...(albumFirefly?{albumFirefly}:{}),...(albumLakeStone?{albumLakeStone}:{}),...(albumCrystal?{albumCrystal}:{}),...(albumLunaRace?{albumLunaRace}:{}),...(albumFossils?{albumFossils}:{}),...(albumCoopFossils?{albumCoopFossils}:{}),...(albumObsidian?{albumObsidian}:{}),...(albumHerd?{albumHerd,...(raw.albumHerdLook===true?{albumHerdLook:true}:{})}:{}),...(albumPteroTrail?{albumPteroTrail}:{}),...(homeTreeAt?{homeTreeAt}:{}),...(albumMudTrail?{albumMudTrail}:{}),...(albumGardenNook?{albumGardenNook}:{}),albumAge:Number.isInteger(stage)&&stage>=0&&stage<=3?stage:null};
 }
 function writeDinoAlbumMoment(memory,kind,today){
  if(!Object.hasOwn(DINO_ALBUM,kind))return memory;
@@ -551,7 +551,7 @@ function dinoAlbumRows(memory,today,{neighborDetail=true,showPlaces=true}={}){
  }
  if(showPlaces&&a.albumHerd){
   const day=a.albumHerd,list=rows.get(day)??[];
-  list.push({id:'lake-brachiosaurs',icon:'🦕',line:'Visteis a los braquiosaurios beber en el Lago de los Juncos.'});rows.set(day,list);
+  list.push({id:'lake-brachiosaurs',icon:'🦕',line:a.albumHerdLook?'Os quedasteis juntos mirando a la manada en el Lago de los Juncos.':'Visteis a los braquiosaurios beber en el Lago de los Juncos.'});rows.set(day,list);
  }
  if(showPlaces&&a.albumPteroTrail){
   const day=a.albumPteroTrail,list=rows.get(day)??[];
@@ -947,6 +947,7 @@ function updateRainTogether(scene,time,manual){
 const DINO_FIREFLY_CLUSTERS=[6040,6460,6920,7380,7935];
 const FIREFLY_MOMENT_MS=6500,FIREFLY_MEMORY_MS=2300;
 function activitySkyBlock(kind,isDay,weather){
+ if(kind==='herd')return lakeHerdWeatherBlock(weather);
  if(kind==='pterosaur')return pteroWeatherBlock(weather);
  if(kind==='mudtracks')return sceneRef?.mudTrail?.step!=null&&!dinoRainNow(weather)?'':mudTrailBlock(weather);
  if(!['stones','hillrace','fireflies'].includes(kind))return '';
@@ -1531,7 +1532,7 @@ function updateShelterButton(x=player?.x){
  if(b.dataset.homeMode!==mode){b.dataset.homeMode=mode;b.classList.toggle('home-active',homeInside);}
 }
 function stopToChangeRoom(){
- stopGardenNook();stopMudTrail();stopPteroTrail();stopDinoThermalProp();
+ stopGardenNook();stopMudTrail();stopPteroTrail();stopLakeHerdWatch();stopDinoThermalProp();
  stopHillRace();closeCaveMemory(false);stopLakeStone();stopFireflyWatch();stopDinoMealVisual();stopDinoBowl();stopLitterCleaning();stopDinoWash();cancelNeighborGame();stopDinoReunion();stopRainTogether();clearDinoOffer();closeDinoPlanPanel();
  touchDirection=0;resetEdgeSteering();autoWalkDirection=0;autoWalkUntil=0;specialAnim='';specialAnimUntil=0;
  if(sceneRef){sceneRef.litterVisit?.remove(false);sceneRef.litterVisit=null;sceneRef.careBeatUntil=0;sceneRef.petComfortAt=null;sceneRef.petTouch=null;sceneRef.jumpBufferedUntil=-Infinity;}
@@ -3094,7 +3095,7 @@ function updateLavaTrail(scene,time){
  }
 }
 
-const BRACHIOSAUR_LOOP_MS=56000;
+const BRACHIOSAUR_LOOP_MS=56000,LAKE_HERD_WATCH_X=1280;
 const BRACHIOSAURS=Object.freeze([
  {pasture:1360,bank:1153,cover:1340,y:GROUND_Y-22,scale:1.04,tint:0xffffff,lag:0},
  {pasture:1464,bank:1211,cover:1440,y:GROUND_Y-40,scale:.88,tint:0xc9dcc7,lag:1120},
@@ -3173,11 +3174,11 @@ function updateBrachiosaurHerd(scene,time,delta){
  const visible=!homeInside&&!plotReturn&&player.x>230&&player.x<2370;
  if(!visible){for(const m of h.members){m.sprite.setVisible(false);m.shade.setVisible(false);}h.water.setVisible(false);h.watchSince=null;return;}
  const clock=worldWeatherClock(),quiet=reduceWindMotion(scene),dark=worldSceneLight?.isDay===false;
- const rainCover=dinoRainNow(localWeather)||(localWeather?.wind_speed_10m??0)>=55;
+ const rainCover=!!localWeather&&!!lakeHerdWeatherBlock(localWeather);
  if(h.cover===null)h.cover=rainCover?1:0;
  else h.cover+=((rainCover?1:0)-h.cover)*Math.min(.10,Math.max(0,delta)/2100);
  h.water.clear().setVisible(true);
- let watching=false;
+ let watching=false;h.drinking=false;
  for(const member of h.members){
   const {spec,sprite,shade,nightTint}=member;
   const b=brachiosaurHabit(clock,spec,h.cover,quiet),seen=Math.abs(player.x-b.x)<870;
@@ -3186,6 +3187,7 @@ function updateBrachiosaurHerd(scene,time,delta){
   if(member.lit!==dark){member.lit=dark;sprite.setTint(dark?nightTint:spec.tint);}
   if(sprite.frame.name!==b.frame)sprite.setFrame(b.frame);
   if(!b.drinking)continue;
+  h.drinking=true;
   const mouthX=Math.min(LAKE_WATER_RIGHT-9,b.x-73*spec.scale);
   for(let ring=0;ring<2;ring++){
    const k=quiet?.38+ring*.24:((clock+ring*510+spec.lag)%1150)/1150;
@@ -3193,12 +3195,55 @@ function updateBrachiosaurHerd(scene,time,delta){
   }
   if(Math.abs(player.x-b.x)<230&&Math.abs(player.body.velocity.x)<48&&!isSleeping)watching=true;
  }
- if(!watching||careMemory.albumHerd){h.watchSince=null;return;}
+ if(!watching||scene.lakeHerdWatch||careMemory.albumHerd){h.watchSince=null;return;}
  h.watchSince??=time;
  if(time-h.watchSince>1050){
   careMemory={...careMemory,albumHerd:careCalendarDay()};renderDinoAlbum();saveProgress();
   toast('🦕 Visteis a la manada beber en el lago. Queda en el álbum.');
  }
+}
+
+function lakeHerdWeatherBlock(weather){
+ if(!weather)return 'Clima del valle sin confirmar';
+ if(dinoRainNow(weather))return 'La manada se refugia cuando llueve';
+ if((weather.wind_speed_10m??0)>=55)return 'La manada se refugia del viento';
+ return '';
+}
+function nearLakeHerdWatch(x){return x>=1184&&Math.abs(x-LAKE_HERD_WATCH_X)<=96;}
+function canWatchLakeHerd(scene){
+ return !!(scene?.brachiosaurHerd?.members[0]?.sprite.visible&&player?.active&&player.body?.blocked.down&&
+  !homeInside&&!plotReturn&&!isSleeping&&!petLife.sick&&!scene.scooter&&!scene.bedWalk&&!scene.lakeStone&&
+  !scene.neighborGame&&!scene.pendingNeighborGame&&!isCoopFossilOpen()&&scene.mapRoute==null&&
+  !specialAnim&&Date.now()>=(scene.careBeatUntil??0)&&
+  meters.energy>=20&&meters.hunger>=20&&meters.thirst>=20&&nearLakeHerdWatch(player.x)&&
+  !lakeHerdWeatherBlock(localWeather)&&scene.brachiosaurHerd.cover<.22);
+}
+function startLakeHerdWatch(scene){
+ if(!canWatchLakeHerd(scene)||scene.lakeHerdWatch||scene.time.now<(scene.nextLakeHerdWatch??0))return;
+ notePetInteraction();stopDinoReunion(scene);touchDirection=0;resetEdgeSteering();autoWalkDirection=0;autoWalkUntil=0;
+ player.setAccelerationX(0);player.setVelocityX(0);
+ scene.greetingUntil=0;scene.greetingPending=false;scene.petComfortAt=null;
+ scene.lakeHerdWatch={at:scene.time.now,recorded:false};
+ nextAutoBehavior=Math.max(nextAutoBehavior,scene.time.now+6500);
+ toast(scene.brachiosaurHerd.drinking?'🦕 Mira, la manada está bebiendo.':'🦕 '+petName+' se queda mirando a la manada.');
+}
+function stopLakeHerdWatch(scene=sceneRef){if(scene)scene.lakeHerdWatch=null;}
+function updateLakeHerdWatch(scene,time,move){
+ const watch=scene.lakeHerdWatch;if(!watch)return false;
+ const elapsed=time-watch.at;
+ if(move||!canWatchLakeHerd(scene)||elapsed>=5000){
+  stopLakeHerdWatch(scene);scene.nextLakeHerdWatch=time+(move?650:1500);return false;
+ }
+ const guide=scene.brachiosaurHerd.members[0].sprite;
+ if(Math.abs(player.x-guide.x)>6)player.setFlipX(player.x>guide.x);
+ if(elapsed>=2200&&!watch.recorded){
+  watch.recorded=true;
+  if(!careMemory.albumHerd){
+   careMemory={...careMemory,albumHerd:careCalendarDay(),albumHerdLook:!scene.brachiosaurHerd.drinking};
+   renderDinoAlbum();saveProgress();
+  }
+ }
+ return elapsed<950?'dino-look-up':'dino-idle';
 }
 
 const PTERO_PERCH_X=VOLCANO_LOOKOUT_X-50,PTERO_SECRET_X=10153;
@@ -3675,6 +3720,8 @@ function nearbyInteractionTarget(scene){
   return {key:'plant',x:HOME_TREE_X,y:GROUND_Y-129};
  if(garden?.run?.phase==='rest'&&!garden.run.joined&&garden.hit?.input?.enabled)
   return {key:'seat',x:garden.hit.x,y:GROUND_Y-47};
+ if(!scene.lakeHerdWatch&&scene.time.now>=(scene.nextLakeHerdWatch??0)&&Math.abs(player.body.velocity.x)<48&&canWatchLakeHerd(scene))
+  return {key:'herd',x:LAKE_HERD_WATCH_X,y:GROUND_Y-127};
  if(bird?.visible&&bird.input?.enabled&&pteroNearLookout(x)&&!pteroWeatherBlock(localWeather))
   return {key:'pterosaur',x:bird.x,y:bird.y-43};
  if(trail&&!scene.scooter&&!dinoRainNow(localWeather)){
@@ -3701,6 +3748,7 @@ function mountNearbyInteractionHint(scene){
   event?.stopPropagation?.();
   if(t.key==='plant')useHomeTree(scene);
   else if(t.key==='seat')joinGardenNook(scene);
+  else if(t.key==='herd')startLakeHerdWatch(scene);
   else if(t.key==='pterosaur')startPteroTrail(scene);
   else if(t.key==='mud')inspectMudTrack(scene,t.i);
   updateNearbyInteractionHint(scene,scene.time.now);
@@ -5704,7 +5752,7 @@ class ValleyScene extends Phaser.Scene {
   const dimBedroom=homeInside&&isSleeping&&worldSceneLight?.isDay===false;
   if(this.bedtimeShade?.visible!==dimBedroom)this.bedtimeShade?.setVisible(dimBedroom);
   const choosingFossilPartner=$('#fossilPartners')?.hidden===false;
-  const butterflyJump=this.updateButterflies(time,choosingFossilPartner||isCoopFossilOpen()||!!this.gardenNook?.run);
+  const butterflyJump=this.updateButterflies(time,choosingFossilPartner||isCoopFossilOpen()||!!this.gardenNook?.run||!!this.lakeHerdWatch);
   if(homeInside){player.setX(Phaser.Math.Clamp(player.x,1300,1900));player.setY(GROUND_Y-62);player.body?.setAllowGravity(false);player.body?.setVelocityY(0);player.body?.setAccelerationY(0);}else if(player.body&&!player.body.allowGravity){player.body.setAllowGravity(true);}
   for(const n of npcs){n.obj.setVisible(!homeInside&&!plotReturn);changeDepth(n.obj,3+Math.round(n.obj.y/8)*.008);}
   const lifeStage=ageInfo().stage,readTime=Date.now();
@@ -5720,7 +5768,7 @@ class ValleyScene extends Phaser.Scene {
   const careBeat=raceCountdown||readTime<(this.careBeatUntil??0);
   const manualLeft=!careBeat&&(keyboardLeft||steering<0),manualRight=!careBeat&&(keyboardRight||steering>0);
   const manual=manualLeft||manualRight;
-  const rainCalm=updateRainTogether(this,time,manual),fireflyPose=updateFireflyWatch(this,time,manual),stonePose=updateLakeStone(this,time,manual);paintRainOnGlass(this,time);
+  const rainCalm=updateRainTogether(this,time,manual),fireflyPose=updateFireflyWatch(this,time,manual),stonePose=updateLakeStone(this,time,manual),herdPose=updateLakeHerdWatch(this,time,manual||textEntry||$('#needsPanel')?.hidden===false||$('#festivalPanel')?.hidden===false||$('#dinoPlanPanel')?.hidden===false||$('#socialHub')?.hidden===false||$('#plazaChatOverlay')?.hidden===false||$('#privateChatOverlay')?.hidden===false);paintRainOnGlass(this,time);
   if(this.dinoPlanMotion&&readTime>=this.dinoPlanMotion.until){setMapRoute(null);player.setVelocityX(0);}
   const route=routeDecision(player.x,this.mapRoute,manual,this.dinoPlanMotion?.kind==='bowl'?9:this.destinationRoute?.reach??32);
   if(route.finish||route.cancel){
@@ -5772,7 +5820,7 @@ class ValleyScene extends Phaser.Scene {
   const grounded=onFloor&&!jump;
   if(!nextAutoBehavior)nextAutoBehavior=time+26000+Math.random()*12000;
   offerCareMemoryGreeting(this,time,specialAnim!=='dino-wake'&&grounded&&!bed&&!acting&&!isSleeping&&!manual&&!route.direction&&!this.scooter&&!waterContact&&!plotReturn&&Math.abs(player.body.velocity.x)<12);
-  updateDinoInitiative(this,time,!this.gardenNook?.run&&specialAnim!=='dino-wake'&&grounded&&!bed&&!acting&&!isSleeping&&!manual&&!route.direction&&!this.scooter&&!waterContact&&!this.butterflyTarget&&Math.abs(player.body.velocity.x)<12);
+  updateDinoInitiative(this,time,!herdPose&&!this.gardenNook?.run&&specialAnim!=='dino-wake'&&grounded&&!bed&&!acting&&!isSleeping&&!manual&&!route.direction&&!this.scooter&&!waterContact&&!this.butterflyTarget&&Math.abs(player.body.velocity.x)<12);
   if(grounded&&this.greetingPending){this.greetingPending=false;this.greetingUntil=time+3650;this.lastPlayerContact=time;}
   const height=Math.max(0,GROUND_Y-player.body.bottom);
   this.rexGroundShadow?.setPosition(player.x,GROUND_Y+1).setScale(Math.max(.45,1-height/220),1).setAlpha(Math.max(.08,.26-height/700)).setVisible(!homeInside&&(player.x<=3920||player.x>=4310));
@@ -5800,7 +5848,8 @@ class ValleyScene extends Phaser.Scene {
   if(rainCalm&&this.anims.exists('dino-soften'))pose='dino-soften';
   if(fireflyPose&&grounded&&!acting)pose=fireflyPose;
   if(stonePose&&grounded&&!acting)pose=stonePose;
-  const cue=dinoBodyCue({pose,available:!garden.pose&&grounded&&!landing&&!bed&&!acting&&!rainCalm&&!fireflyPose&&!stonePose&&!isSleeping&&!manual&&!route.direction&&!this.scooter&&!waterContact&&!specialAnim&&!this.reunionActive&&time>=(this.greetingUntil??0)&&Math.abs(player.body.velocity.x)<13,
+  if(herdPose&&grounded&&!acting)pose=herdPose;
+  const cue=dinoBodyCue({pose,available:!herdPose&&!garden.pose&&grounded&&!landing&&!bed&&!acting&&!rainCalm&&!fireflyPose&&!stonePose&&!isSleeping&&!manual&&!route.direction&&!this.scooter&&!waterContact&&!specialAnim&&!this.reunionActive&&time>=(this.greetingUntil??0)&&Math.abs(player.body.velocity.x)<13,
    sick:petLife.sick,mood:currentMood,thermal:lastThermalStatus,stroked:!!this.petComfortStroke,comfortMs:this.petComfortAt==null?-1:readTime-this.petComfortAt});
   if(cue&&this.anims.exists(cue))pose=cue;
   const idleAttention=petBored&&currentMood==='Aburrido'&&!textEntry&&!plotReturn&&!isSleeping&&!bed&&!acting&&!landing&&grounded&&!manual&&!route.direction&&
@@ -6408,6 +6457,7 @@ const DINO_DESTINATIONS=[
 ];
 // Routes to activities target dry, playable spots, not the general map markers.
 const DINO_MAP_GUIDE=[
+ {key:'herd',icon:'🦕',memory:'albumHerd',x:LAKE_HERD_WATCH_X,reach:20,area:'Lago de los Juncos',title:'Mirar la manada',hint:'Acércate a la orilla este cuando no llueva',near:nearLakeHerdWatch,min:[20,20,20],ready:s=>!s.lakeHerdWatch&&s.time.now>=(s.nextLakeHerdWatch??0)&&canWatchLakeHerd(s),start:startLakeHerdWatch},
  {key:'stones',memory:'albumLakeStone',x:487,reach:12,area:'Orilla del Lago de los Juncos',title:'Piedras saltarinas',hint:'De día y sin lluvia ni viento fuerte',near:x=>!!lakeStoneDirection(x),min:[32,30,32],ready:s=>canSkipLakeStone(s),start:s=>startLakeStone(s)},
  {key:'hillrace',memory:'albumLunaRace',x:2800,reach:22,area:'Colinas Doradas',title:'Carrera con Luna',hint:'Acércate a Luna de día, sin lluvia',near:x=>x>=2580&&x<=3080,min:[38,32,34],ready:s=>hillRaceNeighbor(s),start:s=>startHillRace(s)},
  {key:'fireflies',memory:'albumFirefly',x:6460,reach:22,area:'Bosque Antiguo',title:'Mirar luciérnagas',hint:'En noches tranquilas y secas',near:x=>nearForestLights(x),min:[32,30,32],ready:s=>canWatchFireflies(s),start:s=>startFireflyWatch(s)},
@@ -6430,6 +6480,7 @@ function mapGuideState(guide,scene){
  }[guide.key]??guide.hint)};
  if(sky)return {key:'wait',label:'Aún no',hint:sky};
  if(scene.scooter)return {key:'wait',label:'A pie',hint:'Baja del patinete para empezar'};
+ if(guide.key==='herd'&&scene.lakeHerdWatch)return {key:'wait',label:'En marcha',hint:'Dino está mirando a los braquiosaurios'};
  if(guide.key==='pterosaur'&&scene.pteroTrail?.run)return {key:'wait',label:'En marcha',hint:'Sigue al pterosaurio hacia la izquierda'};
  if(guide.key==='mudtracks'&&scene.mudTrail?.step!=null)return {key:'wait',label:'En marcha',hint:'Toca la siguiente huella del rastro'};
  if(scene.mapRoute!=null||scene.neighborGame||scene.pendingNeighborGame||scene.hillRace||caveMemory||fossilDig||scene.fireflyWatch||scene.lakeStone||scene.bedWalk||!player.body?.blocked.down)
@@ -6449,7 +6500,7 @@ function renderDinoMapGuide(){
  }
  if(!list.children.length)for(const guide of DINO_MAP_GUIDE){
   const button=document.createElement('button');button.type='button';button.dataset.mapGuide=guide.key;
-  const icon=document.createElement('span');icon.className='map-guide-icon';icon.setAttribute('aria-hidden','true');icon.textContent=DINO_PLAN_LABELS[guide.key].icon;
+  const icon=document.createElement('span');icon.className='map-guide-icon';icon.setAttribute('aria-hidden','true');icon.textContent=guide.icon??DINO_PLAN_LABELS[guide.key].icon;
   const text=document.createElement('span'),title=document.createElement('b'),detail=document.createElement('small'),action=document.createElement('span');
   title.className='map-guide-title';title.textContent=guide.title;action.className='map-guide-action';
   const tick=document.createElement('span');tick.className='map-guide-tick';tick.hidden=true;tick.textContent='✓';tick.setAttribute('aria-hidden','true');title.append(tick);
@@ -7095,7 +7146,7 @@ function restoreCloudProgress(){
  });
 }
 function suspendProgress(){
- stopGardenNook();stopMudTrail();stopPteroTrail();stopDinoThermalProp();
+ stopGardenNook();stopMudTrail();stopPteroTrail();stopLakeHerdWatch();stopDinoThermalProp();
  stopHillRace();closeCoopFossilGame();closeFossilPartners();closeCaveMemory(false);closeFossilDig(false);closeDinoDestinations(false);stopLakeStone();stopFireflyWatch();stopDinoMealVisual();stopDinoBowl();stopLitterCleaning();stopDinoWash();cancelNeighborGame();stopDinoReunion();stopRainTogether();if(sceneRef?.dinoPlanMotion)setMapRoute(null);clearDinoOffer();closeDinoPlanPanel();
  if(hiddenAt)return;
  saveProgress();hiddenAt=Date.now();clearRegistrationRetry();if(sceneRef){sceneRef.jumpBufferedUntil=-Infinity;sceneRef.petTouch=null;}touchDirection=0;resetEdgeSteering();autoWalkDirection=0;autoWalkUntil=0;
