@@ -145,7 +145,7 @@ function makeDinoTexture(scene) {
   scene.anims.create({key:'dino-jump',frames:frames('jump'),frameRate:14,repeat:0});
   scene.anims.create({key:'dino-blink',frames:frames('dead',0,0),frameRate:12,repeat:0});
   scene.anims.create({key:'dino-happy',frames:frames('walk'),frameRate:12,repeat:-1});
-  scene.anims.create({key:'dino-sad',frames:frames('dead'),frameRate:3,repeat:-1});
+  scene.anims.create({key:'dino-sad',frames:frames('idle',0,3),frameRate:3,repeat:-1});
   scene.anims.create({key:'dino-sleep',frames:frames('dead',5,7),frameRate:2,repeat:-1});
   scene.anims.create({key:'dino-eat',frames:frames('idle',0,3),frameRate:11,repeat:-1});
   scene.anims.create({key:'dino-drink',frames:frames('idle',3,6),frameRate:6,repeat:-1});
