@@ -2227,13 +2227,17 @@ function paintDinoWorld(scene){
    c.save();c.globalCompositeOperation='destination-in';c.fillStyle=grad(c,0,0,68,0,[[0,'#0000'],[1,'#000']]);c.fillRect(0,0,768,400);c.restore();
   });
  }
- for(let i=0;i<3;i++)paint('dm-tree-'+i,192,244,c=>{
+ const paintTreePart=(c,i,part)=>{
   const rng=R(1620+i*129),ink=['#27524e','#39594c','#21494d'][i],green=['#5f925f','#779957','#4e8265'][i],light=['#bad18b','#c4d488','#9cc689'][i];
-  const bark=grad(c,55,0,128,0,[[0,'#503e38'],[.47,'#9b7952'],[.70,'#725442'],[1,'#3e3b39']]);path(c,[[61,238],[76,216],[80,164],[53,128],[52,114],[85,146],[96,74],[108,84],[107,149],[138,119],[143,130],[111,166],[117,218],[137,238],[107,232],[87,236]],bark);
-  for(let n=0;n<11;n++){const x=77+rng()*41,y=155+rng()*74;stroke(c,[[x,y],[x+(rng()-.5)*5,y+5+rng()*15]],n%2?'#e2af6638':'#43383444',1+rng());}
+  const bark=part!=='crown'?grad(c,55,0,128,0,[[0,'#503e38'],[.47,'#9b7952'],[.70,'#725442'],[1,'#3e3b39']]):null;if(bark)path(c,[[61,238],[76,216],[80,164],[53,128],[52,114],[85,146],[96,74],[108,84],[107,149],[138,119],[143,130],[111,166],[117,218],[137,238],[107,232],[87,236]],bark);
+  for(let n=0;n<11;n++){const x=77+rng()*41,y=155+rng()*74,dx=(rng()-.5)*5,dy=5+rng()*15,w=1+rng();if(bark)stroke(c,[[x,y],[x+dx,y+dy]],n%2?'#e2af6638':'#43383444',w);}
+  if(part==='trunk')return;
   const clusters=i===1?[[47,116,38,34],[140,113,38,37],[96,112,62,47],[91,63,53,43],[127,67,35,34],[57,66,34,32],[94,42,37,33]]:[[56,115,41,38],[139,111,42,39],[94,98,63,56],[66,67,41,39],[121,61,44,40],[91,38,41,29]];
   for(const [x,y,w,h] of clusters){const g=c.createRadialGradient(x-w*.29,y-h*.47,1,x,y,w);g.addColorStop(0,light);g.addColorStop(.52,green);g.addColorStop(1,ink);ellipse(c,x,y,w,h,g);for(let k=0;k<19;k++){const a=rng()*Math.PI*2,f=Math.sqrt(rng())*.84;ellipse(c,x+Math.cos(a)*w*f,y+Math.sin(a)*h*f,1.3+rng()*3.8,.7+rng()*2.2,k%3?'#dce4a635':'#274c4a43');}}
- });
+ };
+ for(let i=0;i<3;i++)for(const [suffix,part] of [['','both'],['-trunk','trunk'],['-crown','crown']]){
+  paint('dm-tree-'+i+suffix,192,244,c=>paintTreePart(c,i,part));
+ }
  paint('dm-bush',134,80,c=>{const rng=R(4761);for(const [x,y,w,h] of [[35,48,31,24],[80,42,40,31],[100,51,29,25],[63,56,41,20]]){const g=c.createRadialGradient(x-9,y-9,1,x,y,w);g.addColorStop(0,'#b4c985');g.addColorStop(.54,'#679268');g.addColorStop(1,'#345e53');ellipse(c,x,y,w,h,g);}for(let n=0;n<35;n++)ellipse(c,18+rng()*100,32+rng()*33,1+rng()*2,1+rng()*1.9,n%4?'#d9e7a446':'#f1cb9f88');});
  paint('dm-lake',702,176,c=>{
   ellipse(c,351,92,342,80,grad(c,0,12,0,177,[[0,'#68865f'],[.42,'#9c9566'],[1,'#514c49']]));
@@ -2434,7 +2438,17 @@ function cullScenery(scene){
   if(obj.visible!==visible)obj.setVisible(visible);
  }
 }
+function windAlongTrail(w,t,offset=0){
+ const speed=Math.max(0,Number(w?.wind_speed_10m)||0),gust=Math.max(speed,Number(w?.wind_gust_10m)||0);
+ const theta=w?.wind_direction_10m;
+ if(speed<7&&gust<12)return 0;
+ const dir=Number.isFinite(theta)?-Math.sin(theta*Math.PI/180):.36;
+ const base=Math.min(1,Math.max(0,(speed-5)/48)),burst=Math.min(.38,(gust-speed)/80);
+ const wave=Math.sin(t*.00185-offset*.012),flutter=Math.sin(t*.0037+offset*.028);
+ return Math.max(-1,Math.min(1,dir*(base+burst*Math.max(0,wave))+.22*base*wave+.08*base*flutter));
+}
 function mountGroundTufts(scene){
+ scene.windGrass=[];
  const chunk=768,height=32,originY=GROUND_Y-44;
  for(let left=0;left<WORLD_W;left+=chunk){
   const key='tufts-'+left,texture=scene.textures.createCanvas(key,chunk+16,height),ctx=texture.getContext();
@@ -2443,8 +2457,11 @@ function mountGroundTufts(scene){
    const x=45+(i*137)%WORLD_W;
    if(x<left||x>=left+chunk||(x>3900&&x<4320)||(x>8200&&x<9500)||(x>11800&&x<12900))continue;
    const a=x-left+5,y=GROUND_Y-18-(i%3)*2-originY;
-   ctx.strokeStyle=i%5===0?'#c6d66bd9':'#3e8748d9';ctx.beginPath();
-   ctx.moveTo(a,y);ctx.lineTo(a-3,y-9-(i%4));ctx.moveTo(a,y);ctx.lineTo(a+4,y-8);ctx.stroke();
+   if(i%3===0)scene.windGrass.push({x,y:y+originY,bright:i%5===0,h:9+i%4});
+   else{
+    ctx.strokeStyle=i%5===0?'#c6d66bd9':'#3e8748d9';ctx.beginPath();
+    ctx.moveTo(a,y);ctx.lineTo(a-3,y-9-(i%4));ctx.moveTo(a,y);ctx.lineTo(a+4,y-8);ctx.stroke();
+   }
    if(i%13===0){ctx.fillStyle='#ffdf8d';ctx.beginPath();ctx.arc(a+7,y-10,3,0,Math.PI*2);ctx.fill();}
   }
   texture.refresh();
@@ -2455,9 +2472,42 @@ function makeTree(scene,x,y,s=1){
  const d=1.1+y/10000,variant=Math.floor(x/113)%3;
  addScenery(scene,scene.add.ellipse(x+8*s,y+1,92*s,16*s,0x354334,.29).setDepth(d-.02),55*s);
  addScenery(scene,scene.add.ellipse(x,y+1,49*s,8*s,0x383b2d,.31).setDepth(d-.01),34*s);
- addScenery(scene,scene.add.image(x,y,'dm-tree-'+variant).setOrigin(.5,238/244).setScale(s).setDepth(d+.02),105*s);
+ const key='dm-tree-'+variant;
+ addScenery(scene,scene.add.image(x,y,key+'-trunk').setOrigin(.5,238/244).setScale(s).setDepth(d+.02).setName('wind-tree-trunk'),105*s);
+ const crown=addScenery(scene,scene.add.image(x,y-76*s,key+'-crown').setOrigin(.5,162/244).setScale(s).setDepth(d+.02).setName('wind-tree-crown'),105*s);
+ (scene.windFoliage??=[]).push({obj:crown,amount:.073});
 }
-function makeBush(scene,x,y,s=1){const d=1.2+y/10000;addScenery(scene,scene.add.ellipse(x,y+4,58*s,12*s,0x294a34,.18).setDepth(d),45*s);addScenery(scene,scene.add.image(x,y,'dm-bush').setOrigin(.5,1).setScale(s).setDepth(d+.02),70*s);}
+function makeBush(scene,x,y,s=1){
+ const d=1.2+y/10000;
+ addScenery(scene,scene.add.ellipse(x,y+4,58*s,12*s,0x294a34,.18).setDepth(d),45*s);
+ const bush=addScenery(scene,scene.add.image(x,y,'dm-bush').setOrigin(.5,1).setScale(s).setDepth(d+.02),70*s);
+ (scene.windFoliage??=[]).push({obj:bush,amount:.044});
+}
+function reduceWindMotion(scene){return (scene.windReduce??=window.matchMedia?.('(prefers-reduced-motion: reduce)')??{matches:false}).matches;}
+function updateWindScenery(scene,time){
+ const hidden=homeInside||!!plotReturn;
+ if(hidden){scene.windGrassArt?.setVisible(false);return;}
+ const cam=scene.cameras.main.worldView,viewKey=Math.floor(cam.left/58)+':'+Math.round(cam.width);
+ const reduce=reduceWindMotion(scene);
+ const w=reduce?null:localWeather,blowing=Number(w?.wind_speed_10m)>=7||Number(w?.wind_gust_10m)>=12;
+ const g=scene.windGrassArt??=(scene.add.graphics().setName('wind-trail-grass').setDepth(1.21));
+ g.setVisible(true);
+ if(time<(scene.windPaintAt??0)||!blowing&&viewKey===scene.windGrassView&&scene.windWasBlowing===false)return;
+ scene.windPaintAt=time+55;scene.windGrassView=viewKey;scene.windWasBlowing=blowing;
+ const clock=blowing?worldWeatherClock():0;
+ for(const {obj,amount} of scene.windFoliage??[]){
+  if(!obj.visible)continue;
+  const sway=windAlongTrail(w,clock,obj.x)*amount;
+  if(obj.rotation!==sway)obj.setRotation(sway);
+ }
+ g.clear();
+ for(const tuft of scene.windGrass??[]){
+  const {x,y,h}=tuft;if(x<cam.left-75||x>cam.right+75)continue;
+  const tilt=windAlongTrail(w,clock,x)*13;
+  g.lineStyle(1.65,tuft.bright?0xc6d66b:0x3e8748,.85);
+  g.lineBetween(x,y,x-3+tilt,y-h);g.lineBetween(x,y,x+4+tilt*.85,y-8);
+ }
+}
 function refreshDinoAppearance(force=false){
  if(!sceneRef||!player?.active)return;
  if(typeof Image==='function'&&!getReadyRexArt()){warmSelectedRex();return;}
@@ -3919,7 +3969,7 @@ class ValleyScene extends Phaser.Scene {
   this.weatherClouds=[];
   for(let i=0;i<18;i++){const x=170+i*760,y=80+(i%3)*34,cloud=this.add.container(x,y).setDepth(-5).setScrollFactor(.72,1);cloud.add([this.add.ellipse(0,0,96,28,0xffffff,.48),this.add.ellipse(-23,-8,48,31,0xffffff,.48),this.add.ellipse(18,-10,54,34,0xffffff,.48)]);this.weatherClouds.push(cloud);this.tweens.add({targets:cloud,x:x+260,duration:22000+(i%5)*5000,yoyo:true,repeat:-1,ease:'Sine.easeInOut'});}
   this.weatherRain=[];for(let i=0;i<70;i++){const drop=this.add.line(0,0,0,0,0,15,0x9edbff,.72).setLineWidth(1.6).setScrollFactor(0).setDepth(19);drop.setVisible(false);this.weatherRain.push(drop);}
-  this.weatherWind=[];for(let i=0;i<16;i++){const gust=this.add.line(0,0,0,0,22,0,0xe9f7ff,.35).setLineWidth(2).setScrollFactor(0).setDepth(18);gust.setVisible(false);this.weatherWind.push(gust);}
+  this.weatherWind=[];for(let i=0;i<8;i++){const gust=this.add.line(0,0,0,0,22,0,0xe9f7ff,.22).setLineWidth(2).setScrollFactor(0).setDepth(18);gust.setVisible(false);this.weatherWind.push(gust);}
 
   this.add.circle(12600,70,45,0xfff4c7,.12).setDepth(-9).setScrollFactor(.2,1);
   const night=this.add.rectangle(0,0,WORLD_W,GROUND_Y+30,0x111d42,0).setOrigin(0).setDepth(1.7);this.nightOverlay=night;this.stars=[];for(let i=0;i<46;i++){const star=this.add.circle((i*307)%WORLD_W,22+(i*53)%220,1+(i%2),0xffffff,.8).setDepth(1.75);this.stars.push(star);this.tweens.add({targets:star,alpha:.15,duration:700+(i%6)*180,yoyo:true,repeat:-1,delay:i*40});}
@@ -4054,11 +4104,10 @@ class ValleyScene extends Phaser.Scene {
   }
   applyLocalWeather(w){
    this.lastSkyRefresh=-30000;
-   const code=Number(w?.weather_code??0),cloud=Number(w?.cloud_cover??0),wind=Number(w?.wind_speed_10m??0);
+   const code=Number(w?.weather_code??0),cloud=Number(w?.cloud_cover??0);
    this.weatherClouds?.forEach((cl,i)=>cl.setAlpha(Math.max(.04,Math.min(.92,cloud/100*.9+(i%3)*.025))));
    const rainy=[51,53,55,56,57,61,63,65,66,67,71,73,75,77,80,81,82,85,86,95,96,99].includes(code);
    this.weatherRain?.forEach(d=>d.setVisible(rainy&&!homeInside));
-   this.weatherWind?.forEach(d=>d.setVisible(wind>=18&&!homeInside));
   }
   updateWeatherEffects(time,delta){
    if(time>=(this.nextSharedWeatherTick??0)){this.nextSharedWeatherTick=time+500;updateSharedWeather();}
@@ -4080,11 +4129,11 @@ class ValleyScene extends Phaser.Scene {
     const bottom=!isDay?0x35415e:rainy?0xa2adb2:cloudy?0xd2dfe0:0xe9e5bc;
     this.skyLayer.clear();this.skyLayer.fillGradientStyle(top,top,bottom,bottom,1);this.skyLayer.fillRect(0,0,WORLD_W,GROUND_Y+180);this.lastSkyRefresh=time;
    }
-   const code=Number(w?.weather_code??0),wind=Number(w?.wind_speed_10m??0);
-   if(this.weatherFxCode!==code||this.weatherFxWind!==wind||this.weatherFxInside!==homeInside){
-    this.weatherFxCode=code;this.weatherFxWind=wind;this.weatherFxInside=homeInside;
+   const code=Number(w?.weather_code??0),wind=Number(w?.wind_speed_10m??0),visibleWind=!homeInside&&!plotReturn&&wind>=18&&!reduceWindMotion(this);
+   if(this.weatherFxCode!==code||this.weatherFxWind!==visibleWind||this.weatherFxInside!==homeInside){
+    this.weatherFxCode=code;this.weatherFxWind=visibleWind;this.weatherFxInside=homeInside;
     this.hasRain=!homeInside&&[51,53,55,56,57,61,63,65,66,67,71,73,75,77,80,81,82,85,86,95,96,99].includes(code);
-    this.hasWind=!homeInside&&wind>=18;
+    this.hasWind=visibleWind;
     this.weatherRain?.forEach(d=>d.setVisible(this.hasRain));this.weatherWind?.forEach(d=>d.setVisible(this.hasWind));
    }
    if(!this.hasRain&&!this.hasWind)return;
@@ -4108,7 +4157,7 @@ class ValleyScene extends Phaser.Scene {
   const hidePublicLake=homeInside||!!plotReturn;
   if(this.lakeFront&&this.lakeFront.visible===hidePublicLake)this.lakeFront.setVisible(!hidePublicLake);
   if(!homeInside&&this.riverSurface&&Math.abs(player.x-4115)<850)this.riverSurface.tilePositionX=time*.021;
-  this.updateWeatherEffects(time,delta);drawTrailPuddles(this,time);syncShelterWindow(this,time);updateLitterCleaning(this,time);
+  this.updateWeatherEffects(time,delta);updateWindScenery(this,time);drawTrailPuddles(this,time);syncShelterWindow(this,time);updateLitterCleaning(this,time);
   if(this.bowlTouch?.input)this.bowlTouch.input.enabled=homeInside;
   const dimBedroom=homeInside&&isSleeping&&worldSceneLight?.isDay===false;
   if(this.bedtimeShade?.visible!==dimBedroom)this.bedtimeShade?.setVisible(dimBedroom);
