@@ -5159,13 +5159,17 @@ const DINO_DESTINATIONS=[
 ];
 // Routes to activities target dry, playable spots, not the general map markers.
 const DINO_MAP_GUIDE=[
- {key:'stones',x:487,reach:12,area:'Orilla del Lago de los Juncos',title:'Piedras saltarinas',hint:'De día y sin lluvia ni viento fuerte',near:x=>!!lakeStoneDirection(x),min:[32,30,32],ready:s=>canSkipLakeStone(s),start:s=>startLakeStone(s)},
- {key:'hillrace',x:2800,reach:22,area:'Colinas Doradas',title:'Carrera con Luna',hint:'Acércate a Luna de día, sin lluvia',near:x=>x>=2580&&x<=3080,min:[38,32,34],ready:s=>hillRaceNeighbor(s),start:s=>startHillRace(s)},
- {key:'fireflies',x:6460,reach:22,area:'Bosque Antiguo',title:'Mirar luciérnagas',hint:'En noches tranquilas y secas',near:x=>nearForestLights(x),min:[32,30,32],ready:s=>canWatchFireflies(s),start:s=>startFireflyWatch(s)},
- {key:'fossils',x:9540,reach:24,area:'Cañón Rojo',title:'Buscar fósiles',hint:'Cepilla las piedras junto a Dino',near:x=>insideFossilSite(x),min:[30,30,30],ready:s=>canSearchFossils(s),start:s=>openFossils(s)},
- {key:'crystals',x:12800,reach:24,area:'Grutas Cristalinas',title:'Memoria de cristales',hint:'Repite el orden de las luces',near:x=>x>=12570&&x<=13010,min:[30,30,30],ready:s=>canPlayCaveMemory(s),start:s=>openCaveMemory(s)}
+ {key:'stones',memory:'albumLakeStone',x:487,reach:12,area:'Orilla del Lago de los Juncos',title:'Piedras saltarinas',hint:'De día y sin lluvia ni viento fuerte',near:x=>!!lakeStoneDirection(x),min:[32,30,32],ready:s=>canSkipLakeStone(s),start:s=>startLakeStone(s)},
+ {key:'hillrace',memory:'albumLunaRace',x:2800,reach:22,area:'Colinas Doradas',title:'Carrera con Luna',hint:'Acércate a Luna de día, sin lluvia',near:x=>x>=2580&&x<=3080,min:[38,32,34],ready:s=>hillRaceNeighbor(s),start:s=>startHillRace(s)},
+ {key:'fireflies',memory:'albumFirefly',x:6460,reach:22,area:'Bosque Antiguo',title:'Mirar luciérnagas',hint:'En noches tranquilas y secas',near:x=>nearForestLights(x),min:[32,30,32],ready:s=>canWatchFireflies(s),start:s=>startFireflyWatch(s)},
+ {key:'fossils',memory:'albumFossils',x:9540,reach:24,area:'Cañón Rojo',title:'Buscar fósiles',hint:'Cepilla las piedras junto a Dino',near:x=>insideFossilSite(x),min:[30,30,30],ready:s=>canSearchFossils(s),start:s=>openFossils(s)},
+ {key:'crystals',memory:'albumCrystal',x:12800,reach:24,area:'Grutas Cristalinas',title:'Memoria de cristales',hint:'Repite el orden de las luces',near:x=>x>=12570&&x<=13010,min:[30,30,30],ready:s=>canPlayCaveMemory(s),start:s=>openCaveMemory(s)}
 ];
 function dinoDestination(key){return DINO_DESTINATIONS.find(point=>point.key===key)??null;}
+function mapAdventureDone(guide,memory){
+ const day=memory?.[guide.memory];return Number.isSafeInteger(day)&&day>0;
+}
+function mapAdventureCount(memory){return DINO_MAP_GUIDE.filter(g=>mapAdventureDone(g,memory)).length;}
 function mapGuideState(guide,scene){
  if(!scene||!player?.active||homeInside||plotReturn)return {key:'wait',label:'No disponible',hint:guide.hint};
  const sky=activitySkyBlock(guide.key,worldSceneLight?.isDay,localWeather);
@@ -5184,20 +5188,29 @@ function mapGuideState(guide,scene){
   {key:'wait',label:'Aún no',hint:guide.key==='hillrace'?'Acércate a Luna cuando esté libre':guide.hint};
 }
 function renderDinoMapGuide(){
- const list=$('#dinoMapGuide');if(!list||list.hidden)return;
+ const panel=$('#dinoMapGuide'),list=$('#dinoMapGuideEntries');if(!list||panel?.hidden!==false)return;
+ const count=mapAdventureCount(careMemory),total=DINO_MAP_GUIDE.length,counter=$('#dinoGuideCount'),bar=$('#dinoGuideProgress');
+ if(counter&&bar&&counter.dataset.count!==String(count)){
+  counter.dataset.count=count;counter.textContent=count===total?'¡'+total+' de '+total+' aventuras completas!':count+' de '+total+' aventuras completadas';
+  bar.max=total;bar.value=count;
+ }
  if(!list.children.length)for(const guide of DINO_MAP_GUIDE){
   const button=document.createElement('button');button.type='button';button.dataset.mapGuide=guide.key;
   const icon=document.createElement('span');icon.className='map-guide-icon';icon.setAttribute('aria-hidden','true');icon.textContent=DINO_PLAN_LABELS[guide.key].icon;
   const text=document.createElement('span'),title=document.createElement('b'),detail=document.createElement('small'),action=document.createElement('span');
   title.className='map-guide-title';title.textContent=guide.title;action.className='map-guide-action';
+  const tick=document.createElement('span');tick.className='map-guide-tick';tick.hidden=true;tick.textContent='✓';tick.setAttribute('aria-hidden','true');title.append(tick);
   text.append(title,detail);button.append(icon,text,action);list.append(button);
  }
  for(let i=0;i<DINO_MAP_GUIDE.length;i++){
   const guide=DINO_MAP_GUIDE[i],button=list.children[i],state=mapGuideState(guide,sceneRef),detail=guide.area+' · '+state.hint;
-  if(button.dataset.state===state.key&&button.dataset.guideDetail===detail&&button.lastElementChild.textContent===state.label)continue;
-  button.dataset.state=state.key;button.dataset.guideDetail=detail;
+  const done=mapAdventureDone(guide,careMemory),label=done&&state.key==='play'?'Repetir':state.label;
+  if(button.dataset.state===state.key&&button.dataset.guideDetail===detail&&button.dataset.completed===String(done))continue;
+  button.dataset.state=state.key;button.dataset.guideDetail=detail;button.dataset.completed=String(done);
   button.setAttribute('aria-disabled',String(state.key==='wait'));
-  button.querySelector('small').textContent=detail;button.lastElementChild.textContent=state.label;
+  button.setAttribute('aria-label',[guide.title,done?'Ya completada':'Por descubrir',detail,label].join('. '));
+  button.querySelector('.map-guide-tick').hidden=!done;
+  button.querySelector('small').textContent=detail;button.lastElementChild.textContent=label;
  }
 }
 function selectDinoMapView(guide=false){
@@ -5660,6 +5673,10 @@ $('#zone')?.addEventListener('click',openDinoDestinations);
 $('#closeDinoDestinations')?.addEventListener('click',()=>closeDinoDestinations());
 $('#dinoMapDestinations')?.addEventListener('click',()=>selectDinoMapView(false));
 $('#dinoMapActivities')?.addEventListener('click',()=>selectDinoMapView(true));
+$('#openGuideAlbum')?.addEventListener('click',()=>{
+ const album=$('#dinoAlbum');if(!album)return;
+ closeDinoDestinations(false);album.open=true;openNeedsPanel();album.querySelector('summary')?.focus();
+});
 $('#dinoMapGuide')?.addEventListener('click',e=>{const target=e.target.closest('button[data-map-guide]');if(target)useDinoMapGuide(target.dataset.mapGuide);});
 $('#dinoDestinationList')?.addEventListener('click',e=>{const target=e.target.closest('button[data-destination]');if(target)goToDinoDestination(target.dataset.destination);});
 $('#openDinoPlan')?.addEventListener('click',openDinoPlanPanel);$('#closeDinoPlan')?.addEventListener('click',closeDinoPlanPanel);

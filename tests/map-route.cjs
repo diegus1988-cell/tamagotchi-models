@@ -42,6 +42,9 @@ const html=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8');
 assert.match(html,/<button[^>]+id="zone"[^>]+aria-controls="dinoDestinations"/);
 console.log('✓ Siete destinos válidos, el río tiene una parada segura y el mapa se abre desde la zona.');
 assert.equal(run("DINO_MAP_GUIDE.length"),5);
+assert.equal(run("mapAdventureCount({albumPlaces:{canyon:70}})"),0);
+assert.equal(run("mapAdventureCount({albumFossils:70,albumCrystal:'70',albumLunaRace:0,albumFirefly:-1})"),1);
+assert.equal(run("mapAdventureCount({albumFossils:70,albumCrystal:71,albumLunaRace:72,albumFirefly:73,albumLakeStone:74})"),5);
 assert.equal(run("DINO_MAP_GUIDE[0].x"),487);
 assert.notEqual(run("DINO_MAP_GUIDE[0].x"),run("dinoDestination('lake').x"));
 run(`
