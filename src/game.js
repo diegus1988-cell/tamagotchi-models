@@ -71,7 +71,7 @@ function enterOrLeaveHome(){
  }else{
   homeReturnX=player.x;homeInside=true;sceneRef.finalHouseFacade?.setVisible(false);document.querySelector('#game')?.classList.add('home-mode');isSleeping=false;player.setPosition(13650,GROUND_Y-62);player.body?.setAllowGravity(false);player.body?.setBounce(0);player.body?.setVelocity(0,0);player.body?.setAcceleration(0,0);player.body?.reset(13650,GROUND_Y-62);
   sceneRef.cameras.main.setBounds(13320,0,680,GROUND_Y+180);$('#home').textContent='🚪 Salir';const quickHome=$('#homeQuick');if(quickHome)quickHome.textContent='🚪 Salir';$('#rest').textContent='🌙 Dormir';toast('🏡 Bienvenido a tu refugio. Aquí estás protegido del tiempo.');updateHomeDecorUI();saveProgress();
- }else toast('🏡 Acércate a la cabaña del valle para entrar en tu casa.');
+ }
 }
 
 loadHomeDecor();
