@@ -162,10 +162,10 @@ function updateHud(){
  const age=ageInfo();const ageNode=$('#petAge');if(ageNode)ageNode.textContent=age.stage+' · '+age.days+' días';if(player&&lastAgeStage&&age.stage!==lastAgeStage){player.setScale(1.05*age.scale);toast('🎉 ¡'+petName+' ha crecido! Ahora es '+age.stage.toLowerCase()+'.');}lastAgeStage=age.stage;
  for(const [k,v] of Object.entries(meters)){const el=$('#'+k);if(el)el.value=Math.round(v);}const inv=$('#inventory');if(inv)inv.textContent=inventory;
  $('#quest').textContent=meters.hunger<35?'🍎 ¡Consigue manzanas!':meters.thirst<35?'💧 ¡Busca el riachuelo!':meters.clean<35?'🫧 ¡Date un baño!':'✨ Explora el valle y descubre sus secretos';
- $('#rank').textContent='Nivel '+(1+Math.floor(score/8))+' · '+(score>=16?'Gran explorador':'Explorador');
+ const rank=$('#rank');if(rank)rank.textContent='Nivel '+(1+Math.floor(score/8))+' · '+(score>=16?'Gran explorador':'Explorador');
 }
 function toast(message){const b=$('#bubble');b.textContent=message;b.style.display='block';clearTimeout(toast.timer);toast.timer=setTimeout(()=>b.style.display='none',2600);}
-function setMood(label,emoji,reason){if(currentMood===label)return;currentMood=label;const node=$('#petMood');if(node)node.textContent=emoji+' '+label;if(moodIcon){moodIcon.setText(emoji);sceneRef?.tweens?.add({targets:moodIcon,scale:1.35,duration:150,yoyo:true});}if(reason)toast(emoji+' '+petName+' '+reason);}
+function setMood(label,emoji,reason){if(currentMood===label)return;currentMood=label;const node=$('#petMood');if(node)node.textContent=emoji+' '+label;if(moodIcon){moodIcon.setText(emoji);sceneRef?.tweens?.add({targets:moodIcon,scale:1.35,duration:150,yoyo:true});}if(player?.active){if(label==='Dormido')player.setTint(0xb7c9bd);else if(label==='Triste'||label==='Agotado'||label==='Sediento'||label==='Hambriento')player.setTint(0xc5c9d8);else if(label==='Feliz')player.setTint(0xfff0b3);else player.clearTint();}if(reason)toast(emoji+' '+petName+' '+reason);}
 function refreshMood(){let label='Contento',emoji='😊';if(isSleeping){label='Dormido';emoji='💤';}else if(meters.thirst<22){label='Sediento';emoji='🥵';}else if(meters.hunger<22){label='Hambriento';emoji='🥺';}else if(meters.energy<18){label='Agotado';emoji='😴';}else if(meters.clean<20){label='Incómodo';emoji='😖';}else if(meters.happiness<22){label='Triste';emoji='😢';}else if(meters.happiness>82&&meters.energy>35){label='Feliz';emoji='🤩';}setMood(label,emoji,'');}
 function animateAction(kind){if(!player||!sceneRef)return;const t=sceneRef.tweens;if(kind==='eat'){player.setAngle(-7);t.add({targets:player,angle:7,duration:95,yoyo:true,repeat:3,onComplete:()=>player?.setAngle(0)});}else if(kind==='drink'){player.setAngle(-12);sceneRef.time.delayedCall(650,()=>player?.setAngle(0));}else if(kind==='wash'){player.setVelocityY(-230);player.setAngle(8);t.add({targets:player,angle:-8,duration:120,yoyo:true,repeat:3,onComplete:()=>player?.setAngle(0)});}else if(kind==='play'){player.setVelocityY(-360);player.setFlipX(!player.flipX);}}
 
@@ -230,7 +230,7 @@ class ValleyScene extends Phaser.Scene {
   if(!player)return;
   player.setDepth(3+player.y/1000+0.001);if(moodIcon)moodIcon.setPosition(player.x,player.y-76).setDepth(12);
   npcs.forEach(n=>{n.obj.setDepth(3+n.obj.y/1000);n.label.setPosition(n.obj.x,n.obj.y-65).setDepth(5+n.obj.y/1000);});
-  player.setScale(1.05*ageInfo().scale*(crouching ? .84 : 1));
+  const breathe=1+Math.sin(time/460)*.012;player.setScale(1.05*ageInfo().scale*(crouching ? .84 : 1)*breathe);
   const left=!isSleeping&&(cursors.left.isDown||keys.A.isDown||touchDirection<0),right=!isSleeping&&(cursors.right.isDown||keys.D.isDown||touchDirection>0);
   if(isSleeping){player.setVelocityX(0);meters.energy=Math.min(100,meters.energy+.22*delta/1000);}
   else if(left){player.setVelocityX(meters.energy<15?-125:-230);player.setFlipX(true);}else if(right){player.setVelocityX(meters.energy<15?125:230);player.setFlipX(false);}else{player.setVelocityX(0);}
