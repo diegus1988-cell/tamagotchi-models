@@ -450,7 +450,7 @@ function socialTrick(kind){
   toast('⚽ '+petName+' lanza la pelota. ¡A jugar!');
   broadcastTrick('ball','¡Vamos a jugar a la pelota!');
  }else if(kind==='skate'){
-  const board=sceneRef.add.container(player.x,player.y+48).setDepth(4);
+  const board=sceneRef.add.container(player.x,player.y+48).setDepth(3.8);
   const shadow=sceneRef.add.ellipse(0,18,90,12,0x1d3c30,.24);const deck=sceneRef.add.rectangle(0,0,76,11,0xd18a3d).setStrokeStyle(2,0x593a24);
   const grip=sceneRef.add.rectangle(0,-2,64,3,0x3c4748);
   const truckA=sceneRef.add.rectangle(-22,7,5,9,0xb7c4c6),truckB=sceneRef.add.rectangle(22,7,5,9,0xb7c4c6);
@@ -461,11 +461,11 @@ function socialTrick(kind){
   let boardFollow=true;
   const followBoard=()=>{if(boardFollow&&player?.active){board.setPosition(player.x,player.y+48);board.setRotation(player.angle*.012);}};
   sceneRef.events.on('update',followBoard);
-  player.setVelocityX(flip*285);player.setAngle(flip*-8);
+  player.setVelocityX(flip*285);touchDirection=flip;player.setAngle(flip*-8);
   sceneRef.tweens.add({targets:[wheelA,wheelB,hubA,hubB],angle:1440,duration:duration,ease:'Linear'});
   sceneRef.tweens.add({targets:player,angle:flip*5,duration:190,yoyo:true,repeat:2,ease:'Sine.easeInOut'});
   specialAnim='dino-run';specialAnimUntil=Date.now()+duration;
-  sceneRef.time.delayedCall(duration,()=>{boardFollow=false;sceneRef.events.off('update',followBoard);board.destroy();if(player?.active){player.setVelocityX(0);player.setAngle(0);}});
+  sceneRef.time.delayedCall(duration,()=>{boardFollow=false;sceneRef.events.off('update',followBoard);board.destroy();touchDirection=0;if(player?.active){player.setVelocityX(0);player.setAngle(0);}});
   meters.happiness=Math.min(100,meters.happiness+10);meters.energy=Math.max(0,meters.energy-5);
   toast('🛹 ¡'+petName+' impulsa el patinete y rueda sobre sus ruedas!');
   broadcastTrick('skate','¡Mirad cómo patino!');
