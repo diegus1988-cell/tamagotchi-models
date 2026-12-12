@@ -457,7 +457,7 @@ header>div:first-child{min-width:0;flex:1 1 125px}
 #game .plot-activity li{padding:3px 0}
 #game .plot-activity small{color:#5e715c}
 
-#game .dino-need-strip{grid-template-columns:auto minmax(0,1fr) auto auto}
+#game .dino-need-strip{grid-template-columns:auto minmax(0,1fr) auto auto auto}
 #game #openDinoPlan.has-idea{background:#ffedb5;border-color:#c9953c;color:#624719}
 #game .dino-plan-actions{display:flex;gap:8px;flex-wrap:wrap}
 #game .dino-plan-actions [hidden]{display:none!important}
@@ -584,3 +584,15 @@ header>div:first-child{min-width:0;flex:1 1 125px}
 #game :is(.plaza-chat-overlay,.social-hub,#plotGuestPanel):not([hidden]){
  margin-bottom:var(--dino-keyboard-overlap,0px)
 }
+
+#game #openDailyMissions{white-space:nowrap;position:relative}
+#game #openDailyMissions[data-tree-pending=true]{background:#ffedc5;border-color:#c9953c}
+#game .dino-missions{margin:8px 0 2px;padding:8px;border:1px solid #d5dfc2;border-radius:10px;background:#eff4df}
+#game .dino-missions h3{margin:0 0 3px;font-size:14px}
+#game .dino-tree-mission{display:grid;grid-template-columns:minmax(0,1fr) max-content;align-items:center;gap:6px;padding:7px;border-radius:9px;border:1px solid #d8c895;background:#fff3d4;color:#384b37}
+#game .dino-tree-mission[data-complete=true]{grid-template-columns:1fr;border-color:#c5d6ac;background:#edf5df}
+#game .dino-tree-mission b,#game .dino-tree-mission small{display:block;line-height:1.28}
+#game .dino-tree-mission b{font-size:12px}
+#game .dino-tree-mission small{font-size:11px;margin-top:3px}
+#game .dino-tree-mission [hidden]{display:none!important}
+@media(max-width:360px){#game #openDailyMissions{font-size:10px;padding-inline:4px}}

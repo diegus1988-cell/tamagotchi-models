@@ -185,7 +185,7 @@ function syncDinoNeeds(){
 }
 function openNeedsPanel(){
  closeFestivalPanel();const panel=$('#needsPanel');if(!panel)return;
- dinoNeedElements($('#dinoNeedDetails'),getDinoNeeds(),true);renderDinoBond();renderDinoAlbum();panel.hidden=false;syncTelegramBackButton();
+ dinoNeedElements($('#dinoNeedDetails'),getDinoNeeds(),true);renderDinoBond();renderDinoAlbum();updateDaily();panel.hidden=false;syncTelegramBackButton();
 }
 function closeNeedsPanel(){
  const panel=$('#needsPanel');if(panel)panel.hidden=true;syncTelegramBackButton();
@@ -1562,10 +1562,38 @@ loadHomeDecor();
 let onlineDaily=null,onlineDailyLoading=null,lastDailyZone=null,lastDailyZoneAt=0;
 function initDailyQuest(){const day=new Date().toISOString().slice(0,10),tasks=[{kind:'apples',title:'Recoge 5 manzanas',target:5},{kind:'greet',title:'Saluda a 2 dinosaurios',target:2},{kind:'explore',title:'Descubre 3 regiones',target:3}];try{const old=JSON.parse(localStorage.getItem('dinomundo-daily-v1')||'null');if(old&&old.day===day){dailyQuest=old;return;}}catch(_){}const task=tasks[Math.floor(Date.now()/86400000)%tasks.length];dailyQuest={day:day,kind:task.kind,title:task.title,target:task.target,progress:0,claimed:false,visited:[]};saveDaily();}
 function saveDaily(){if(dailyQuest)localStorage.setItem('dinomundo-daily-v1',JSON.stringify(dailyQuest));}
+function renderTreeMission(){
+ const row=$('#dinoTreeMission'),button=$('#openDailyMissions'),go=$('#goTreeMission');
+ if(!row||!button||!go)return;
+ const complete=!!careMemory.homeTreeAt,blocked=!!plotReturn;
+ const state=String(complete);
+ if(row.dataset.complete!==state||button.dataset.treePending===undefined){
+  row.dataset.complete=state;button.dataset.treePending=String(!complete);
+  button.setAttribute('aria-label',complete?'Misiones diarias':'Misiones diarias: plantar vuestro primer árbol');
+  $('#dinoTreeMissionTitle').textContent=complete?'✅ Árbol plantado':'🌱 Planta vuestro primer árbol';
+  go.hidden=complete;
+ }
+ go.disabled=blocked;
+ const detail=complete?'Ya crece junto a vuestro refugio.':blocked?'Vuelve a tu Tierra para plantarlo.':'Ve al jardín y toca la tierra. Solo una vez.';
+ const text=$('#dinoTreeMissionText');if(text.textContent!==detail)text.textContent=detail;
+}
+function openDailyMissions(){
+ openNeedsPanel();
+ const section=$('#dinoDailyMissions'),card=section?.closest('.dino-detail-card');
+ if(card&&section)card.scrollTop+=section.getBoundingClientRect().top-card.getBoundingClientRect().top-7;
+ $('#dinoDailyMissionsTitle')?.focus({preventScroll:true});
+}
+function goToTreeMission(){
+ if(!sceneRef||!player?.active||careMemory.homeTreeAt||plotReturn)return;
+ closeNeedsPanel();
+ if(!homeInside&&Math.abs(player.x-HOME_TREE_X)<=112){toast('🌱 Toca la tierra junto al refugio para plantar el árbol.');return;}
+ travelToDinoSpot({key:'home-tree',x:HOME_TREE_X,reach:35},'el jardín del refugio');
+}
 function updateDaily(){
  const online=!!window.Telegram?.WebApp?.initData,q=online?onlineDaily:dailyQuest;
  const text=q?(q.claimed?'🏆 Misión diaria completada · +5 💎':('🎯 '+q.title+' · '+q.progress+'/'+q.target+' · Premio: 5 💎')):online?'🎯 Misión diaria · esperando conexión':'🎯 Misión diaria';
  for(const id of ['#daily','#dailyStatus']){const el=$(id);if(el&&el.textContent!==text)el.textContent=text;}
+ renderTreeMission();
 }
 function applyOnlineDaily(result,notify=false){
  const q=result?.quest;
@@ -3391,7 +3419,7 @@ function useHomeTree(scene=sceneRef){
   careMemory={...careMemory,homeTreeAt:now};
   scene.createPickupSpark(HOME_TREE_X,GROUND_Y-25,0xe5cc90);
   showPetThought('🌱');toast('🌱 Habéis plantado vuestro árbol. Crece con los días, aunque cierres el juego.');
-  renderDinoAlbum();updateHomeTree(scene,scene.time.now);saveProgress();
+  renderDinoAlbum();renderTreeMission();updateHomeTree(scene,scene.time.now);saveProgress();
  }else if(stage==='mature'){
   if(scene.scooter){toast('🌳 Baja del patinete para descansar a la sombra.');return;}
   if(isSleeping)return;
@@ -5389,7 +5417,7 @@ class ValleyScene extends Phaser.Scene {
   if(route.finish||route.cancel){
    const kind=this.dinoPlanMotion?.kind,destination=this.destinationRoute;
    setMapRoute(null,route.finish&&!kind&&!destination);autoWalkDirection=0;autoWalkUntil=0;
-   if(route.finish){player.setVelocityX(0);if(kind)finishDinoPlan(kind);else if(destination)toast('🏁 Has llegado a '+destination.title+'.');}
+   if(route.finish){player.setVelocityX(0);if(kind)finishDinoPlan(kind);else if(destination?.key==='home-tree'&&!careMemory.homeTreeAt)toast('🌱 Toca la tierra junto al refugio para plantar el árbol.');else if(destination)toast('🏁 Has llegado a '+destination.title+'.');}
   }
   if(manual){notePetInteraction();stopDinoReunion(this);this.petTouch=null;this.petComfortAt=null;if(this.accompaniedBedWalk)cancelDinoBedWalk(this);}
   if(manual||route.direction){this.lastPlayerContact=time;this.greetingUntil=0;this.greetingPending=false;autoWalkDirection=0;autoWalkUntil=0;nextAutoBehavior=time+20000;if(specialAnim)specialAnim='';}
@@ -6679,6 +6707,7 @@ $('#dinoDestinationList')?.addEventListener('click',e=>{const target=e.target.cl
 $('#openDinoPlan')?.addEventListener('click',openDinoPlanPanel);$('#closeDinoPlan')?.addEventListener('click',closeDinoPlanPanel);
 $('#acceptDinoPlan')?.addEventListener('click',startDinoPlan);$('#skipDinoPlan')?.addEventListener('click',skipDinoPlan);
 $('#dinoAlbum')?.addEventListener('toggle',renderDinoAlbum);$('#openDinoNeeds')?.addEventListener('click',openNeedsPanel);$('#closeDinoNeeds')?.addEventListener('click',closeNeedsPanel);
+$('#openDailyMissions')?.addEventListener('click',openDailyMissions);$('#goTreeMission')?.addEventListener('click',goToTreeMission);
 $('#openDinoFestivals')?.addEventListener('click',openFestivalPanel);$('#closeDinoFestivals')?.addEventListener('click',closeFestivalPanel);
 document.querySelectorAll('[data-festival-decor]').forEach(button=>button.addEventListener('click',()=>chooseFestivalDecoration(button.dataset.festivalDecor)));
 $('#shareInvite')?.addEventListener('click',shareDinomundoTelegram);
