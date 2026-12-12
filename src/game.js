@@ -6,7 +6,7 @@ let sceneRef, player, cursors, keys, apples, npcs = [], score = 0, lastHud = 0, 
 const SAVE_KEY='dinomundo-save-v5';
 const meters = { hunger: 82, thirst: 82, clean: 92, energy: 90, happiness: 88 };
 let inventory=0, actionLock=false, crouching=false, currentMood='Contento', moodIcon=null, nextPetThought=0;
-let savedWorldX=110,gems=0,dailyQuest=null,liveSocket=null,livePeers={},peerSprites={},liveRetry=null,lastNetSend=0,lastNetX=-1,specialAnim='',specialAnimUntil=0,onlineRegistered=false;
+let savedWorldX=110,gems=0,dailyQuest=null,liveSocket=null,livePeers={},peerSprites={},liveRetry=null,lastNetSend=0,lastNetX=-1,specialAnim='',specialAnimUntil=0,onlineRegistered=false,lastNearbyNpc='';
 function initDailyQuest(){const day=new Date().toISOString().slice(0,10),tasks=[{kind:'apples',title:'Recoge 5 manzanas',target:5},{kind:'greet',title:'Saluda a 2 dinosaurios',target:2},{kind:'explore',title:'Descubre 3 regiones',target:3}];try{const old=JSON.parse(localStorage.getItem('dinomundo-daily-v1')||'null');if(old&&old.day===day){dailyQuest=old;return;}}catch(_){}const task=tasks[Math.floor(Date.now()/86400000)%tasks.length];dailyQuest={day:day,kind:task.kind,title:task.title,target:task.target,progress:0,claimed:false,visited:[]};saveDaily();}
 function saveDaily(){if(dailyQuest)localStorage.setItem('dinomundo-daily-v1',JSON.stringify(dailyQuest));}
 function updateDaily(){const el=$('#daily');if(el&&dailyQuest)el.textContent=dailyQuest.claimed?'🏆 ¡Misión diaria completada!':'🎯 '+dailyQuest.title+' · '+dailyQuest.progress+'/'+dailyQuest.target;}
@@ -269,6 +269,7 @@ class ValleyScene extends Phaser.Scene {
   if(time-lastSave>12000){savedWorldX=player.x;saveProgress();lastSave=time;}savedWorldX=player.x;
   npcs.forEach(n=>{if(time>n.nextMove){n.direction=Math.random()<.5?-1:1;n.moveUntil=time+900+Math.random()*1800;n.nextMove=n.moveUntil+1200+Math.random()*2400;n.obj.setFlipX(n.direction<0);}if(time<n.moveUntil){if(Math.abs(n.obj.x-n.homeX)>180)n.direction=n.obj.x>n.homeX?-1:1;n.obj.setVelocityX(n.direction*42);if(n.obj.anims.currentAnim?.key!==n.key+'-walk')n.obj.anims.play(n.key+'-walk',true);}else{n.obj.setVelocityX(0);if(n.obj.anims.currentAnim?.key!==n.key+'-idle')n.obj.anims.play(n.key+'-idle',true);}n.x=n.obj.x;});
   const near=npcs.find(n=>Math.abs(n.x-player.x)<90);
+  if(near&&lastNearbyNpc!==near.name){lastNearbyNpc=near.name;near.obj.setFlipX(player.x<near.x);toast('💬 '+near.name+': '+near.message);}else if(!near)lastNearbyNpc='';
   if(liveSocket?.readyState===1&&time-lastNetSend>140){const nx=Math.round(player.x/WORLD_W*1000)/10;if(Math.abs(nx-lastNetX)>.18){liveSocket.send(JSON.stringify({type:'move',x:nx}));lastNetX=nx;}lastNetSend=time;}
   Object.values(peerSprites).forEach(p=>{const moving=Math.abs(p.targetX-p.sprite.x)>3;p.sprite.x=Phaser.Math.Linear(p.sprite.x,p.targetX,.16);const anim=moving?p.key+'-walk':p.key+'-idle';if(p.sprite.anims.currentAnim?.key!==anim)p.sprite.anims.play(anim,true);p.label.setPosition(p.sprite.x,p.sprite.y-66).setDepth(6+p.sprite.y/1000);if(p.bubble)p.bubble.setPosition(p.sprite.x,p.sprite.y-104);});
   if(this.nightOverlay){const phase=(Date.now()%240000)/240000,nightLevel=Math.max(0,Math.sin(phase*Math.PI*2));this.nightOverlay.setAlpha(.03+nightLevel*.23);this.stars.forEach(st=>st.setAlpha(nightLevel*.75));}
