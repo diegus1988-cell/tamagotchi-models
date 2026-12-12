@@ -194,7 +194,7 @@ async function loadWallet(){
  }catch(e){el.textContent='🎒 Inventario online no disponible';}
 }
 async function earnWallet(item,key){
- try{const r=await fetch('/api/wallet/earn',{method:'POST',headers:apiHeaders(),body:JSON.stringify({item,key})});if(r.ok){const d=await r.json();if(d.wallet)walletBalance=d.wallet;const el=$('#walletSummary');if(el)el.textContent='🎒 🍎 '+walletBalance.apples+'  💎 '+walletBalance.diamonds+'  ⭐ '+walletBalance.stars;}}
+ try{const r=await fetch('/api/wallet/earn',{method:'POST',headers:apiHeaders(),body:JSON.stringify({item,key})});if(r.ok){const d=await r.json();if(d.wallet)walletBalance=d.wallet;if(item==='apples')inventory=Math.max(0,inventory-1);if(item==='diamonds')gems=Math.max(0,gems-1);saveProgress();updateHud();const el=$('#walletSummary');if(el)el.textContent='🎒 🍎 '+walletBalance.apples+'  💎 '+walletBalance.diamonds+'  ⭐ '+walletBalance.stars;}}
  catch(_){}
 }
 async function loadCareRequests(){
@@ -461,7 +461,7 @@ function socialTrick(kind){
   const followBoard=()=>{if(boardFollow&&player?.active){board.setPosition(player.x,player.y+48);board.setRotation(player.angle*.012);}};
   sceneRef.events.on('update',followBoard);
   player.setVelocityX(flip*285);player.setAngle(flip*-8);
-  sceneRef.tweens.add({targets:[wheelA,wheelB,hubA,hubB],angle:Math.PI*8,duration:duration,ease:'Linear'});
+  sceneRef.tweens.add({targets:[wheelA,wheelB,hubA,hubB],angle:1440,duration:duration,ease:'Linear'});
   sceneRef.tweens.add({targets:player,angle:flip*5,duration:190,yoyo:true,repeat:2,ease:'Sine.easeInOut'});
   specialAnim='dino-run';specialAnimUntil=Date.now()+duration;
   sceneRef.time.delayedCall(duration,()=>{boardFollow=false;sceneRef.events.off('update',followBoard);board.destroy();if(player?.active){player.setVelocityX(0);player.setAngle(0);}});
