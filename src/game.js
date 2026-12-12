@@ -2060,8 +2060,48 @@ function paintShelterOutside(c,look,preview=false){
   for(let i=0;i<9;i++){const x=93+i*19,y=155+17*Math.sin(i*Math.PI/8);oval(x,y,12,12,shine(x,y,12,'#fff09caa'));oval(x,y,3,3,'#fff3b7');}
  }
 }
-function paintShelterInside(c,look){
- const p=shelterTones[look.palette]||shelterTones.forest,{curve,poly,oval,line,fade,shine}=shelterCanvasTools(c);
+const SHELTER_WINDOW_SKIES={
+ day:['#87b8c2','#e1e9be','#98b695','#789d87'],
+ dawn:['#87a0b7','#ffd6ab','#a7aa8c','#829685'],
+ dusk:['#807fa3','#ffc294','#a29785','#7b8b83'],
+ overcast:['#718891','#c1d0ca','#8ba29c','#637d76'],
+ night:['#152442','#617796','#475c77','#334760'],
+ 'night-cloud':['#26344c','#667d8c','#485c69','#384c5e']
+};
+function shelterWindowSky(light,sample,rain,now){
+ const cloudy=rain||Number(sample?.cloud_cover)>=72||[3,45,48,95,96,99].includes(Number(sample?.weather_code));
+ if(light?.isDay===false)return cloudy?'night-cloud':'night';
+ if(cloudy)return 'overcast';
+ const [start,end]=light?.window??[];
+ if(light?.isDay===true&&Number.isFinite(now)&&end>start){
+  const progress=(now-start)/(end-start);
+  if(progress<.10)return 'dawn';
+  if(progress>.90)return 'dusk';
+ }
+ return 'day';
+}
+function paintShelterWindow(c,x,sky,tools){
+ const {curve,poly,oval,line}=tools,[top,low,ridge,trees]=SHELTER_WINDOW_SKIES[sky]??SHELTER_WINDOW_SKIES.day;
+ const gradient=c.createLinearGradient(0,58,0,143);
+ gradient.addColorStop(0,top);gradient.addColorStop(1,low);
+ curve(x,51,116,100,7,'#705a4c');
+ c.save();c.beginPath();c.roundRect(x+7,58,102,85,5);c.clip();
+ c.fillStyle=gradient;c.fillRect(x+7,58,102,85);
+ if(sky==='night'){
+  const dots=x<300?[[18,76],[40,69],[62,84],[85,65],[96,91],[30,93]]:[[17,68],[34,83],[46,72],[73,69],[88,86],[98,73]];
+  dots.forEach(([u,v],i)=>{const r=i%3===0?1.55:.95;oval(x+u,v,r,r,'#e1edf0d0');});
+ }else if(sky==='overcast'||sky==='night-cloud'){
+  const tint=sky==='overcast'?'#dce4df70':'#b0c1cf38';
+  for(const [u,v,w,h] of [[15,81,28,5],[64,72,37,5],[94,92,28,4]])oval(x+u,v,w,h,tint);
+ }
+ poly([[x+7,125],[x+36,108],[x+62,118],[x+94,105],[x+109,117],[x+109,143],[x+7,143]],ridge);
+ oval(x+57,135,62,18,trees);
+ c.restore();
+ const bar=sky.startsWith('night')?'#b9ad99':'#ecd1a7';
+ line([[x+57,58],[x+57,142]],bar,4);line([[x+8,101],[x+107,101]],bar,4);
+}
+function paintShelterInside(c,look,sky='day'){
+ const p=shelterTones[look.palette]||shelterTones.forest,tools=shelterCanvasTools(c),{poly,oval,line,fade,shine}=tools;
  c.clearRect(0,0,660,310);
  c.fillStyle=fade(p.panel,p.shade,310);c.fillRect(0,0,660,310);
  if(look.type==='cave'){
@@ -2076,10 +2116,7 @@ function paintShelterInside(c,look){
   oval(317,96,238,156,shine(317,96,250,'#fff7c77d'));
  }else{
   for(let i=0;i<20;i++){const k=i*34;if(look.type==='cabin'){if(i<14)line([[0,12+i*18],[660,12+i*18]],'#81635464',2);}else line([[k,4],[k,268]],'#a5815866',1);}
-  for(const x of [70,474]){
-   curve(x,51,116,100,7,'#705a4c');curve(x+7,58,102,85,5,fade('#8fbbbe','#e6e9b9',146));oval(x+58,128,45,16,'#799f89');
-   line([[x+57,58],[x+57,142]],'#ecd1a7',4);line([[x+8,101],[x+107,101]],'#ecd1a7',4);
-  }
+  for(const x of [70,474])paintShelterWindow(c,x,sky,tools);
  }
  c.fillStyle=fade('#ac8a65','#665246',310);c.fillRect(0,261,660,49);
  for(let y=273;y<309;y+=10)line([[0,y],[660,y]],'#453d37a0',1.5);
@@ -2094,9 +2131,19 @@ function refreshSceneShelter(scene=sceneRef){
   const c=t.getContext();paint(c,look);t.refresh();
  };
  render('dm-active-shelter',340,270,paintShelterOutside);
- render('dm-active-wall',660,261,paintShelterInside);
+ const sky=rainHasWindow(look.type)?shelterWindowSky(worldSceneLight,localWeather,dinoRainNow(localWeather),worldWeatherClock()):null;
+ render('dm-active-wall',660,261,(c,look)=>paintShelterInside(c,look,sky??'day'));
+ scene.shelterWindowMode=sky;
  render('dm-active-floor',660,49,(c,look)=>{c.save();c.translate(0,-261);paintShelterInside(c,look);c.restore();});
  scene.shelterLook=fingerprint;
+}
+function syncShelterWindow(scene,time){
+ if(!homeInside||!rainHasWindow(shelterAppearance.type)||time<(scene.shelterWindowCheck??0))return;
+ scene.shelterWindowCheck=time+400;
+ const mode=shelterWindowSky(worldSceneLight,localWeather,dinoRainNow(localWeather),worldWeatherClock());
+ if(mode===scene.shelterWindowMode)return;
+ const t=scene.textures.get('dm-active-wall');if(!t?.getContext)return;
+ scene.shelterWindowMode=mode;paintShelterInside(t.getContext(),effectiveShelter(),mode);t.refresh();
 }
 function paintDinoWorld(scene){
  const R=seed=>()=>{seed=(Math.imul(seed,1664525)+1013904223)|0;return (seed>>>0)/4294967296;};
@@ -3732,7 +3779,7 @@ class ValleyScene extends Phaser.Scene {
   const hidePublicLake=homeInside||!!plotReturn;
   if(this.lakeFront&&this.lakeFront.visible===hidePublicLake)this.lakeFront.setVisible(!hidePublicLake);
   if(!homeInside&&this.riverSurface&&Math.abs(player.x-4115)<850)this.riverSurface.tilePositionX=time*.021;
-  this.updateWeatherEffects(time,delta);
+  this.updateWeatherEffects(time,delta);syncShelterWindow(this,time);
   const dimBedroom=homeInside&&isSleeping&&worldSceneLight?.isDay===false;
   if(this.bedtimeShade?.visible!==dimBedroom)this.bedtimeShade?.setVisible(dimBedroom);
   const butterflyJump=this.updateButterflies(time);
