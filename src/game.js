@@ -513,8 +513,8 @@ class ValleyScene extends Phaser.Scene {
   sky.fillGradientStyle(0x78b9df,0x78b9df,0xd5eff5,0xd5eff5,1);
   sky.fillRect(0,0,WORLD_W,GROUND_Y+30);
 
-  this.localSun=this.add.container(0,0).setScrollFactor(0).setDepth(20);this.localSun.add([this.add.circle(0,0,24,0xffe58b),this.add.circle(0,0,38,0xffe58b,.18)]);
-  this.localMoon=this.add.container(0,0).setScrollFactor(.18,1).setDepth(20);this.localMoon.add([this.add.circle(0,0,22,0xe5edff),this.add.circle(8,-7,19,0x17284d)]);
+  this.localSun=this.add.container(12600,70).setScrollFactor(1).setDepth(20);this.localSun.add([this.add.circle(0,0,24,0xffe58b),this.add.circle(0,0,38,0xffe58b,.18)]);
+  this.localMoon=this.add.container(12600,70).setScrollFactor(1).setDepth(20);this.localMoon.add([this.add.circle(0,0,22,0xe5edff),this.add.circle(8,-7,19,0x17284d)]);
   this.weatherClouds=[];
   for(let i=0;i<18;i++){const x=170+i*760,y=80+(i%3)*34,cloud=this.add.container(x,y).setDepth(-5).setScrollFactor(.72,1);cloud.add([this.add.ellipse(0,0,96,28,0xffffff,.48),this.add.ellipse(-23,-8,48,31,0xffffff,.48),this.add.ellipse(18,-10,54,34,0xffffff,.48)]);this.weatherClouds.push(cloud);this.tweens.add({targets:cloud,x:x+260,duration:22000+(i%5)*5000,yoyo:true,repeat:-1,ease:'Sine.easeInOut'});}
   this.weatherRain=[];for(let i=0;i<70;i++){const drop=this.add.line(0,0,0,0,0,15,0x9edbff,.72).setLineWidth(1.6).setScrollFactor(0).setDepth(19);drop.setVisible(false);this.weatherRain.push(drop);}
@@ -643,10 +643,8 @@ for(let i=0;i<9;i++){const x=400+i*1470,y=220+(i%4)*35,wing=this.add.container(x
   updateWeatherEffects(time,delta){
    const w=this.currentWeather||localWeather,now=w?.time?new Date(w.time):new Date(),hour=now.getHours()+now.getMinutes()/60;
    const isDay=w&&typeof w.is_day==='number'?w.is_day===1:(hour>=6.5&&hour<20.5);
-   const sunX=this.scale.width-94,sunY=78;
-   const moonX=(hour/24*WORLD_W+WORLD_W)%WORLD_W,moonY=82+(1-Math.cos(hour/24*Math.PI*2))*28;
-   const cloudCover=Number(w?.cloud_cover??0);this.localSun?.setPosition(sunX,sunY).setVisible(isDay&&cloudCover<78);
-   this.localMoon?.setPosition(moonX,moonY).setVisible(!isDay&&cloudCover<82);
+   const cloudCover=Number(w?.cloud_cover??0);this.localSun?.setVisible(isDay&&cloudCover<78);
+   this.localMoon?.setVisible(!isDay&&cloudCover<82);
    this.nightOverlay?.setAlpha(isDay?0:.32);
    this.stars?.forEach(st=>st.setAlpha(isDay?0:.72));
    if(this.skyLayer&&time-this.lastSkyRefresh>30000){
