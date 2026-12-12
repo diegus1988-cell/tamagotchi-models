@@ -1,0 +1,16 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const s=fs.readFileSync('src/game.js','utf8');
+const range=(a,b)=>s.slice(s.indexOf(a),s.indexOf(b,s.indexOf(a)+1));
+const {step,loc,route}=vm.runInNewContext(range('const HOME_BOWL_X=','function startDinoBowl')+range('function routeDecision','function activeMapZone')+'\n({step:dinoBowlStep,loc:dinoBowlTarget,route:routeDecision})');
+assert.equal(step(0).count,0);
+assert.equal(step(280).count,1);
+assert.equal(step(800).count,2);
+assert.equal(step(1000).count,3);
+assert.equal(step(1439).done,false);
+assert.equal(step(1440).done,true);
+assert.equal(step(3000).count,3);
+assert.ok(loc(.95)>1490&&loc(1.28)>loc(.95));
+assert.equal(route(loc(1)-15,loc(1),false,9).direction,1);
+assert.equal(route(loc(1)-8,loc(1),false,9).finish,true);
+assert.equal(route(1750,loc(1),true,9).cancel,true);
+console.log('✓ Dino va junto al cuenco, solo bebe al llegar y puede interrumpir los tres sorbos.');
