@@ -5,7 +5,7 @@ let sex = 'macho', color = '#69bd70', petName = 'Dino', gameStarted = false;
 let sceneRef, player, cursors, keys, apples, npcs = [], score = 0, lastHud = 0, lastBlink = 0, lastSave = 0, isSleeping = false, touchDirection = 0, lastAgeStage = '', bornAt = Date.now();
 const SAVE_KEY='dinomundo-save-v5';
 const meters = { hunger: 82, thirst: 82, clean: 92, energy: 90, happiness: 88 };
-let inventory=0, actionLock=false, crouching=false, currentMood='Contento', moodIcon=null, nextPetThought=0, pendingChallenge=null;
+let inventory=0, actionLock=false, crouching=false, currentMood='Contento', moodIcon=null, nextPetThought=0, pendingChallenge=null,outgoingChallenge=false;
 let savedWorldX=110,gems=0,dailyQuest=null,liveSocket=null,livePeers={},peerSprites={},liveRetry=null,lastNetSend=0,lastNetX=-1,specialAnim='',specialAnimUntil=0,onlineRegistered=false,lastNearbyNpc='';
 function initDailyQuest(){const day=new Date().toISOString().slice(0,10),tasks=[{kind:'apples',title:'Recoge 5 manzanas',target:5},{kind:'greet',title:'Saluda a 2 dinosaurios',target:2},{kind:'explore',title:'Descubre 3 regiones',target:3}];try{const old=JSON.parse(localStorage.getItem('dinomundo-daily-v1')||'null');if(old&&old.day===day){dailyQuest=old;return;}}catch(_){}const task=tasks[Math.floor(Date.now()/86400000)%tasks.length];dailyQuest={day:day,kind:task.kind,title:task.title,target:task.target,progress:0,claimed:false,visited:[]};saveDaily();}
 function saveDaily(){if(dailyQuest)localStorage.setItem('dinomundo-daily-v1',JSON.stringify(dailyQuest));}
@@ -218,7 +218,7 @@ function onlineCount(){const el=$('#onlineCount'),pill=$('.online-pill');if(el)e
 function addRemotePeer(peer){if(!sceneRef||!peer?.uid)return;const uid=String(peer.uid),key='peer-'+uid.replace(/[^a-zA-Z0-9_-]/g,'').slice(0,30);livePeers[uid]=peer;const target=(Number(peer.x)||0)/100*WORLD_W;if(peerSprites[uid]){peerSprites[uid].targetX=target;return;}const base=/^#[0-9a-f]{6}$/i.test(peer.color||'')?peer.color:'#70b8a0';if(!sceneRef.textures.exists(key))makeNpcTexture(sceneRef,key,base,'#f5e8c9');const sprite=sceneRef.add.sprite(target,GROUND_Y-51,key,0).setScale(1.02).setDepth(4);sprite.anims.play(key+'-idle');const label=sceneRef.add.text(target,GROUND_Y-116,String(peer.name||'Dinosaurio').slice(0,18),{fontFamily:'system-ui,sans-serif',fontSize:'13px',fontStyle:'bold',color:'#173c2a',stroke:'#ffffff',strokeThickness:4}).setOrigin(.5).setDepth(6);peerSprites[uid]={sprite,label,targetX:target,bubble:null,key:key};onlineCount();}
 function removeRemotePeer(uid){const p=peerSprites[String(uid)];if(p){p.sprite.destroy();p.label.destroy();p.bubble?.destroy();delete peerSprites[String(uid)];}delete livePeers[String(uid)];onlineCount();}
 function handleLiveMessage(m){if(!m)return;if(m.type==='welcome'){Object.keys(peerSprites).forEach(removeRemotePeer);livePeers={};(m.peers||[]).forEach(addRemotePeer);onlineCount();liveFeed('🌐 Plaza compartida: conectado.');return;}if(m.type==='joined'){addRemotePeer(m.peer);liveFeed('🦕 '+m.peer.name+' ha entrado al mundo.');return;}if(m.type==='left'){removeRemotePeer(m.uid);liveFeed('👋 '+(m.name||'Un jugador')+' se ha marchado.');return;}if(m.type==='move'){const p=peerSprites[String(m.uid)];if(p)p.targetX=(Number(m.x)||0)/100*WORLD_W;return;}if(m.type==='emote'){const p=peerSprites[String(m.uid)];if(p&&sceneRef){const icon={wave:'👋',dance:'💃',jump:'✨',heart:'💚',ball:'⚽',skate:'🛹',joke:'😜',prank:'🤪',challenge:'🤝',accept:'🎮',goal:'🥅'}[m.action]||'👋';p.bubble?.destroy();p.bubble=sceneRef.add.text(p.sprite.x,p.sprite.y-104,icon,{fontSize:'25px'}).setOrigin(.5).setDepth(15);sceneRef.time.delayedCall(1500,()=>{p.bubble?.destroy();p.bubble=null;});}if(m.action==='challenge'){pendingChallenge=String(m.uid||'');$('#acceptChallenge').hidden=false;toast('🤝 '+(m.from||'Una mascota')+' te reta a jugar. ¡Acepta desde el botón!');}
- if(m.action==='accept'){startCoopPlay(m.from||'Tu amigo');}
+ if(m.action==='accept'&&outgoingChallenge){outgoingChallenge=false;startCoopPlay(m.from||'Tu rival');}
  if(m.action==='goal'){showPetThought('🥅');toast('⚽ ¡Gol en el partido de mascotas!');}
  liveFeed((({ball:'⚽',skate:'🛹',joke:'😜',prank:'🤪',challenge:'🤝',accept:'🎮',goal:'🥅',dance:'💃',jump:'✨',heart:'💚',wave:'👋'})[m.action]||'🎉')+' '+(m.from||'Un jugador')+' está haciendo una actividad.');return;}if(m.type==='chat'){addChatMessage(m.from,m.text);liveFeed('💬 '+m.from+' ha escrito en la plaza.');}}
 window.dinomundoLiveHandle=handleLiveMessage;
@@ -379,7 +379,7 @@ function broadcastTrick(action, text){
  if(liveSocket?.readyState===1)liveSocket.send(JSON.stringify({type:'chat',text:'🎉 '+petName+': '+text}));
 }
 function sendLiveEmote(action){if(liveSocket?.readyState===1)liveSocket.send(JSON.stringify({type:'emote',action}));}
-function challengePlayer(){if(!player||liveSocket?.readyState!==1){toast('🌐 Conéctate a la plaza online para retar a alguien.');return;}if(!Object.keys(peerSprites).length){toast('🦕 Espera a que entre otro jugador en la plaza.');return;}sendLiveEmote('challenge');toast('🤝 ¡Reto enviado a la plaza!');}
+function challengePlayer(){if(!player||liveSocket?.readyState!==1){toast('🌐 Conéctate a la plaza online para retar a alguien.');return;}if(!Object.keys(peerSprites).length){toast('🦕 Espera a que entre otro jugador en la plaza.');return;}outgoingChallenge=true;sendLiveEmote('challenge');toast('🤝 ¡Reto abierto en la plaza! Cuando alguien lo acepte, jugaréis juntos.');}
 function startCoopPlay(friendName){
  if(!player||!sceneRef)return;
  $('#acceptChallenge').hidden=true;pendingChallenge=null;
@@ -441,7 +441,7 @@ $('#skate').addEventListener('click',()=>socialTrick('skate'));
 $('#joke').addEventListener('click',()=>socialTrick('joke'));
 $('#prank').addEventListener('click',()=>socialTrick('prank'));
 $('#challenge').addEventListener('click',challengePlayer);
-$('#acceptChallenge').addEventListener('click',()=>{if(!pendingChallenge||liveSocket?.readyState!==1){$('#acceptChallenge').hidden=true;return;}sendLiveEmote('accept');startCoopPlay('tu compañero');});
+$('#acceptChallenge').addEventListener('click',()=>{if(!pendingChallenge||liveSocket?.readyState!==1){$('#acceptChallenge').hidden=true;return;}sendLiveEmote('accept');startCoopPlay('tu rival');});
 
 $('#rest').addEventListener('click',()=>performAction('sleep'));
 $('#visit').addEventListener('click',()=>{if(!player||!sceneRef)return;if(isSleeping)wakeUp();const n=npcs.reduce((a,b)=>Math.abs(a.x-player.x)<Math.abs(b.x-player.x)?a:b);if(Math.abs(n.x-player.x)<115){meters.happiness=Math.min(100,meters.happiness+10);progressDaily('greet');if(liveSocket?.readyState===1)liveSocket.send(JSON.stringify({type:'emote',action:'wave'}));toast('👋 ¡Has saludado a '+n.name+'!');updateHud();saveProgress();return;}touchDirection=n.x>player.x?1:-1;const distance=Math.abs(n.x-player.x)-90;sceneRef.time.delayedCall(Math.min(6500,distance/230*1000),()=>{touchDirection=0;});toast('👣 ¡Acércate a '+n.name+' para saludar!');});
