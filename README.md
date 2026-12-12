@@ -36,12 +36,12 @@ Videojuego de aventura y cuidado 2D para móvil, construido con **Phaser 4.3.0**
 - Añadir más actividades, retos cooperativos, eventos temporales y personalización desbloqueable.
 - Probar la conexión con varias cuentas reales de Telegram, incluida reconexión, concurrencia y pérdida de cobertura.
 - Probar visualmente controles, rendimiento, guardado y WebView en distintos móviles.
-- Crear terrenos privados persistentes por jugador y un sistema de invitaciones con aceptación/revocación; el mundo actual sigue siendo una plaza compartida y la privacidad actual bloquea las interacciones de visita, no crea aún una parcela aislada.
+- Crear terrenos privados persistentes por jugador en el servidor y un sistema de invitaciones con aceptación/revocación. El editor de terreno ya guarda localmente y sincroniza con Telegram CloudStorage cuando está disponible, pero todavía no crea una parcela aislada en el servidor.
 - Añadir chat privado entre usuarios, solicitudes de amistad y bloqueo/reportes.
 - Implementar perfiles, solicitudes de match mutuas, compatibilidad y reproducción de dinosaurios con confirmación de ambos jugadores, límites de edad de la mascota y gestión de huevos/crías.
 - Añadir chat privado entre usuarios, notificaciones proactivas generadas por el estado emocional de la mascota y moderación/reportes antes de abrirlo a una comunidad grande.
 
-**Estado de pruebas:** el código se ha validado sintácticamente y Cloudflare ha aceptado la publicación. La sincronización multijugador y el aspecto final todavía requieren una prueba real con varias cuentas y dispositivos.
+**Estado de pruebas:** JavaScript validado sintácticamente. La interfaz se sirve desde GitHub a través de un Worker configurado anteriormente, pero no se ha podido verificar ni modificar ese Worker desde la cuenta Cloudflare conectada actualmente (el Worker `tamagotchi-3d` no aparece en ella). Por tanto, las rutas de servidor, las interacciones en tiempo real y la persistencia D1 necesitan una comprobación en la cuenta que aloja realmente el Worker. No se ha realizado una prueba real con varias cuentas y dispositivos.
 
 ## Ejecutar
 
