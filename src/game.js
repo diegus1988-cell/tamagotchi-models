@@ -968,7 +968,16 @@ function activitySkyBlock(kind,isDay,weather){
 function forestCanGlow({dark,weather,inside=false,plot=false}={}){
  return !inside&&!plot&&!activitySkyBlock('fireflies',dark===true?false:dark===false?true:null,weather);
 }
-function nearForestLights(x){return Number.isFinite(x)&&DINO_FIREFLY_CLUSTERS.some(center=>Math.abs(center-x)<155);}
+function nearestForestLights(x){
+ if(!Number.isFinite(x))return null;
+ let best=null,reach=155;
+ for(const center of DINO_FIREFLY_CLUSTERS){
+  const gap=Math.abs(center-x);
+  if(gap<reach){best=center;reach=gap;}
+ }
+ return best;
+}
+function nearForestLights(x){return nearestForestLights(x)!=null;}
 function fireflyPoint(center,index,clock,reduce=false){
  const t=reduce?0:clock%340000;
  const phase=t*.00125+index*2.37,span=(index*47)%147-73;
@@ -988,12 +997,32 @@ function paintForestFireflies(scene,time){
  if(time<(scene.fireflyNextPaint??0))return;scene.fireflyNextPaint=time+66;
  g.clear();
  const clock=worldWeatherClock(),reduce=reduceWindMotion(scene);
+ const focus=nearestForestLights(player.x);
+ const watching=!!scene.fireflyWatch;
  for(const center of visible)for(let i=0;i<9;i++){
-  const p=fireflyPoint(center,i,clock,reduce);
+  const p=fireflyPoint(center,i,clock,reduce),attending=focus===center;
+  if(attending){p.light=Math.max(watching?.78:.62,p.light);g.fillStyle(0xe4f6a0,(watching?.21:.15)*p.light);g.fillCircle(p.x,p.y,watching?12:9);g.fillStyle(0xffffb3,.25*p.light);g.fillCircle(p.x,p.y,4.2);}
   g.fillStyle(0xd0e37e,.095*p.light);g.fillCircle(p.x,p.y,5.7+i%3);
   g.fillStyle(0xe4ee96,.23*p.light);g.fillCircle(p.x,p.y,3.8);
   g.fillStyle(0xfff0a2,.91*p.light);g.fillCircle(p.x,p.y,1.4+(i%3)*.35);
  }
+}
+function mountForestFireflyTap(scene){
+ const hit=scene.add.zone(0,0,124,80).setDepth(4.36).setInteractive({useHandCursor:true});
+ hit.input.enabled=false;
+ hit.on('pointerdown',(_ptr,_x,_y,event)=>{
+  const t=nearbyInteractionTarget(scene);
+  if(t?.key!=='firefly'||t.x!==hit.x)return;
+  event?.stopPropagation?.();startFireflyWatch(scene);updateNearbyInteractionHint(scene,scene.time.now);
+ });
+ scene.forestFireflyTap=hit;
+}
+function fireflyNearbyTarget(scene){
+ if(scene.fireflyWatch||scene.mapRoute!=null||scene.neighborGame||scene.pendingNeighborGame||scene.bedWalk||
+  !player.body?.blocked.down||Math.abs(player.body.velocity.x)>=48||specialAnim||
+  Date.now()<(scene.careBeatUntil??0)||!canWatchFireflies(scene))return null;
+ const x=nearestForestLights(player.x);
+ return x==null?null:{key:'firefly',x,y:GROUND_Y-145};
 }
 function canWatchFireflies(scene){
  return !!scene&&!!player?.active&&!scene.scooter&&!isSleeping&&!petLife.sick&&meters.energy>=32&&
@@ -1002,7 +1031,10 @@ function canWatchFireflies(scene){
 function startFireflyWatch(scene){
  if(!canWatchFireflies(scene)||scene.fireflyWatch)return;
  stopDinoReunion(scene);touchDirection=0;resetEdgeSteering();autoWalkDirection=0;
- player.setVelocityX(0);scene.greetingUntil=0;scene.greetingPending=false;scene.petComfortAt=null;
+ notePetInteraction();player.setVelocityX(0).setAccelerationX(0);
+ const lights=nearestForestLights(player.x);
+ if(lights!=null&&Math.abs(player.x-lights)>8)player.setFlipX(player.x>lights);
+ scene.greetingUntil=0;scene.greetingPending=false;scene.petComfortAt=null;
  scene.fireflyWatch={at:scene.time.now,x:player.x,recorded:false};
  nextAutoBehavior=Math.max(nextAutoBehavior,scene.time.now+FIREFLY_MOMENT_MS+500);
  toast('✨ '+petName+' se queda mirando las lucecitas.');
@@ -3827,7 +3859,7 @@ function nearbyInteractionTarget(scene){
   if(node?.object.visible&&node.hit.input?.enabled&&Math.abs(x-node.x)<=132)
    return {key:'mud',i,x:node.x,y:GROUND_Y-(i===trail.spots.length?76:49)};
  }
- return null;
+ return x>=5850&&x<=8120?fireflyNearbyTarget(scene):null;
 }
 function mountNearbyInteractionHint(scene){
  const hint=scene.textures.createCanvas('dm-nearby-tap-hint',44,44),c=hint.getContext();
@@ -3852,6 +3884,7 @@ function mountNearbyInteractionHint(scene){
   else if(t.key==='crystals')openCaveMemory(scene,true);
   else if(t.key==='pterosaur')startPteroTrail(scene);
   else if(t.key==='mud')inspectMudTrack(scene,t.i);
+  else if(t.key==='firefly')startFireflyWatch(scene);
   updateNearbyInteractionHint(scene,scene.time.now);
  });
 }
@@ -3861,6 +3894,10 @@ function updateNearbyInteractionHint(scene,time){
  if(scene.fossilGround?.hit?.input)scene.fossilGround.hit.input.enabled=t?.key==='fossils';
  if(scene.caveMemoryCrystals?.hit?.input)scene.caveMemoryCrystals.hit.input.enabled=t?.key==='crystals';
  scene.lakeStoneBanks?.forEach((bank,i)=>{if(bank.hit.input)bank.hit.input.enabled=t?.key==='stones'&&t.i===i;});
+ if(scene.forestFireflyTap?.input){
+  const canTap=t?.key==='firefly';scene.forestFireflyTap.input.enabled=canTap;
+  if(canTap)scene.forestFireflyTap.setPosition(t.x,GROUND_Y-78);
+ }
  arrow.setVisible(!!t);if(arrow.input)arrow.input.enabled=!!t;
  if(!t)return;
  const z=scene.cameras.main.zoom||1;
@@ -5670,6 +5707,7 @@ class ValleyScene extends Phaser.Scene {
   mountGardenNook(this);
   mountFossilGround(this);
   mountCaveMemoryCrystals(this);
+  mountForestFireflyTap(this);
   mountNearbyInteractionHint(this);
 
 
@@ -5859,7 +5897,7 @@ class ValleyScene extends Phaser.Scene {
   const dimBedroom=homeInside&&isSleeping&&worldSceneLight?.isDay===false;
   if(this.bedtimeShade?.visible!==dimBedroom)this.bedtimeShade?.setVisible(dimBedroom);
   const choosingFossilPartner=$('#fossilPartners')?.hidden===false;
-  const butterflyJump=this.updateButterflies(time,choosingFossilPartner||isCoopFossilOpen()||!!this.gardenNook?.run||!!this.lakeHerdWatch||!!this.lakeStone);
+  const butterflyJump=this.updateButterflies(time,choosingFossilPartner||isCoopFossilOpen()||!!this.gardenNook?.run||!!this.lakeHerdWatch||!!this.lakeStone||!!this.fireflyWatch);
   if(homeInside){player.setX(Phaser.Math.Clamp(player.x,1300,1900));player.setY(GROUND_Y-62);player.body?.setAllowGravity(false);player.body?.setVelocityY(0);player.body?.setAccelerationY(0);}else if(player.body&&!player.body.allowGravity){player.body.setAllowGravity(true);}
   for(const n of npcs){n.obj.setVisible(!homeInside&&!plotReturn);changeDepth(n.obj,3+Math.round(n.obj.y/8)*.008);}
   const lifeStage=ageInfo().stage,readTime=Date.now();
@@ -6567,7 +6605,7 @@ const DINO_MAP_GUIDE=[
  {key:'herd',icon:'🦕',memory:'albumHerd',x:LAKE_HERD_WATCH_X,reach:20,area:'Lago de los Juncos',title:'Mirar la manada',hint:'Acércate a la orilla este cuando no llueva',near:nearLakeHerdWatch,min:[20,20,20],ready:s=>!s.lakeHerdWatch&&s.time.now>=(s.nextLakeHerdWatch??0)&&canWatchLakeHerd(s),start:startLakeHerdWatch},
  {key:'stones',memory:'albumLakeStone',x:465,reach:12,area:'Orilla del Lago de los Juncos',title:'Piedras saltarinas',hint:'De día y sin lluvia ni viento fuerte',near:x=>!!lakeStoneDirection(x),min:[32,30,32],ready:s=>canSkipLakeStone(s),start:s=>startLakeStone(s)},
  {key:'hillrace',memory:'albumLunaRace',x:2800,reach:22,area:'Colinas Doradas',title:'Carrera con Luna',hint:'Acércate a Luna de día, sin lluvia',near:x=>x>=2580&&x<=3080,min:[38,32,34],ready:s=>hillRaceNeighbor(s),start:s=>startHillRace(s)},
- {key:'fireflies',memory:'albumFirefly',x:6460,reach:22,area:'Bosque Antiguo',title:'Mirar luciérnagas',hint:'En noches tranquilas y secas',near:x=>nearForestLights(x),min:[32,30,32],ready:s=>canWatchFireflies(s),start:s=>startFireflyWatch(s)},
+ {key:'fireflies',memory:'albumFirefly',x:DINO_FIREFLY_CLUSTERS[1]-65,reach:22,area:'Bosque Antiguo',title:'Mirar luciérnagas',hint:'En noches tranquilas y secas',near:x=>nearForestLights(x),min:[32,30,32],ready:s=>canWatchFireflies(s),start:s=>startFireflyWatch(s)},
  {key:'mudtracks',memory:'albumMudTrail',x:MUD_TRACK_X[0],reach:23,area:'Bosque Antiguo',title:'Huellas en el barro',hint:'Sigue las huellas cuando pase la lluvia',near:nearMudTrailStart,min:[28,28,28],ready:canStartMudTrail,start:startMudTrail},
  {key:'fossils',memory:'albumFossils',x:FOSSIL_DIG_X,reach:24,area:'Cañón Rojo',title:'Buscar fósiles',hint:'Cepilla las piedras junto a Dino',near:x=>insideFossilSite(x),min:[30,30,30],ready:s=>canSearchFossils(s),start:s=>openFossils(s)},
  {key:'pterosaur',memory:'albumPteroTrail',x:PTERO_PERCH_X,reach:23,area:'Mirador del Volcán',title:'Seguir al pterosaurio',hint:'Busca al pterosaurio posado en la roca',near:x=>pteroNearLookout(x),min:[28,28,30],ready:canStartPteroTrail,start:startPteroTrail},
