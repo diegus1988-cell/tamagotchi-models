@@ -304,3 +304,6 @@ header>div:first-child{min-width:0;flex:1 1 125px}
 #game #petTitle{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #game .pet-sex-mark{flex:none;display:inline-grid;place-items:center;min-width:1.04em;color:#3e6752;font-size:.81em;font-weight:850;line-height:1.1}
 #game .pet-sex-mark:empty{display:none}
+
+/* Keep the room cutaway free of the location badge; it moves to the existing header. */
+#game.home-mode .zone{display:none}
