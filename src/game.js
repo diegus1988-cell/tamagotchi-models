@@ -66,10 +66,10 @@ function maybeSeekShelter(){
 function enterOrLeaveHome(){
  if(!player||!sceneRef)return;
  if(homeInside){
-  if(isSleeping)wakeUp();homeInside=false;document.querySelector('#game')?.classList.remove('home-mode');player.body?.setAllowGravity(true);player.setPosition(homeReturnX,GROUND_Y-42);player.body?.reset(homeReturnX,GROUND_Y-42);player.setVelocity(0,0);player.setAcceleration(0,0);player.setBounce(0);player.setDragX(1050);
+  if(isSleeping)wakeUp();homeInside=false;sceneRef.finalHouseFacade?.setVisible(true);document.querySelector('#game')?.classList.remove('home-mode');player.body?.setAllowGravity(true);player.setPosition(homeReturnX,GROUND_Y-42);player.body?.reset(homeReturnX,GROUND_Y-42);player.setVelocity(0,0);player.setAcceleration(0,0);player.setBounce(0);player.setDragX(1050);
   sceneRef.cameras.main.setBounds(0,0,WORLD_W,GROUND_Y+180);$('#home').textContent='🏡 Mi casa';toast('🌿 Has salido al valle.');updateHomeDecorUI();saveProgress();
  }else if(Math.abs(player.x-1600)<260){
-  homeReturnX=player.x;homeInside=true;document.querySelector('#game')?.classList.add('home-mode');isSleeping=false;player.setPosition(13650,GROUND_Y-62);player.body?.setAllowGravity(false);player.body?.setBounce(0);player.body?.setVelocity(0,0);player.body?.setAcceleration(0,0);player.body?.reset(13650,GROUND_Y-62);
+  homeReturnX=player.x;homeInside=true;sceneRef.finalHouseFacade?.setVisible(false);document.querySelector('#game')?.classList.add('home-mode');isSleeping=false;player.setPosition(13650,GROUND_Y-62);player.body?.setAllowGravity(false);player.body?.setBounce(0);player.body?.setVelocity(0,0);player.body?.setAcceleration(0,0);player.body?.reset(13650,GROUND_Y-62);
   sceneRef.cameras.main.setBounds(13320,0,680,GROUND_Y+180);$('#home').textContent='🚪 Salir';$('#rest').textContent='🌙 Dormir';toast('🏡 Bienvenido a tu refugio. Aquí estás protegido del tiempo.');updateHomeDecorUI();saveProgress();
  }else toast('🏡 Acércate a la cabaña del valle para entrar en tu casa.');
 }
@@ -361,7 +361,12 @@ class ValleyScene extends Phaser.Scene {
    if(!b.active)continue;
    const x=b.baseX+Math.sin(time/1050+b.phase)*42,y=b.baseY+Math.sin(time/510+b.phase)*18;
    b.obj.setPosition(x,y);
-   if(!homeInside&&player?.active&&Math.abs(player.x-x)<82&&Math.abs(player.y-y)<155){
+   // La mascota detecta una mariposa cercana y da un salto automático para intentar cazarla.
+   const dx=x-player?.x,dy=y-player?.y;
+   if(!homeInside&&!isSleeping&&player?.active&&Math.abs(dx)<205&&Math.abs(dy)<190&&player.body?.blocked.down&&time>(this.nextButterflyJumpAt||0)){
+    player.setFlipX(dx<0);player.setVelocityY(-520);player.anims.play('dino-jump',true);this.nextButterflyJumpAt=time+1550;
+   }
+   if(!homeInside&&player?.active&&Math.abs(player.x-x)<112&&Math.abs(player.y-y)<190){
     b.active=false;b.obj.setVisible(false);
     meters.hunger=Math.min(100,meters.hunger+18);meters.happiness=Math.min(100,meters.happiness+7);
     animateAction('eat');this.createPickupSpark(x,y,0xffa6d9);
@@ -422,6 +427,19 @@ for(let i=0;i<9;i++){const x=400+i*1470,y=220+(i%4)*35,wing=this.add.container(x
   this.add.rectangle(13555,GROUND_Y-52,24,34,0xffd77b).setStrokeStyle(3,0x8b5945).setDepth(2.4);
   this.add.circle(13555,GROUND_Y-74,13,0xffe6a3,.22).setDepth(2.3);
   this.add.text(13650,GROUND_Y-184,'DULCE HOGAR',{fontFamily:'system-ui',fontSize:'16px',fontStyle:'bold',color:'#76513b',stroke:'#fff1d8',strokeThickness:3}).setOrigin(.5).setDepth(2.4);
+  // Fachada opaca por delante del personaje: desde fuera no se ve el interior.
+  this.finalHouseFacade=this.add.container(13650,GROUND_Y-112).setDepth(8);
+  this.finalHouseFacade.add([
+   this.add.rectangle(0,0,600,224,0xe9d5aa).setStrokeStyle(10,0x604733),
+   this.add.triangle(0,-110,-340,82,340,82,0,-128,0x8e4d38).setStrokeStyle(8,0x633b30),
+   this.add.rectangle(-150,-20,92,76,0x83c7d8).setStrokeStyle(8,0x8b5945),
+   this.add.rectangle(-150,-20,8,76,0xfff0d4),this.add.rectangle(-150,-20,92,7,0xfff0d4),
+   this.add.rectangle(135,58,92,118,0x714832).setStrokeStyle(7,0x4c3025),
+   this.add.rectangle(135,58,72,98,0x80543a).setStrokeStyle(2,0xc99d6d),
+   this.add.circle(162,58,5,0xf6d36c),
+   this.add.text(0,-72,'DULCE HOGAR',{fontFamily:'system-ui',fontSize:'16px',fontStyle:'bold',color:'#76513b',stroke:'#fff1d8',strokeThickness:3}).setOrigin(.5)
+  ]);
+  this.finalHouseFacade.setVisible(!homeInside);
   this.renderHomeDecor();
 
   makeWorldTextures(this);this.createButterflies();
@@ -453,7 +471,6 @@ for(let i=0;i<9;i++){const x=400+i*1470,y=220+(i%4)*35,wing=this.add.container(x
   this.add.ellipse(lakeX-75,lakeY-23,190,13,0xc9f7ec,.36).setDepth(1.3);
   for(let i=0;i<13;i++){const rx=lakeX-250+(i*43)%500,ry=lakeY-26+(i%4)*13;const ripple=this.add.ellipse(rx,ry,25+(i%3)*8,4,0xd9ffff,.58).setDepth(1.35);this.tweens.add({targets:ripple,scaleX:1.9,alpha:0,duration:1900+(i%4)*260,repeat:-1,delay:i*105});}
   for(const side of [-1,1])for(let i=0;i<9;i++){const rx=lakeX+side*(285+i%3*13),ry=GROUND_Y-5-(i%3)*5;const reeds=this.add.graphics().setDepth(1.7);reeds.lineStyle(3,0x3c7547,.95);reeds.beginPath();reeds.moveTo(rx,ry+18);reeds.lineTo(rx+side*(i%2?7:-5),ry-13-(i%4)*5);reeds.strokePath();reeds.fillStyle(i%2?0xb7a65a:0x8eaa55,1);reeds.fillEllipse(rx+side*2,ry-14,7,12);}
-  this.add.text(lakeX,lakeY-76,'💧 LAGO DE LOS JUNCOS',{fontFamily:'system-ui,sans-serif',fontSize:'17px',fontStyle:'bold',color:'#245c57',stroke:'#e9fff0',strokeThickness:5}).setOrigin(.5).setDepth(2.2);
   this.lake=this.add.zone(lakeX,GROUND_Y-20,610,100);this.physics.world.enable(this.lake);this.lake.body.setAllowGravity(false);this.lake.body.setImmovable(true);
   // River: visible water with a shallow bank and a trigger zone.
   for(let i=0;i<12;i++){const ripple=this.add.ellipse(3940+i*30,GROUND_Y+15+(i%3)*5,34,7,0xd7ffff,.75).setDepth(1);this.tweens.add({targets:ripple,scaleX:1.8,alpha:0,duration:1800+(i%4)*250,repeat:-1,delay:i*120});}for(const x of [3932,4300]){const reeds=this.add.graphics().setDepth(1.05);reeds.lineStyle(3,0x3c7b4d,.9);for(let i=0;i<5;i++){reeds.beginPath();reeds.moveTo(x+i*5,GROUND_Y+7);reeds.lineTo(x-4+i*8,GROUND_Y-18-(i%3)*7);reeds.strokePath();}}this.river=this.add.zone(4115,GROUND_Y-22,390,90);this.physics.world.enable(this.river);this.river.body.setAllowGravity(false);this.river.body.setImmovable(true);
