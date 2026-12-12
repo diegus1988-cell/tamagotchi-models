@@ -60,3 +60,12 @@
 /* El clima forma parte del encabezado y nunca cubre la zona jugable. */
 .weather-hud{display:block!important;position:static!important;z-index:auto!important;top:auto!important;right:auto!important;max-width:100%!important;padding:2px 0!important;border:0!important;border-radius:0!important;background:transparent!important;color:#55725c!important;font-size:9px!important;box-shadow:none!important;backdrop-filter:none!important;text-align:left!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 header>div:first-child{min-width:0;flex:1 1 125px}
+
+/* Controles móviles: comandos en panel desplazable, sin pisarse. */
+.toolbar{position:relative;z-index:15;min-height:0;max-height:40dvh;grid-template-columns:104px 52px minmax(0,1fr);align-items:center;}
+.verbs{min-height:0;max-height:36dvh;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;align-content:start;grid-template-columns:repeat(3,minmax(0,1fr));padding:3px 4px 5px 1px;scrollbar-width:thin;touch-action:pan-y;}
+.verbs button{min-height:36px;line-height:1.15;white-space:normal;overflow-wrap:anywhere;touch-action:manipulation;}
+.home-exit-button{position:absolute;z-index:16;right:9px;top:48px;padding:8px 11px;border:1px solid #fff;border-radius:12px;background:#fff0e8;color:#8b352b;font-size:11px;font-weight:1000;box-shadow:0 3px 12px #203b2c40;}
+.home-exit-button[hidden]{display:none}
+@media(max-width:430px){.toolbar{grid-template-columns:88px 44px minmax(0,1fr);gap:4px;padding:5px 5px calc(5px + env(safe-area-inset-bottom));max-height:42dvh}.gamepad{transform:scale(.78);transform-origin:center}.action-a{width:42px;height:42px}.verbs{grid-template-columns:repeat(3,minmax(0,1fr));max-height:38dvh;gap:4px}.verbs button{font-size:9px;min-height:35px;padding:5px 2px}}
+@media(max-height:700px){.toolbar{max-height:43dvh}.verbs{max-height:39dvh}.verbs button{min-height:31px;padding:4px 2px}}
