@@ -640,9 +640,9 @@ async function startGame(){
  if(gameStarted)return;saveCreation();gameStarted=true;$('#petTitle').textContent=petName;saveProgress();
  $('#creation').hidden=true;$('#game').hidden=false;
  const webApp=window.Telegram?.WebApp;if(webApp){webApp.ready();webApp.expand();}
- if(webApp?.initData)liveFeed('🌐 Registrando tu dinosaurio en la plaza…');
- try{onlineRegistered=await registerOnlinePet();}catch(error){onlineRegistered=false;liveFeed('⚠️ '+error.message+' La partida local seguirá disponible.');}
- if(window.__dinomundoPhaserGame){try{window.__dinomundoPhaserGame.destroy(true);}catch(_){}}window.__dinomundoPhaserGame=new Phaser.Game(config);updateHud();
+ try{if(window.__dinomundoPhaserGame){window.__dinomundoPhaserGame.destroy(true);}window.__dinomundoPhaserGame=new Phaser.Game(config);updateHud();}
+ catch(error){gameStarted=false;liveFeed('⚠️ No se pudo iniciar el mundo: '+(error?.message||error));console.error('Error iniciando Dinomundo',error);return;}
+ if(webApp?.initData){liveFeed('🌐 Registrando tu dinosaurio en la plaza…');registerOnlinePet().then(ok=>{onlineRegistered=ok;}).catch(error=>{onlineRegistered=false;liveFeed('⚠️ '+error.message+' La partida local sigue disponible.');});}
 }
 $('#start').addEventListener('click',startGame);
 $('#weather').addEventListener('click',activateLocalWeather);$('#home').addEventListener('click',enterOrLeaveHome);
