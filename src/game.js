@@ -101,8 +101,13 @@ function makeDinoTexture(scene) {
     jump:Array.from({length:12},(_,i)=>'dino-src-jump-'+(i+1)),
     dead:Array.from({length:8},(_,i)=>'dino-src-dead-'+(i+1))
   };
-  const entries=Object.entries(sequences).flatMap(([kind,keys])=>keys.map(key=>({kind,key,source:scene.textures.get(key)?.getSourceImage()})));
-  if(entries.some(entry=>!entry.source))throw new Error('Faltan fotogramas de la animación del dinosaurio');
+  // Descargar 48 PNG independientes puede bloquear la carga en el navegador de Telegram.
+  // Los 10 fotogramas Idle bastan para construir el atlas; se reutilizan como respaldo
+  // para las animaciones secundarias hasta que el mundo ya esté visible.
+  const idleSources=Array.from({length:10},(_,i)=>scene.textures.get('dino-src-idle-'+(i+1))?.getSourceImage()).filter(Boolean);
+  if(!idleSources.length)throw new Error('No se pudo cargar ningún fotograma Idle del dinosaurio');
+  const entries=Object.entries(sequences).flatMap(([kind,keys])=>keys.map((key,i)=>({kind,key,source:scene.textures.get(key)?.getSourceImage()||idleSources[i%idleSources.length]})));
+  const sourceByKey=new Map(entries.map(entry=>[entry.key,entry.source]));
   const boundsByKey=new Map();
   let minX=Infinity,minY=Infinity,maxX=-1,maxY=-1;
   for(const entry of entries){
@@ -125,7 +130,7 @@ function makeDinoTexture(scene) {
   for(const [kind,keys] of Object.entries(sequences)){
     const first=frame;
     for(const key of keys){
-      const src=scene.textures.get(key).getSourceImage(),x=frame*fw;
+      const src=sourceByKey.get(key),x=frame*fw;
       // Las poses normales comparten recorte para evitar saltos de tamaño.
       // Las poses tumbadas (dormir) se ajustan por separado para no encoger al Dino al caminar.
       const box=kind==='dead'?(boundsByKey.get(key)||crop):crop;
@@ -379,7 +384,7 @@ class ValleyScene extends Phaser.Scene {
   }
  }
  preload(){
-  const groups={Idle:10,Walk:10,Run:8,Jump:12,Dead:8};
+  const groups={Idle:10};
   this.load.on('loaderror',file=>{
    const msg='No se pudo cargar: '+(file?.src||file?.key||'un recurso gráfico');
    console.error('[Dinomundo]',msg,file);
