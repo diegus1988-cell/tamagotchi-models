@@ -925,6 +925,11 @@ function fitShelterCamera(scene=sceneRef){
  // Cover harmless ratio differences without stretching hitboxes or Dino.
  scene.roomWall?.setPosition(0,top-origin-2).setDisplaySize(vw+4,ROOM_FLOOR_Y-top+3);
  scene.roomFloor?.setPosition(0,ROOM_FLOOR_Y-origin).setDisplaySize(vw+4,bottom-ROOM_FLOOR_Y+2);
+ if(scene.bedtimeShade){
+  scene.bedtimeShade.clear();
+  scene.bedtimeShade.fillGradientStyle(0x1d254e,0x1b2445,0x182548,0x593a49,.75,.49,.70,.38);
+  scene.bedtimeShade.fillRect(ROOM_PICTURE.cx-vw/2-2,top-2,vw+4,bottom-top+4);
+ }
 }
 function outdoorCameraZoom(width){return Math.max(.38,Math.min(1,width/760));}
 function outdoorCameraCenterY(height,zoom){return GROUND_Y-(height/zoom)*.17;}
@@ -3459,8 +3464,6 @@ class ValleyScene extends Phaser.Scene {
   const home=this.add.container(1600,GROUND_Y-4).setDepth(2);this.homeExterior=home;
    const room=this.add.container(1600,GROUND_Y-155).setDepth(2.35);this.roomWall=this.add.image(0,0,'dm-active-wall').setOrigin(.5,0);this.roomFloor=this.add.image(0,0,'dm-active-floor').setOrigin(.5,0);room.add([this.roomWall,this.roomFloor]);room.setVisible(false);this.homeInterior=room;
    this.bedtimeShade=this.add.graphics().setName('bedtime-shade').setAlpha(.72).setVisible(false).setDepth(DINO_FRONT_DEPTH-.12);
-   this.bedtimeShade.fillGradientStyle(0x1d254e,0x1b2445,0x182548,0x593a49,.86,.54,.73,.38);
-   this.bedtimeShade.fillRect(1270,GROUND_Y-155,660,261);
    const bed=this.add.container(180,105);bed.add(this.add.image(0,-6,'dm-bed'));bed.setDepth(1.5);room.add(bed);
    const bowl=this.add.container(-110,119);bowl.add([this.add.ellipse(0,5,72,30,0x35687c).setStrokeStyle(3,0x244d62),this.add.ellipse(0,-2,67,22,0x83d8ed).setStrokeStyle(3,0xc0eaf4),this.add.ellipse(-10,-5,24,4,0xe2fcff,.85)]);bowl.setSize(76,48).setInteractive({useHandCursor:true}).on('pointerdown',()=>{if(homeInside)performAction('drink');});room.add(bowl);
    const litter=this.add.container(LITTER_X-1600,116);litter.add(this.add.image(0,0,'dm-litter'));
