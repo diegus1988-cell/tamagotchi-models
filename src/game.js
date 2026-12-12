@@ -191,7 +191,12 @@ function shareDinomundo(){const url=location.origin+'/game';const text='¡Ven a 
 
 const LAND_KEY='dinomundo-land-v1:'+String(window.Telegram?.WebApp?.initDataUnsafe?.user?.id||'local');
 let landDesign={home:'🏡',decor:'🌳',water:'💧'};
-function loadLandDesign(){try{const d=JSON.parse(localStorage.getItem(LAND_KEY)||'null');if(d)landDesign={...landDesign,...d};}catch(_){}renderLandDesign();}
+function loadLandDesign(){
+ try{const d=JSON.parse(localStorage.getItem(LAND_KEY)||'null');if(d)landDesign={...landDesign,...d};}catch(_){}
+ renderLandDesign();
+ const cloud=window.Telegram?.WebApp?.CloudStorage;
+ if(cloud?.getItem){try{cloud.getItem('dinomundo-land-v1',(err,value)=>{if(err||!value)return;try{const remote=JSON.parse(value);if(!remote||typeof remote!=='object')return;landDesign={...landDesign,...remote};try{localStorage.setItem(LAND_KEY,JSON.stringify(landDesign));}catch(_){}renderLandDesign();const status=$('#landStatus');if(status)status.textContent='✓ Diseño recuperado de tu cuenta de Telegram.';}catch(e){console.warn('Diseño de terreno no válido',e);}});}catch(e){console.warn('No se pudo leer el terreno de Telegram',e);}}
+}
 function renderLandDesign(){
  const set=(id,value)=>{const el=$(id);if(el)el.textContent=value;};
  set('#landHome',landDesign.home);set('#landTree',landDesign.decor);set('#landWater',landDesign.water);set('#landName',(petName||'Mi mascota')+' · mi rincón');
@@ -199,7 +204,14 @@ function renderLandDesign(){
  document.querySelectorAll('[data-land-decor]').forEach(b=>b.classList.toggle('selected',b.dataset.landDecor===landDesign.decor));
  document.querySelectorAll('[data-land-water]').forEach(b=>b.classList.toggle('selected',b.dataset.landWater===landDesign.water));
 }
-function chooseLandPart(kind,value){landDesign[kind]=value;try{localStorage.setItem(LAND_KEY,JSON.stringify(landDesign));$('#landStatus').textContent='✓ Diseño guardado para '+(petName||'tu mascota')+'.';}catch(_){$('#landStatus').textContent='No se pudo guardar el diseño en este dispositivo.';}renderLandDesign();}
+function chooseLandPart(kind,value){
+ landDesign[kind]=value;let localSaved=false;
+ try{localStorage.setItem(LAND_KEY,JSON.stringify(landDesign));localSaved=true;}catch(_){}
+ renderLandDesign();
+ const status=$('#landStatus'),cloud=window.Telegram?.WebApp?.CloudStorage;
+ if(cloud?.setItem){try{cloud.setItem('dinomundo-land-v1',JSON.stringify(landDesign),(err)=>{if(status)status.textContent=err?(localSaved?'Guardado en este móvil; no se pudo sincronizar con Telegram.':'No se pudo guardar el diseño.'):'✓ Terreno guardado y sincronizado con Telegram.';});}catch(e){if(status)status.textContent=localSaved?'Guardado en este móvil; sincronización no disponible.':'No se pudo guardar el diseño.';}}
+ else if(status)status.textContent=localSaved?'✓ Diseño guardado en este móvil. Abre el juego desde Telegram para sincronizarlo.':'No se pudo guardar el diseño.';
+}
 
 function addChatMessage(from,message){const log=$('#chatLog');if(!log)return;const line=document.createElement('div'),name=document.createElement('b'),body=document.createElement('span');line.className='chat-line';name.textContent=String(from||'Jugador').slice(0,16)+': ';body.textContent=String(message||'').slice(0,180);line.append(name,body);log.append(line);log.classList.add('visible');while(log.children.length>4)log.firstElementChild.remove();}
 function onlineCount(){const el=$('#onlineCount'),pill=$('.online-pill');if(el)el.textContent=(Object.keys(livePeers).length+1)+' online';if(pill)pill.classList.toggle('connected',liveSocket?.readyState===1);}
