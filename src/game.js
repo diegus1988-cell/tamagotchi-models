@@ -3666,6 +3666,56 @@ function gardenNookMotion(scene,time,now,blocked){
  return {direction:0,pose:'dino-seated'};
 }
 
+function nearbyInteractionTarget(scene){
+ if(!player?.active||homeInside||plotReturn||isSleeping||hiddenAt||
+  ['#needsPanel','#festivalPanel','#dinoPlanPanel','#socialHub','#plazaChatOverlay','#privateChatOverlay','#dinoDestinations']
+   .some(id=>$(id)?.hidden===false))return null;
+ const x=player.x,tree=scene.homeTreeView,garden=scene.gardenNook,bird=scene.pteroTrail?.bird,trail=scene.mudTrail;
+ if(tree?.stage==='soil'&&!careMemory.homeTreeAt&&tree.hit?.input?.enabled&&Math.abs(x-HOME_TREE_X)<=112)
+  return {key:'plant',x:HOME_TREE_X,y:GROUND_Y-129};
+ if(garden?.run?.phase==='rest'&&!garden.run.joined&&garden.hit?.input?.enabled)
+  return {key:'seat',x:garden.hit.x,y:GROUND_Y-47};
+ if(bird?.visible&&bird.input?.enabled&&pteroNearLookout(x)&&!pteroWeatherBlock(localWeather))
+  return {key:'pterosaur',x:bird.x,y:bird.y-43};
+ if(trail&&!scene.scooter&&!dinoRainNow(localWeather)){
+  const i=trail.step??0,node=i===trail.spots.length?trail.berries:trail.spots[i];
+  if(node?.object.visible&&node.hit.input?.enabled&&Math.abs(x-node.x)<=132)
+   return {key:'mud',i,x:node.x,y:GROUND_Y-(i===trail.spots.length?76:49)};
+ }
+ return null;
+}
+function mountNearbyInteractionHint(scene){
+ const hint=scene.textures.createCanvas('dm-nearby-tap-hint',44,44),c=hint.getContext();
+ c.fillStyle='#132d4860';c.beginPath();c.roundRect(11,14,24,23,6);c.fill();
+ const blue=c.createLinearGradient(0,9,0,35);blue.addColorStop(0,'#4682c6');blue.addColorStop(1,'#285995');
+ c.fillStyle=blue;c.beginPath();c.roundRect(10,9,24,24,6);c.fill();
+ c.lineWidth=1.5;c.strokeStyle='#e7f2ff';c.stroke();
+ c.fillStyle='#fef9eb';c.beginPath();c.moveTo(15,18);c.lineTo(29,18);c.lineTo(22,27);c.closePath();c.fill();
+ hint.refresh();
+ const arrow=scene.add.image(0,0,'dm-nearby-tap-hint').setDepth(17).setVisible(false).setName('nearby-interaction-hint');
+ arrow.setInteractive({useHandCursor:true});arrow.input.enabled=false;
+ scene.nearbyInteraction={arrow,target:null};
+ arrow.on('pointerdown',(_ptr,_x,_y,event)=>{
+  const t=nearbyInteractionTarget(scene),shown=scene.nearbyInteraction.target;
+  if(!t||!shown||t.key!==shown.key||t.i!==shown.i)return;
+  event?.stopPropagation?.();
+  if(t.key==='plant')useHomeTree(scene);
+  else if(t.key==='seat')joinGardenNook(scene);
+  else if(t.key==='pterosaur')startPteroTrail(scene);
+  else if(t.key==='mud')inspectMudTrack(scene,t.i);
+  updateNearbyInteractionHint(scene,scene.time.now);
+ });
+}
+function updateNearbyInteractionHint(scene,time){
+ const hint=scene.nearbyInteraction;if(!hint)return;
+ const t=nearbyInteractionTarget(scene),arrow=hint.arrow;hint.target=t;
+ arrow.setVisible(!!t);if(arrow.input)arrow.input.enabled=!!t;
+ if(!t)return;
+ const z=scene.cameras.main.zoom||1;
+ const bob=reduceWindMotion(scene)?0:Math.sin(time/205)*2.1;
+ arrow.setPosition(t.x,t.y-(9+bob)/z).setScale(1/z);
+}
+
 function mountDinoParallax(scene){
  [.16,.33,.56].forEach((speed,layer)=>{for(let i=0;i<=Math.ceil((WORLD_W*speed+1050)/700);i++){
   const p=Math.max(0,Math.min(WORLD_W,(i*700-500)/speed));
@@ -5465,6 +5515,7 @@ class ValleyScene extends Phaser.Scene {
   mountHomeTree(this);
   mountMudTrail(this);
   mountGardenNook(this);
+  mountNearbyInteractionHint(this);
 
 
   // Casa permanente del jugador y habitación interior transitable.
@@ -5687,6 +5738,7 @@ class ValleyScene extends Phaser.Scene {
   const acting=careBeat||Object.values(dinoCareAnimations).includes(specialAnim);
   const garden=gardenNookMotion(this,time,interactionNow,textEntry||manual||acting||bed||rainCalm||fireflyPose||stonePose||!!specialAnim||
    ['#needsPanel','#festivalPanel','#dinoPlanPanel','#socialHub','#plazaChatOverlay','#privateChatOverlay'].some(id=>$(id)?.hidden===false));
+  updateNearbyInteractionHint(this,time);
   const canTravel=!isSleeping&&!bed&&!acting;
   const left=canTravel&&(manualLeft||(!manualRight&&(route.direction<0||garden.direction<0||!garden.direction&&!garden.pose&&autoWalkDirection<0))),right=canTravel&&(manualRight||(!manualLeft&&(route.direction>0||garden.direction>0||!garden.direction&&!garden.pose&&autoWalkDirection>0)));
   const topSpeed=this.scooter?345:({Bebé:260,Joven:310,Adulto:290,Anciano:205})[lifeStage];
