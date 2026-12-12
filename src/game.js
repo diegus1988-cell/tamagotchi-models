@@ -203,23 +203,22 @@ function confineRoomFurniture(key,x,y){
  return {x:Math.min(ROOM_LIMITS.right-halfW-7,Math.max(ROOM_LIMITS.left+halfW+7,Number.isFinite(x)?x:1600)),
   y:Math.min(ROOM_LIMITS.bottom-bottom-3,Math.max(ROOM_LIMITS.top+top+7,Number.isFinite(y)?y:390))};
 }
+const ROOM_PICTURE={width:708,height:360,cx:1600,cy:282};
 function shelterViewport(width,height){
- // Keep both walls and the whole floor between the mobile edge controls.
- const side=Math.max(15,Math.min(43,width*.115)),vertical=Math.max(15,Math.min(38,height*.18));
- return Math.max(.045,Math.min(1.15,(width-side*2)/(ROOM_LIMITS.right-ROOM_LIMITS.left+24),
-  (height-vertical)/(ROOM_LIMITS.bottom-ROOM_LIMITS.top+22)));
+ // The interior furniture and frame live inside one authored picture.
+ // The arrow buttons now live in the toolbar, so no large side gutters.
+ return Math.max(.035,Math.min(1.35,(width-14)/ROOM_PICTURE.width,(height-12)/ROOM_PICTURE.height));
 }
 function fitShelterCamera(scene=sceneRef){
  const c=scene?.cameras?.main;if(!c||!scene.scale)return;
  const w=scene.scale.width,h=scene.scale.height;
  scene.shelterCameraSize=w+'x'+h;
  c.stopFollow();c.setDeadzone(0,0);
- // A compact Mini App can produce a very wide camera view at a small
- // zoom. The cutaway stays centered even when the visible world is wide.
- c.setBounds(0,-900,3200,2400);
- c.setZoom(shelterViewport(w,h));c.centerOn((ROOM_LIMITS.left+ROOM_LIMITS.right)/2,(ROOM_LIMITS.top+ROOM_LIMITS.bottom)/2);
+ // No bounds can pull the very short viewport away from this center.
+ c.removeBounds?.();
+ c.setZoom(shelterViewport(w,h));c.centerOn(ROOM_PICTURE.cx,ROOM_PICTURE.cy);
 }
-function outdoorCameraZoom(width){return Math.max(.54,Math.min(1,width/630));}
+function outdoorCameraZoom(width){return Math.max(.38,Math.min(1,width/760));}
 function outdoorCameraCenterY(height,zoom){return GROUND_Y-(height/zoom)*.075;}
 function followDinoOutdoors(scene=sceneRef){
  const c=scene?.cameras?.main;if(!c||!player)return;
@@ -231,8 +230,17 @@ function followDinoOutdoors(scene=sceneRef){
  c.setDeadzone(0,0);c.startFollow(player,true,.2,0);
  c.centerOn(player.x,outdoorCameraCenterY(scene.scale.height,zoom));
 }
+function syncShelterControls(inside){
+ const quick=$('#actionQuick'),refuge=$('#refugeActions'),skate=$('#skate'),map=$('#map'),home=$('#home');
+ if(!quick||!refuge||!skate||!map||!home)return;
+ const target=inside?refuge:quick;
+ if(skate.parentElement===target&&map.parentElement===target)return;
+ if(inside)refuge.append(skate,map);
+ else{quick.insertBefore(skate,home);quick.insertBefore(map,home);}
+}
 function updateShelterButton(x=player?.x){
  const b=$('#home');if(!b)return;
+ syncShelterControls(homeInside);
  const brand=$('#gameBrand');
  const caption=homeInside?activeMapZone(0,true,shelterAppearance.type):'TAMAGOTCHI';
  if(brand&&brand.textContent!==caption)brand.textContent=caption;
@@ -1152,6 +1160,29 @@ function paintShelterInside(c,look){
  for(let y=273;y<309;y+=10)line([[0,y],[660,y]],'#453d37a0',1.5);
  line([[4,4],[4,307]],p.line,8);line([[656,4],[656,307]],p.line,8);
 }
+function paintRoomCutaway(c,look){
+ const p=shelterTones[look.palette]||shelterTones.forest,{curve,poly,oval,line,fade}=shelterCanvasTools(c);
+ c.clearRect(0,0,708,360);
+ const cave=look.type==='cave',tent=look.type==='tent';
+ // One continuous outline makes it clear where the roof, sidewalls and floor end.
+ oval(353,349,337,9,'#292d2350');
+ if(cave){
+  poly([[8,333],[9,39],[25,23],[55,14],[155,9],[253,14],[340,3],[438,13],[541,8],[627,16],[685,28],[698,51],[698,332],[680,348],[25,348]],fade('#778b7e','#404e4c',360));
+  line([[15,40],[52,19],[153,14],[252,18],[340,8],[438,18],[539,12],[625,21],[687,36]],'#b2bfa440',3);
+ }else if(tent){
+  poly([[9,333],[18,33],[85,21],[352,5],[623,21],[691,33],[701,333],[685,347],[24,347]],fade('#ecd8a8','#8e6e52',350));
+  line([[17,34],[89,23],[352,9],[617,23],[690,34]],'#fbebc1bb',4);
+ }else{
+  curve(6,23,696,326,10,fade(p.roof,p.line,349));
+  poly([[3,31],[28,19],[163,10],[544,10],[682,19],[705,31],[695,43],[14,43]],fade(p.roof,p.line,44));
+  line([[20,31],[172,16],[536,16],[687,31]],'#fbdfad7b',3);
+ }
+ c.save();c.translate(24,28);paintShelterInside(c,look);c.restore();
+ line([[19,34],[19,337]],cave?'#9ba9936e':'#f0d7a47a',3);
+ line([[689,34],[689,337]],cave?'#263830a0':'#2f423f92',4);
+ curve(14,337,680,13,4,fade('#a3825d','#453b38',351));
+ line([[25,341],[684,341]],'#edc79b75',2);
+}
 function refreshSceneShelter(scene=sceneRef){
  updateShelterButton();
  if(!scene?.textures)return;
@@ -1162,7 +1193,7 @@ function refreshSceneShelter(scene=sceneRef){
   const c=t.getContext();paint(c,look);t.refresh();
  };
  render('dm-active-shelter',340,270,paintShelterOutside);
- render('dm-active-interior',660,310,paintShelterInside);
+ render('dm-active-interior',ROOM_PICTURE.width,ROOM_PICTURE.height,paintRoomCutaway);
  scene.shelterLook=fingerprint;
 }
 function paintDinoWorld(scene){
@@ -1469,6 +1500,7 @@ function bindEdgeSteering(button,direction){
  });
 }
 bindEdgeSteering($('#moveLeft'),-1);bindEdgeSteering($('#moveRight'),1);
+bindEdgeSteering($('#roomLeft'),-1);bindEdgeSteering($('#roomRight'),1);
 window.addEventListener('blur',resetEdgeSteering);
 function queueDinoJump(){
  if(!sceneRef||!player||homeInside||isSleeping||hiddenAt)return;
@@ -1723,7 +1755,7 @@ class ValleyScene extends Phaser.Scene {
 
   // Casa permanente del jugador y habitación interior transitable.
   const home=this.add.container(1600,GROUND_Y-4).setDepth(2);this.homeExterior=home;
-   const room=this.add.container(1600,GROUND_Y-155).setDepth(2.35);room.add(this.add.image(0,0,'dm-room-mask').setDisplaySize(1900,900));room.add(this.add.image(0,0,'dm-active-interior'));room.setVisible(false);this.homeInterior=room;
+   const room=this.add.container(1600,GROUND_Y-155).setDepth(2.35);room.add(this.add.image(0,0,'dm-room-mask').setDisplaySize(1900,900));room.add(this.add.image(0,-3,'dm-active-interior'));room.setVisible(false);this.homeInterior=room;
    const bed=this.add.container(180,105);bed.add(this.add.image(0,-6,'dm-bed'));bed.setDepth(1.5);room.add(bed);
    const bowl=this.add.container(-110,119);bowl.add([this.add.ellipse(0,5,72,30,0x35687c).setStrokeStyle(3,0x244d62),this.add.ellipse(0,-2,67,22,0x83d8ed).setStrokeStyle(3,0xc0eaf4),this.add.ellipse(-10,-5,24,4,0xe2fcff,.85)]);bowl.setSize(76,48).setInteractive({useHandCursor:true}).on('pointerdown',()=>{if(homeInside)performAction('drink');});room.add(bowl);
    const litter=this.add.container(LITTER_X-1600,116);litter.add([this.add.rectangle(0,0,96,39,0x956b50).setStrokeStyle(4,0x67452e),this.add.rectangle(0,-4,86,25,0xe9c999).setStrokeStyle(2,0xc29d6b)]);this.litterWaste=[];for(let i=0;i<5;i++){const w=this.add.text(-28+(i%3)*26,-7+Math.floor(i/3)*12,'💩',{fontSize:'15px'}).setOrigin(.5).setVisible(i<poopCount);litter.add(w);this.litterWaste.push(w);}litter.setSize(100,56).setInteractive({useHandCursor:true}).on('pointerdown',()=>{if(homeInside)cleanHouse();});room.add(litter);

@@ -263,7 +263,7 @@ header>div:first-child{min-width:0;flex:1 1 125px}
 /* Keep the playfield in a landscape frame on portrait phones. The action
    drawer remains out of flow, so opening it never changes the camera. */
 @media(max-width:600px){
- #game .world{flex:0 1 auto;aspect-ratio:4/3;min-height:145px;max-height:min(350px,53svh)}
+ #game .world{flex:0 1 auto;aspect-ratio:8/5;min-height:145px;max-height:min(350px,53svh)}
 }
 
 /* Visible steering hints over the two edge hit zones, independent of framing. */
@@ -278,7 +278,7 @@ header>div:first-child{min-width:0;flex:1 1 125px}
 #game.home-mode .zone{top:6px;bottom:auto}
 #game.home-mode .edge-move{top:auto;bottom:4px;transform:none}
 @media(max-width:600px){
- #game.home-mode .world{aspect-ratio:1.55;max-height:min(350px,53svh)}
+ #game.home-mode .world{aspect-ratio:1.8;max-height:min(365px,55svh)}
 }
 #game.dino-short{gap:4px}
 #game.dino-short header{min-height:44px;padding:4px 8px;margin-block:0}
@@ -307,3 +307,9 @@ header>div:first-child{min-width:0;flex:1 1 125px}
 
 /* Keep the room cutaway free of the location badge; it moves to the existing header. */
 #game.home-mode .zone{display:none}
+
+/* In the refuge the direction controls belong to the toolbar, never the room. */
+#game .room-arrow{display:none}
+#game.home-mode .world .edge-move{display:none}
+#game.home-mode .room-arrow{display:grid;place-items:center;min-height:44px;font-size:25px;padding:0;line-height:1;touch-action:none}
+#game.home-mode .room-arrow:active{background:#356e52;color:#fff4d8}
