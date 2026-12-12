@@ -112,6 +112,8 @@ function makeDinoTexture(scene) {
     const run=pose==='run',happy=pose==='happy',sleep=pose==='sleep';
     const bob=run?Math.sin(step*Math.PI/3)*3:happy?Math.abs(Math.sin(step*Math.PI/2))*4:sleep?Math.sin(step*Math.PI/2):Math.sin(step*Math.PI/2)*1.2;
     ctx.translate(0,bob);
+    // Al dormir se acuesta de lado: cabeza apoyada, cuerpo horizontal y patas recogidas.
+    if(sleep){ctx.translate(82,82);ctx.rotate(.82);ctx.scale(.76,.76);ctx.translate(-82,-82);}
     const stride=run?Math.sin(step*Math.PI/3)*10:pose==='jump'?-7:pose==='dance'?Math.sin(step*Math.PI/2)*7:0;
     // sombra suave
     ctx.fillStyle='rgba(55,38,25,.16)';ctx.beginPath();ctx.ellipse(82,132,52,7,0,0,Math.PI*2);ctx.fill();
@@ -157,8 +159,12 @@ function makeDinoTexture(scene) {
     muzzleGrad.addColorStop(0,'#fff0c8');muzzleGrad.addColorStop(1,'#e5b879');
     blob(132,67,27,17,muzzleGrad,'#a96c43',2);
     // mandíbula inferior y boca sonriente
-    ctx.fillStyle='#653b32';ctx.beginPath();ctx.moveTo(109,68);ctx.quadraticCurveTo(128,87,148,69);ctx.quadraticCurveTo(143,91,121,88);ctx.quadraticCurveTo(108,83,109,68);ctx.fill();
-    ctx.fillStyle='#e98786';ctx.beginPath();ctx.ellipse(130,82,10,4,0,0,Math.PI);ctx.fill();
+    if(sleep){
+      ctx.strokeStyle='#75452e';ctx.lineWidth=2.4;ctx.beginPath();ctx.moveTo(119,78);ctx.quadraticCurveTo(130,82,140,76);ctx.stroke();
+    }else{
+      ctx.fillStyle='#653b32';ctx.beginPath();ctx.moveTo(109,68);ctx.quadraticCurveTo(128,87,148,69);ctx.quadraticCurveTo(143,91,121,88);ctx.quadraticCurveTo(108,83,109,68);ctx.fill();
+      ctx.fillStyle='#e98786';ctx.beginPath();ctx.ellipse(130,82,10,4,0,0,Math.PI);ctx.fill();
+    }
     // ojos grandes con iris azul verdoso y reflejos
     for(const [x,y,scale] of [[93,34,1],[121,39,.94]]){
       blob(x,y,11*scale,14*scale,'#fffdf2','#75452e',1.7);
@@ -168,7 +174,13 @@ function makeDinoTexture(scene) {
       blob(x+2,y+2,3.8*scale,6*scale,'#102d30',null);
       blob(x-2,y-4,2.8*scale,3.2*scale,'#fff',null);
       blob(x+5,y+5,1.3,1.5,'rgba(255,255,255,.8)',null);
-      if(blink||sleep){ctx.fillStyle=base;ctx.fillRect(x-13,y-2,27,8);ctx.strokeStyle=dark;ctx.lineWidth=2.5;ctx.beginPath();ctx.moveTo(x-10,y+2);ctx.quadraticCurveTo(x,y+7,x+10,y+2);ctx.stroke();}
+      if(blink||sleep){
+        // Párpado completo: tapa iris, pupila y blanco, sin dejar el ojo entreabierto.
+        ctx.fillStyle=base;ctx.beginPath();ctx.ellipse(x,y,12.5*scale,15.5*scale,0,0,Math.PI*2);ctx.fill();
+        ctx.strokeStyle=dark;ctx.lineWidth=2.8;ctx.beginPath();
+        ctx.moveTo(x-11*scale,y+1*scale);ctx.quadraticCurveTo(x,y+8*scale,x+11*scale,y+1*scale);ctx.stroke();
+        ctx.strokeStyle=light;ctx.lineWidth=1.2;ctx.beginPath();ctx.moveTo(x-7*scale,y-3*scale);ctx.quadraticCurveTo(x,y+1*scale,x+7*scale,y-3*scale);ctx.stroke();
+      }
     }
     // cejas expresivas y fosas nasales
     ctx.strokeStyle=sex==='hembra'?'#8b4b36':'#6d3828';ctx.lineWidth=4;ctx.lineCap='round';
