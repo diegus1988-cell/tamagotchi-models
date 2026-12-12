@@ -583,7 +583,7 @@ for(let i=0;i<9;i++){const x=400+i*1470,y=220+(i%4)*35,wing=this.add.container(x
   if(liveSocket?.readyState===1&&time-lastNetSend>100){const nx=Math.round(player.x/WORLD_W*1000)/10,ny=Math.round(player.y),state=!player.body.blocked.down?'jump':isSleeping?'sleep':specialAnim&&Date.now()<specialAnimUntil?specialAnim.replace('dino-',''):Math.abs(player.body.velocity.x)>10?'run':currentMood==='Feliz'?'happy':['Triste','Agotado','Sediento','Hambriento','Incómodo'].includes(currentMood)?'sad':'idle',facing=!!player.flipX;if(Math.abs(nx-lastNetX)>.12||Math.abs(ny-lastNetY)>3||state!==lastNetState||facing!==lastNetFacing||!!crouching!==lastNetCrouching){liveSocket.send(JSON.stringify({type:'move',x:nx,y:ny,facing,state,crouching:!!crouching}));lastNetX=nx;lastNetY=ny;lastNetState=state;lastNetFacing=facing;lastNetCrouching=!!crouching;}lastNetSend=time;}
   Object.values(peerSprites).forEach(p=>{const moving=Math.abs(p.targetX-p.sprite.x)>3||Math.abs(p.targetY-p.sprite.y)>3;p.sprite.x=Phaser.Math.Linear(p.sprite.x,p.targetX,.22);p.sprite.y=Phaser.Math.Linear(p.sprite.y,p.targetY,.28);p.sprite.setFlipX(!!p.facing);const animMap={idle:'dino-idle',run:'dino-run',jump:'dino-jump',sleep:'dino-sleep',happy:'dino-happy',sad:'dino-sad',eat:'dino-eat',drink:'dino-drink',dance:'dino-dance',blink:'dino-blink'};const anim=animMap[p.state]||(moving?(p.key==='dino'?'dino-run':p.key+'-walk'):(p.key==='dino'?'dino-idle':p.key+'-idle'));if(p.sprite.anims.currentAnim?.key!==anim)p.sprite.anims.play(anim,true);p.sprite.setScale(1.05,p.crouching?.88:1.05);if(p.state==='sleep')p.sprite.setTint(0x9eb7d5);else if(p.state==='happy')p.sprite.setTint(0xffe39a);else if(p.state==='sad')p.sprite.setTint(0xb7c5d8);else p.sprite.clearTint();p.label.setPosition(p.sprite.x,p.sprite.y-66).setDepth(6+p.sprite.y/1000);if(p.bubble)p.bubble.setPosition(p.sprite.x,p.sprite.y-104);});
 
-  const zone=player.x>11800?'💎 Grutas Cristalinas':player.x>8500?'🪨 Cañón Rojo':player.x>4300?'🌲 Bosque Antiguo':player.x>3900&&player.x<4320?'💧 Riachuelo':player.x>530&&player.x<1170?'🏞️ Lago de los Juncos':player.x>2500?'🌄 Colinas Doradas':'🌳 Valle Verde';$('#zone').textContent=zone;if(dailyQuest?.kind==='explore'&&!dailyQuest.visited.includes(zone)){dailyQuest.visited.push(zone);progressDaily('explore');}
+  const zone=homeInside?'🏡 Mi casa':player.x>11800?'💎 Grutas Cristalinas':player.x>8500?'🪨 Cañón Rojo':player.x>4300?'🌲 Bosque Antiguo':player.x>3900&&player.x<4320?'💧 Riachuelo':player.x>530&&player.x<1170?'🏞️ Lago de los Juncos':player.x>2500?'🌄 Colinas Doradas':'🌳 Valle Verde';$('#zone').textContent=zone;if(!homeInside&&dailyQuest?.kind==='explore'&&!dailyQuest.visited.includes(zone)){dailyQuest.visited.push(zone);progressDaily('explore');}
   this.nearNpc=near;
  }
 }
@@ -656,13 +656,33 @@ function socialTrick(kind){
  if(actionLock)return;actionLock=true;setTimeout(()=>actionLock=false,700);
  const x=player.x,y=player.y-55,flip=player.flipX?-1:1;
  if(kind==='ball'){
-  const ball=sceneRef.add.circle(x+flip*35,y,12,0xf5f2e7,1).setStrokeStyle(3,0x3177bf).setDepth(14);
-  sceneRef.add.circle(x+flip*35,y,4,0x3177bf,1).setDepth(15);
-  sceneRef.tweens.add({targets:ball,x:x+flip*205,y:y-12,duration:620,ease:'Sine.easeOut',yoyo:true,onYoyo:()=>{ball.setFillStyle(0xffd45c);},onComplete:()=>ball.destroy()});
-  sceneRef.tweens.add({targets:player,angle:flip*10,duration:120,yoyo:true,repeat:2,onComplete:()=>player?.setAngle(0)});
-  specialAnim='dino-dance';specialAnimUntil=Date.now()+950;player.anims.play('dino-dance',true);
+  const nearbyNpc=npcs.find(n=>Math.abs(n.obj.x-player.x)<245);
+  if(nearbyNpc){
+   const npc=nearbyNpc.obj,nx=npc.x,ny=npc.y-48,startX=player.x+flip*34,startY=player.y-56;
+   player.setFlipX(nx<player.x);npc.setFlipX(nx>player.x);
+   const ball=sceneRef.add.circle(startX,startY,11,0xfff8e9,1).setStrokeStyle(3,0x3177bf).setDepth(16);
+   sceneRef.add.circle(startX,startY,3.5,0x3177bf,1).setDepth(17);
+   sceneRef.tweens.add({targets:npc,y:npc.y-18,duration:220,yoyo:true,repeat:1,ease:'Sine.easeOut'});
+   sceneRef.tweens.add({targets:ball,x:nx-player.flipX*34,y:ny-12,duration:560,ease:'Sine.easeInOut',onComplete:()=>{
+    ball.setFillStyle(0xffd45c);npc.setFlipX(player.x<npc.x);
+    sceneRef.tweens.add({targets:ball,x:player.x+(player.flipX?-1:1)*38,y:player.y-68,duration:590,ease:'Sine.easeInOut',onComplete:()=>{
+     ball.destroy();showPetThought('⚽');showPetThought('💚');
+     toast('⚽ ¡'+nearbyNpc.name+' y '+petName+' se pasan la pelota!');
+    }});
+   }});
+   specialAnim='dino-dance';specialAnimUntil=Date.now()+1500;player.anims.play('dino-dance',true);
+   sceneRef.tweens.add({targets:player,angle:flip*9,duration:130,yoyo:true,repeat:3,onComplete:()=>player?.setAngle(0)});
+   meters.happiness=Math.min(100,meters.happiness+14);meters.energy=Math.max(0,meters.energy-3);
+   toast('⚽ ¡'+petName+' juega a pasarse la pelota con '+nearbyNpc.name+'!');
+  }else{
+   const ball=sceneRef.add.circle(x+flip*35,y,12,0xf5f2e7,1).setStrokeStyle(3,0x3177bf).setDepth(14);
+   sceneRef.add.circle(x+flip*35,y,4,0x3177bf,1).setDepth(15);
+   sceneRef.tweens.add({targets:ball,x:x+flip*205,y:y-12,duration:620,ease:'Sine.easeOut',yoyo:true,onYoyo:()=>{ball.setFillStyle(0xffd45c);},onComplete:()=>ball.destroy()});
+   sceneRef.tweens.add({targets:player,angle:flip*10,duration:120,yoyo:true,repeat:2,onComplete:()=>player?.setAngle(0)});
+   specialAnim='dino-dance';specialAnimUntil=Date.now()+950;player.anims.play('dino-dance',true);
+   toast('⚽ '+petName+' lanza la pelota. ¡A jugar!');
+  }
   meters.happiness=Math.min(100,meters.happiness+9);meters.energy=Math.max(0,meters.energy-2);
-  toast('⚽ '+petName+' lanza la pelota. ¡A jugar!');
   broadcastTrick('ball','¡Vamos a jugar a la pelota!');
  }else if(kind==='skate'){
   const board=sceneRef.add.container(player.x,player.y+48).setDepth(3.8);
