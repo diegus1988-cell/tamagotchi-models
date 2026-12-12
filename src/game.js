@@ -651,7 +651,7 @@ function settleRainTogether(scene){
  if(!scene||!player?.active||!homeInside||!dinoRainNow(localWeather)||petLife.sick||isSleeping)return;
  stopRainTogether(scene);player.setVelocity(0,0);player.setAccelerationX(0);scene.greetingUntil=0;scene.greetingPending=false;
  const size=Math.max(.82,Math.min(1.16,player.scaleX));
- const quilt=scene.add.image(player.x,player.y+51*size,quiltTexture(scene)).setName('dino-rain-quilt').setDepth(DINO_FRONT_DEPTH-.08).setScale(size).setAlpha(.2);
+ const quilt=scene.add.image(player.x,player.y+9*size,quiltTexture(scene)).setName('dino-rain-quilt').setDepth(DINO_FRONT_DEPTH-.08).setScale(size).setAlpha(.2);
  scene.tweens.add({targets:quilt,alpha:1,duration:320,ease:'Sine.Out'});
  scene.rainMoment={since:scene.time.now,recorded:false,quilt};
  nextAutoBehavior=Math.max(nextAutoBehavior,scene.time.now+RAIN_TOGETHER_DURATION+3000);
