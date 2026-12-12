@@ -131,7 +131,7 @@ function enterOrLeaveHome(){
  if(!player||!sceneRef)return;
  if(homeInside){
   if(sceneRef.bedWalk){sceneRef.bedWalk.stop();sceneRef.bedWalk=null;}if(isSleeping)wakeUp();homeInside=false;document.querySelector('#game')?.classList.remove('home-mode');sceneRef.homeExterior?.setVisible(true);sceneRef.homeInterior?.setVisible(false);sceneRef.renderHomeDecor?.();player.body?.setAllowGravity(true);player.setPosition(homeReturnX,GROUND_Y-42);player.body?.reset(homeReturnX,GROUND_Y-42);player.setVelocity(0,0);player.setAcceleration(0,0);player.setBounce(0);player.setDragX(1050);
-  sceneRef.cameras.main.setBounds(0,0,WORLD_W,GROUND_Y+180);$('#home').textContent='🏡 Mi casa';$('#home').classList.toggle('home-active',false);toast('🌿 Has salido al valle.');updateHomeDecorUI();saveProgress();
+  sceneRef.cameras.main.setBounds(0,0,WORLD_W,GROUND_Y+180);$('#home').textContent=activeMapZone(player.x,true,shelterAppearance.type);$('#home').classList.toggle('home-active',false);toast('🌿 Has salido al valle.');updateHomeDecorUI();saveProgress();
  }else{
   setMapRoute(null);removeScooter();homeReturnX=player.x;homeInside=true;document.querySelector('#game')?.classList.add('home-mode');isSleeping=false;player.setPosition(1600,GROUND_Y-62);player.body?.setAllowGravity(false);player.body?.setBounce(0);player.body?.setVelocity(0,0);player.body?.setAcceleration(0,0);player.body?.reset(1600,GROUND_Y-62);sceneRef.homeExterior?.setVisible(false);sceneRef.homeInterior?.setVisible(true);sceneRef.renderHomeDecor?.();
   sceneRef.cameras.main.setBounds(1260,0,680,GROUND_Y+180);$('#home').textContent='🚪 Salir';$('#home').classList.toggle('home-active',true);$('#rest').textContent='🌙 Dormir';sceneRef.renderHomeDecor?.();toast('🏡 Bienvenido a tu refugio. Aquí estás protegido del tiempo.');updateHomeDecorUI();saveProgress();
@@ -793,6 +793,7 @@ function paintShelterInside(c,look){
  line([[4,4],[4,307]],p.line,8);line([[656,4],[656,307]],p.line,8);
 }
 function refreshSceneShelter(scene=sceneRef){
+ const button=$('#home');if(button&&!homeInside)button.textContent=activeMapZone(0,true,shelterAppearance.type);
  if(!scene?.textures)return;
  const look=effectiveShelter(),fingerprint=JSON.stringify(look);
  if(scene.shelterLook===fingerprint)return;
@@ -1369,7 +1370,7 @@ this.ambientWings=[];for(let i=0;i<9;i++){const x=400+i*1470,y=220+(i%4)*35,wing
   if(liveSocket?.readyState===1&&time-lastNetSend>100){const nx=Math.round(player.x/WORLD_W*1000)/10,ny=Math.round(player.y),state=!player.body.blocked.down?'jump':isSleeping?'sleep':specialAnim&&Date.now()<specialAnimUntil?specialAnim.replace('dino-',''):Math.abs(player.body.velocity.x)>10?'run':currentMood==='Feliz'?'happy':['Triste','Agotado','Sediento','Hambriento','Incómodo'].includes(currentMood)?'sad':'idle',facing=!!player.flipX;if(Math.abs(nx-lastNetX)>.12||Math.abs(ny-lastNetY)>3||state!==lastNetState||facing!==lastNetFacing||!!crouching!==lastNetCrouching){liveSocket.send(JSON.stringify({type:'move',x:nx,y:ny,facing,state,crouching:!!crouching}));lastNetX=nx;lastNetY=ny;lastNetState=state;lastNetFacing=facing;lastNetCrouching=!!crouching;}lastNetSend=time;}
   Object.values(peerSprites).forEach(p=>{const moving=Math.abs(p.targetX-p.sprite.x)>3||Math.abs(p.targetY-p.sprite.y)>3;p.sprite.x=Phaser.Math.Linear(p.sprite.x,p.targetX,.22);p.sprite.y=Phaser.Math.Linear(p.sprite.y,p.targetY,.28);p.sprite.setFlipX(!!p.facing);const animMap={idle:'dino-idle',run:'dino-run',jump:'dino-jump',sleep:'dino-sleep',happy:'dino-happy',sad:'dino-sad',eat:'dino-eat',drink:'dino-drink',dance:'dino-dance',blink:'dino-blink'};const anim=animMap[p.state]||(moving?(p.key==='dino'?'dino-run':p.key+'-walk'):(p.key==='dino'?'dino-idle':p.key+'-idle'));if(p.sprite.anims.currentAnim?.key!==anim)p.sprite.anims.play(anim,true);p.sprite.setScale(1.05,p.crouching?.88:1.05);if(p.state==='sleep')p.sprite.setTint(0x9eb7d5);else if(p.state==='happy')p.sprite.setTint(0xffe39a);else if(p.state==='sad')p.sprite.setTint(0xb7c5d8);else p.sprite.clearTint();if(p.bubble)p.bubble.setPosition(p.sprite.x,p.sprite.y-104);});
 
-  const zone=activeMapZone(player.x,homeInside),zoneChip=$('#zone');
+  const zone=activeMapZone(player.x,homeInside,shelterAppearance.type),zoneChip=$('#zone');
   if(zoneChip.textContent!==zone)zoneChip.textContent=zone;
   if(time>=(this.nextMapPosition??0)){this.nextMapPosition=time+180;zoneChip.dataset.position=String(Math.round(player.x));if(!homeInside)discoverShelterMaterial(player.x);}
   if(!homeInside&&dailyQuest?.kind==='explore'&&!dailyQuest.visited.includes(zone)){dailyQuest.visited.push(zone);progressDaily('explore');}
@@ -1470,8 +1471,8 @@ function routeDecision(x,target,manual=false){
  const dx=target-x;
  return {direction:Math.abs(dx)<32?0:Math.sign(dx),finish:Math.abs(dx)<32,cancel:false};
 }
-function activeMapZone(x,inside=false){
- if(inside)return '🏡 Mi casa';
+function activeMapZone(x,inside=false,type='house'){
+ if(inside)return ({cabin:'🪵 Mi cabaña',cave:'🪨 Mi cueva',tent:'⛺ Mi tienda'})[type]||'🏡 Mi casa';
  if(x>=3900&&x<=4320)return '💧 Riachuelo';
  return x>11800?'💎 Grutas Cristalinas':x>8500?'🪨 Cañón Rojo':x>4320?'🌲 Bosque Antiguo':x>530&&x<1170?'🏞️ Lago de los Juncos':x>2500?'🌄 Colinas Doradas':'🌳 Valle Verde';
 }
@@ -1673,7 +1674,7 @@ function renderShelterEditor(){
 }
 function openShelterEditor(){
  const box=$('#shelterHub');if(!box)return;
- if(typeof closePlazaChat==='function')closePlazaChat();$('#socialHub').hidden=true;
+ if(typeof closePlazaChat==='function')closePlazaChat();const social=$('#socialHub');if(social)social.hidden=true;
  shelterFocus=document.activeElement;shelterDraft={...shelterAppearance};shelterMode='edit';box.hidden=false;
  setMapRoute(null);touchDirection=0;autoWalkDirection=0;setShelterStatus('');
  renderShelterEditor();syncTelegramBackButton();
