@@ -271,6 +271,14 @@ function saveCreation(){
 }
 function ageInfo(){const days=Math.floor(Math.max(0,Date.now()-bornAt)/86400000);const stage=days<3?'Bebé':days<10?'Joven':days<35?'Adulto':'Anciano';const nextStageDays=days<3?3-days:days<10?10-days:days<35?35-days:null;const scale=days<3?.9+(days*.025):days<10?.975+(days-3)*.022:days<35?1.13+Math.min(.09,(days-10)*.0037):1.22;const activity=stage==='Bebé'?'curioso':stage==='Joven'?'juguetón':stage==='Adulto'?'equilibrado':'tranquilo';return {days,stage,scale,nextStageDays,activity};}
 const WORLD_W = 14000, GROUND_Y = 440;
+const RIVER_LEFT=3920,RIVER_RIGHT=4310,RIVER_WATER_Y=GROUND_Y+8;
+function riverFootContact(x,footY,grounded){
+ if(x<=RIVER_LEFT+5||x>=RIVER_RIGHT-5)return '';
+ if(footY>=RIVER_WATER_Y-1)return 'water';
+ // Stepping stones sit just above the shallow surface; impact makes a
+ // small displacement at their edge, not the spray of a direct water drop.
+ return grounded&&footY>=RIVER_WATER_Y-25?'wet-stone':'';
+}
 // The atlas aligns its feet at y=132 on a 144px frame. Start above the terrain,
 // including for the largest adults, so Arcade never starts inside a floor tile.
 const OUTDOOR_SPAWN_Y=GROUND_Y-82;
@@ -959,8 +967,8 @@ function makeWorldTextures(scene){
  ctx.fillStyle='rgba(190,230,130,.65)';for(let n=0;n<28;n++){const x=28+(n*37)%105,y=35+(n*23)%100;ctx.beginPath();ctx.ellipse(x,y,3.2,5.2,(n%3)*.5,0,Math.PI*2);ctx.fill();}ctx.fillStyle='rgba(255,235,160,.8)';for(let n=0;n<5;n++){ctx.beginPath();ctx.arc(44+n*18,78+(n%2)*18,2,0,Math.PI*2);ctx.fill();}tex.refresh();});
  const bush=scene.textures.createCanvas('bush-texture',112,72),bc=bush.getContext(),bg=bc.createRadialGradient(48,15,2,55,37,48);bg.addColorStop(0,'#8dc86b');bg.addColorStop(.55,'#438a4f');bg.addColorStop(1,'#245d3c');bc.fillStyle=bg;[[30,42,26,24],[55,32,34,30],[82,43,25,22]].forEach(a=>{bc.beginPath();bc.ellipse(...a,0,0,Math.PI*2);bc.fill();});bc.fillStyle='rgba(220,244,154,.7)';for(let i=0;i<18;i++){bc.beginPath();bc.ellipse(15+(i*19)%82,15+(i*11)%40,2.4,4,0,0,Math.PI*2);bc.fill();}bush.refresh();
  const terrain=scene.textures.createCanvas('terrain-texture',512,100),tc=terrain.getContext(),soil=tc.createLinearGradient(0,0,0,100);soil.addColorStop(0,'#8fbd65');soil.addColorStop(.07,'#527d42');soil.addColorStop(.13,'#76563c');soil.addColorStop(1,'#503a2e');tc.fillStyle=soil;tc.fillRect(0,0,512,100);tc.fillStyle='#78ad53';tc.fillRect(0,0,512,5);tc.fillStyle='#b2cf70';tc.fillRect(0,5,512,2);for(let i=0;i<115;i++){const x=(i*67)%512,y=22+(i*29)%74;tc.fillStyle=i%3?'rgba(42,31,25,.22)':'rgba(190,145,94,.32)';tc.beginPath();tc.ellipse(x,y,2+(i%4),1.2+(i%2),0,0,Math.PI*2);tc.fill();}tc.strokeStyle='rgba(47,93,43,.75)';tc.lineWidth=1.3;for(let i=0;i<80;i++){const x=(i*31)%512;tc.beginPath();tc.moveTo(x,7);tc.lineTo(x-2,2+(i%4));tc.lineTo(x+2,6);tc.stroke();}terrain.refresh();
- const river=scene.textures.createCanvas('river-texture',512,145),rc=river.getContext(),water=rc.createLinearGradient(0,0,0,145);water.addColorStop(0,'#8de1e7');water.addColorStop(.18,'#3db6c6');water.addColorStop(.62,'#248ca9');water.addColorStop(1,'#17617d');rc.fillStyle=water;rc.fillRect(0,0,512,145);for(let i=0;i<38;i++){const x=(i*83)%512,y=8+(i*37)%132;rc.strokeStyle=i%3?'rgba(207,250,247,.22)':'rgba(255,255,255,.36)';rc.lineWidth=1+(i%2);rc.beginPath();rc.ellipse(x,y,12+(i%5)*5,2+(i%2),0,0,Math.PI*2);rc.stroke();}for(let i=0;i<18;i++){const x=(i*61)%512,y=20+(i*43)%110;rc.fillStyle='rgba(20,77,105,.18)';rc.beginPath();rc.ellipse(x,y,7,3,0,0,Math.PI*2);rc.fill();}river.refresh();
- const surface=scene.textures.createCanvas('river-surface',512,18),sc=surface.getContext(),sg=sc.createLinearGradient(0,0,0,18);sg.addColorStop(0,'#c7ffff');sg.addColorStop(.5,'#72dce3');sg.addColorStop(1,'#2699b4');sc.fillStyle=sg;sc.fillRect(0,0,512,18);sc.strokeStyle='rgba(255,255,255,.7)';sc.lineWidth=2;sc.beginPath();for(let x=0;x<=512;x+=8){const y=7+Math.sin(x*.035)*2; if(x===0)sc.moveTo(x,y);else sc.lineTo(x,y);}sc.stroke();surface.refresh();
+ const river=scene.textures.createCanvas('river-texture',512,228),rc=river.getContext(),water=rc.createLinearGradient(0,0,0,228);water.addColorStop(0,'#8de1e7');water.addColorStop(.18,'#3db6c6');water.addColorStop(.55,'#248ca9');water.addColorStop(1,'#234958');rc.fillStyle=water;rc.fillRect(0,0,512,228);for(let i=0;i<38;i++){const x=(i*83)%512,y=8+(i*37)%132;rc.strokeStyle=i%3?'rgba(207,250,247,.22)':'rgba(255,255,255,.36)';rc.lineWidth=1+(i%2);rc.beginPath();rc.ellipse(x,y,12+(i%5)*5,2+(i%2),0,0,Math.PI*2);rc.stroke();}for(let i=0;i<18;i++){const x=(i*61)%512,y=20+(i*43)%110;rc.fillStyle='rgba(20,77,105,.18)';rc.beginPath();rc.ellipse(x,y,7,3,0,0,Math.PI*2);rc.fill();}river.refresh();
+ const surface=scene.textures.createCanvas('river-surface',512,18),sc=surface.getContext(),sg=sc.createLinearGradient(0,0,0,18);sg.addColorStop(0,'#c3ead7');sg.addColorStop(.44,'#72c6c7');sg.addColorStop(1,'#368ea0');sc.fillStyle=sg;sc.fillRect(0,0,512,18);sc.strokeStyle='rgba(255,255,255,.7)';sc.lineWidth=2;sc.beginPath();for(let x=0;x<=512;x+=8){const y=7+Math.sin(x*.035)*2; if(x===0)sc.moveTo(x,y);else sc.lineTo(x,y);}sc.stroke();surface.refresh();
 }
 function cullScenery(scene){
  const cam=scene.cameras.main;
@@ -1074,6 +1082,49 @@ window.addEventListener('blur',resetEdgeSteering);
 function queueDinoJump(){
  if(!sceneRef||!player||homeInside||isSleeping||hiddenAt)return;
  sceneRef.jumpBufferedUntil=sceneRef.time.now+135;
+}
+function makeRiverSplash(scene,x,kind,downSpeed,horizontalSpeed){
+ const stone=kind==='wet-stone',speed=Math.abs(horizontalSpeed),direction=Math.sign(horizontalSpeed);
+ const intensity=stone?.32:Phaser.Math.Clamp(.52+Math.abs(downSpeed)/700+speed/1400,.48,1);
+ const y=RIVER_WATER_Y+(stone?1:2),fx=scene.add.graphics({x,y}).setDepth(DINO_FRONT_DEPTH+.22);
+ const droplets=Array.from({length:stone?3:6},(_,i)=>({
+  side:i%2?1:-1,reach:(8+Math.random()*17)*intensity,
+  rise:(9+Math.random()*28)*intensity,radius:(.7+Math.random()*1.25)*intensity
+ }));
+ const paint=t=>{
+  fx.clear();
+  for(let i=0;i<2;i++){
+   const k=t-i*.13;if(k<0)continue;
+   const offset=(4+10*direction)*k,r=5+intensity*27*k;
+   const w=Math.min(r,Math.max(3,x-RIVER_LEFT+offset),Math.max(3,RIVER_RIGHT-x-offset));
+   fx.lineStyle(i?1:1.55,i?0x9fded6:0xe9f9e1,(1-t)*(stone?.47:.68));
+   fx.strokeEllipse(offset,2+i*3,w*2,4+r*.34);
+  }
+  if(t>.74)return;
+  const life=t/.74,arc=4*life*(1-life);
+  for(const d of droplets){
+   const dx=d.side*d.reach*life+direction*8*life;
+   fx.fillStyle(life>.45?0xa9d9cf:0xeaf9ec,(1-life)*.85);
+   fx.fillEllipse(dx,1-d.rise*arc,d.radius*2,d.radius*(3.25-life));
+  }
+ };
+ paint(0);
+ scene.tweens.addCounter({from:0,to:1,duration:stone?420:550,
+  onUpdate:tween=>paint(tween.getValue()),onComplete:()=>fx.destroy()});
+}
+function updateRiverFootstep(scene,dino,time){
+ const body=dino.body,kind=!homeInside&&!isSleeping&&body?riverFootContact(dino.x,body.bottom,body.blocked.down):'';
+ if(kind){
+  const was=scene.riverContactKind||'';
+  const moving=Math.abs(body.velocity.x)>37;
+  const elapsed=time-(scene.riverLastSplashAt??-Infinity);
+  if((kind!==was&&elapsed>105)||(moving&&elapsed>(kind==='water'?218:270))){
+   scene.riverLastSplashAt=time;
+   makeRiverSplash(scene,dino.x,kind,body.velocity.y,body.velocity.x);
+  }
+ }
+ scene.riverContactKind=kind;
+ return kind;
 }
 function makeDinoDust(scene,count,floor){
  for(let i=0;i<count;i++){
@@ -1278,8 +1329,8 @@ class ValleyScene extends Phaser.Scene {
    this.physics.add.existing(soil,true);soil.body.setSize(w,100);ground.add(soil);
   });
   // River bed and walkable stepping stones: the ground is genuinely interrupted.
-  this.add.tileSprite(4115,GROUND_Y+72,390,145,'river-texture').setOrigin(.5).setDepth(-1);
-  this.add.tileSprite(4115,GROUND_Y+8,390,18,'river-surface').setOrigin(.5).setDepth(0);
+  this.add.tileSprite(4115,GROUND_Y+114,390,228,'river-texture').setOrigin(.5).setDepth(-1);
+  this.riverSurface=this.add.tileSprite(4115,RIVER_WATER_Y,390,18,'river-surface').setOrigin(.5).setDepth(0);
   [3990,4080,4170,4260].forEach((x,i)=>{const stone=this.add.ellipse(x,GROUND_Y+2-(i%2)*8,66,22,0x8e9b91).setStrokeStyle(3,0x687a72);this.physics.add.existing(stone,true);stone.body.setSize(62,18);ground.add(stone);});
 
   for(let i=0;i<166;i++){const tx=70+i*84;if((tx>1350&&tx<1850)||((tx<2400||tx>2700&&tx<4350)&&i%4===0)||(tx>9500&&i%3===0))continue;if((tx<3900||tx>4320)&&!(tx>8200&&tx<9500)&&!(tx>11800&&tx<12900)&&!(tx>13300&&tx<14000)){const s=.55+(i%5)*.12;makeTree(this,tx,GROUND_Y-18-(i%3)*3,s);if(i%2===0)makeBush(this,tx+42,GROUND_Y-14,.62+(i%3)*.14);}}
@@ -1388,6 +1439,7 @@ class ValleyScene extends Phaser.Scene {
   if(resumeClock){lastHud=time;lastSave=time;resumeClock=false;delta=0;}
   if(this.skyBackdrop&&(this.skyBackdrop.displayWidth!==this.scale.width||this.skyBackdrop.displayHeight!==this.scale.height))this.skyBackdrop.setDisplaySize(this.scale.width,this.scale.height);
   cullScenery(this);
+  if(!homeInside&&this.riverSurface&&Math.abs(player.x-4115)<850)this.riverSurface.tilePositionX=time*.021;
   this.updateWeatherEffects(time,delta);const butterflyJump=this.updateButterflies(time);
   if(homeInside){player.setX(Phaser.Math.Clamp(player.x,1300,1900));player.setY(GROUND_Y-62);player.body?.setAllowGravity(false);player.body?.setVelocityY(0);player.body?.setAccelerationY(0);}else if(player.body&&!player.body.allowGravity){player.body.setAllowGravity(true);}
   for(const n of npcs)changeDepth(n.obj,3+Math.round(n.obj.y/8)*.008);
@@ -1413,6 +1465,7 @@ class ValleyScene extends Phaser.Scene {
   if(isSleeping){lastActivity='sleep';player.setAccelerationX(0);player.setVelocityX(0);meters.energy=Math.min(100,meters.energy+(homeInside?1.15:.22)*delta/1000);}
   else if(bed||acting){player.setAccelerationX(0);player.setVelocityX(0);}
   else if(left!==right){const direction=left?-1:1;player.setAccelerationX(direction*(meters.energy<15?620:920));player.setFlipX(left);}else{player.setAccelerationX(0);}
+  const waterContact=updateRiverFootstep(this,player,time);
   if(!homeInside&&player.x>3920&&player.x<4310&&player.body.bottom>GROUND_Y+106){
    const bank=riverRescueX(player.x,this.lastDryX,route.direction||Number(right)-Number(left));
    player.body.reset(bank,OUTDOOR_SPAWN_Y);player.setVelocity(0,0);nextAutoJump=time+210;
@@ -1434,8 +1487,8 @@ class ValleyScene extends Phaser.Scene {
   const grounded=onFloor&&!jump;
   const height=Math.max(0,GROUND_Y-player.body.bottom);
   this.rexGroundShadow?.setPosition(player.x,GROUND_Y+1).setScale(Math.max(.45,1-height/220),1).setAlpha(Math.max(.08,.26-height/700)).setVisible(!homeInside&&(player.x<=3920||player.x>=4310));
-  if(grounded&&!this.wasGrounded&&!homeInside){this.landingAt=time;makeDinoDust(this,4,player.body.bottom);}
-  if(grounded&&!homeInside&&!this.scooter&&Math.abs(player.body.velocity.x)>95&&time-this.lastFootstep>170){this.lastFootstep=time;makeDinoDust(this,1,player.body.bottom);}
+  if(grounded&&!this.wasGrounded&&!homeInside){this.landingAt=time;if(!waterContact)makeDinoDust(this,4,player.body.bottom);}
+  if(grounded&&!homeInside&&!waterContact&&!this.scooter&&Math.abs(player.body.velocity.x)>95&&time-this.lastFootstep>170){this.lastFootstep=time;makeDinoDust(this,1,player.body.bottom);}
   this.wasGrounded=grounded;
   const landing=grounded&&time-this.landingAt<160;
   // Keep the physics sprite at its age scale. Breathing and landing are atlas frames,
