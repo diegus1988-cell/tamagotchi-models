@@ -1429,8 +1429,14 @@ function shelterViewport(width,height){
  // Artwork, characters and furniture retain the same proportions and coords.
  return Math.max(.035,Math.min(width/ROOM_PICTURE.width,height/ROOM_PICTURE.height));
 }
+function syncDinoCanvasSize(scene=sceneRef){
+ const stage=$('#scene');if(!scene?.scale||!stage||!gameStarted)return;
+ const w=stage.clientWidth,h=stage.clientHeight;
+ if(w>100&&h>65&&(scene.scale.width!==w||scene.scale.height!==h))scene.scale.resize(w,h);
+}
 function fitShelterCamera(scene=sceneRef){
  const c=scene?.cameras?.main;if(!c||!scene.scale)return;
+ syncDinoCanvasSize(scene);
  const w=scene.scale.width,h=scene.scale.height;
  scene.shelterCameraSize=w+'x'+h;
  c.stopFollow();c.setDeadzone(0,0);
@@ -1451,6 +1457,7 @@ function outdoorCameraZoom(width){return Math.max(.38,Math.min(1,width/760));}
 function outdoorCameraCenterY(height,zoom){return GROUND_Y-(height/zoom)*.17;}
 function followDinoOutdoors(scene=sceneRef){
  const c=scene?.cameras?.main;if(!c||!player)return;
+ syncDinoCanvasSize(scene);
  scene.shelterCameraSize=null;scene.outdoorCameraSize=scene.scale.width+'x'+scene.scale.height;
  const zoom=outdoorCameraZoom(scene.scale.width);
  c.setZoom(zoom);c.setBounds(0,0,WORLD_W,GROUND_Y+180);
@@ -5036,9 +5043,7 @@ function bindDinoViewport(){
   if(resizeFrame)return;
   resizeFrame=window.requestAnimationFrame(()=>{
    resizeFrame=0;
-   const scene=sceneRef,stage=$('#scene');if(!scene?.scale||!stage||!gameStarted)return;
-   const w=Math.floor(stage.clientWidth),h=Math.floor(stage.clientHeight);
-   if(w>100&&h>65&&(scene.scale.width!==w||scene.scale.height!==h))scene.scale.resize(w,h);
+   syncDinoCanvasSize();
   });
  };
  const observe=()=>resize();
