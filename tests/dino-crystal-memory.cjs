@@ -1,0 +1,14 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const s=fs.readFileSync('src/game.js','utf8');
+const range=(a,b)=>s.slice(s.indexOf(a),s.indexOf(b,s.indexOf(a)+1));
+const {seq,pick,plan}=vm.runInNewContext(range('const DINO_PLAN_LABELS','const LITTER_X=')+'\n({seq:makeCaveSequence,pick:caveSequencePick,plan:chooseDinoPlan})');
+const order=seq(3,()=>.29);
+assert.equal(order.length,3);
+assert.notEqual(order[0],order[1]);assert.notEqual(order[1],order[2]);
+assert.equal(seq(7,()=>.9).length,5);
+assert.equal(pick(order,0,order[0]),'next');assert.equal(pick(order,2,order[2]),'win');
+assert.equal(pick(order,0,'incorrecto'),'miss');
+const base={x:12800,crystals:true,idle:7500,meters:{energy:90,hunger:80,thirst:80}};
+assert.equal(plan(base).kind,'crystals');
+for(const c of [{plot:true},{inside:true},{ready:false},{sick:true},{idle:620}])assert.notEqual(plan({...base,...c})?.kind,'crystals');
+console.log('✓ Secuencias de tres a cinco luces, reintento sin cambiar la ronda, y propuesta solo en condiciones válidas.');

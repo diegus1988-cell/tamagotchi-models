@@ -483,3 +483,15 @@ header>div:first-child{min-width:0;flex:1 1 125px}
 #game .dino-destination-list button[data-visited=true]::after{content:'✓';float:right;margin-left:4px;color:#285d45;font-weight:900}
 #game .dino-destination-trail span[data-visited=false]{background:#e2e4c9;border-color:#536b54}
 #game .dino-destination-trail span[data-visited=true]{background:#4b815b}
+
+#game .cave-memory-card{max-width:385px}
+#game .cave-memory-tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:12px 0}
+#game .cave-memory-tiles button{min-height:84px;display:grid;place-items:center;gap:3px;background:#ebe9e6;border-color:#c5bfc9}
+#game .cave-memory-tiles i{width:26px;height:40px;display:block;background:linear-gradient(105deg,var(--gem-dark) 0%,var(--gem-light) 51%,var(--gem-dark) 52%);clip-path:polygon(47% 0,87% 20%,100% 69%,64% 100%,19% 93%,0 58%,15% 23%)}
+#game .cave-memory-tiles [data-cave-crystal=azul]{--gem-dark:#38718f;--gem-light:#8cc9e7}
+#game .cave-memory-tiles [data-cave-crystal=verde]{--gem-dark:#388360;--gem-light:#9cdba4}
+#game .cave-memory-tiles [data-cave-crystal=violeta]{--gem-dark:#70539b;--gem-light:#ceb2f3}
+#game .cave-memory-tiles [data-lit=true]{background:#fff0b0;outline:2px solid #936534;outline-offset:-3px}
+#game .cave-memory-tiles [data-lit=true] i{filter:brightness(1.45)}
+#game .cave-memory-tiles [aria-disabled=true]{cursor:default}
+#game #caveMemoryStatus{min-height:2.6em}
