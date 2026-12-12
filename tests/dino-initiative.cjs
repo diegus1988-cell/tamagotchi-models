@@ -11,7 +11,7 @@ assert.equal(pick({...base,danger:true,weatherReady:false,bored:true}),null);
 assert.equal(pick({...base,danger:true,weatherReady:true,bored:true}).kind,'shelter');
 for(const t of [{plot:true},{x:4100},{x:850},{inside:true,danger:false}])assert.equal(pick({...base,danger:true,weatherReady:true,...t}),null);
 assert.equal(pick({...base,bored:true,favorite:'ball'}).kind,'ball');
-assert.equal(pick({...base,bored:true,favorite:'pet'}).kind,'play');
+assert.equal(pick({...base,bored:true,favorite:'pet'}).kind,'pet');
 assert.equal(pick({...base,bored:true,meters:{...ok,energy:12}}),null);
 assert.equal(pick({...base,idle:46000,butterfly:1500}).kind,'butterfly');
 assert.equal(pick({...base,idle:46000,butterfly:1500,dark:true}),null);

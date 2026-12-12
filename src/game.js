@@ -169,7 +169,7 @@ function syncDinoNeeds(){
 }
 function openNeedsPanel(){
  closeFestivalPanel();const panel=$('#needsPanel');if(!panel)return;
- dinoNeedElements($('#dinoNeedDetails'),getDinoNeeds(),true);panel.hidden=false;syncTelegramBackButton();
+ dinoNeedElements($('#dinoNeedDetails'),getDinoNeeds(),true);renderDinoBond();panel.hidden=false;syncTelegramBackButton();
 }
 function closeNeedsPanel(){
  const panel=$('#needsPanel');if(panel)panel.hidden=true;syncTelegramBackButton();
@@ -341,6 +341,7 @@ const CARE_DAY_MS=86400000,CARE_DAYS_MAX=7;
 const REUNION_MIN_AWAY=6*60000,REUNION_COOLDOWN=45*60000;
 const REUNION_MOMENTS=Object.freeze({
  ball:{pose:'dino-hello',line:'¿Te acuerdas de la pelota? La he guardado cerca.',prop:true},
+ butterfly:{pose:'dino-hello',line:'Me gustó aquel paseo para ver mariposas.'},
  play:{pose:'dino-hello',line:'Me quedé con ganas de volver a jugar contigo.'},
  pet:{pose:'dino-affection',line:'Me gustó mucho cuando me acariciaste.'},
  wash:{pose:'dino-hello',line:'Me acuerdo del chapuzón que me diste.'},
@@ -357,6 +358,57 @@ function careCalendarDay(now=Date.now()){
  const d=new Date(now);
  return Math.floor(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/CARE_DAY_MS);
 }
+const DINO_HABITS=Object.freeze({
+ ball:{bit:1,icon:'⚽',line:'Le encanta jugar a la pelota contigo.'},
+ play:{bit:2,icon:'🎾',line:'Le encanta inventar juegos contigo.'},
+ pet:{bit:4,icon:'💚',line:'Uno de sus momentos favoritos son tus mimos.'},
+ butterfly:{bit:8,icon:'🦋',line:'Le gusta que lo acompañes a ver mariposas.'}
+});
+function dinoHabitPreference(days,previous,today){
+ const scores=Object.entries(DINO_HABITS).map(([kind,{bit}])=>{
+  let count=0,score=0;
+  for(const [day,flags] of days)if(flags&bit){count++;score+=today-day<7?2:1;}
+  return {kind,count,score};
+ });
+ const old=scores.find(k=>k.kind===previous&&k.count>=2);
+ const contenders=scores.filter(k=>k.count>=3).sort((a,b)=>b.score-a.score);
+ const first=contenders[0];
+ if(old)return first&&first.kind!==old.kind&&first.score>=old.score+2?first.kind:old.kind;
+ return first&&(!contenders[1]||first.score>contenders[1].score)?first.kind:null;
+}
+function readDinoHabits(raw,today,moment=null){
+ const byDay=new Map(),add=(day,mask)=>{
+  if(Number.isInteger(day)&&Number.isInteger(mask)&&day<=today&&day>=today-13&&mask>0&&mask<=15)byDay.set(day,(byDay.get(day)??0)|mask);
+ };
+ if(Array.isArray(raw?.habitDays)){
+  for(const pair of raw.habitDays.slice(0,40)){if(Array.isArray(pair))add(pair[0],pair[1]);}
+ }else{
+  // Older saves only identify ordinary play and mimos. Do not invent a ball habit.
+  for(const pair of Array.isArray(raw?.days)?raw.days.slice(0,32):[]){
+   if(!Array.isArray(pair)||!Number.isInteger(pair[1])||pair[1]<1||pair[1]>255)continue;
+   const [day,mask]=pair,ball=moment?.kind==='ball'&&day===careCalendarDay(moment.at);
+   add(day,(mask&CARE_MEMORY_BITS.pet?DINO_HABITS.pet.bit:0)|(mask&CARE_MEMORY_BITS.play?(ball?DINO_HABITS.ball.bit:DINO_HABITS.play.bit):0));
+  }
+ }
+ const habitDays=[...byDay].sort((a,b)=>a[0]-b[0]);
+ return {habitDays,habitChoice:dinoHabitPreference(habitDays,raw?.habitChoice,today)};
+}
+function rememberDinoHabit(memory,kind,today){
+ if(!Object.hasOwn(DINO_HABITS,kind))return memory;
+ const {habitDays,habitChoice}=readDinoHabits(memory,today,memory.moment);
+ const bit=DINO_HABITS[kind].bit,old=habitDays.at(-1);
+ if(old?.[0]===today)old[1]|=bit;else habitDays.push([today,bit]);
+ return {...memory,habitDays,habitChoice:dinoHabitPreference(habitDays,habitChoice,today)};
+}
+function favoriteDinoHabit(now=Date.now()){
+ return readDinoHabits(careMemory,careCalendarDay(now),careMemory.moment).habitChoice;
+}
+function renderDinoBond(){
+ const node=$('#dinoBondText');if(!node)return;
+ const favorite=favoriteDinoHabit(),choice=favorite?DINO_HABITS[favorite]:null;
+ const line=choice?choice.icon+' '+choice.line:'Dino va descubriendo sus gustos con lo que hacéis juntos en días distintos.';
+ if(node.textContent!==line)node.textContent=line;
+}
 function readCareMemory(raw,today=careCalendarDay(),now=Date.now()){
  const days=new Map();
  for(const entry of (Array.isArray(raw?.days)?raw.days.slice(0,32):[])){
@@ -368,7 +420,7 @@ function readCareMemory(raw,today=careCalendarDay(),now=Date.now()){
  const greeted=raw?.greeted;
  const x=raw?.moment,seen=Number(raw?.lastReunionAt)||0;
  const moment=x&&Object.hasOwn(REUNION_MOMENTS,x.kind)&&Number.isSafeInteger(x.at)&&x.at<=now&&x.at>=now-CARE_DAYS_MAX*CARE_DAY_MS?{kind:x.kind,at:x.at}:null;
- return {days:[...days].sort((a,b)=>a[0]-b[0]),greeted:Number.isInteger(greeted)&&greeted>=today-6&&greeted<=today?greeted:null,moment,lastReunionAt:seen>0&&seen<=now&&seen>=now-CARE_DAY_MS?seen:0};
+ return {days:[...days].sort((a,b)=>a[0]-b[0]),greeted:Number.isInteger(greeted)&&greeted>=today-6&&greeted<=today?greeted:null,moment,...readDinoHabits(raw,today,moment),lastReunionAt:seen>0&&seen<=now&&seen>=now-CARE_DAY_MS?seen:0};
 }
 function careMemoryWithAction(raw,kind,today){
  const memory=readCareMemory(raw,today),flag=CARE_MEMORY_BITS[kind];
@@ -404,12 +456,15 @@ function reunionPlan(raw,{now=Date.now(),away=0,meters={},sick=false,thermal='co
 }
 let careMemory={days:[],greeted:null,moment:null,lastReunionAt:0};
 function rememberPetCare(kind,now=Date.now()){
- const canonical=kind==='ball'?'play':kind;
+ const canonical=['ball','butterfly'].includes(kind)?'play':kind;
  if(now-petLife.lastCare>=9500){petLife.bond=Math.min(100,petLife.bond+(canonical==='pet'?3:2));petLife.lastCare=now;if(['pet','play','wash'].includes(canonical))petLife.favorite=canonical;}
  if(Object.hasOwn(REUNION_MOMENTS,kind)){
   careMemory=careMemoryWithAction(careMemory,canonical,careCalendarDay(now));
+  careMemory=rememberDinoHabit(careMemory,kind,careCalendarDay(now));
   careMemory.moment={kind,at:now};
-  const ritual=careRitual(careMemory);if(ritual)petLife.favorite=ritual;
+  const habit=careMemory.habitChoice;
+  const ritual=habit?(habit==='pet'?'pet':'play'):careRitual(careMemory);if(ritual)petLife.favorite=ritual;
+  renderDinoBond();
  }
 }
 function stopDinoReunion(scene=sceneRef){
@@ -448,6 +503,7 @@ const DINO_PLAN_LABELS={
  shelter:{icon:'🏡',button:'Vamos al refugio',line:'¿Me acompañas al refugio? Aquí fuera no estoy a gusto.'},
  ball:{icon:'⚽',button:'Jugar a la pelota',line:'¿Jugamos a la pelota otra vez?'},
  play:{icon:'🎾',button:'Jugar juntos',line:'¿Jugamos un rato? Me apetece estar contigo.'},
+ pet:{icon:'💚',button:'Hacerle mimos',line:'¿Me haces unos mimos? Me gusta quedarme cerca de ti.'},
  butterfly:{icon:'🦋',button:'Ir a verlas',line:'Hay mariposas cerca. ¿Vamos a verlas?'}
 };
 const DINO_PLAN_COOLDOWN=12*60000,DINO_PLAN_PAUSE=90*1000,DINO_PLAN_LIFE=65000;
@@ -471,10 +527,13 @@ function chooseDinoPlan({now=Date.now(),x,inside=false,plot=false,ready=true,dan
  const allowed=kind=>!h.types[kind]||now-h.types[kind]>=DINO_PLAN_COOLDOWN;
  if(!inside&&danger&&weatherReady&&dinoPlanDryGround(x)&&x<3840&&allowed('shelter'))return {kind:'shelter',target:1600};
  if(sick||danger||meters.thirst<30||meters.hunger<28||meters.energy<27)return null;
- if(bored&&allowed('play')&&allowed('ball'))return {kind:favorite==='ball'?'ball':'play'};
- if(!inside&&!dark&&idle>=45000&&dinoPlanDryGround(x)&&dinoPlanDryGround(butterfly)&&Math.abs(butterfly-x)>=115&&Math.abs(butterfly-x)<=400&&
-  !(Math.min(x,butterfly)<3840&&Math.max(x,butterfly)>4410)&&
-  !(Math.min(x,butterfly)<530&&Math.max(x,butterfly)>1170)&&allowed('butterfly'))return {kind:'butterfly',target:butterfly};
+ const seeButterfly=!inside&&!dark&&dinoPlanDryGround(x)&&dinoPlanDryGround(butterfly)&&Math.abs(butterfly-x)>=115&&Math.abs(butterfly-x)<=400&&
+  !(Math.min(x,butterfly)<3840&&Math.max(x,butterfly)>4410)&&!(Math.min(x,butterfly)<530&&Math.max(x,butterfly)>1170)&&allowed('butterfly');
+ if(bored&&allowed('play')&&allowed('ball')&&allowed('pet')){
+  if(favorite==='butterfly'&&seeButterfly)return {kind:'butterfly',target:butterfly};
+  return {kind:favorite==='ball'?'ball':favorite==='pet'?'pet':'play'};
+ }
+ if(idle>=45000&&seeButterfly)return {kind:'butterfly',target:butterfly};
  return null;
 }
 function syncDinoOffer(){
@@ -500,9 +559,9 @@ function startDinoPlan(){
  if(!offer||Date.now()>offer.expires||!scene||!player?.active){skipDinoPlan();return;}
  clearDinoOffer();closeDinoPlanPanel();
  if(isSleeping||scene.bedWalk||plotReturn||scene.mapRoute!=null||scene.neighborGame){toast('🐾 Podemos hacerlo después.');return;}
- if(offer.kind==='play'||offer.kind==='ball'){
+ if(['play','ball','pet'].includes(offer.kind)){
   if(petLife.sick||meters.energy<25||meters.thirst<26||meters.hunger<23){toast('💚 Primero necesito un poco de cuidado.');return;}
-  if(offer.kind==='ball')socialTrick('ball');else performAction('play');
+  if(offer.kind==='ball')socialTrick('ball');else performAction(offer.kind);
   return;
  }
  if(homeInside||scene.scooter||!dinoPlanDryGround(player.x)||offer.kind==='shelter'&&player.x>=3840||
@@ -518,7 +577,10 @@ function startDinoPlan(){
 }
 function finishDinoPlan(kind){
  if(kind==='shelter'&&nearHomeDoor(player?.x)&&!homeInside){enterHome();return;}
- if(kind==='butterfly'){showPetThought('🦋');toast('🦋 Aquí están. Podemos quedarnos a verlas.');}
+ if(kind==='butterfly'){
+  if((sceneRef?.butterflies??[]).some(b=>b.active&&Math.abs(b.baseX-player.x)<100)){rememberPetCare('butterfly');showPetThought('🦋');toast('🦋 Aquí están. Podemos quedarnos a verlas.');saveProgress();}
+  else toast('🦋 Parece que ya se han ido volando.');
+ }
 }
 function updateDinoInitiative(scene,time,ready){
  if(time<(scene.nextDinoOfferCheck??0))return;scene.nextDinoOfferCheck=time+550;
@@ -538,7 +600,7 @@ function updateDinoInitiative(scene,time,ready){
   if(b.active&&dinoPlanDryGround(b.baseX)&&distance>=115&&distance<=400&&distance<near){butterfly=b.baseX;near=distance;}
  }
  const plan=chooseDinoPlan({now,x,inside:homeInside,plot:!!plotReturn,danger,weatherReady:scene.shelterSignalSince!=null&&time-scene.shelterSignalSince>=3500,
-  sick:petLife.sick,meters,bored:petBored,idle,favorite:careMemory.moment?.kind,butterfly,dark:worldSceneLight?.isDay===false,history:dinoPlanHistory});
+  sick:petLife.sick,meters,bored:petBored,idle,favorite:favoriteDinoHabit(now)??(careMemory.moment?.kind==='ball'?'ball':null),butterfly,dark:worldSceneLight?.isDay===false,history:dinoPlanHistory});
  if(!plan)return;
  dinoOffer={...plan,expires:now+DINO_PLAN_LIFE};
  dinoPlanHistory=readDinoPlanHistory(dinoPlanHistory,now);dinoPlanHistory.at=now;dinoPlanHistory.types[plan.kind]=now;

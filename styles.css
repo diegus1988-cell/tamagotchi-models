@@ -454,3 +454,6 @@ header>div:first-child{min-width:0;flex:1 1 125px}
 #game #openDinoPlan.has-idea{background:#ffedb5;border-color:#c9953c;color:#624719}
 #game .dino-plan-actions{display:flex;gap:8px;flex-wrap:wrap}
 #game .dino-plan-actions [hidden]{display:none!important}
+
+#game .dino-bond{margin-top:8px;padding:8px 9px;border-radius:10px;background:#e8efd9;border:1px solid #d5dfc2}
+#game .dino-bond p{margin:4px 0 0}
