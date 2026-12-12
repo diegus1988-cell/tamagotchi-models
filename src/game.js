@@ -90,45 +90,59 @@ loadProgress();initDailyQuest();
 
 function hexColor(hex) { return Number.parseInt(hex.replace('#',''),16); }
 function makeDinoTexture(scene) {
-  // Se usa el GIF original de Tenor como arte fuente. No se redibuja ni se recrea
-  // la silueta: se copia el fotograma original a los cuadros del atlas de Phaser.
-  const fw=160,fh=144,cols=6,rows=8;
-  const source=scene.textures.get('tio-original')?.getSourceImage();
-  if(!source) throw new Error('No se ha cargado el GIF original del dinosaurio');
-  const sheet=scene.textures.createCanvas('dino',fw*cols,fh*rows);
-  const ctx=sheet.getContext();
-  ctx.imageSmoothingEnabled=false;
-  // Recorta el margen transparente del GIF y apoya el arte por su borde inferior.
-  // Así el pie visible, y no el lienzo vacío del sticker, coincide con el camino.
-  let crop={x:0,y:0,w:source.width,h:source.height};
-  try{
-    const probe=document.createElement('canvas');probe.width=source.width;probe.height=source.height;
-    const pc=probe.getContext('2d',{willReadFrequently:true});pc.drawImage(source,0,0);
-    const pixels=pc.getImageData(0,0,probe.width,probe.height).data;
-    let minX=probe.width,minY=probe.height,maxX=-1,maxY=-1;
-    for(let y=0;y<probe.height;y++)for(let x=0;x<probe.width;x++){if(pixels[(y*probe.width+x)*4+3]>12){if(x<minX)minX=x;if(x>maxX)maxX=x;if(y<minY)minY=y;if(y>maxY)maxY=y;}}
-    if(maxX>=minX&&maxY>=minY)crop={x:minX,y:minY,w:maxX-minX+1,h:maxY-minY+1};
-  }catch(e){console.warn('No se pudo detectar el borde transparente del GIF; se usa el lienzo completo.',e);}
-  const ratio=Math.min((fw-12)/crop.w,(fh-3)/crop.h);
-  const w=Math.round(crop.w*ratio),h=Math.round(crop.h*ratio);
+  // Atlas construido con los fotogramas reales extraídos del paquete de sprites.
+  // Cada pose conserva la misma silueta y se recorta por transparencia para
+  // que los pies queden alineados y no aparezca el lienzo vacío.
+  const fw=160,fh=144;
+  const sequences={
+    idle:Array.from({length:10},(_,i)=>'dino-src-idle-'+(i+1)),
+    walk:Array.from({length:10},(_,i)=>'dino-src-walk-'+(i+1)),
+    run:Array.from({length:8},(_,i)=>'dino-src-run-'+(i+1)),
+    jump:Array.from({length:12},(_,i)=>'dino-src-jump-'+(i+1)),
+    dead:Array.from({length:8},(_,i)=>'dino-src-dead-'+(i+1))
+  };
+  const entries=Object.entries(sequences).flatMap(([kind,keys])=>keys.map(key=>({kind,key,source:scene.textures.get(key)?.getSourceImage()})));
+  if(entries.some(entry=>!entry.source))throw new Error('Faltan fotogramas de la animación del dinosaurio');
+  let minX=Infinity,minY=Infinity,maxX=-1,maxY=-1;
+  for(const entry of entries){
+    const src=entry.source,probe=document.createElement('canvas');probe.width=src.width;probe.height=src.height;
+    const pc=probe.getContext('2d',{willReadFrequently:true});pc.drawImage(src,0,0);
+    const pixels=pc.getImageData(0,0,src.width,src.height).data;
+    for(let y=0;y<src.height;y++)for(let x=0;x<src.width;x++){
+      if(pixels[(y*src.width+x)*4+3]>12){if(x<minX)minX=x;if(x>maxX)maxX=x;if(y<minY)minY=y;if(y>maxY)maxY=y;}
+    }
+  }
+  if(maxX<minX||maxY<minY)throw new Error('Los fotogramas del dinosaurio no contienen píxeles visibles');
+  const crop={x:minX,y:minY,w:maxX-minX+1,h:maxY-minY+1};
+  const ratio=Math.min((fw-12)/crop.w,(fh-4)/crop.h),w=Math.round(crop.w*ratio),h=Math.round(crop.h*ratio);
   const dx=Math.round((fw-w)/2),dy=fh-2-h;
-  for(let i=0;i<cols*rows;i++){
-    const x=(i%cols)*fw,y=Math.floor(i/cols)*fh;
-    ctx.drawImage(source,crop.x,crop.y,crop.w,crop.h,dx+x,dy+y,w,h);
-    sheet.add(i,0,x,y,fw,fh);
+  if(scene.textures.exists('dino'))scene.textures.remove('dino');
+  const sheet=scene.textures.createCanvas('dino',fw*entries.length,fh),ctx=sheet.getContext();
+  ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
+  const ranges={};let frame=0;
+  for(const [kind,keys] of Object.entries(sequences)){
+    const first=frame;
+    for(const key of keys){
+      const src=scene.textures.get(key).getSourceImage(),x=frame*fw;
+      ctx.drawImage(src,crop.x,crop.y,crop.w,crop.h,x+dx,dy,w,h);
+      sheet.add(frame,0,x,0,fw,fh);frame++;
+    }
+    ranges[kind]={start:first,end:frame-1};
   }
   sheet.refresh();
-  ['dino-idle','dino-run','dino-jump','dino-blink','dino-happy','dino-sad','dino-sleep','dino-eat','dino-drink','dino-dance'].forEach(key=>{if(scene.anims.exists(key))scene.anims.remove(key);});
-  scene.anims.create({key:'dino-idle',frames:scene.anims.generateFrameNumbers('dino',{start:0,end:3}),frameRate:4,repeat:-1});
-  scene.anims.create({key:'dino-run',frames:scene.anims.generateFrameNumbers('dino',{start:6,end:11}),frameRate:12,repeat:-1});
-  scene.anims.create({key:'dino-jump',frames:scene.anims.generateFrameNumbers('dino',{start:12,end:13}),frameRate:5,repeat:0});
-  scene.anims.create({key:'dino-blink',frames:scene.anims.generateFrameNumbers('dino',{start:18,end:21}),frameRate:5,repeat:0});
-  scene.anims.create({key:'dino-happy',frames:scene.anims.generateFrameNumbers('dino',{start:24,end:27}),frameRate:6,repeat:-1});
-  scene.anims.create({key:'dino-sad',frames:scene.anims.generateFrameNumbers('dino',{start:28,end:31}),frameRate:4,repeat:-1});
-  scene.anims.create({key:'dino-sleep',frames:scene.anims.generateFrameNumbers('dino',{start:32,end:35}),frameRate:3,repeat:-1});
-  scene.anims.create({key:'dino-eat',frames:scene.anims.generateFrameNumbers('dino',{start:36,end:39}),frameRate:7,repeat:-1});
-  scene.anims.create({key:'dino-drink',frames:scene.anims.generateFrameNumbers('dino',{start:40,end:43}),frameRate:5,repeat:-1});
-  scene.anims.create({key:'dino-dance',frames:scene.anims.generateFrameNumbers('dino',{start:44,end:47}),frameRate:8,repeat:-1});
+  ['dino-idle','dino-walk','dino-run','dino-jump','dino-blink','dino-happy','dino-sad','dino-sleep','dino-eat','dino-drink','dino-dance'].forEach(key=>{if(scene.anims.exists(key))scene.anims.remove(key);});
+  const frames=(kind,from=0,to=null)=>scene.anims.generateFrameNumbers('dino',{start:ranges[kind].start+from,end:ranges[kind].start+(to===null?(ranges[kind].end-ranges[kind].start):to)});
+  scene.anims.create({key:'dino-idle',frames:frames('idle'),frameRate:7,repeat:-1});
+  scene.anims.create({key:'dino-walk',frames:frames('walk'),frameRate:10,repeat:-1});
+  scene.anims.create({key:'dino-run',frames:frames('run'),frameRate:13,repeat:-1});
+  scene.anims.create({key:'dino-jump',frames:frames('jump'),frameRate:14,repeat:0});
+  scene.anims.create({key:'dino-blink',frames:frames('dead',0,0),frameRate:12,repeat:0});
+  scene.anims.create({key:'dino-happy',frames:frames('walk'),frameRate:12,repeat:-1});
+  scene.anims.create({key:'dino-sad',frames:frames('dead'),frameRate:3,repeat:-1});
+  scene.anims.create({key:'dino-sleep',frames:frames('dead',5,7),frameRate:2,repeat:-1});
+  scene.anims.create({key:'dino-eat',frames:frames('idle',0,3),frameRate:11,repeat:-1});
+  scene.anims.create({key:'dino-drink',frames:frames('idle',3,6),frameRate:6,repeat:-1});
+  scene.anims.create({key:'dino-dance',frames:frames('run'),frameRate:10,repeat:-1});
 }
 function makeNpcTexture(scene,key,baseColor,accentColor){
  const fw=104,fh=100,frames=4,canvas=scene.textures.createCanvas(key,fw*frames,fh),ctx=canvas.getContext();
@@ -357,7 +371,14 @@ class ValleyScene extends Phaser.Scene {
    }
   }
  }
- preload(){this.load.image('tio-original','/tio-dino.gif');}
+ preload(){
+  const groups={Idle:10,Walk:10,Run:8,Jump:12,Dead:8};
+  for(const [group,count] of Object.entries(groups))for(let n=1;n<=count;n++){
+    const key='dino-src-'+group.toLowerCase()+'-'+n;
+    const file=encodeURIComponent(group+' ('+n+').png');
+    this.load.image(key,'/sprites-extracted/png/'+file);
+  }
+}
  create(){
   if(this._dinomundoCreated)return;this._dinomundoCreated=true;
   sceneRef=this; this.physics.world.setBounds(0,0,WORLD_W,GROUND_Y+180);
@@ -525,8 +546,8 @@ for(let i=0;i<9;i++){const x=400+i*1470,y=220+(i%4)*35,wing=this.add.container(x
   const breathe=1+Math.sin(time/460)*.012;
    const baseScale=1.05*ageInfo().scale*(crouching?.84:1);
    player.setScale(baseScale*petPose.sx*breathe,baseScale*petPose.sy*breathe);
-   if(player.body.blocked.down)player.setAngle(petPose.angle);
-   if(!isSleeping&&player.body.blocked.down&&Math.abs(player.body.velocity.x)<8&&time>nextIdleGesture){
+   if(homeInside||player.body.blocked.down)player.setAngle(petPose.angle);
+   if(!isSleeping&&(homeInside||player.body.blocked.down)&&Math.abs(player.body.velocity.x)<8&&time>nextIdleGesture){
     nextIdleGesture=time+3200+Math.random()*2600;
     const gestures=[{sx:.96,sy:1.05,angle:-4},{sx:1.06,sy:.95,angle:5},{sx:.92,sy:1.08,angle:-7},{sx:1.08,sy:.94,angle:3}];
     playPetPose(gestures[Math.floor(Math.random()*gestures.length)],260+Math.random()*180);
@@ -538,7 +559,7 @@ for(let i=0;i<9;i++){const x=400+i*1470,y=220+(i%4)*35,wing=this.add.container(x
    // Salto asistido: Dino encadena saltos sobre las piedras del riachuelo al avanzar.
    if(!homeInside&&!isSleeping&&(left||right)&&player.body.blocked.down&&player.x>3860&&player.x<4370&&time>=nextAutoJump){player.setVelocityY(-545);nextAutoJump=time+680;}
   const grounded=homeInside||!!player.body.blocked.down;if(grounded&&!this.wasGrounded){player.setScale(1.05*ageInfo().scale*1.08,1.05*ageInfo().scale*.9);this.tweens.add({targets:player,scaleX:1.05*ageInfo().scale,scaleY:1.05*ageInfo().scale,duration:190,ease:'Back.Out'});}if(grounded&&Math.abs(player.body.velocity.x)>85&&time-this.lastFootstep>170){this.lastFootstep=time;const dust=this.add.circle(player.x+(player.flipX?18:-18),GROUND_Y-2,3,0xcabda0,.55).setDepth(3);this.tweens.add({targets:dust,x:dust.x+(player.flipX?14:-14),y:dust.y-12,alpha:0,scale:2,duration:360,onComplete:()=>dust.destroy()});}this.wasGrounded=grounded;
-  if(!grounded){if(player.anims.currentAnim?.key!=='dino-jump')player.anims.play('dino-jump',true);}else if(Math.abs(player.body.velocity.x)>10){if(player.anims.currentAnim?.key!=='dino-run')player.anims.play('dino-run',true);}else if(specialAnim&&Date.now()<specialAnimUntil){if(player.anims.currentAnim?.key!==specialAnim)player.anims.play(specialAnim,true);}else if(specialAnim){specialAnim='';}else if(currentMood==='Dormido'){if(player.anims.currentAnim?.key!=='dino-sleep')player.anims.play('dino-sleep',true);}else if(currentMood==='Feliz'){if(player.anims.currentAnim?.key!=='dino-happy')player.anims.play('dino-happy',true);}else if(['Triste','Agotado','Sediento','Hambriento','Incómodo'].includes(currentMood)){if(player.anims.currentAnim?.key!=='dino-sad')player.anims.play('dino-sad',true);}else if(player.anims.currentAnim?.key==='dino-blink'&&player.anims.isPlaying){}else if(time-lastBlink>4200){lastBlink=time;player.anims.play('dino-blink',true);player.once('animationcomplete-dino-blink',()=>{if(player?.active&&player.body?.blocked.down&&Math.abs(player.body.velocity.x)<10)player.anims.play('dino-idle',true);});}else if(player.anims.currentAnim?.key!=='dino-idle'){player.anims.play('dino-idle',true);}
+  if(!grounded){if(player.anims.currentAnim?.key!=='dino-jump')player.anims.play('dino-jump',true);}else if(Math.abs(player.body.velocity.x)>10){const locomotion=Math.abs(player.body.velocity.x)>185?'dino-run':'dino-walk';if(player.anims.currentAnim?.key!==locomotion)player.anims.play(locomotion,true);}else if(specialAnim&&Date.now()<specialAnimUntil){if(player.anims.currentAnim?.key!==specialAnim)player.anims.play(specialAnim,true);}else if(specialAnim){specialAnim='';}else if(currentMood==='Dormido'){if(player.anims.currentAnim?.key!=='dino-sleep')player.anims.play('dino-sleep',true);}else if(currentMood==='Feliz'){if(player.anims.currentAnim?.key!=='dino-happy')player.anims.play('dino-happy',true);}else if(['Triste','Agotado','Sediento','Hambriento','Incómodo'].includes(currentMood)){if(player.anims.currentAnim?.key!=='dino-sad')player.anims.play('dino-sad',true);}else if(player.anims.currentAnim?.key==='dino-blink'&&player.anims.isPlaying){}else if(time-lastBlink>4200){lastBlink=time;player.anims.play('dino-blink',true);player.once('animationcomplete-dino-blink',()=>{if(player?.active&&player.body?.blocked.down&&Math.abs(player.body.velocity.x)<10)player.anims.play('dino-idle',true);});}else if(player.anims.currentAnim?.key!=='dino-idle'){player.anims.play('dino-idle',true);}
   
   if(!isSleeping&&(homeInside||player.body.blocked.down)&&Math.abs(player.body.velocity.x)<8&&time>nextPetThought&&(!specialAnim||Date.now()>specialAnimUntil)){
    nextPetThought=time+8500+Math.random()*7500;
