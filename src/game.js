@@ -468,8 +468,8 @@ for(let i=0;i<9;i++){const x=400+i*1470,y=220+(i%4)*35,wing=this.add.container(x
 
   // Casa permanente del jugador y habitación interior transitable.
   const home=this.add.container(1600,GROUND_Y-4).setDepth(2);this.homeExterior=home;
-   const room=this.add.container(1600,GROUND_Y-155).setDepth(-4);room.add([this.add.rectangle(0,0,660,310,0xe8d8b8).setStrokeStyle(10,0x805b43),this.add.rectangle(0,143,660,34,0x9a704e),this.add.rectangle(-205,-58,92,86,0x8ac9d6).setStrokeStyle(8,0xffffff),this.add.rectangle(205,-58,92,86,0x8ac9d6).setStrokeStyle(8,0xffffff),this.add.rectangle(0,-153,660,18,0x805b43)]);room.setVisible(false);this.homeInterior=room;
-   const bed=this.add.container(180,GROUND_Y-48);bed.add([this.add.rectangle(0,0,150,28,0x80543b).setStrokeStyle(4,0x4d352b),this.add.rectangle(0,-16,142,24,0xf0d9ae),this.add.rectangle(-49,-20,42,18,0xfff0d2)]);bed.setDepth(1.5);room.add(bed);
+   const room=this.add.container(1600,GROUND_Y-155).setDepth(2.35);room.add([this.add.rectangle(0,0,660,310,0xe8d8b8).setStrokeStyle(10,0x805b43),this.add.rectangle(0,143,660,34,0x9a704e),this.add.rectangle(-205,-58,92,86,0x8ac9d6).setStrokeStyle(8,0xffffff),this.add.rectangle(205,-58,92,86,0x8ac9d6).setStrokeStyle(8,0xffffff),this.add.rectangle(0,-153,660,18,0x805b43)]);room.setVisible(false);this.homeInterior=room;
+   const bed=this.add.container(180,105);bed.add([this.add.rectangle(0,0,150,28,0x80543b).setStrokeStyle(4,0x4d352b),this.add.rectangle(0,-16,142,24,0xf0d9ae),this.add.rectangle(-49,-20,42,18,0xfff0d2)]);bed.setDepth(1.5);room.add(bed);
   const houseShadow=this.add.ellipse(0,2,300,28,0x263e2d,.24);
   const houseBody=this.add.rectangle(0,-82,210,150,0xd9b987).setStrokeStyle(5,0x76513b);
   const roof=this.add.triangle(0,-177, -130,75,130,75,0,-75,0x8e4d38).setStrokeStyle(5,0x633b30);
@@ -487,6 +487,12 @@ for(let i=0;i<9;i++){const x=400+i*1470,y=220+(i%4)*35,wing=this.add.container(x
   this.add.triangle(13650,GROUND_Y-420,-135,100,0,-125,135,100,0xe8f0e9).setDepth(1.18);
   this.add.triangle(13590,GROUND_Y-390,-70,55,0,-68,55,55,0xffffff).setDepth(1.19);
   this.add.triangle(13710,GROUND_Y-390,0,-68,70,55,-55,55,0xd3e0d8).setDepth(1.19);
+  // Entrada oscura de cueva en la base: hace reconocible el destino al final del camino.
+  this.add.ellipse(13650,GROUND_Y-35,290,205,0x293d3b,1).setDepth(1.42);
+  this.add.ellipse(13650,GROUND_Y-28,218,166,0x111f27,1).setDepth(1.44);
+  this.add.ellipse(13650,GROUND_Y+38,270,24,0x18272a,.85).setDepth(1.46);
+  this.add.ellipse(13555,GROUND_Y-44,34,72,0x77c8c0,.42).setDepth(1.47);
+  this.add.ellipse(13745,GROUND_Y-55,26,58,0x9b8cff,.38).setDepth(1.47);
   // Pinos pequeños en la base para integrar la montaña en el paisaje.
   [[13280,0x456b51,1.15],[13400,0x315e49,.9],[13900,0x315e49,1.05],[14020,0x456b51,.85]].forEach(([x,c,sc])=>{
    this.add.rectangle(x,GROUND_Y-8*sc,10*sc,34*sc,0x76513b).setDepth(1.28);
