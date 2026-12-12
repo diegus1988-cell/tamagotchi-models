@@ -82,7 +82,7 @@ function progressDaily(kind){if(!dailyQuest||dailyQuest.claimed||dailyQuest.kind
 function loadProgress(){try{const s=JSON.parse(localStorage.getItem(SAVE_KEY)||localStorage.getItem('dinomundo-save-v5')||localStorage.getItem('dinomundo-save-v4')||'null');if(!s)return;score=Math.max(0,Number(s.score)||0);inventory=Math.max(0,Number(s.inventory)||0);bornAt=Number(s.bornAt)||Date.now();for(const k of Object.keys(meters))meters[k]=Math.max(0,Math.min(100,Number(s.meters?.[k]??meters[k])));let creation=null;try{creation=JSON.parse(localStorage.getItem(CREATION_KEY)||'null');}catch(_){}if(creation&&typeof creation==='object'){if(creation.name)petName=String(creation.name).slice(0,16);if(creation.sex==='hembra'||creation.sex==='macho')sex=creation.sex;if(/^#[0-9a-f]{6}$/i.test(creation.color||''))color=creation.color;}else if(s.name)petName=String(s.name).slice(0,16);if(!creation&&(s.sex==='hembra'||s.sex==='macho'))sex=s.sex;if(/^#[0-9a-f]{6}$/i.test(s.color||''))color=s.color;savedWorldX=Math.max(110,Math.min(WORLD_W-120,Number(s.worldX)||110));gems=Math.max(0,Number(s.gems)||0);}catch(e){console.warn('No se pudo cargar el progreso',e);}}
 function saveProgress(){try{localStorage.setItem(SAVE_KEY,JSON.stringify({version:6,name:petName,sex,color,score,inventory,bornAt,meters,worldX:homeInside?homeReturnX:(player?.x??savedWorldX),gems,savedAt:Date.now()}));}catch(e){console.warn('No se pudo guardar el progreso',e);}try{const cloud=window.Telegram?.WebApp?.CloudStorage;if(cloud?.setItem)cloud.setItem('dinomundo-save-v6',JSON.stringify({name:petName,sex,color,score,inventory,bornAt,meters,worldX:player?.x??savedWorldX,gems}));}catch(e){console.warn('CloudStorage no disponible',e);}}
 function saveCreation(){const input=$('#nameInput');petName=(input?.value??petName).trim().slice(0,16)||'Dino';const data=JSON.stringify({name:petName,sex,color,updatedAt:Date.now()});try{localStorage.setItem(CREATION_KEY,data);}catch(e){console.warn('No se pudo guardar la configuración local',e);}const cloud=window.Telegram?.WebApp?.CloudStorage;if(cloud?.setItem)cloud.setItem(CREATION_KEY,data,err=>{if(err)console.warn('No se pudo guardar la configuración en Telegram',err);});saveProgress();}
-function ageInfo(){const days=Math.floor(Math.max(0,Date.now()-bornAt)/86400000);return {days,stage:days<3?'Bebé':days<10?'Joven':'Adulto',scale:days<3?1:days<10?1.12:1.24};}
+function ageInfo(){const days=Math.floor(Math.max(0,Date.now()-bornAt)/86400000);const stage=days<3?'Bebé':days<10?'Joven':days<35?'Adulto':'Anciano';const scale=days<3?.9+(days*.025):days<10?.975+(days-3)*.022:days<35?1.13+Math.min(.09,(days-10)*.0037):1.22;return {days,stage,scale};}
 const WORLD_W = 14000, GROUND_Y = 440;
 loadProgress();initDailyQuest();
 
@@ -91,7 +91,9 @@ function makeDinoTexture(scene) {
   const fw=128, fh=112, cols=6, rows=8;
   const sheet=scene.textures.createCanvas('dino',fw*cols,fh*rows);
   const ctx=sheet.getContext();
-  const base=color;
+  const base=color, ageStage=ageInfo().stage;
+  const headSize=ageStage==='Bebé'?1.14:ageStage==='Adulto'?1.07:ageStage==='Anciano'?1.02:1;
+  const bodySize=ageStage==='Bebé'?.94:ageStage==='Adulto'?1.08:1;
   const rgb=parseInt(base.slice(1),16);
   const r=(rgb>>16)&255,g=(rgb>>8)&255,b=rgb&255;
   const light='rgb('+Math.min(255,r+48)+','+Math.min(255,g+48)+','+Math.min(255,b+48)+')';
@@ -116,14 +118,14 @@ function makeDinoTexture(scene) {
     ctx.beginPath();ctx.roundRect(47,70+stride,12,27,5);ctx.roundRect(78,70-stride,12,27,5);ctx.fill();
     ctx.fillStyle=dark;ctx.beginPath();ctx.ellipse(55,98+stride,13,5,0,0,Math.PI*2);ctx.ellipse(86,98-stride,13,5,0,0,Math.PI*2);ctx.fill();
     // body, belly and neck
-    ctx.fillStyle=dark;ctx.beginPath();ctx.ellipse(67,66,34,25,0,0,Math.PI*2);ctx.fill();
-    const bodyGrad=ctx.createLinearGradient(42,38,92,91);bodyGrad.addColorStop(0,light);bodyGrad.addColorStop(.48,base);bodyGrad.addColorStop(1,dark);ctx.fillStyle=bodyGrad;ctx.beginPath();ctx.ellipse(67,62,33,24,0,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle=dark;ctx.beginPath();ctx.ellipse(67,66,34*bodySize,25*bodySize,0,0,Math.PI*2);ctx.fill();
+    const bodyGrad=ctx.createLinearGradient(42,38,92,91);bodyGrad.addColorStop(0,light);bodyGrad.addColorStop(.48,base);bodyGrad.addColorStop(1,dark);ctx.fillStyle=bodyGrad;ctx.beginPath();ctx.ellipse(67,62,33*bodySize,24*bodySize,0,0,Math.PI*2);ctx.fill();
     ctx.save();ctx.globalAlpha=.22;ctx.fillStyle=dark;for(let row=0;row<2;row++)for(let col=0;col<4;col++){ctx.beginPath();ctx.arc(48+col*12+(row%2)*5,49+row*14,2.1,0,Math.PI*2);ctx.fill();}ctx.restore();
     const bellyGrad=ctx.createLinearGradient(65,57,88,84);bellyGrad.addColorStop(0,'#fff0c9');bellyGrad.addColorStop(1,'#c89b68');ctx.fillStyle=bellyGrad;ctx.beginPath();ctx.ellipse(74,70,19,13,0,0,Math.PI*2);ctx.fill();ctx.strokeStyle='rgba(115,79,51,.38)';ctx.lineWidth=1.2;for(let k=0;k<3;k++){ctx.beginPath();ctx.moveTo(62,64+k*6);ctx.quadraticCurveTo(74,68+k*6,86,64+k*6);ctx.stroke();}
     ctx.fillStyle=base;ctx.beginPath();ctx.moveTo(75,58);ctx.quadraticCurveTo(80,34,83,28);ctx.lineTo(102,31);ctx.quadraticCurveTo(93,52,94,66);ctx.closePath();ctx.fill();
     // head and muzzle
-    ctx.fillStyle=dark;ctx.beginPath();ctx.ellipse(91,30,25,19,-.08,0,Math.PI*2);ctx.fill();
-    ctx.fillStyle=base;ctx.beginPath();ctx.ellipse(91,27,24,18,-.08,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle=dark;ctx.beginPath();ctx.ellipse(91,30,25*headSize,19*headSize,-.08,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle=base;ctx.beginPath();ctx.ellipse(91,27,24*headSize,18*headSize,-.08,0,Math.PI*2);ctx.fill();
     ctx.fillStyle=light;ctx.beginPath();ctx.ellipse(106,34,14,8,.12,0,Math.PI*2);ctx.fill();
     // sex-specific silhouette: male has pronounced swept horns/spines; female has rounded crest and flank markings
     if(sex==='macho'){
@@ -161,6 +163,38 @@ function makeDinoTexture(scene) {
     if(pose==='sad'||pose==='sleep'){ctx.strokeStyle=ink;ctx.lineWidth=2.4;ctx.beginPath();ctx.moveTo(94,24);ctx.quadraticCurveTo(100,29,105,24);ctx.stroke();}
     if(pose==='sleep'){ctx.fillStyle='rgba(255,255,255,.9)';ctx.font='bold 14px sans-serif';ctx.fillText('z',108,13);}
     ctx.strokeStyle='#eee2bd';ctx.lineWidth=2;[48,79].forEach(cx=>{ctx.beginPath();ctx.moveTo(cx+4,96);ctx.lineTo(cx+6,101);ctx.stroke();});
+    // Acabado gráfico: placas, escamas, volumen muscular y detalles de piel.
+    ctx.save();ctx.globalAlpha=.22;ctx.strokeStyle=light;ctx.lineWidth=1.15;
+    for(let row=0;row<3;row++)for(let col=0;col<5;col++){const sx=43+col*9+(row%2)*3,sy=47+row*8;ctx.beginPath();ctx.arc(sx,sy,2.4,.15,Math.PI-.15);ctx.stroke();}
+    ctx.restore();
+    // Escamas del cuello y marcas laterales con brillo especular.
+    ctx.save();ctx.globalAlpha=.2;ctx.fillStyle=dark;
+    for(let i=0;i<4;i++){ctx.beginPath();ctx.ellipse(83+i*5,42+i*2,2.2,1.4,-.3,0,Math.PI*2);ctx.fill();}
+    ctx.restore();
+    ctx.strokeStyle='rgba(255,255,255,.28)';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(52,47);ctx.quadraticCurveTo(64,39,76,45);ctx.stroke();
+    // Placas dorsales más orgánicas, con borde oscuro y luz en cada punta.
+    const plates=ageStage==='Bebé'?[[48,39,5],[59,34,5],[70,31,4]]:ageStage==='Anciano'?[[47,42,6],[58,36,6],[69,32,5],[80,29,4]]:[[46,42,7],[57,36,8],[69,31,8],[81,27,7],[91,28,5]];
+    plates.forEach(([px,py,pr],i)=>{ctx.fillStyle=dark;ctx.beginPath();ctx.moveTo(px-pr,py+5);ctx.quadraticCurveTo(px-1,py-pr*1.6,px+pr,py+5);ctx.closePath();ctx.fill();ctx.fillStyle=light;ctx.beginPath();ctx.moveTo(px-1,py+2);ctx.lineTo(px,py-pr*1.15);ctx.lineTo(px+2,py+4);ctx.closePath();ctx.fill();});
+    // Garras curvas y dedos definidos.
+    ctx.lineCap='round';ctx.lineWidth=2.2;ctx.strokeStyle='#fff0ce';
+    [[49,96],[55,97],[80,96],[86,97]].forEach(([cx,cy])=>{ctx.beginPath();ctx.moveTo(cx,cy);ctx.quadraticCurveTo(cx+3,cy+3,cx+5,cy+1);ctx.stroke();});
+    // Ojo con iris cálido, pupila y reflejos para una expresión más viva.
+    ctx.fillStyle='#f0b94f';ctx.beginPath();ctx.arc(100,24,2.25,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='#172c28';ctx.beginPath();ctx.arc(101,24,1.45,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(98.8,21.5,1.7,0,Math.PI*2);ctx.fill();
+    ctx.strokeStyle='rgba(38,63,47,.65)';ctx.lineWidth=2.1;ctx.beginPath();ctx.moveTo(94,16);ctx.quadraticCurveTo(100,13,106,17);ctx.stroke();
+    // Detalles propios de cada edad: aspecto redondeado de cría, armadura adulta y arrugas de anciano.
+    if(ageStage==='Bebé'){
+      ctx.fillStyle='rgba(255,176,168,.62)';ctx.beginPath();ctx.arc(91,39,5.5,0,Math.PI*2);ctx.fill();
+      ctx.fillStyle='rgba(255,255,255,.32)';ctx.beginPath();ctx.ellipse(59,58,8,4,-.4,0,Math.PI*2);ctx.fill();
+    }else if(ageStage==='Adulto'){
+      ctx.strokeStyle=dark;ctx.lineWidth=2.8;ctx.beginPath();ctx.moveTo(48,57);ctx.quadraticCurveTo(56,48,66,54);ctx.stroke();
+      ctx.fillStyle=light;[[47,59],[55,52],[64,57]].forEach(([sx,sy])=>{ctx.beginPath();ctx.arc(sx,sy,2.4,0,Math.PI*2);ctx.fill();});
+    }else if(ageStage==='Anciano'){
+      ctx.strokeStyle='rgba(225,229,190,.78)';ctx.lineWidth=1.4;
+      [[87,38,95,40],[86,42,94,44],[61,58,70,61]].forEach(([x1,y1,x2,y2])=>{ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();});
+      ctx.fillStyle='rgba(218,222,190,.42)';ctx.beginPath();ctx.ellipse(53,53,5,3,-.4,0,Math.PI*2);ctx.fill();
+    }
     ctx.restore();
   }
   for(let i=0;i<4;i++)drawFrame(i,'idle',i,false);
@@ -170,6 +204,7 @@ function makeDinoTexture(scene) {
   for(let i=0;i<4;i++){drawFrame(24+i,'happy',i,false);drawFrame(28+i,'sad',i,false);drawFrame(32+i,'sleep',i,true);drawFrame(36+i,'eat',i,false);drawFrame(40+i,'drink',i,false);drawFrame(44+i,'dance',i,false);}
   for(let i=0;i<cols*rows;i++)sheet.add(i,0,(i%cols)*fw,Math.floor(i/cols)*fh,fw,fh);
   sheet.refresh();
+  ['dino-idle','dino-run','dino-jump','dino-blink','dino-happy','dino-sad','dino-sleep','dino-eat','dino-drink','dino-dance'].forEach(key=>{if(scene.anims.exists(key))scene.anims.remove(key);});
   scene.anims.create({key:'dino-idle',frames:scene.anims.generateFrameNumbers('dino',{start:0,end:3}),frameRate:4,repeat:-1});
   scene.anims.create({key:'dino-run',frames:scene.anims.generateFrameNumbers('dino',{start:6,end:11}),frameRate:12,repeat:-1});
   scene.anims.create({key:'dino-jump',frames:scene.anims.generateFrameNumbers('dino',{start:12,end:13}),frameRate:5,repeat:0});
@@ -240,9 +275,17 @@ function makeWorldTextures(scene){
 }
 function makeTree(scene,x,y,s=1){const d=1.1+y/10000;scene.add.ellipse(x,y+1,60*s,12*s,0x294a34,.2).setDepth(d-.01);const variant=Math.abs(Math.floor(x/113))%3;scene.add.image(x,y,'tree-'+variant).setOrigin(.5,1).setScale(s).setDepth(d+.02);}
 function makeBush(scene,x,y,s=1){const d=1.2+y/10000;scene.add.ellipse(x,y+4,58*s,12*s,0x294a34,.18).setDepth(d);scene.add.image(x,y,'bush-texture').setOrigin(.5,1).setScale(s).setDepth(d+.02);}
+function refreshDinoAppearance(){
+ if(!sceneRef||!player?.active)return;
+ const anim=player.anims.currentAnim?.key||'dino-idle';
+ sceneRef.textures.remove('dino');
+ makeDinoTexture(sceneRef);
+ player.setTexture('dino',0);
+ player.anims.play(anim,true);
+}
 function updateHud(){
  $('#appleCount').textContent=score;const gc=$('#gemCount');if(gc)gc.textContent=gems;updateDaily();
- const age=ageInfo();const ageNode=$('#petAge');if(ageNode)ageNode.textContent=age.stage+' · '+age.days+' días';if(player&&lastAgeStage&&age.stage!==lastAgeStage){player.setScale(1.05*age.scale);toast('🎉 ¡'+petName+' ha crecido! Ahora es '+age.stage.toLowerCase()+'.');}lastAgeStage=age.stage;
+ const age=ageInfo();const ageNode=$('#petAge');if(ageNode)ageNode.textContent=age.stage+' · '+age.days+' días';if(player&&lastAgeStage&&age.stage!==lastAgeStage){refreshDinoAppearance();sceneRef?.tweens?.add({targets:player,scale:1.05*age.scale,duration:1100,ease:'Back.Out'});toast('🎉 ¡'+petName+' ha cambiado de etapa! Ahora es '+age.stage.toLowerCase()+'.');}lastAgeStage=age.stage;
  for(const [k,v] of Object.entries(meters)){const el=$('#'+k);if(el)el.value=Math.round(v);}const inv=$('#inventory');if(inv)inv.textContent=inventory;
  $('#quest').textContent=meters.hunger<35?'🍎 ¡Consigue manzanas!':meters.thirst<35?'💧 ¡Busca el riachuelo!':meters.clean<35?'🫧 ¡Date un baño!':'✨ Explora el valle y descubre sus secretos';
  const rank=$('#rank');if(rank)rank.textContent='Nivel '+(1+Math.floor(score/8))+' · '+(score>=16?'Gran explorador':'Explorador');
