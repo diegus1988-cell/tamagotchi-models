@@ -66,10 +66,10 @@ function maybeSeekShelter(){
 function enterOrLeaveHome(){
  if(!player||!sceneRef)return;
  if(homeInside){
-  if(isSleeping)wakeUp();homeInside=false;sceneRef.finalHouseFacade?.setVisible(true);document.querySelector('#game')?.classList.remove('home-mode');player.body?.setAllowGravity(true);player.setPosition(homeReturnX,GROUND_Y-42);player.body?.reset(homeReturnX,GROUND_Y-42);player.setVelocity(0,0);player.setAcceleration(0,0);player.setBounce(0);player.setDragX(1050);
+  if(isSleeping)wakeUp();homeInside=false;document.querySelector('#game')?.classList.remove('home-mode');player.body?.setAllowGravity(true);player.setPosition(homeReturnX,GROUND_Y-42);player.body?.reset(homeReturnX,GROUND_Y-42);player.setVelocity(0,0);player.setAcceleration(0,0);player.setBounce(0);player.setDragX(1050);
   sceneRef.cameras.main.setBounds(0,0,WORLD_W,GROUND_Y+180);$('#home').textContent='🏡 Mi casa';$('#home').classList.toggle('home-active',false);toast('🌿 Has salido al valle.');updateHomeDecorUI();saveProgress();
  }else{
-  homeReturnX=player.x;homeInside=true;sceneRef.finalHouseFacade?.setVisible(false);document.querySelector('#game')?.classList.add('home-mode');isSleeping=false;player.setPosition(13650,GROUND_Y-62);player.body?.setAllowGravity(false);player.body?.setBounce(0);player.body?.setVelocity(0,0);player.body?.setAcceleration(0,0);player.body?.reset(13650,GROUND_Y-62);
+  homeReturnX=player.x;homeInside=true;document.querySelector('#game')?.classList.add('home-mode');isSleeping=false;player.setPosition(13650,GROUND_Y-62);player.body?.setAllowGravity(false);player.body?.setBounce(0);player.body?.setVelocity(0,0);player.body?.setAcceleration(0,0);player.body?.reset(13650,GROUND_Y-62);
   sceneRef.cameras.main.setBounds(13320,0,680,GROUND_Y+180);$('#home').textContent='🚪 Salir';$('#home').classList.toggle('home-active',true);$('#rest').textContent='🌙 Dormir';toast('🏡 Bienvenido a tu refugio. Aquí estás protegido del tiempo.');updateHomeDecorUI();saveProgress();
  }
 }
@@ -475,37 +475,24 @@ for(let i=0;i<9;i++){const x=400+i*1470,y=220+(i%4)*35,wing=this.add.container(x
   const winR=this.add.rectangle(69,-103,40,38,0x9bd9e8).setStrokeStyle(4,0xffffff);
   const sign=this.add.text(0,-222,'MI CASA',{fontFamily:'system-ui',fontSize:'17px',fontStyle:'bold',color:'#fff4d6',stroke:'#553a2b',strokeThickness:5}).setOrigin(.5);
   home.add([houseShadow,houseBody,roof,door,knob,winL,winR,sign]);
-  // Casa cerrada al final del camino: paredes completas, esquinas, tejado y puerta.
-  this.add.ellipse(13650,GROUND_Y+2,690,34,0x263e2d,.24).setDepth(1.05);
-  this.add.rectangle(13650,GROUND_Y-112,600,224,0xe9d5aa).setStrokeStyle(9,0x604733).setDepth(1.2);
-  this.add.rectangle(13355,GROUND_Y-112,26,224,0x9b7758).setStrokeStyle(4,0x604733).setDepth(1.45);
-  this.add.rectangle(13945,GROUND_Y-112,26,224,0x9b7758).setStrokeStyle(4,0x604733).setDepth(1.45);
-  this.add.rectangle(13650,GROUND_Y-7,620,18,0xc99d6d).setStrokeStyle(3,0x76513b).setDepth(1.55);
-  this.add.triangle(13650,GROUND_Y-222,-340,82,340,82,0,-128,0x8e4d38).setStrokeStyle(8,0x633b30).setDepth(1.65);
-  this.add.rectangle(13650,GROUND_Y-143,670,15,0x6d4937).setDepth(1.7);
-  this.add.rectangle(13500,GROUND_Y-135,92,76,0x9bd9e8).setStrokeStyle(7,0x8b5945).setDepth(2);
-  this.add.rectangle(13500,GROUND_Y-135,8,76,0xffffff).setDepth(2.1);
-  this.add.rectangle(13500,GROUND_Y-135,92,7,0xffffff).setDepth(2.1);
-  this.add.rectangle(13785,GROUND_Y-54,86,118,0x8b5945).setStrokeStyle(6,0x5d392f).setDepth(2.1);
-  this.add.rectangle(13785,GROUND_Y-54,68,100,0x714832).setStrokeStyle(2,0xb8875e).setDepth(2.2);
-  this.add.circle(13810,GROUND_Y-52,5,0xf6d36c).setDepth(2.3);
-  this.add.rectangle(13650,GROUND_Y-16,220,10,0xb85b53).setDepth(2);
-  this.add.rectangle(13555,GROUND_Y-52,24,34,0xffd77b).setStrokeStyle(3,0x8b5945).setDepth(2.4);
-  this.add.circle(13555,GROUND_Y-74,13,0xffe6a3,.22).setDepth(2.3);
-  this.add.text(13650,GROUND_Y-184,'DULCE HOGAR',{fontFamily:'system-ui',fontSize:'16px',fontStyle:'bold',color:'#76513b',stroke:'#fff1d8',strokeThickness:3}).setOrigin(.5).setDepth(2.4);
-  // Fachada opaca por delante del personaje: desde fuera no se ve el interior.
-  this.finalHouseFacade=this.add.container(13650,GROUND_Y-112).setDepth(2.5);
-  this.finalHouseFacade.add([
-   this.add.rectangle(0,0,600,224,0xe9d5aa).setStrokeStyle(10,0x604733),
-   this.add.triangle(0,-110,-340,82,340,82,0,-128,0x8e4d38).setStrokeStyle(8,0x633b30),
-   this.add.rectangle(-150,-20,92,76,0x83c7d8).setStrokeStyle(8,0x8b5945),
-   this.add.rectangle(-150,-20,8,76,0xfff0d4),this.add.rectangle(-150,-20,92,7,0xfff0d4),
-   this.add.rectangle(135,58,92,118,0x714832).setStrokeStyle(7,0x4c3025),
-   this.add.rectangle(135,58,72,98,0x80543a).setStrokeStyle(2,0xc99d6d),
-   this.add.circle(162,58,5,0xf6d36c),
-   this.add.text(0,-72,'DULCE HOGAR',{fontFamily:'system-ui',fontSize:'16px',fontStyle:'bold',color:'#76513b',stroke:'#fff1d8',strokeThickness:3}).setOrigin(.5)
-  ]);
-  this.finalHouseFacade.setVisible(!homeInside);
+  // Montaña escénica al final del valle: sustituye la casa y no tiene interior ni muebles.
+  // Capas lejanas para dar profundidad al paisaje.
+  this.add.triangle(13520,GROUND_Y+8,-390,8,90,-430,560,8,0x718f83).setDepth(1.05);
+  this.add.triangle(13810,GROUND_Y+8,-430,8,80,-370,560,8,0x587b70).setDepth(1.08);
+  // Pico principal rocoso.
+  this.add.triangle(13650,GROUND_Y+10,-390,10,0,-500,390,10,0x526d66).setStrokeStyle(5,0x405a55).setDepth(1.12);
+  // Laderas iluminadas.
+  this.add.triangle(13585,GROUND_Y-245,-260,255,0,-255,10,255,0x789187).setDepth(1.14);
+  this.add.triangle(13715,GROUND_Y-245,0,-255,260,255,-10,255,0x405e59).setDepth(1.15);
+  // Nieve en la cumbre.
+  this.add.triangle(13650,GROUND_Y-420,-92,82,0,-80,92,82,0xe6eee4).setDepth(1.17);
+  this.add.triangle(13605,GROUND_Y-390,-48,42,0,-40,35,42,0xffffff).setDepth(1.18);
+  this.add.triangle(13692,GROUND_Y-390,0,-40,48,42,-35,42,0xd7e4dc).setDepth(1.18);
+  // Rocas y pinos al pie, colocados detrás del dinosaurio.
+  [[13310,0x536e59,1.1],[13415,0x3f6654,.85],[13900,0x3f6654,1.0],[14005,0x536e59,.8]].forEach(([x,c,sc])=>{
+   this.add.triangle(x,GROUND_Y+5,-38*sc,5,0,-105*sc,38*sc,5,c).setDepth(1.35);
+   this.add.rectangle(x,GROUND_Y-13*sc,9*sc,32*sc,0x76513b).setDepth(1.32);
+  });
   this.renderHomeDecor();
 
   makeWorldTextures(this);this.createButterflies();
