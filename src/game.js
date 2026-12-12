@@ -103,19 +103,21 @@ function makeDinoTexture(scene) {
   };
   const entries=Object.entries(sequences).flatMap(([kind,keys])=>keys.map(key=>({kind,key,source:scene.textures.get(key)?.getSourceImage()})));
   if(entries.some(entry=>!entry.source))throw new Error('Faltan fotogramas de la animación del dinosaurio');
+  const boundsByKey=new Map();
   let minX=Infinity,minY=Infinity,maxX=-1,maxY=-1;
   for(const entry of entries){
     const src=entry.source,probe=document.createElement('canvas');probe.width=src.width;probe.height=src.height;
     const pc=probe.getContext('2d',{willReadFrequently:true});pc.drawImage(src,0,0);
     const pixels=pc.getImageData(0,0,src.width,src.height).data;
+    let x0=src.width,y0=src.height,x1=-1,y1=-1;
     for(let y=0;y<src.height;y++)for(let x=0;x<src.width;x++){
-      if(pixels[(y*src.width+x)*4+3]>12){if(x<minX)minX=x;if(x>maxX)maxX=x;if(y<minY)minY=y;if(y>maxY)maxY=y;}
+      if(pixels[(y*src.width+x)*4+3]>12){if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;}
     }
+    if(x1>=x0&&y1>=y0)boundsByKey.set(entry.key,{x:x0,y:y0,w:x1-x0+1,h:y1-y0+1});
+    if(entry.kind!=='dead'&&x1>=x0&&y1>=y0){if(x0<minX)minX=x0;if(x1>maxX)maxX=x1;if(y0<minY)minY=y0;if(y1>maxY)maxY=y1;}
   }
   if(maxX<minX||maxY<minY)throw new Error('Los fotogramas del dinosaurio no contienen píxeles visibles');
   const crop={x:minX,y:minY,w:maxX-minX+1,h:maxY-minY+1};
-  const ratio=Math.min((fw-12)/crop.w,(fh-4)/crop.h),w=Math.round(crop.w*ratio),h=Math.round(crop.h*ratio);
-  const dx=Math.round((fw-w)/2),dy=fh-2-h;
   if(scene.textures.exists('dino'))scene.textures.remove('dino');
   const sheet=scene.textures.createCanvas('dino',fw*entries.length,fh),ctx=sheet.getContext();
   ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
@@ -124,7 +126,12 @@ function makeDinoTexture(scene) {
     const first=frame;
     for(const key of keys){
       const src=scene.textures.get(key).getSourceImage(),x=frame*fw;
-      ctx.drawImage(src,crop.x,crop.y,crop.w,crop.h,x+dx,dy,w,h);
+      // Las poses normales comparten recorte para evitar saltos de tamaño.
+      // Las poses tumbadas (dormir) se ajustan por separado para no encoger al Dino al caminar.
+      const box=kind==='dead'?(boundsByKey.get(key)||crop):crop;
+      const ratio=Math.min((fw-12)/box.w,(fh-4)/box.h),w=Math.round(box.w*ratio),h=Math.round(box.h*ratio);
+      const dx=Math.round((fw-w)/2),dy=fh-2-h;
+      ctx.drawImage(src,box.x,box.y,box.w,box.h,x+dx,dy,w,h);
       sheet.add(frame,0,x,0,fw,fh);frame++;
     }
     ranges[kind]={start:first,end:frame-1};
