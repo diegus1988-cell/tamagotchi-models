@@ -344,7 +344,7 @@ class ValleyScene extends Phaser.Scene {
   this.butterflies=[];
   const palette=[0xff8acb,0x8bd8ff,0xffd66e,0xc5a0ff,0xffa77b];
   for(let i=0;i<12;i++){
-   const x=420+i*1080+(i%3)*130,y=GROUND_Y-125-(i%4)*48,tint=palette[i%palette.length];
+   const x=420+i*1080+(i%3)*130,y=GROUND_Y-85-(i%4)*24,tint=palette[i%palette.length];
    const wingL=this.add.ellipse(-8,0,15,20,tint,.94).setStrokeStyle(1,0xffffff,.7);
    const wingR=this.add.ellipse(8,0,15,20,tint,.94).setStrokeStyle(1,0xffffff,.7);
    const body=this.add.ellipse(0,1,4,19,0x493b36,1);
@@ -361,7 +361,7 @@ class ValleyScene extends Phaser.Scene {
    if(!b.active)continue;
    const x=b.baseX+Math.sin(time/1050+b.phase)*42,y=b.baseY+Math.sin(time/510+b.phase)*18;
    b.obj.setPosition(x,y);
-   if(!homeInside&&player?.active&&Math.abs(player.x-x)<48&&Math.abs(player.y-y)<74){
+   if(!homeInside&&player?.active&&Math.abs(player.x-x)<82&&Math.abs(player.y-y)<155){
     b.active=false;b.obj.setVisible(false);
     meters.hunger=Math.min(100,meters.hunger+18);meters.happiness=Math.min(100,meters.happiness+7);
     animateAction('eat');this.createPickupSpark(x,y,0xffa6d9);
@@ -380,7 +380,7 @@ class ValleyScene extends Phaser.Scene {
   sky.fillRect(0,0,WORLD_W,GROUND_Y+30);
 
   this.localSun=this.add.container(0,0).setScrollFactor(0).setDepth(20);this.localSun.add([this.add.circle(0,0,24,0xffe58b),this.add.circle(0,0,38,0xffe58b,.18)]);
-  this.localMoon=this.add.container(0,0).setScrollFactor(0).setDepth(20);this.localMoon.add([this.add.circle(0,0,22,0xe5edff),this.add.circle(8,-7,19,0x17284d)]);
+  this.localMoon=this.add.container(0,0).setScrollFactor(.18,1).setDepth(20);this.localMoon.add([this.add.circle(0,0,22,0xe5edff),this.add.circle(8,-7,19,0x17284d)]);
   this.weatherClouds=[];
   for(let i=0;i<18;i++){const x=170+i*760,y=80+(i%3)*34,cloud=this.add.container(x,y).setDepth(-5).setScrollFactor(.72,1);cloud.add([this.add.ellipse(0,0,96,28,0xffffff,.48),this.add.ellipse(-23,-8,48,31,0xffffff,.48),this.add.ellipse(18,-10,54,34,0xffffff,.48)]);this.weatherClouds.push(cloud);this.tweens.add({targets:cloud,x:x+260,duration:22000+(i%5)*5000,yoyo:true,repeat:-1,ease:'Sine.easeInOut'});}
   this.weatherRain=[];for(let i=0;i<70;i++){const drop=this.add.line(0,0,0,0,0,15,0x9edbff,.72).setLineWidth(1.6).setScrollFactor(0).setDepth(19);drop.setVisible(false);this.weatherRain.push(drop);}
@@ -404,17 +404,24 @@ for(let i=0;i<9;i++){const x=400+i*1470,y=220+(i%4)*35,wing=this.add.container(x
   const winR=this.add.rectangle(69,-103,40,38,0x9bd9e8).setStrokeStyle(4,0xffffff);
   const sign=this.add.text(0,-222,'MI CASA',{fontFamily:'system-ui',fontSize:'17px',fontStyle:'bold',color:'#fff4d6',stroke:'#553a2b',strokeThickness:5}).setOrigin(.5);
   home.add([houseShadow,houseBody,roof,door,knob,winL,winR,sign]);
-  this.add.rectangle(13650,GROUND_Y-118,630,230,0x9b7758).setStrokeStyle(7,0x604733).setDepth(1.2);
-  this.add.rectangle(13650,GROUND_Y-9,610,18,0xc99d6d).setDepth(1.4);
-  this.add.rectangle(13650,GROUND_Y-224,630,14,0x6d4937).setDepth(1.3);
-  this.add.rectangle(13650,GROUND_Y-115,590,195,0xe9d5aa).setDepth(1.25);
-  this.add.rectangle(13785,GROUND_Y-45,130,48,0x8b5945).setStrokeStyle(4,0x5d392f).setDepth(2);
-  this.add.rectangle(13785,GROUND_Y-71,132,22,0xfff0d4).setStrokeStyle(3,0x8b5945).setDepth(2.1);
-  this.add.rectangle(13785,GROUND_Y-88,132,12,0xb6d8e6).setDepth(2.2);
-  this.add.rectangle(13500,GROUND_Y-142,90,68,0x9bd9e8).setStrokeStyle(6,0x8b5945).setDepth(2);
+  // Casa cerrada al final del camino: paredes completas, esquinas, tejado y puerta.
+  this.add.ellipse(13650,GROUND_Y+2,690,34,0x263e2d,.24).setDepth(1.05);
+  this.add.rectangle(13650,GROUND_Y-112,600,224,0xe9d5aa).setStrokeStyle(9,0x604733).setDepth(1.2);
+  this.add.rectangle(13355,GROUND_Y-112,26,224,0x9b7758).setStrokeStyle(4,0x604733).setDepth(1.45);
+  this.add.rectangle(13945,GROUND_Y-112,26,224,0x9b7758).setStrokeStyle(4,0x604733).setDepth(1.45);
+  this.add.rectangle(13650,GROUND_Y-7,620,18,0xc99d6d).setStrokeStyle(3,0x76513b).setDepth(1.55);
+  this.add.triangle(13650,GROUND_Y-222,-340,82,340,82,0,-128,0x8e4d38).setStrokeStyle(8,0x633b30).setDepth(1.65);
+  this.add.rectangle(13650,GROUND_Y-143,670,15,0x6d4937).setDepth(1.7);
+  this.add.rectangle(13500,GROUND_Y-135,92,76,0x9bd9e8).setStrokeStyle(7,0x8b5945).setDepth(2);
+  this.add.rectangle(13500,GROUND_Y-135,8,76,0xffffff).setDepth(2.1);
+  this.add.rectangle(13500,GROUND_Y-135,92,7,0xffffff).setDepth(2.1);
+  this.add.rectangle(13785,GROUND_Y-54,86,118,0x8b5945).setStrokeStyle(6,0x5d392f).setDepth(2.1);
+  this.add.rectangle(13785,GROUND_Y-54,68,100,0x714832).setStrokeStyle(2,0xb8875e).setDepth(2.2);
+  this.add.circle(13810,GROUND_Y-52,5,0xf6d36c).setDepth(2.3);
   this.add.rectangle(13650,GROUND_Y-16,220,10,0xb85b53).setDepth(2);
-  this.add.ellipse(13650,GROUND_Y-15,210,28,0x9b8067,.32).setDepth(1.8);this.add.rectangle(13555,GROUND_Y-52,24,34,0xffd77b).setStrokeStyle(3,0x8b5945).setDepth(2.4);this.add.circle(13555,GROUND_Y-74,13,0xffe6a3,.22).setDepth(2.3);
-  this.add.text(13650,GROUND_Y-184,'DULCE HOGAR',{fontFamily:'system-ui',fontSize:'16px',fontStyle:'bold',color:'#76513b'}).setOrigin(.5).setDepth(2);
+  this.add.rectangle(13555,GROUND_Y-52,24,34,0xffd77b).setStrokeStyle(3,0x8b5945).setDepth(2.4);
+  this.add.circle(13555,GROUND_Y-74,13,0xffe6a3,.22).setDepth(2.3);
+  this.add.text(13650,GROUND_Y-184,'DULCE HOGAR',{fontFamily:'system-ui',fontSize:'16px',fontStyle:'bold',color:'#76513b',stroke:'#fff1d8',strokeThickness:3}).setOrigin(.5).setDepth(2.4);
   this.renderHomeDecor();
 
   makeWorldTextures(this);this.createButterflies();
@@ -439,7 +446,7 @@ for(let i=0;i<9;i++){const x=400+i*1470,y=220+(i%4)*35,wing=this.add.container(x
   for(let i=0;i<230;i++){const x=45+(i*137)%WORLD_W;if((x>3900&&x<4320)||(x>8200&&x<9500)||(x>11800&&x<12900))continue;const y=GROUND_Y-5-(i%3)*2;const tuft=this.add.graphics().setDepth(1.2);tuft.lineStyle(2,i%5===0?0xc6d66b:0x3e8748,.85);tuft.beginPath();tuft.moveTo(x,y);tuft.lineTo(x-3,y-9-(i%4));tuft.moveTo(x,y);tuft.lineTo(x+4,y-8);tuft.strokePath();if(i%13===0)this.add.circle(x+7,y-10,3,0xffdf8d).setDepth(1.3);}
 
   // Lago de los Juncos: una orilla amplia y accesible para bañarse.
-  const lakeX=1900,lakeY=GROUND_Y+2;
+  const lakeX=850,lakeY=GROUND_Y+2;
   this.add.ellipse(lakeX,lakeY+5,690,142,0x927c4f,.9).setStrokeStyle(8,0x6e8c52,.95).setDepth(1.05);
   this.add.ellipse(lakeX,lakeY,632,112,0x48a9b5,1).setStrokeStyle(5,0xb2d9a0,.95).setDepth(1.15);
   this.add.ellipse(lakeX,lakeY-5,570,78,0x68c8cf,.88).setDepth(1.2);
@@ -499,8 +506,9 @@ for(let i=0;i<9;i++){const x=400+i*1470,y=220+(i%4)*35,wing=this.add.container(x
    const w=this.currentWeather||localWeather,now=w?.time?new Date(w.time):new Date(),hour=now.getHours()+now.getMinutes()/60;
    const isDay=w&&typeof w.is_day==='number'?w.is_day===1:(hour>=6.5&&hour<20.5);
    const sunX=this.scale.width-94,sunY=78;
+   const moonX=(hour/24*WORLD_W+WORLD_W)%WORLD_W,moonY=82+(1-Math.cos(hour/24*Math.PI*2))*28;
    const cloudCover=Number(w?.cloud_cover??0);this.localSun?.setPosition(sunX,sunY).setVisible(isDay&&cloudCover<78);
-   this.localMoon?.setPosition(sunX,sunY).setVisible(!isDay&&cloudCover<82);
+   this.localMoon?.setPosition(moonX,moonY).setVisible(!isDay&&cloudCover<82);
    this.nightOverlay?.setAlpha(isDay?0:.32);
    this.stars?.forEach(st=>st.setAlpha(isDay?0:.72));
    if(this.skyLayer&&time-this.lastSkyRefresh>30000){
@@ -549,7 +557,7 @@ for(let i=0;i<9;i++){const x=400+i*1470,y=220+(i%4)*35,wing=this.add.container(x
   if(liveSocket?.readyState===1&&time-lastNetSend>100){const nx=Math.round(player.x/WORLD_W*1000)/10,ny=Math.round(player.y),state=!player.body.blocked.down?'jump':isSleeping?'sleep':specialAnim&&Date.now()<specialAnimUntil?specialAnim.replace('dino-',''):Math.abs(player.body.velocity.x)>10?'run':currentMood==='Feliz'?'happy':['Triste','Agotado','Sediento','Hambriento','Incómodo'].includes(currentMood)?'sad':'idle',facing=!!player.flipX;if(Math.abs(nx-lastNetX)>.12||Math.abs(ny-lastNetY)>3||state!==lastNetState||facing!==lastNetFacing||!!crouching!==lastNetCrouching){liveSocket.send(JSON.stringify({type:'move',x:nx,y:ny,facing,state,crouching:!!crouching}));lastNetX=nx;lastNetY=ny;lastNetState=state;lastNetFacing=facing;lastNetCrouching=!!crouching;}lastNetSend=time;}
   Object.values(peerSprites).forEach(p=>{const moving=Math.abs(p.targetX-p.sprite.x)>3||Math.abs(p.targetY-p.sprite.y)>3;p.sprite.x=Phaser.Math.Linear(p.sprite.x,p.targetX,.22);p.sprite.y=Phaser.Math.Linear(p.sprite.y,p.targetY,.28);p.sprite.setFlipX(!!p.facing);const animMap={idle:'dino-idle',run:'dino-run',jump:'dino-jump',sleep:'dino-sleep',happy:'dino-happy',sad:'dino-sad',eat:'dino-eat',drink:'dino-drink',dance:'dino-dance',blink:'dino-blink'};const anim=animMap[p.state]||(moving?(p.key==='dino'?'dino-run':p.key+'-walk'):(p.key==='dino'?'dino-idle':p.key+'-idle'));if(p.sprite.anims.currentAnim?.key!==anim)p.sprite.anims.play(anim,true);p.sprite.setScale(1.05,p.crouching?.88:1.05);if(p.state==='sleep')p.sprite.setTint(0x9eb7d5);else if(p.state==='happy')p.sprite.setTint(0xffe39a);else if(p.state==='sad')p.sprite.setTint(0xb7c5d8);else p.sprite.clearTint();p.label.setPosition(p.sprite.x,p.sprite.y-66).setDepth(6+p.sprite.y/1000);if(p.bubble)p.bubble.setPosition(p.sprite.x,p.sprite.y-104);});
 
-  const zone=player.x>11800?'💎 Grutas Cristalinas':player.x>8500?'🪨 Cañón Rojo':player.x>4300?'🌲 Bosque Antiguo':player.x>3900&&player.x<4320?'💧 Riachuelo':player.x>1580&&player.x<2220?'🏞️ Lago de los Juncos':player.x>2500?'🌄 Colinas Doradas':'🌳 Valle Verde';$('#zone').textContent=zone;if(dailyQuest?.kind==='explore'&&!dailyQuest.visited.includes(zone)){dailyQuest.visited.push(zone);progressDaily('explore');}
+  const zone=player.x>11800?'💎 Grutas Cristalinas':player.x>8500?'🪨 Cañón Rojo':player.x>4300?'🌲 Bosque Antiguo':player.x>3900&&player.x<4320?'💧 Riachuelo':player.x>530&&player.x<1170?'🏞️ Lago de los Juncos':player.x>2500?'🌄 Colinas Doradas':'🌳 Valle Verde';$('#zone').textContent=zone;if(dailyQuest?.kind==='explore'&&!dailyQuest.visited.includes(zone)){dailyQuest.visited.push(zone);progressDaily('explore');}
   this.nearNpc=near;
  }
 }
@@ -577,7 +585,7 @@ function performAction(kind){
  if(!player||!sceneRef)return;
  if(isSleeping){if(kind==='sleep'){wakeUp();return;}wakeUp();}
  if(actionLock)return;actionLock=true;setTimeout(()=>actionLock=false,450);
- const x=player.x,nearRiver=x>3930&&x<4300,nearLake=x>1580&&x<2220,nearNpc=npcs.find(n=>Math.abs(n.x-x)<115);
+ const x=player.x,nearRiver=x>3930&&x<4300,nearLake=x>530&&x<1170,nearNpc=npcs.find(n=>Math.abs(n.x-x)<115);
  if(kind==='eat'){
    if(inventory<1){toast('🎒 No tienes comida. Recoge manzanas por el valle.');return;}
    inventory--;meters.hunger=Math.min(100,meters.hunger+32);meters.happiness=Math.min(100,meters.happiness+5);animateAction('eat');player.setTint(0xffe6a3);
