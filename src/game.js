@@ -106,10 +106,65 @@ function makeDinoTexture(scene) {
     ctx.beginPath();ctx.ellipse(x,y,rx,ry,0,0,Math.PI*2);
     ctx.fillStyle=fill;ctx.fill();if(stroke){ctx.lineWidth=lw;ctx.strokeStyle=stroke;ctx.stroke();}
   }
-  function drawFrame(index,pose,step,blink){
+  function drawSleepingFrame(index,step){
     const ox=(index%cols)*fw,oy=Math.floor(index/cols)*fh;
     ctx.save();ctx.translate(ox,oy);
-    const run=pose==='run',happy=pose==='happy',sleep=pose==='sleep';
+    const breath=Math.sin(step*Math.PI/2)*1.3;
+    ctx.translate(0,breath);
+    // Sombra de contacto: el cuerpo descansa realmente sobre el suelo.
+    ctx.fillStyle='rgba(55,38,25,.18)';ctx.beginPath();ctx.ellipse(82,130,56,7,0,0,Math.PI*2);ctx.fill();
+    // Cola recogida alrededor de las patas, apoyada en el suelo.
+    ctx.lineCap='round';ctx.lineJoin='round';
+    ctx.strokeStyle=dark;ctx.lineWidth=22;ctx.beginPath();ctx.moveTo(55,105);ctx.bezierCurveTo(35,119,17,112,20,94);ctx.quadraticCurveTo(23,78,42,83);ctx.stroke();
+    ctx.strokeStyle=base;ctx.lineWidth=16;ctx.beginPath();ctx.moveTo(55,103);ctx.bezierCurveTo(37,114,23,108,25,95);ctx.quadraticCurveTo(28,85,41,88);ctx.stroke();
+    // Tronco recostado de lado, con barriga visible y peso sobre el suelo.
+    const bodyGrad=ctx.createRadialGradient(69,83,7,81,104,53);
+    bodyGrad.addColorStop(0,light);bodyGrad.addColorStop(.58,base);bodyGrad.addColorStop(1,dark);
+    blob(78,103,48,25,bodyGrad,dark,3);
+    const bellyGrad=ctx.createLinearGradient(71,92,91,130);
+    bellyGrad.addColorStop(0,'#fff5d5');bellyGrad.addColorStop(.7,belly);bellyGrad.addColorStop(1,bellyShade);
+    blob(83,112,32,16,bellyGrad,'#bd8b5c',1.5);
+    // Patas plegadas bajo el vientre, con pies descansando en el suelo.
+    blob(65,118,17,9,dark,dark,1);blob(65,115,15,7,base,null);blob(54,125,13,5,light,dark,1.2);
+    blob(96,118,17,9,dark,dark,1);blob(96,115,15,7,base,null);blob(108,125,13,5,light,dark,1.2);
+    // Placas dorsales tumbadas siguiendo la curva de la espalda.
+    for(const [x,y,sz] of [[48,85,7],[64,78,8],[82,76,8],[100,80,7]]){
+      ctx.fillStyle=dark;ctx.beginPath();ctx.moveTo(x-sz,y+8);ctx.quadraticCurveTo(x-sz*.6,y-sz,x,y-sz*1.25);ctx.quadraticCurveTo(x+sz,y-sz*.5,x+sz,y+8);ctx.closePath();ctx.fill();
+      ctx.fillStyle=light;ctx.beginPath();ctx.ellipse(x-2,y-sz*.2,2,sz*.35,-.3,0,Math.PI*2);ctx.fill();
+    }
+    // Manchas visibles del lomo.
+    for(const [x,y,rad] of [[53,99,5],[72,91,5],[91,94,6],[110,101,4]]){
+      ctx.fillStyle=spotColor;ctx.beginPath();ctx.arc(x,y,rad,0,Math.PI*2);ctx.fill();
+      ctx.strokeStyle='rgba(83,45,29,.28)';ctx.lineWidth=1;ctx.stroke();
+    }
+    // Cuello doblado y cabeza apoyada en las patas delanteras.
+    ctx.fillStyle=belly;ctx.beginPath();ctx.moveTo(94,103);ctx.quadraticCurveTo(103,91,104,82);ctx.lineTo(126,82);ctx.quadraticCurveTo(126,104,113,113);ctx.closePath();ctx.fill();
+    ctx.strokeStyle='#bd8b5c';ctx.lineWidth=1.4;ctx.stroke();
+    const headGrad=ctx.createRadialGradient(111,51,4,119,75,38);
+    headGrad.addColorStop(0,light);headGrad.addColorStop(.62,base);headGrad.addColorStop(1,dark);
+    blob(117,76,30,27,headGrad,dark,2.7);
+    // Hocico apoyado, mandíbula cerrada y expresión tranquila.
+    const muzzleGrad=ctx.createLinearGradient(116,76,151,99);
+    muzzleGrad.addColorStop(0,'#fff0c8');muzzleGrad.addColorStop(1,'#e5b879');
+    blob(139,91,21,12,muzzleGrad,'#a96c43',1.7);
+    ctx.strokeStyle='#75452e';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(128,99);ctx.quadraticCurveTo(139,102,148,96);ctx.stroke();
+    // Ojo completamente cerrado con párpado curvo y ceja relajada.
+    ctx.strokeStyle=dark;ctx.lineWidth=3.2;ctx.beginPath();ctx.moveTo(103,74);ctx.quadraticCurveTo(115,84,126,73);ctx.stroke();
+    ctx.strokeStyle=light;ctx.lineWidth=1.3;ctx.beginPath();ctx.moveTo(106,73);ctx.quadraticCurveTo(115,79,123,72);ctx.stroke();
+    ctx.fillStyle='#78452f';ctx.beginPath();ctx.ellipse(151,86,2.1,1.5,-.2,0,Math.PI*2);ctx.fill();
+    // Brazo delantero bajo la mejilla.
+    ctx.strokeStyle=dark;ctx.lineWidth=11;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(104,105);ctx.quadraticCurveTo(121,112,133,104);ctx.stroke();
+    ctx.strokeStyle=base;ctx.lineWidth=7;ctx.beginPath();ctx.moveTo(104,104);ctx.quadraticCurveTo(121,109,132,102);ctx.stroke();
+    for(let n=0;n<2;n++){ctx.strokeStyle='#fff0d6';ctx.lineWidth=1.7;ctx.beginPath();ctx.moveTo(130+n*3,103);ctx.lineTo(134+n*3,106);ctx.stroke();}
+    // Pequeña respiración visible y Z discretas.
+    ctx.fillStyle='rgba(255,255,255,.92)';ctx.font='bold 13px sans-serif';ctx.fillText('z',145,43+step%2*2);
+    ctx.restore();
+  }
+  function drawFrame(index,pose,step,blink){
+    if(pose==='sleep'){drawSleepingFrame(index,step);return;}
+    const ox=(index%cols)*fw,oy=Math.floor(index/cols)*fh;
+    ctx.save();ctx.translate(ox,oy);
+    const run=pose==='run',happy=pose==='happy',sleep=false;
     const bob=run?Math.sin(step*Math.PI/3)*3:happy?Math.abs(Math.sin(step*Math.PI/2))*4:sleep?Math.sin(step*Math.PI/2):Math.sin(step*Math.PI/2)*1.2;
     ctx.translate(0,bob);
     // Al dormir se acuesta de lado: cabeza apoyada, cuerpo horizontal y patas recogidas.
@@ -159,11 +214,11 @@ function makeDinoTexture(scene) {
     muzzleGrad.addColorStop(0,'#fff0c8');muzzleGrad.addColorStop(1,'#e5b879');
     blob(132,67,27,17,muzzleGrad,'#a96c43',2);
     // mandíbula inferior y boca sonriente
-    if(sleep){
-      ctx.strokeStyle='#75452e';ctx.lineWidth=2.4;ctx.beginPath();ctx.moveTo(119,78);ctx.quadraticCurveTo(130,82,140,76);ctx.stroke();
+    if(happy||pose==='eat'){
+      ctx.fillStyle='#653b32';ctx.beginPath();ctx.moveTo(112,69);ctx.quadraticCurveTo(129,84,146,70);ctx.quadraticCurveTo(141,88,124,86);ctx.quadraticCurveTo(112,82,112,69);ctx.fill();
+      ctx.fillStyle='#e98786';ctx.beginPath();ctx.ellipse(130,81,8,3.5,0,0,Math.PI);ctx.fill();
     }else{
-      ctx.fillStyle='#653b32';ctx.beginPath();ctx.moveTo(109,68);ctx.quadraticCurveTo(128,87,148,69);ctx.quadraticCurveTo(143,91,121,88);ctx.quadraticCurveTo(108,83,109,68);ctx.fill();
-      ctx.fillStyle='#e98786';ctx.beginPath();ctx.ellipse(130,82,10,4,0,0,Math.PI);ctx.fill();
+      ctx.strokeStyle='#75452e';ctx.lineWidth=2.2;ctx.beginPath();ctx.moveTo(120,78);ctx.quadraticCurveTo(131,82,141,77);ctx.stroke();
     }
     // ojos grandes con iris azul verdoso y reflejos
     for(const [x,y,scale] of [[93,34,1],[121,39,.94]]){
@@ -183,9 +238,9 @@ function makeDinoTexture(scene) {
       }
     }
     // cejas expresivas y fosas nasales
-    ctx.strokeStyle=sex==='hembra'?'#8b4b36':'#6d3828';ctx.lineWidth=4;ctx.lineCap='round';
-    ctx.beginPath();ctx.moveTo(83,17);ctx.quadraticCurveTo(95,8,105,17);ctx.stroke();
-    ctx.beginPath();ctx.moveTo(111,20);ctx.quadraticCurveTo(123,12,132,24);ctx.stroke();
+    ctx.strokeStyle=sex==='hembra'?'#8b4b36':'#6d3828';ctx.lineWidth=2.8;ctx.lineCap='round';
+    ctx.beginPath();ctx.moveTo(84,19);ctx.quadraticCurveTo(94,14,103,19);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(113,22);ctx.quadraticCurveTo(122,18,130,25);ctx.stroke();
     ctx.fillStyle='#78452f';ctx.beginPath();ctx.ellipse(145,60,2.5,1.8,-.2,0,Math.PI*2);ctx.fill();
     ctx.fillStyle='rgba(255,153,139,.55)';ctx.beginPath();ctx.ellipse(91,57,7,4,0,0,Math.PI*2);ctx.fill();
     // sexo: macho con cresta más puntiaguda; hembra con copete redondeado y pequeñas marcas claras
