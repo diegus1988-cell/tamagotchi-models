@@ -100,7 +100,7 @@ function makeDinoTexture(scene) {
   const shade=(n)=>'rgb('+Math.max(0,Math.min(255,r+n))+','+Math.max(0,Math.min(255,g+n))+','+Math.max(0,Math.min(255,b+n))+')';
   const ink='#203c2b',deep=shade(-48),mid=shade(0),hi=shade(38),belly='#f4e8bd',bellyShade='#d4c38f';
   const age=ageInfo();
-  function poly(c,pts){c.beginPath();c.moveTo(pts[0][0],pts[0][1]);for(let i=1;i<pts.length;i++)c.lineTo(pts[i][0],pts[i][1]);c.closePath();c.fillStyle=ink;c.fill();c.beginPath();c.moveTo(pts[0][0],pts[0][1]);for(let i=1;i<pts.length;i++)c.lineTo(pts[i][0],pts[i][1]);c.closePath();c.fillStyle=mid;c.fill();}
+  function poly(c,pts){c.beginPath();c.moveTo(pts[0][0],pts[0][1]);for(let i=1;i<pts.length;i++)c.lineTo(pts[i][0],pts[i][1]);c.closePath();c.fillStyle=mid;c.fill();c.strokeStyle=ink;c.lineWidth=1;c.lineJoin='miter';c.stroke();}
   function block(c,x,y,w,h,col){c.fillStyle=col;c.fillRect(x,y,w,h);}
   function draw(i,pose,step,blink){
     const small=document.createElement('canvas');small.width=sw;small.height=sh;
