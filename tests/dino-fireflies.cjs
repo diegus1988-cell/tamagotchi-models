@@ -1,0 +1,14 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const s=fs.readFileSync('src/game.js','utf8');
+const range=(a,b)=>s.slice(s.indexOf(a),s.indexOf(b,s.indexOf(a)+1));
+const {glow,near,fly,pick}=vm.runInNewContext('const GROUND_Y=440;'+range('const DINO_PLAN_LABELS','const LITTER_X=')+'\n({glow:forestCanGlow,near:nearForestLights,fly:fireflyPoint,pick:chooseDinoPlan})');
+const base={dark:true,weather:{weather_code:0,wind_speed_10m:6,precipitation:0}};
+assert.equal(glow(base),true);
+for(const s of [{dark:false},{dark:null},{weather:null},{inside:true},{plot:true},{weather:{wind_speed_10m:25}},{weather:{weather_code:61,precipitation:.6}}])assert.equal(glow({...base,...s}),false);
+assert.equal(near(6470),true);assert.equal(near(5400),false);
+assert.notEqual(fly(6460,1,1000).x,fly(6460,1,1700).x);
+assert.equal(fly(6460,1,1000,true).x,fly(6460,1,1700,true).x);
+const plan={x:6460,dark:true,fireflies:true,meters:{energy:90,hunger:80,thirst:80},idle:9000};
+assert.equal(pick(plan).kind,'fireflies');
+for(const c of [{plot:true},{inside:true},{rain:true},{sick:true},{idle:7900}])assert.notEqual(pick({...plan,...c})?.kind,'fireflies');
+console.log('✓ Luciérnagas solo de noche con tiempo tranquilo, animación opcional y plan con condiciones válidas.');

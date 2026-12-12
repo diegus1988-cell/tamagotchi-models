@@ -467,9 +467,10 @@ function readDinoAlbum(raw,today,habits=[]){
  }
  const albumNeighbors=[...guests].sort((a,b)=>a[0]-b[0]).slice(-DINO_ALBUM_NEIGHBOR_KEEP);
  const albumPlaces=raw?.albumPlaces?readDinoPlaceVisits(raw.albumPlaces,today):null;
+ const albumFirefly=validDay(raw?.albumFirefly)?raw.albumFirefly:null;
  const stage=raw?.albumAge,marks=raw?.albumMilestones;
  const albumMilestones=Array.from({length:3},(_,i)=>validDay(marks?.[i])?marks[i]:null);
- return {albumDays,albumMilestones,...(albumNeighbors.length?{albumNeighbors}:{}),...(albumPlaces&&Object.keys(albumPlaces).length?{albumPlaces}:{}),albumAge:Number.isInteger(stage)&&stage>=0&&stage<=3?stage:null};
+ return {albumDays,albumMilestones,...(albumNeighbors.length?{albumNeighbors}:{}),...(albumPlaces&&Object.keys(albumPlaces).length?{albumPlaces}:{}),...(albumFirefly?{albumFirefly}:{}),albumAge:Number.isInteger(stage)&&stage>=0&&stage<=3?stage:null};
 }
 function writeDinoAlbumMoment(memory,kind,today){
  if(!Object.hasOwn(DINO_ALBUM,kind))return memory;
@@ -512,6 +513,10 @@ function dinoAlbumRows(memory,today,{neighborDetail=true,showPlaces=true}={}){
  if(showPlaces)for(const [key,day] of Object.entries(a.albumPlaces??{})){
   const list=rows.get(day)??[],[icon,name]=DINO_TRAVEL_BOOK[key];
   list.push({id:'viaje-'+key,icon,line:'Primera visita: '+name+'.'});rows.set(day,list);
+ }
+ if(showPlaces&&a.albumFirefly){
+  const day=a.albumFirefly,list=rows.get(day)??[];
+  list.push({id:'fireflies',icon:'✨',line:'Visteis luciérnagas en el Bosque Antiguo.'});rows.set(day,list);
  }
  a.albumMilestones.forEach((day,i)=>{if(!day)return;const list=rows.get(day)??[];list.push({id:'age-'+(i+1),icon:'🎂',line:DINO_ALBUM_MILESTONE_TEXT[i]});rows.set(day,list);});
  return [...rows].sort((a,b)=>b[0]-a[0]);
@@ -635,7 +640,8 @@ const DINO_PLAN_LABELS={
  butterfly:{icon:'🦋',button:'Ir a verlas',line:'Hay mariposas cerca. ¿Vamos a verlas?'},
  rain:{icon:'🌧️',button:'Mirar la lluvia',line:'Está lloviendo. ¿Nos sentamos junto a la ventana con mi manta?'},
  bedtime:{icon:'🌙',button:'Acompañarle a la cama',line:'Me pesan los ojos… ¿Me acompañas a dormir?'},
- rematch:{icon:'🤝',button:'Jugar otra vez',line:'¿Otra ronda?'}
+ rematch:{icon:'🤝',button:'Jugar otra vez',line:'¿Otra ronda?'},
+ fireflies:{icon:'✨',button:'Mirar las luciérnagas',line:'¿Ves esas lucecitas entre los árboles? ¿Nos quedamos un momento?'}
 };
 const DINO_BEDTIME_COOLDOWN=18*3600000;
 const DINO_PLAN_COOLDOWN=12*60000,DINO_PLAN_PAUSE=90*1000,DINO_PLAN_LIFE=65000;
@@ -694,7 +700,7 @@ function canOfferDinoBedtime({inside,plot,dark,sick,meters={}}){
  return inside&&!plot&&dark===true&&!sick&&meters.hunger>=28&&meters.thirst>=30&&
    Number.isFinite(meters.energy)&&meters.energy>=12&&meters.energy<=48;
 }
-function chooseDinoPlan({now=Date.now(),x,inside=false,plot=false,ready=true,danger=false,weatherReady=false,sick=false,meters={},bored=false,idle=0,favorite=null,butterfly=null,dark=false,rain=false,rematch=null,history=null}={}){
+function chooseDinoPlan({now=Date.now(),x,inside=false,plot=false,ready=true,danger=false,weatherReady=false,sick=false,meters={},bored=false,idle=0,favorite=null,butterfly=null,dark=false,rain=false,rematch=null,fireflies=false,history=null}={}){
  if(!ready||plot||!Number.isFinite(x))return null;
  const h=readDinoPlanHistory(history,now);
  if(h.at&&now-h.at<DINO_PLAN_PAUSE)return null;
@@ -708,6 +714,7 @@ function chooseDinoPlan({now=Date.now(),x,inside=false,plot=false,ready=true,dan
  if(!inside&&!dark&&!rain&&idle>=6500&&rematch&&rematchNeedsAllow(meters)&&allowed('rematch')){
   return {kind:'rematch',name:rematch.name,mode:rematch.mode};
  }
+ if(!inside&&dark&&!rain&&fireflies&&idle>=8000&&allowed('fireflies'))return {kind:'fireflies'};
  const seeButterfly=!inside&&!dark&&dinoPlanDryGround(x)&&dinoPlanDryGround(butterfly)&&Math.abs(butterfly-x)>=115&&Math.abs(butterfly-x)<=400&&
   !(Math.min(x,butterfly)<3840&&Math.max(x,butterfly)>4410)&&!(Math.min(x,butterfly)<530&&Math.max(x,butterfly)>1170)&&allowed('butterfly');
  if(bored&&allowed('play')&&allowed('ball')&&allowed('pet')){
@@ -748,6 +755,7 @@ function startDinoPlan(){
   stopDinoReunion(scene);resetEdgeSteering();autoWalkDirection=0;
   startNeighborGame(offer.mode,n);return;
  }
+ if(offer.kind==='fireflies'){startFireflyWatch(scene);return;}
  if(offer.kind==='rain'){startRainTogether(scene);return;}
  if(offer.kind==='bedtime'){
   if(canOfferDinoBedtime({inside:homeInside,plot:plotReturn,dark:worldSceneLight?.isDay===false,sick:petLife.sick,meters}))beginDinoSleep(scene,true);
@@ -785,11 +793,12 @@ function updateDinoInitiative(scene,time,ready){
  if(dinoOffer){
   if(now>=dinoOffer.expires||plotReturn||isSleeping||dinoOffer.kind==='shelter'&&homeInside||dinoOffer.kind==='butterfly'&&homeInside||dinoOffer.kind==='rain'&&(!homeInside||!dinoRainNow(localWeather))||
     dinoOffer.kind==='rematch'&&!activeRematchNeighbor(dinoOffer,scene)||
+    dinoOffer.kind==='fireflies'&&!canWatchFireflies(scene)||
     dinoOffer.kind==='bedtime'&&!canOfferDinoBedtime({inside:homeInside,plot:plotReturn,dark:worldSceneLight?.isDay===false,sick:petLife.sick,meters}))clearDinoOffer();
   return;
  }
- if(!ready||hiddenAt||scene.mapRoute!=null||scene.neighborGame||scene.rainMoment||player?.active!==true||scene.reunionPending||scene.reunionActive||
-    ['#socialHub','#shelterHub','#plazaChatOverlay','#privateChatOverlay','#plotGuestPanel','#needsPanel','#festivalPanel','#dinoPlanPanel'].some(id=>$(id)?.hidden===false)||
+ if(!ready||hiddenAt||scene.mapRoute!=null||scene.neighborGame||scene.rainMoment||scene.fireflyWatch||player?.active!==true||scene.reunionPending||scene.reunionActive||
+    ['#socialHub','#shelterHub','#plazaChatOverlay','#privateChatOverlay','#plotGuestPanel','#needsPanel','#festivalPanel','#dinoPlanPanel','#dinoDestinations'].some(id=>$(id)?.hidden===false)||
     $('#bubble')?.hidden===false||$('#dinoNeedAlert')?.hidden===false)return;
  const danger=!homeInside&&dinoShelterWeather(localWeather,lastThermalStatus,petThermal.wet);
  if(danger){if(scene.shelterSignalSince==null)scene.shelterSignalSince=time;}else scene.shelterSignalSince=null;
@@ -800,7 +809,7 @@ function updateDinoInitiative(scene,time,ready){
  }
  const rematch=!homeInside&&!plotReturn&&!danger&&!scene.pendingNeighborGame&&idle>=6500?findNeighborRematch(npcs,x,time):null;
  const plan=chooseDinoPlan({now,x,inside:homeInside,plot:!!plotReturn,danger,weatherReady:scene.shelterSignalSince!=null&&time-scene.shelterSignalSince>=3500,
-  sick:petLife.sick,meters,bored:petBored,idle,favorite:favoriteDinoHabit(now)??(careMemory.moment?.kind==='ball'?'ball':null),butterfly,dark:worldSceneLight?.isDay===false,rain:dinoRainNow(localWeather),rematch,history:dinoPlanHistory});
+  sick:petLife.sick,meters,bored:petBored,idle,favorite:favoriteDinoHabit(now)??(careMemory.moment?.kind==='ball'?'ball':null),butterfly,dark:worldSceneLight?.isDay===false,rain:dinoRainNow(localWeather),rematch,fireflies:canWatchFireflies(scene),history:dinoPlanHistory});
  if(!plan)return;
  dinoOffer={...plan,expires:now+(plan.kind==='rematch'?25000:DINO_PLAN_LIFE)};
  dinoPlanHistory=readDinoPlanHistory(dinoPlanHistory,now);dinoPlanHistory.at=now;dinoPlanHistory.types[plan.kind]=now;
@@ -861,6 +870,64 @@ function updateRainTogether(scene,time,manual){
   r.recorded=true;rememberPetCare('rain');saveProgress();
  }
  return true;
+}
+const DINO_FIREFLY_CLUSTERS=[6040,6460,6920,7380,7935];
+const FIREFLY_MOMENT_MS=6500,FIREFLY_MEMORY_MS=2300;
+function forestCanGlow({dark,weather,inside=false,plot=false}={}){
+ return dark===true&&!!weather&&!inside&&!plot&&!dinoRainNow(weather)&&
+  ![45,48,71,73,75,77,85,86,95,96,99].includes(Number(weather.weather_code))&&
+  (Number(weather.wind_speed_10m)||0)<22&&(Number(weather.wind_gust_10m)||0)<32;
+}
+function nearForestLights(x){return Number.isFinite(x)&&DINO_FIREFLY_CLUSTERS.some(center=>Math.abs(center-x)<155);}
+function fireflyPoint(center,index,clock,reduce=false){
+ const t=reduce?0:clock%340000;
+ const phase=t*.00125+index*2.37,span=(index*47)%147-73;
+ return {x:center+span+Math.sin(phase)*17,y:GROUND_Y-42-(index*23)%74+Math.cos(phase*.65+index)*10,
+  light:reduce?.36:.20+.8*Math.max(0,Math.sin(t*.0016+index*1.41))**2};
+}
+function activeForestFireflies(){
+ return forestCanGlow({dark:worldSceneLight?.isDay===false,weather:localWeather,inside:homeInside,plot:plotReturn});
+}
+function paintForestFireflies(scene,time){
+ if(!activeForestFireflies()){scene.fireflyArt?.setVisible(false);return;}
+ const cam=scene.cameras.main.worldView;
+ const visible=DINO_FIREFLY_CLUSTERS.filter(x=>x+145>=cam.left&&x-145<=cam.right);
+ if(!visible.length){scene.fireflyArt?.setVisible(false);return;}
+ const g=scene.fireflyArt??=(scene.add.graphics().setName('forest-fireflies').setDepth(4.35));
+ g.setVisible(true);
+ if(time<(scene.fireflyNextPaint??0))return;scene.fireflyNextPaint=time+66;
+ g.clear();
+ const clock=worldWeatherClock(),reduce=reduceWindMotion(scene);
+ for(const center of visible)for(let i=0;i<9;i++){
+  const p=fireflyPoint(center,i,clock,reduce);
+  g.fillStyle(0xd0e37e,.095*p.light);g.fillCircle(p.x,p.y,5.7+i%3);
+  g.fillStyle(0xe4ee96,.23*p.light);g.fillCircle(p.x,p.y,3.8);
+  g.fillStyle(0xfff0a2,.91*p.light);g.fillCircle(p.x,p.y,1.4+(i%3)*.35);
+ }
+}
+function canWatchFireflies(scene){
+ return !!scene&&!!player?.active&&!scene.scooter&&!isSleeping&&!petLife.sick&&meters.energy>=32&&
+  meters.hunger>=30&&meters.thirst>=32&&nearForestLights(player.x)&&activeForestFireflies();
+}
+function startFireflyWatch(scene){
+ if(!canWatchFireflies(scene)||scene.fireflyWatch)return;
+ stopDinoReunion(scene);touchDirection=0;resetEdgeSteering();autoWalkDirection=0;
+ player.setVelocityX(0);scene.greetingUntil=0;scene.greetingPending=false;scene.petComfortAt=null;
+ scene.fireflyWatch={at:scene.time.now,x:player.x,recorded:false};
+ nextAutoBehavior=Math.max(nextAutoBehavior,scene.time.now+FIREFLY_MOMENT_MS+500);
+ toast('✨ '+petName+' se queda mirando las lucecitas.');
+}
+function stopFireflyWatch(scene=sceneRef){if(scene)scene.fireflyWatch=null;}
+function updateFireflyWatch(scene,time,move){
+ const r=scene.fireflyWatch;if(!r)return null;
+ if(move||!canWatchFireflies(scene)||scene.mapRoute!=null||Math.abs(player.x-r.x)>22){stopFireflyWatch(scene);return null;}
+ const elapsed=time-r.at;
+ if(elapsed>=FIREFLY_MOMENT_MS){stopFireflyWatch(scene);return null;}
+ if(elapsed>=FIREFLY_MEMORY_MS&&!r.recorded){
+  r.recorded=true;
+  if(!careMemory.albumFirefly){careMemory={...careMemory,albumFirefly:careCalendarDay()};renderDinoAlbum();saveProgress();}
+ }
+ return elapsed<1050?'dino-look-up':'dino-seated';
 }
 function paintRainOnGlass(scene,time){
  const visible=homeInside&&scene.roomWall&&rainHasWindow(shelterAppearance.type)&&dinoRainNow(localWeather);
@@ -1078,7 +1145,7 @@ function updateShelterButton(x=player?.x){
  if(b.dataset.homeMode!==mode){b.dataset.homeMode=mode;b.classList.toggle('home-active',homeInside);}
 }
 function stopToChangeRoom(){
- stopDinoMealVisual();stopDinoBowl();stopLitterCleaning();stopDinoWash();cancelNeighborGame();stopDinoReunion();stopRainTogether();clearDinoOffer();closeDinoPlanPanel();
+ stopFireflyWatch();stopDinoMealVisual();stopDinoBowl();stopLitterCleaning();stopDinoWash();cancelNeighborGame();stopDinoReunion();stopRainTogether();clearDinoOffer();closeDinoPlanPanel();
  touchDirection=0;resetEdgeSteering();autoWalkDirection=0;autoWalkUntil=0;specialAnim='';specialAnimUntil=0;
  if(sceneRef){sceneRef.litterVisit?.remove(false);sceneRef.litterVisit=null;sceneRef.careBeatUntil=0;sceneRef.petComfortAt=null;sceneRef.petTouch=null;sceneRef.jumpBufferedUntil=-Infinity;}
 }
@@ -4179,7 +4246,7 @@ class ValleyScene extends Phaser.Scene {
   const hidePublicLake=homeInside||!!plotReturn;
   if(this.lakeFront&&this.lakeFront.visible===hidePublicLake)this.lakeFront.setVisible(!hidePublicLake);
   if(!homeInside&&this.riverSurface&&Math.abs(player.x-4115)<850)this.riverSurface.tilePositionX=time*.021;
-  this.updateWeatherEffects(time,delta);updateWindScenery(this,time);drawTrailPuddles(this,time);syncShelterWindow(this,time);updateLitterCleaning(this,time);
+  this.updateWeatherEffects(time,delta);updateWindScenery(this,time);drawTrailPuddles(this,time);paintForestFireflies(this,time);syncShelterWindow(this,time);updateLitterCleaning(this,time);
   if(this.bowlTouch?.input)this.bowlTouch.input.enabled=homeInside;
   const dimBedroom=homeInside&&isSleeping&&worldSceneLight?.isDay===false;
   if(this.bedtimeShade?.visible!==dimBedroom)this.bedtimeShade?.setVisible(dimBedroom);
@@ -4197,7 +4264,7 @@ class ValleyScene extends Phaser.Scene {
   const careBeat=readTime<(this.careBeatUntil??0);
   const manualLeft=!careBeat&&(keyboardLeft||steering<0),manualRight=!careBeat&&(keyboardRight||steering>0);
   const manual=manualLeft||manualRight;
-  const rainCalm=updateRainTogether(this,time,manual);paintRainOnGlass(this,time);
+  const rainCalm=updateRainTogether(this,time,manual),fireflyPose=updateFireflyWatch(this,time,manual);paintRainOnGlass(this,time);
   if(this.dinoPlanMotion&&readTime>=this.dinoPlanMotion.until){setMapRoute(null);player.setVelocityX(0);}
   const route=routeDecision(player.x,this.mapRoute,manual,this.dinoPlanMotion?.kind==='bowl'?9:this.destinationRoute?.reach??32);
   if(route.finish||route.cancel){
@@ -4267,7 +4334,8 @@ class ValleyScene extends Phaser.Scene {
   if(!isSleeping&&!acting&&grounded&&!manual&&!route.direction&&time<(this.greetingUntil??0)&&['Contento','Feliz'].includes(currentMood))pose='dino-hello';
   if(this.reunionActive?.pose)pose=this.reunionActive.pose;
   if(rainCalm&&this.anims.exists('dino-soften'))pose='dino-soften';
-  const cue=dinoBodyCue({pose,available:grounded&&!landing&&!bed&&!acting&&!rainCalm&&!isSleeping&&!manual&&!route.direction&&!this.scooter&&!waterContact&&!specialAnim&&!this.reunionActive&&time>=(this.greetingUntil??0)&&Math.abs(player.body.velocity.x)<13,
+  if(fireflyPose&&grounded&&!acting)pose=fireflyPose;
+  const cue=dinoBodyCue({pose,available:grounded&&!landing&&!bed&&!acting&&!rainCalm&&!fireflyPose&&!isSleeping&&!manual&&!route.direction&&!this.scooter&&!waterContact&&!specialAnim&&!this.reunionActive&&time>=(this.greetingUntil??0)&&Math.abs(player.body.velocity.x)<13,
    sick:petLife.sick,mood:currentMood,thermal:lastThermalStatus,stroked:!!this.petComfortStroke,comfortMs:this.petComfortAt==null?-1:readTime-this.petComfortAt});
   if(cue&&this.anims.exists(cue))pose=cue;
   const currentPose=player.anims.currentAnim?.key;
@@ -4545,6 +4613,7 @@ function beginDinoSleep(room,accompanied=false){
 }
 function performAction(kind,touchStroke=false){
  if(!player||!sceneRef)return;
+ stopFireflyWatch(sceneRef);
  if((sceneRef.bowlSip||sceneRef.dinoPlanMotion?.kind==='bowl')&&kind==='drink')return;
  if(sceneRef.washRitual&&kind==='wash')return;
  if(sceneRef.mealVisual&&kind==='eat')return;
@@ -5247,7 +5316,7 @@ function restoreCloudProgress(){
  });
 }
 function suspendProgress(){
- closeDinoDestinations(false);stopDinoMealVisual();stopDinoBowl();stopLitterCleaning();stopDinoWash();cancelNeighborGame();stopDinoReunion();stopRainTogether();if(sceneRef?.dinoPlanMotion)setMapRoute(null);clearDinoOffer();closeDinoPlanPanel();
+ closeDinoDestinations(false);stopFireflyWatch();stopDinoMealVisual();stopDinoBowl();stopLitterCleaning();stopDinoWash();cancelNeighborGame();stopDinoReunion();stopRainTogether();if(sceneRef?.dinoPlanMotion)setMapRoute(null);clearDinoOffer();closeDinoPlanPanel();
  if(hiddenAt)return;
  saveProgress();hiddenAt=Date.now();clearRegistrationRetry();if(sceneRef){sceneRef.jumpBufferedUntil=-Infinity;sceneRef.petTouch=null;}touchDirection=0;resetEdgeSteering();autoWalkDirection=0;autoWalkUntil=0;
 }
