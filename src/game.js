@@ -218,29 +218,33 @@ function makeDinoTexture(scene) {
       ctx.fillStyle='#653b32';ctx.beginPath();ctx.moveTo(112,69);ctx.quadraticCurveTo(129,84,146,70);ctx.quadraticCurveTo(141,88,124,86);ctx.quadraticCurveTo(112,82,112,69);ctx.fill();
       ctx.fillStyle='#e98786';ctx.beginPath();ctx.ellipse(130,81,8,3.5,0,0,Math.PI);ctx.fill();
     }else{
-      ctx.strokeStyle='#75452e';ctx.lineWidth=2.2;ctx.beginPath();ctx.moveTo(120,78);ctx.quadraticCurveTo(131,82,141,77);ctx.stroke();
+      ctx.strokeStyle='#75452e';ctx.lineWidth=2.1;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(119,78);ctx.quadraticCurveTo(130,80,141,76);ctx.stroke();
+      // Comisura apenas elevada: serenidad y confianza, sin sonrisa exagerada.
+      ctx.beginPath();ctx.moveTo(141,76);ctx.quadraticCurveTo(144,75,145,73);ctx.stroke();
     }
     // ojos grandes con iris azul verdoso y reflejos
-    for(const [x,y,scale] of [[93,34,1],[121,39,.94]]){
-      blob(x,y,11*scale,14*scale,'#fffdf2','#75452e',1.7);
-      const iris=ctx.createRadialGradient(x-2,y-2,1,x,y,8*scale);
-      iris.addColorStop(0,'#9be1d8');iris.addColorStop(.55,'#267d83');iris.addColorStop(1,'#16434b');
-      blob(x+1,y+1,7*scale,9*scale,iris,'#17464b',.8);
-      blob(x+2,y+2,3.8*scale,6*scale,'#102d30',null);
-      blob(x-2,y-4,2.8*scale,3.2*scale,'#fff',null);
-      blob(x+5,y+5,1.3,1.5,'rgba(255,255,255,.8)',null);
-      if(blink||sleep){
-        // Párpado completo: tapa iris, pupila y blanco, sin dejar el ojo entreabierto.
-        ctx.fillStyle=base;ctx.beginPath();ctx.ellipse(x,y,12.5*scale,15.5*scale,0,0,Math.PI*2);ctx.fill();
-        ctx.strokeStyle=dark;ctx.lineWidth=2.8;ctx.beginPath();
-        ctx.moveTo(x-11*scale,y+1*scale);ctx.quadraticCurveTo(x,y+8*scale,x+11*scale,y+1*scale);ctx.stroke();
-        ctx.strokeStyle=light;ctx.lineWidth=1.2;ctx.beginPath();ctx.moveTo(x-7*scale,y-3*scale);ctx.quadraticCurveTo(x,y+1*scale,x+7*scale,y-3*scale);ctx.stroke();
+    for(const [x,y,scale] of [[94,35,1],[121,39,.94]]){
+      // Ojos almendrados y atentos: menos saltones, mirada dirigida hacia delante.
+      ctx.fillStyle='#fffdf2';ctx.beginPath();ctx.ellipse(x,y,10.5*scale,11.5*scale,-.12,0,Math.PI*2);ctx.fill();
+      ctx.strokeStyle='#75452e';ctx.lineWidth=1.7;ctx.stroke();
+      const iris=ctx.createRadialGradient(x-2,y-2,1,x,y,7*scale);
+      iris.addColorStop(0,'#a6e5dc');iris.addColorStop(.48,'#267d83');iris.addColorStop(1,'#16434b');
+      blob(x+1,y+1,6.1*scale,7.4*scale,iris,'#17464b',.7);
+      blob(x+2,y+1,3.2*scale,5.2*scale,'#102d30',null);
+      blob(x-1,y-3,2.5*scale,2.8*scale,'#fff',null);
+      // Párpado superior anatómico, visible incluso con los ojos abiertos.
+      ctx.fillStyle=base;ctx.beginPath();ctx.moveTo(x-10.5*scale,y-2*scale);ctx.quadraticCurveTo(x,y-15*scale,x+10.5*scale,y-2*scale);ctx.quadraticCurveTo(x,y-7*scale,x-10.5*scale,y-2*scale);ctx.fill();
+      ctx.strokeStyle=dark;ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(x-10.5*scale,y-2*scale);ctx.quadraticCurveTo(x,y-14*scale,x+10.5*scale,y-2*scale);ctx.stroke();
+      if(blink){
+        ctx.fillStyle=base;ctx.beginPath();ctx.ellipse(x,y,11.2*scale,12.1*scale,0,0,Math.PI*2);ctx.fill();
+        ctx.strokeStyle=dark;ctx.lineWidth=2.6;ctx.beginPath();ctx.moveTo(x-10*scale,y);ctx.quadraticCurveTo(x,y+7*scale,x+10*scale,y);ctx.stroke();
       }
     }
     // cejas expresivas y fosas nasales
-    ctx.strokeStyle=sex==='hembra'?'#8b4b36':'#6d3828';ctx.lineWidth=2.8;ctx.lineCap='round';
-    ctx.beginPath();ctx.moveTo(84,19);ctx.quadraticCurveTo(94,14,103,19);ctx.stroke();
-    ctx.beginPath();ctx.moveTo(113,22);ctx.quadraticCurveTo(122,18,130,25);ctx.stroke();
+    ctx.strokeStyle=dark;ctx.lineWidth=3.1;ctx.lineCap='round';
+    // Cejas con ligera asimetría: curiosidad y atención, no expresión bobalicona.
+    ctx.beginPath();ctx.moveTo(84,21);ctx.quadraticCurveTo(94,13,104,19);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(113,20);ctx.quadraticCurveTo(123,15,131,22);ctx.stroke();
     ctx.fillStyle='#78452f';ctx.beginPath();ctx.ellipse(145,60,2.5,1.8,-.2,0,Math.PI*2);ctx.fill();
     ctx.fillStyle='rgba(255,153,139,.55)';ctx.beginPath();ctx.ellipse(91,57,7,4,0,0,Math.PI*2);ctx.fill();
     // sexo: macho con cresta más puntiaguda; hembra con copete redondeado y pequeñas marcas claras
