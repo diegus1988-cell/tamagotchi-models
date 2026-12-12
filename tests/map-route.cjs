@@ -30,3 +30,13 @@ for(const [start,target,expected] of [[105,13920,1],[13920,105,-1]]){
 assert(s.includes("if(kind==='skate'){toggleScooter();return;}"));
 assert(!s.includes("boardFollow=false"));
 console.log('✓ La ruta recorre las siete zonas de ida y vuelta; cruces, parada y cancelación previstos.');
+const names=run("DINO_DESTINATIONS.map(p=>activeMapZone(p.x)).join('|')").split('|');
+assert.equal(new Set(names).size,7);
+assert.equal(run("dinoDestination('__proto__')"),null);
+assert.equal(run("dinoDestination('river').x"),3910);
+assert.match(run("activeMapZone(dinoDestination('river').x+6)"),/Riachuelo/);
+assert.equal(run("routeDecision(3916,3910,false,7).finish"),true);
+assert.equal(run("routeDecision(3921,3910,false,7).direction"),-1);
+const html=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8');
+assert.match(html,/<button[^>]+id="zone"[^>]+aria-controls="dinoDestinations"/);
+console.log('✓ Siete destinos válidos, el río tiene una parada segura y el mapa se abre desde la zona.');
