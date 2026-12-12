@@ -1745,7 +1745,7 @@ function applyOnlineDaily(result,notify=false){
  if(!onlineDaily||q.day!==onlineDaily.day){lastDailyZone=null;lastDailyZoneAt=0;}
  onlineDaily=q;
  if(result.wallet){walletBalance=result.wallet;walletFresh=true;}
- if(notify&&result.newlyCredited){score+=10;toast('🏆 ¡Misión completada! +5 diamantes online y +10 puntos.');saveProgress();loadWallet();}
+ if(notify&&result.newlyCredited){score+=10;toast('🏆 ¡Misión completada! +5 diamantes y +1 estrella del juego.');saveProgress();loadWallet();}
  updateDaily();updateHud();
 }
 function loadOnlineDaily(){
@@ -1906,9 +1906,10 @@ function mergeRecentPlacement(remote,local){
   insideWorldX:local.insideWorldX,homeReturnX:local.homeReturnX,worldX:local.worldX};
 }
 function markDinoPlacement(){placeChangedAt=Math.max(placeChangedAt+1,Date.now());}
+let legacyMedals=0;
 function restoreSavedState(s){
  if(!s||typeof s!=='object'||!s.meters||!Number.isFinite(Number(s.bornAt)))return false;
- score=Math.max(0,Number(s.score)||0);inventory=Math.max(0,Number(s.inventory)||0);
+ score=Math.max(0,Number(s.score)||0);legacyMedals=Math.max(0,Math.min(10000,Math.floor((Number(s.version)>=18?Number(s.legacyMedals):score)||0)));inventory=Math.max(0,Number(s.inventory)||0);
  bornAt=Number(s.bornAt)>0?Number(s.bornAt):Date.now();
  for(const k of Object.keys(meters)){const v=Number(s.meters[k]??meters[k]);if(Number.isFinite(v))meters[k]=Math.max(0,Math.min(100,v));}
  isSleeping=!!s.isSleeping;homeInside=isSleeping||!!s.homeInside;
@@ -1943,7 +1944,7 @@ function dinoPlacementSnapshot(){
 function saveProgress(){
  if(cloudRestorePending||hiddenAt)return;
  const placement=plotReturn?.placement??dinoPlacementSnapshot();
- const data={version:17,life:petLife,firstLitterAt,festiveSelection,careMemory:readCareMemory(careMemory),nm:dinoNeighborMemory,dinoPlanHistory:readDinoPlanHistory(dinoPlanHistory),petThermal,seenSocialEffects,appliedGameMeals,...placement,poopCount,nextPottyAt,name:petName,sex,color,score,inventory,bornAt,meters,lastActivity,gems,shelter:{...shelterAppearance,discovered:shelterDiscovery},savedAt:Date.now()};
+ const data={version:18,legacyMedals,life:petLife,firstLitterAt,festiveSelection,careMemory:readCareMemory(careMemory),nm:dinoNeighborMemory,dinoPlanHistory:readDinoPlanHistory(dinoPlanHistory),petThermal,seenSocialEffects,appliedGameMeals,...placement,poopCount,nextPottyAt,name:petName,sex,color,score,inventory,bornAt,meters,lastActivity,gems,shelter:{...shelterAppearance,discovered:shelterDiscovery},savedAt:Date.now()};
  const raw=JSON.stringify(data);cacheProgress(cloudSaveUnverified?JSON.stringify({...data,cloudUnverified:true}):raw);queueCloudSave(raw);
 }
 function saveCreation(){
@@ -4119,7 +4120,7 @@ function reflectPetSex(){
 }
 function updateHud(){
  updateHomeCareUI();
- $('#appleCount').textContent=score;const gc=$('#gemCount');if(gc)gc.textContent=walletFresh?walletBalance.diamonds:gems;updateDaily();
+ const stars=$('#starCount');if(stars){const amount=walletFresh?String(walletBalance.stars??0):'—';if(stars.textContent!==amount){stars.textContent=amount;stars.setAttribute('aria-label',walletFresh?amount+' estrellas del juego':'Estrellas del juego: saldo no disponible');}}const gc=$('#gemCount');if(gc)gc.textContent=walletFresh?walletBalance.diamonds:gems;updateDaily();
  const age=ageInfo();paintPetAge(age);if(player&&lastAgeStage&&age.stage!==lastAgeStage){careMemory=writeDinoAlbumStage(careMemory,age.stage,careCalendarDay());renderDinoAlbum();saveProgress();refreshDinoAppearance();player.setScale(1.05*age.scale);if(!homeInside){player.body.reset(outdoorSpawnX(player.x),Math.min(player.y,OUTDOOR_SPAWN_Y));sceneRef.wasGrounded=false;}toast('🎉 ¡'+petName+' ha cambiado de etapa! Ahora es '+age.stage.toLowerCase()+'.');}lastAgeStage=age.stage;
  for(const [k,v] of Object.entries(meters)){const el=$('#'+k);if(el)el.value=Math.round(v);}const inv=$('#inventory');if(inv)inv.textContent=walletFresh?walletBalance.apples:inventory;
  $('#quest').textContent=meters.hunger<35?'🍎 ¡Consigue manzanas!':meters.thirst<35?'💧 ¡Busca el riachuelo!':meters.clean<35?'🫧 ¡Date un baño!':homeInside&&poopCount?'💩 ¡Limpia la caja de arena!':'✨ Explora el valle y descubre sus secretos';
@@ -4656,7 +4657,7 @@ function pickupStorageKey(){
  }catch(_){return '';}
 }
 const pickupStorage=pickupStorageKey();
-let walletRevision=0,walletMigration=null,pickupTimer=null,pickupBusy=false,pickupTries=0,pickupAuthHold=false;
+let walletRevision=0,walletMigration=null,medalsMigration=null,pickupTimer=null,pickupBusy=false,pickupTries=0,pickupAuthHold=false;
 const pickupPending=new Map();
 function validPickup(item,key){return typeof key==='string'&&(item==='apples'&&/^apple:\d{1,5}$/.test(key)||item==='diamonds'&&/^gem:\d{1,5}$/.test(key));}
 try{const saved=pickupStorage?JSON.parse(localStorage.getItem(pickupStorage)||'[]'):[];if(Array.isArray(saved))for(const e of saved.slice(0,120)){if(validPickup(e?.item,e?.key))pickupPending.set(e.key,{key:e.key,item:e.item});}}catch(_){}
@@ -4671,10 +4672,19 @@ function prepareOnlineWallet(){
  }).catch(err=>{walletMigration=null;throw err;});
  return walletMigration;
 }
+function convertLegacyMedals(){
+ if(medalsMigration)return medalsMigration;
+ if(!legacyMedals||cloudRestorePending||cloudSaveUnverified)return Promise.resolve();
+ medalsMigration=socialApi('/api/wallet/convert-medals',{medals:legacyMedals}).then(result=>{
+  if(result.converted>0)toast('⭐ '+result.converted.toLocaleString('es-ES')+' medallas convertidas en estrellas del juego.');
+ }).catch(err=>{medalsMigration=null;throw err;});
+ return medalsMigration;
+}
 async function loadWallet(){
  if(!window.Telegram?.WebApp?.initData)return;
  try{
   await prepareOnlineWallet();
+  try{await convertLegacyMedals();}catch(_){}
   const version=walletRevision,r=await fetch('/api/wallet',{headers:apiHeaders(),cache:'no-store',signal:globalThis.AbortSignal?.timeout?.(8500)}),d=await r.json();if(!r.ok)throw Error('Inventario no disponible');
   if(version===walletRevision&&d.wallet){walletBalance=d.wallet;walletFresh=true;updateHud();}
  }catch(_){}
@@ -5350,6 +5360,7 @@ $('#returnOwnPublicWorld')?.addEventListener('click',returnFromLiveMeet);
 $('#dinoMeetReturn')?.addEventListener('click',returnFromLiveMeet);
 function updateDinoMeetStatus(line){
  const panel=$('#dinoMeetStatus');if(!panel)return;
+ const prank=$('#liveVisitPrank');if(prank)prank.hidden=!(line&&liveMeetVisit&&!liveMeetVisit.pending&&liveSocket?.readyState===1);
  panel.hidden=!line;const text=$('#dinoMeetStatusText');if(text.textContent!==line)text.textContent=line;
 }
 function syncLiveMeetGuide(){
@@ -5434,16 +5445,21 @@ async function requestPlotEntry(friend){
 }
 function closePlotConfirm(){const panel=$('#plotVisitConfirm');if(panel)panel.hidden=true;syncTelegramBackButton();}
 async function plotPrank(kind){
- if(!liveRoom.startsWith('plot:')||liveRoom==='plot:mine'||!liveEntryId)throw Error('Primero visita una parcela ajena.');
- const out=await socialApi('/api/visit',{target:liveRoom.slice(5),action:kind,request_id:crypto.randomUUID(),entry_id:liveEntryId});
- if(out.wallet){walletBalance=out.wallet;walletFresh=true;loadWallet();}toast('⭐ '+out.message);
+ const actualVisit=liveMeetVisit&&!liveMeetVisit.pending&&liveSocket?.readyState===1?liveMeetVisit:null;
+ const target=actualVisit?.target||(liveRoom.startsWith('plot:')&&liveRoom!=='plot:mine'?liveRoom.slice(5):null);
+ const entry=actualVisit?.entry||liveEntryId;
+ if(!target||!entry)throw Error('Primero visita la Tierra de otra mascota.');
+ await convertLegacyMedals();
+ const out=await socialApi('/api/visit',{target,action:kind,request_id:crypto.randomUUID(),entry_id:entry});
+ if(out.wallet){walletRevision++;walletBalance=out.wallet;walletFresh=true;updateHud();updateWalletSummary();}
+ toast('⭐ '+out.message);
 }
 function confirmPlotPrank(kind){
  const box=$('#plotVisitConfirm');
  $('#plotVisitDetails').textContent=(kind==='mess'?'Dejar una caca':'Gastar una broma')+' cuesta 1 ⭐ ganada jugando. Si no admite bromas, no se cobra.';
- $('#plotVisitNo').onclick=()=>{box.hidden=true;};
- $('#plotVisitYes').onclick=()=>{box.hidden=true;plotPrank(kind).catch(e=>toast(e.message));};
- box.hidden=false;
+ $('#plotVisitNo').onclick=closePlotConfirm;
+ $('#plotVisitYes').onclick=()=>{if(box.hidden)return;closePlotConfirm();plotPrank(kind).catch(e=>toast(e.message));};
+ box.hidden=false;syncTelegramBackButton();$('#plotVisitYes').focus();
 }
 function openGuestNote(){
  if(liveSocket?.readyState!==1||!liveEntryId||!liveRoom.startsWith('plot:')||liveRoom==='plot:mine'){toast('🏡 Entra primero en la Tierra que quieres visitar.');return;}
@@ -6676,6 +6692,7 @@ document.querySelectorAll('[data-online-shortcut]').forEach(button=>button.addEv
 $('#plotLeaveNote')?.addEventListener('click',openGuestNote);$('#closePlotGuest')?.addEventListener('click',closeGuestNote);
 document.querySelectorAll('[data-guest-note]').forEach(button=>button.addEventListener('click',()=>sendGuestNote(button.dataset.guestNote)));
 $('#plotPublicExit')?.addEventListener('click',()=>connectLive());
+$('#liveVisitPrank')?.addEventListener('click',()=>confirmPlotPrank('scare'));
 $('#plotMess')?.addEventListener('click',()=>confirmPlotPrank('mess'));$('#plotScare')?.addEventListener('click',()=>confirmPlotPrank('scare'));
 $('#weather').addEventListener('click',showWorldWeather);$('#home').addEventListener('click',useHomeButton);
 document.querySelectorAll('[data-home-decor]').forEach(b=>b.addEventListener('click',()=>toggleHomeDecor(b.dataset.homeDecor)));
