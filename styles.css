@@ -364,3 +364,36 @@ header>div:first-child{min-width:0;flex:1 1 125px}
 
 #game .pet-thermal{margin-top:3px;color:#664236;letter-spacing:0;font-size:10px;font-weight:850}
 #game .pet-thermal[hidden]{display:none}
+
+/* Multiplayer controls stay out of the playable scene except incoming invitations. */
+#game .dino-social-buttons{display:flex;flex-wrap:wrap;gap:5px}
+#game .dino-social-buttons button{min-height:44px;background:#fff9e7;border:1px solid #d6dab4;color:#244a3a;border-radius:10px;padding:5px 8px;font-size:12px;font-weight:800}
+#game .dino-social-buttons button:active{background:#dce9cf}
+#game .live-game-bar{flex:0 0 auto;z-index:25;margin:0 6px;padding:6px;color:#213e34;background:#eff4d8;border:1px solid #d0d5ac;border-radius:12px}
+#game .live-game-bar small{display:block;margin:2px 0 4px}
+#game .live-game-bar.game-invitation{position:absolute;top:3px;left:8px;right:8px;box-shadow:0 3px 15px #1f382c55}
+#game .plaza-players{display:grid;gap:6px;margin-block:5px 8px}
+#game .plaza-players select{min-height:44px;border:1px solid #d6dab4;border-radius:10px;color:#244a3a;background:#fffaf0;padding:4px 8px}
+#game .dino-friend-card{display:block}
+#game .dino-friend-card .dino-social-buttons{margin:5px 0}
+#game .dino-friend-card summary{margin:6px 0;color:#315d3d;font-size:12px}
+#game .plot-confirm{position:absolute;inset:0;z-index:65;background:#203d3177;display:grid;place-items:center}
+#game .plot-confirm>div{max-width:90%;background:#fffaf1;border:1px solid #d6dab4;padding:12px;border-radius:14px}
+#game .plot-tools{margin:0 6px}
+#game .plot-confirm[hidden],#game .plot-tools[hidden],#game .live-game-bar[hidden]{display:none!important}
+#game .chat-sex{white-space:nowrap;margin-right:.05em}
+
+#game .plot-tools>b{width:100%;font-size:11px;color:#315d3d}
+
+#game .dino-family{display:grid;gap:4px;padding-block:4px;color:#42593a;font-size:12px}
+
+#game #privateChatTarget,#game #privateChatForm button{min-height:44px}
+#game #privateChatOverlay[hidden]{display:none!important}
+/* One touch scroller for the community; nesting another clipped contacts. */
+#game #playersSocialPanel{overflow:auto;overscroll-behavior:contain;touch-action:pan-y}
+#game #playersSocialPanel>*{flex:none}
+#game #friendsList{min-height:0;overflow:visible}
+#game .social-chat-buttons{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+#game .social-chat-buttons button,#game .dino-friend-card summary{min-height:44px}
+#game .dino-friend-card summary{line-height:1.2;padding:12px 0;cursor:pointer}
+#game #privateChatOverlay .chat-log:empty:after{content:'Solo las dos mascotas pueden leer esta conversación.'}

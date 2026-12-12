@@ -84,3 +84,9 @@ Servir la carpeta como sitio estático. Entrada: `index.html`.
 El clima del mundo bebe de las observaciones METAR del [aeropuerto de Valencia (LEVC), distribuidas por NOAA/NWS AWC](https://aviationweather.gov/data/api/). El servidor comparte el reloj y los momentos aproximados de salida y puesta del sol; no solicita la ubicación de los jugadores. Las observaciones antiguas no se presentan como actuales. La sensación de Dino depende de la exposición, viento, humedad y edad. En Telegram, `/estado` en privado devuelve el último estado reciente que su propia partida haya sincronizado. Las cifras térmicas son reglas del juego, no recomendaciones médicas.
 
 Las plazas en directo se asignan por el país estimado de la conexión, sin pedir ubicación del dispositivo. Si no se conoce, se utiliza Internacional. La asignación la hace el servidor y queda incluida en el pase firmado de conexión. Las parcelas privadas y el progreso de cada mascota no dependen de la plaza pública.
+
+### Juegos, visitas y familia
+
+La plaza de cada país ofrece chat general con nombre y sexo del avatar, y chat privado entre mascotas presentes en la misma zona. Los mensajes privados se entregan solo a la pareja de sockets y no se guardan en la base de datos. Pelota, saltos, imitación y piedra, papel o tijera son partidas de dos con invitación y turnos. Las recompensas de juego tienen límites por jugador, pareja, modo y día. Las estrellas de juego son un saldo diferente de Telegram Stars.
+
+Una visita confirmada a una Tierra ajena cuesta un diamante del juego; la vista previa y la reconexión de la misma visita no vuelven a cobrar. Una broma en la Tierra cuesta una estrella ganada jugando. Se puede desactivar, y las visitas admiten todos, solo amigos o nadie. Las ayudas y los tomates regalados requieren amistad aceptada. Las parejas son mutuas; jugar juntos suma cariño y cada bebé requiere una nueva aceptación de los dos. La familia compartida es privada.
