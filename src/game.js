@@ -11,7 +11,7 @@ let verifiedCloudSave=null, cloudSaveInFlight=false, queuedCloudSave=null, cloud
 // Stable order: the album stores two bits per neighbor. Append only.
 const DINO_NEIGHBOR_NAMES=['Pipo','Luna','Tito','Nube','Roco','Brisa','Menta'];
 let dinoNeighborMemory={};
-const DINO_TRAVEL_BOOK={valley:['🌳','Valle Verde'],lake:['🏞️','Lago de los Juncos'],hills:['🌄','Colinas Doradas'],river:['💧','Riachuelo'],forest:['🌲','Bosque Antiguo'],canyon:['🪨','Cañón Rojo'],caves:['💎','Grutas Cristalinas']};
+const DINO_TRAVEL_BOOK={valley:['🌳','Valle Verde'],lake:['🏞️','Lago de los Juncos'],hills:['🌄','Colinas Doradas'],river:['💧','Riachuelo'],forest:['🌲','Bosque Antiguo'],canyon:['🪨','Cañón Rojo'],lookout:['🌋','Mirador del Volcán'],lava:['🔥','Cueva de Lava'],caves:['💎','Grutas Cristalinas']};
 function readDinoNeighborMemory(raw){
  const clean={};
  for(const name of DINO_NEIGHBOR_NAMES){
@@ -468,9 +468,10 @@ function readDinoAlbum(raw,today,habits=[]){
  const albumNeighbors=[...guests].sort((a,b)=>a[0]-b[0]).slice(-DINO_ALBUM_NEIGHBOR_KEEP);
  const albumPlaces=raw?.albumPlaces?readDinoPlaceVisits(raw.albumPlaces,today):null;
  const albumFirefly=validDay(raw?.albumFirefly)?raw.albumFirefly:null,albumLakeStone=validDay(raw?.albumLakeStone)?raw.albumLakeStone:null,albumCrystal=validDay(raw?.albumCrystal)?raw.albumCrystal:null,albumLunaRace=validDay(raw?.albumLunaRace)?raw.albumLunaRace:null,albumFossils=validDay(raw?.albumFossils)?raw.albumFossils:null,albumCoopFossils=validDay(raw?.albumCoopFossils)?raw.albumCoopFossils:null;
+ const albumObsidian=validDay(raw?.albumObsidian)?raw.albumObsidian:null;
  const stage=raw?.albumAge,marks=raw?.albumMilestones;
  const albumMilestones=Array.from({length:3},(_,i)=>validDay(marks?.[i])?marks[i]:null);
- return {albumDays,albumMilestones,...(albumNeighbors.length?{albumNeighbors}:{}),...(albumPlaces&&Object.keys(albumPlaces).length?{albumPlaces}:{}),...(albumFirefly?{albumFirefly}:{}),...(albumLakeStone?{albumLakeStone}:{}),...(albumCrystal?{albumCrystal}:{}),...(albumLunaRace?{albumLunaRace}:{}),...(albumFossils?{albumFossils}:{}),...(albumCoopFossils?{albumCoopFossils}:{}),albumAge:Number.isInteger(stage)&&stage>=0&&stage<=3?stage:null};
+ return {albumDays,albumMilestones,...(albumNeighbors.length?{albumNeighbors}:{}),...(albumPlaces&&Object.keys(albumPlaces).length?{albumPlaces}:{}),...(albumFirefly?{albumFirefly}:{}),...(albumLakeStone?{albumLakeStone}:{}),...(albumCrystal?{albumCrystal}:{}),...(albumLunaRace?{albumLunaRace}:{}),...(albumFossils?{albumFossils}:{}),...(albumCoopFossils?{albumCoopFossils}:{}),...(albumObsidian?{albumObsidian}:{}),albumAge:Number.isInteger(stage)&&stage>=0&&stage<=3?stage:null};
 }
 function writeDinoAlbumMoment(memory,kind,today){
  if(!Object.hasOwn(DINO_ALBUM,kind))return memory;
@@ -537,6 +538,10 @@ function dinoAlbumRows(memory,today,{neighborDetail=true,showPlaces=true}={}){
  if(showPlaces&&a.albumCoopFossils){
   const day=a.albumCoopFossils,list=rows.get(day)??[];
   list.push({id:'canyon-fossils-together',icon:'🤝',line:'Compartisteis una excavación online en el Cañón Rojo.'});rows.set(day,list);
+ }
+ if(showPlaces&&a.albumObsidian){
+  const day=a.albumObsidian,list=rows.get(day)??[];
+  list.push({id:'volcano-obsidian',icon:'🪨',line:'Encontrasteis obsidiana en la Cueva de Lava.'});rows.set(day,list);
  }
  a.albumMilestones.forEach((day,i)=>{if(!day)return;const list=rows.get(day)??[];list.push({id:'age-'+(i+1),icon:'🎂',line:DINO_ALBUM_MILESTONE_TEXT[i]});rows.set(day,list);});
  return [...rows].sort((a,b)=>b[0]-a[0]);
@@ -2908,6 +2913,8 @@ function updateVolcanicWildlife(scene,time,delta){
  const visible=!homeInside&&!plotReturn;
  group.range.setVisible(visible);
  if(!visible){for(const o of group.smokePuffs.concat(group.flock))o.setVisible(false);return;}
+ const distantAlpha=1-(scene.lavaTrail?.backdrop.alpha??0)*(scene.lavaTrail?.backdrop.visible?1:0);
+ group.range.setAlpha(distantAlpha);
  const clock=worldWeatherClock(),w=localWeather,wind=windAlongTrail(w,time,550),quiet=reduceWindMotion(scene);
  const weatherCode=Number(w?.weather_code)||0;
  const seekShelter=dinoRainNow(w)||[71,73,75,77,85,86,95,96,99].includes(weatherCode)||(w?.wind_speed_10m??0)>=55;
@@ -2916,13 +2923,116 @@ function updateVolcanicWildlife(scene,time,delta){
  group.smokePuffs.forEach((smoke,i)=>{
   const progress=quiet?i/7:((clock+i*960)%6850)/6850;
   smoke.setVisible(true).setPosition(VOLCANIC_SKY_X+5+progress*(17+wind*152),VOLCANIC_VENT_Y+8-progress*97)
-   .setScale(.25+progress*.95,.18+progress*.63).setAlpha(Math.sin(progress*Math.PI)*(dark?.48:.73));
+   .setScale(.25+progress*.95,.18+progress*.63).setAlpha(Math.sin(progress*Math.PI)*(dark?.48:.73)*distantAlpha);
  });
  group.flock.forEach((bird,i)=>{
   const f=volcanicFlightFrame(clock,wind,group.shelter,i,quiet),key='dm-pterosaur-'+f.flap;
   bird.setVisible(f.alpha>.035).setPosition(f.x,f.y).setFlipX(f.flip).setRotation(f.tilt).setAlpha(f.alpha*(dark?.72:.94));
   if(bird.texture.key!==key)bird.setTexture(key);
  });
+}
+
+const VOLCANO_LOOKOUT_X=10875,LAVA_OBSIDIAN_X=11460,LAVA_ZONE_START=10535,LAVA_MOUTH_X=11145,LAVA_EXIT_X=11800;
+function inLavaTunnel(x){return !homeInside&&!plotReturn&&Number.isFinite(x)&&x>LAVA_MOUTH_X+106&&x<LAVA_EXIT_X-64;}
+function mountLavaTrail(scene){
+ const W=LAVA_EXIT_X-LAVA_MOUTH_X;
+ const paint=(name,w,h,draw)=>{const t=scene.textures.createCanvas(name,w,h);draw(t.getContext());t.refresh();};
+ const poly=(c,p,color)=>{c.fillStyle=color;c.beginPath();p.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.closePath();c.fill();};
+ const line=(c,p,color,w)=>{c.strokeStyle=color;c.lineWidth=w;c.lineCap='round';c.lineJoin='round';c.beginPath();p.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.stroke();};
+ const lamp=(c,x,y,r,color)=>{const g=c.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,color);g.addColorStop(1,'#ff934800');c.fillStyle=g;c.fillRect(x-r,y-r,2*r,2*r);};
+ paint('dm-lava-tunnel',W,424,c=>{
+  const rim=[[0,420],[24,333],[70,206],[143,144],[168,81],[240,60],[302,25],[434,42],[523,66],[575,151],[618,241],[W,420]];
+  const rock=c.createLinearGradient(0,20,0,420);rock.addColorStop(0,'#705a6b');rock.addColorStop(.51,'#4e414f');rock.addColorStop(1,'#322b39');
+  poly(c,rim,rock);
+  poly(c,[[62,413],[104,299],[154,244],[190,167],[259,118],[337,108],[432,111],[484,155],[548,190],[600,303],[622,413]],'#241f32');
+  poly(c,[[113,415],[182,342],[218,301],[285,281],[355,318],[403,269],[485,277],[544,348],[575,419]],'#382638');
+  poly(c,[[83,418],[150,321],[167,260],[208,220],[245,216],[218,301],[207,357],[183,423]],'#4e3b46');
+  poly(c,[[543,416],[510,348],[487,242],[463,188],[495,181],[552,265],[566,311],[603,417]],'#58434a');
+  lamp(c,166,382,149,'#ed613874');lamp(c,494,395,192,'#fc7d494c');
+  for(let i=0;i<21;i++){
+   const x=126+(i*61)%438,y=160+(i*79)%249,v=13+(i*17)%47;
+   line(c,[[x,y],[x+v*.45,y-8],[x+v,y-14]],i%4?'#a17c7557':'#dfa37c68',1.8);
+  }
+  for(const [x,y,w,h] of [[152,240,41,52],[216,160,50,73],[291,120,40,49],[366,114,52,81],[451,141,52,61],[503,180,52,48]]){
+   poly(c,[[x-w/2,y],[x+w/2,y-9],[x+3,y+h]],'#584552');
+   poly(c,[[x-w/2,y],[x+3,y+h],[x-8,y+13]],'#9a6d60a6');
+  }
+  line(c,[[157,344],[169,329],[179,341],[193,329],[204,337]],'#cf6747',2);
+  line(c,[[491,363],[478,347],[489,320],[480,309]],'#e58456',2);
+ });
+ paint('dm-lava-bridge',W,172,c=>{
+  const lava=c.createLinearGradient(0,31,0,157);
+  lava.addColorStop(0,'#9b3b32');lava.addColorStop(.25,'#fe7d3f');lava.addColorStop(.55,'#ee592d');lava.addColorStop(1,'#5d3441');
+  poly(c,[[0,38],[81,26],[135,29],[247,18],[390,25],[500,23],[585,32],[W,45],[W,171],[0,171]],lava);
+  for(let i=0;i<32;i++){
+   const x=20+(i*79)%610,y=48+(i*49)%117,k=11+(i*19)%47;
+   line(c,[[x,y],[x+k*.47,y-3],[x+k,y]],i%3?'#ffc36586':'#9544349c',i%3===0?3:2);
+  }
+  poly(c,[[0,33],[23,19],[91,14],[168,18],[221,14],[297,18],[397,14],[491,17],[577,15],[624,19],[W,33],[W,45],[600,49],[525,44],[449,50],[290,46],[175,48],[88,43],[0,46]],'#62485a');
+  poly(c,[[0,24],[56,20],[99,16],[171,19],[224,15],[309,19],[397,15],[496,18],[570,16],[620,20],[W,24],[W,34],[0,34]],'#ab8a7f');
+  for(let i=0;i<14;i++){const x=20+i*46;line(c,[[x,23],[x+3,33],[x-2,46]],'#6c5260',1.7);}
+  c.globalCompositeOperation='destination-in';
+  const fade=c.createLinearGradient(0,0,W,0);fade.addColorStop(0,'#0000');fade.addColorStop(.12,'#000');fade.addColorStop(.88,'#000');fade.addColorStop(1,'#0000');
+  c.fillStyle=fade;c.fillRect(0,0,W,172);c.globalCompositeOperation='source-over';
+ });
+ paint('dm-volcano-lookout',404,110,c=>{
+  const stone=c.createLinearGradient(0,10,0,94);stone.addColorStop(0,'#ad8b81');stone.addColorStop(1,'#6b555e');
+  for(let i=0;i<7;i++){
+   const x=26+i*57,y=72-(i%3)*3;
+   poly(c,[[x-24,y+18],[x-25,y-4],[x-15,y-16],[x+16,y-14],[x+23,y-7],[x+26,y+16]],stone);
+   line(c,[[x-17,y-13],[x+16,y-12],[x+21,y-7]],'#d2a894',2);
+  }
+  for(const x of [30,107,200,293,366]){
+   poly(c,[[x-9,90],[x-15,37],[x-7,25],[x+10,27],[x+16,40],[x+12,91]],stone);
+   line(c,[[x-9,36],[x-5,28],[x+8,29]],'#c5a199',2);
+  }
+  line(c,[[30,39],[107,45],[200,48],[293,44],[366,40]],'#52404c',4);
+  line(c,[[30,38],[107,44],[200,47],[293,43],[366,39]],'#ceaf92',1.5);
+ });
+ const backdrop=scene.add.image(VOLCANO_LOOKOUT_X+49,166,'dm-volcano').setScale(1.37).setOrigin(.5,0).setDepth(-5.3).setName('volcano-near-view');
+ const nearPuffs=Array.from({length:5},()=>scene.add.image(0,0,'dm-volcano-mist').setDepth(-5.27).setVisible(false));
+ const lookout=scene.add.image(VOLCANO_LOOKOUT_X,GROUND_Y+3,'dm-volcano-lookout').setOrigin(.5,1).setDepth(.94).setName('volcano-lookout');
+ const wall=scene.add.image(LAVA_MOUTH_X,GROUND_Y-414,'dm-lava-tunnel').setOrigin(0).setDepth(.86).setName('lava-cave-wall');
+ const bridge=scene.add.image(LAVA_MOUTH_X,GROUND_Y-24,'dm-lava-bridge').setOrigin(0).setDepth(1.27).setName('lava-cave-bridge');
+ const sparks=scene.add.graphics().setDepth(1.29).setName('lava-cave-embers');
+ const token=scene.add.graphics({x:LAVA_OBSIDIAN_X,y:GROUND_Y-13}).setDepth(4.5).setName('lava-obsidian');
+ token.fillStyle(0x282239,1);token.fillTriangle(-15,8,2,-16,11,8);token.fillTriangle(-7,8,12,-9,21,8);
+ token.fillStyle(0x8d79a2,1);token.fillTriangle(-8,6,2,-13,4,0);token.fillTriangle(10,4,12,-7,15,4);
+ token.lineStyle(2,0xf1af81,.9);token.lineBetween(-6,-1,1,-11);
+ scene.lavaTrail={backdrop,nearPuffs,lookout,wall,bridge,sparks,token,next:0};
+ for(const o of Object.values(scene.lavaTrail))o?.setVisible?.(false);
+}
+function updateLavaTrail(scene,time){
+ const f=scene.lavaTrail;if(!f||!player?.active)return;
+ const x=player.x,open=!homeInside&&!plotReturn;
+ const near=open&&x>LAVA_ZONE_START-620&&x<LAVA_EXIT_X+700,core=near&&x>LAVA_MOUTH_X-520;
+ const nearView=near?Math.max(0,Math.min(1,(x-(LAVA_ZONE_START-520))/520,(LAVA_EXIT_X+540-x)/540)):0;
+ f.backdrop.setVisible(nearView>.01).setAlpha(nearView);f.lookout.setVisible(near);
+ const plumeWind=near?windAlongTrail(localWeather,time,220):0,plumeClock=near?worldWeatherClock():0,still=reduceWindMotion(scene);
+ for(let i=0;i<f.nearPuffs.length;i++){
+  const smoke=f.nearPuffs[i];smoke.setVisible(nearView>.01);
+  if(!smoke.visible)continue;
+  const phase=still?i/5:((plumeClock+i*1230)%6200)/6200;
+  smoke.setPosition(VOLCANO_LOOKOUT_X+55+phase*(18+plumeWind*133),222-phase*128)
+   .setScale(.28+phase*1.2,.19+phase*.88).setAlpha(Math.sin(phase*Math.PI)*nearView*.70);
+ }
+ f.wall.setVisible(core);f.bridge.setVisible(core);f.sparks.setVisible(core);
+ f.token.setVisible(core&&!careMemory.albumObsidian);
+ if(!core)return;
+ if(time>=f.next){
+  f.next=time+55;f.sparks.clear();const quiet=reduceWindMotion(scene);
+  for(let i=0;i<10;i++){const p=quiet?i/10:((time+i*277)%2600)/2600;
+   const ex=LAVA_MOUTH_X+54+(i*71)%537+Math.sin(p*5+i)*9,ey=GROUND_Y+72-p*(17+(i%3)*9);
+   f.sparks.fillStyle(i%2?0xffba70:0xffe6a3,Math.sin(p*Math.PI)*.74);f.sparks.fillCircle(ex,ey,1.3+(i%3)*.65);
+  }
+  f.token.setAlpha(quiet?1:.86+Math.sin(time/210)*.14);
+ }
+ if(!careMemory.albumObsidian&&!isSleeping&&Math.abs(x-LAVA_OBSIDIAN_X)<=36&&player.body?.bottom>=GROUND_Y-42){
+  careMemory={...careMemory,albumObsidian:careCalendarDay()};f.token.setVisible(false);
+  scene.createPickupSpark(LAVA_OBSIDIAN_X,GROUND_Y-19,0xf2bc9e);
+  toast('🪨 Encontrasteis obsidiana. El recuerdo queda en el álbum.');
+  renderDinoAlbum();saveProgress();
+ }
 }
 
 function mountDinoParallax(scene){
@@ -2981,7 +3091,7 @@ function mountGroundTufts(scene){
   ctx.lineWidth=2;
   for(let i=0;i<230;i++){
    const x=45+(i*137)%WORLD_W;
-   if(x<left||x>=left+chunk||(x>3900&&x<4320)||(x>8200&&x<9500)||(x>11800&&x<12900))continue;
+   if(x<left||x>=left+chunk||(x>3900&&x<4320)||(x>8200&&x<9500)||(x>LAVA_MOUTH_X&&x<12900))continue;
    const a=x-left+5,y=GROUND_Y-18-(i%3)*2-originY;
    if(i%3===0)scene.windGrass.push({x,y:y+originY,bright:i%5===0,h:9+i%4});
    else{
@@ -4638,7 +4748,7 @@ class ValleyScene extends Phaser.Scene {
  createButterflies(){
   paintButterflies(this);this.butterflies=[];
   for(let i=0;i<12;i++){
-   const x=315+i*1080+(i%3)*110,y=GROUND_Y-112+(i%4)*11;
+   const base=315+i*1080+(i%3)*110,x=base>LAVA_MOUTH_X&&base<LAVA_EXIT_X?LAVA_MOUTH_X-110:base,y=GROUND_Y-112+(i%4)*11;
    const obj=this.add.image(x,y,'trail-butterfly-'+(i%4),0).setDepth(4.5).setScale(.77+(i%3)*.10);
    this.butterflies.push({obj,baseX:x,baseY:y,phase:i*1.7,active:true});
   }
@@ -4695,6 +4805,7 @@ class ValleyScene extends Phaser.Scene {
   const night=this.add.rectangle(0,0,WORLD_W,GROUND_Y+30,0x111d42,0).setOrigin(0).setDepth(1.7);this.nightOverlay=night;this.stars=[];for(let i=0;i<46;i++){const star=this.add.circle((i*307)%WORLD_W,22+(i*53)%220,1+(i%2),0xffffff,.8).setDepth(1.75);this.stars.push(star);this.tweens.add({targets:star,alpha:.15,duration:700+(i%6)*180,yoyo:true,repeat:-1,delay:i*40});}
   mountDinoParallax(this);
   mountVolcanicWildlife(this);
+  mountLavaTrail(this);
 
 
   // Casa permanente del jugador y habitación interior transitable.
@@ -4730,7 +4841,7 @@ class ValleyScene extends Phaser.Scene {
   this.riverSurface=this.add.tileSprite(4115,RIVER_WATER_Y,390,18,'river-surface').setOrigin(.5).setDepth(0);
   [3990,4080,4170,4260].forEach((x,i)=>{const stone=this.add.ellipse(x,GROUND_Y+2-(i%2)*8,66,22,0x8e9b91).setStrokeStyle(3,0x687a72);this.physics.add.existing(stone,true);stone.body.setSize(62,18);ground.add(stone);});
 
-  for(let i=0;i<166;i++){const tx=70+i*84;if((tx>1350&&tx<1850)||((tx<2400||tx>2700&&tx<4350)&&i%4===0)||(tx>9500&&i%3===0))continue;if((tx<3900||tx>4320)&&!(tx>8200&&tx<9500)&&!(tx>11800&&tx<12900)&&!(tx>13300&&tx<14000)){const s=.55+(i%5)*.12;makeTree(this,tx,GROUND_Y-18-(i%3)*3,s);if(i%2===0)makeBush(this,tx+42,GROUND_Y-14,.62+(i%3)*.14);}}
+  for(let i=0;i<166;i++){const tx=70+i*84;if((tx>1350&&tx<1850)||((tx<2400||tx>2700&&tx<4350)&&i%4===0)||(tx>9500&&i%3===0))continue;if((tx<3900||tx>4320)&&!(tx>8200&&tx<9500)&&!(tx>10625&&tx<11815)&&!(tx>11800&&tx<12900)&&!(tx>13300&&tx<14000)){const s=.55+(i%5)*.12;makeTree(this,tx,GROUND_Y-18-(i%3)*3,s);if(i%2===0)makeBush(this,tx+42,GROUND_Y-14,.62+(i%3)*.14);}}
   // Acantilados del Cañón Rojo y entrada de las Grutas Cristalinas.
   this.add.image(8670,GROUND_Y-60,'dm-canyon').setDisplaySize(1250,322).setDepth(-3);
   this.add.image(12420,GROUND_Y-55,'dm-cave').setDepth(-2);
@@ -4850,10 +4961,10 @@ class ValleyScene extends Phaser.Scene {
     const bottom=!isDay?0x35415e:rainy?0xa2adb2:cloudy?0xd2dfe0:0xe9e5bc;
     this.skyLayer.clear();this.skyLayer.fillGradientStyle(top,top,bottom,bottom,1);this.skyLayer.fillRect(0,0,WORLD_W,GROUND_Y+180);this.lastSkyRefresh=time;
    }
-   const code=Number(w?.weather_code??0),wind=Number(w?.wind_speed_10m??0),visibleWind=!homeInside&&!plotReturn&&wind>=18&&!reduceWindMotion(this);
-   if(this.weatherFxCode!==code||this.weatherFxWind!==visibleWind||this.weatherFxInside!==homeInside){
-    this.weatherFxCode=code;this.weatherFxWind=visibleWind;this.weatherFxInside=homeInside;
-    this.hasRain=!homeInside&&[51,53,55,56,57,61,63,65,66,67,71,73,75,77,80,81,82,85,86,95,96,99].includes(code);
+   const code=Number(w?.weather_code??0),wind=Number(w?.wind_speed_10m??0),tunnel=inLavaTunnel(player?.x),visibleWind=!homeInside&&!plotReturn&&!tunnel&&wind>=18&&!reduceWindMotion(this);
+   if(this.weatherFxCode!==code||this.weatherFxWind!==visibleWind||this.weatherFxInside!==homeInside||this.weatherFxTunnel!==tunnel){
+    this.weatherFxCode=code;this.weatherFxWind=visibleWind;this.weatherFxInside=homeInside;this.weatherFxTunnel=tunnel;
+    this.hasRain=!homeInside&&!tunnel&&[51,53,55,56,57,61,63,65,66,67,71,73,75,77,80,81,82,85,86,95,96,99].includes(code);
     this.hasWind=visibleWind;
     this.weatherRain?.forEach(d=>d.setVisible(this.hasRain));this.weatherWind?.forEach(d=>d.setVisible(this.hasWind));
    }
@@ -4878,7 +4989,7 @@ class ValleyScene extends Phaser.Scene {
   const hidePublicLake=homeInside||!!plotReturn;
   if(this.lakeFront&&this.lakeFront.visible===hidePublicLake)this.lakeFront.setVisible(!hidePublicLake);
   if(!homeInside&&this.riverSurface&&Math.abs(player.x-4115)<850)this.riverSurface.tilePositionX=time*.021;
-  this.updateWeatherEffects(time,delta);updateVolcanicWildlife(this,time,delta);updateWindScenery(this,time);drawTrailPuddles(this,time);paintForestFireflies(this,time);syncShelterWindow(this,time);updateLitterCleaning(this,time);
+  this.updateWeatherEffects(time,delta);updateLavaTrail(this,time);updateVolcanicWildlife(this,time,delta);updateWindScenery(this,time);drawTrailPuddles(this,time);paintForestFireflies(this,time);syncShelterWindow(this,time);updateLitterCleaning(this,time);
   if(this.bowlTouch?.input)this.bowlTouch.input.enabled=homeInside;
   const dimBedroom=homeInside&&isSleeping&&worldSceneLight?.isDay===false;
   if(this.bedtimeShade?.visible!==dimBedroom)this.bedtimeShade?.setVisible(dimBedroom);
@@ -5577,6 +5688,8 @@ const DINO_DESTINATIONS=[
  {key:'valley',x:265,title:'Valle Verde'},{key:'lake',x:850,title:'Lago de los Juncos'},
  {key:'hills',x:2850,title:'Colinas Doradas'},{key:'river',x:3910,reach:7,title:'Riachuelo'},
  {key:'forest',x:6420,title:'Bosque Antiguo'},{key:'canyon',x:9540,title:'Cañón Rojo'},
+ {key:'lookout',x:VOLCANO_LOOKOUT_X,title:'Mirador del Volcán'},
+ {key:'lava',x:LAVA_OBSIDIAN_X,title:'Cueva de Lava'},
  {key:'caves',x:12800,title:'Grutas Cristalinas'}
 ];
 // Routes to activities target dry, playable spots, not the general map markers.
@@ -5748,7 +5861,7 @@ function renderDinoDestinations(zone){
  if(!list)return;
  const visits=readDinoPlaceVisits(careMemory.albumPlaces,careCalendarDay()),count=Object.keys(visits).length;
  if(list.dataset.zone===zone&&list.dataset.visits===String(count)){renderDinoMapPresence(list);return;}
- list.dataset.zone=zone;list.dataset.visits=count;if(where)where.textContent='Ahora: '+zone+' · '+count+' de 7 visitados';
+ list.dataset.zone=zone;list.dataset.visits=count;if(where)where.textContent='Ahora: '+zone+' · '+count+' de '+DINO_DESTINATIONS.length+' visitados';
  if(!list.children.length)for(const place of DINO_DESTINATIONS){
   if(trail){const dot=document.createElement('span');dot.style.left=place.x/WORLD_W*100+'%';dot.dataset.visitDot=place.key;trail.append(dot);}
   const button=document.createElement('button');
@@ -5804,7 +5917,7 @@ function routeDecision(x,target,manual=false,reach=32){
 function activeMapZone(x,inside=false,type='house'){
  if(inside)return ({cabin:'🪵 Mi cabaña',cave:'🪨 Mi cueva',tent:'⛺ Mi tienda'})[type]||'🏡 Mi casa';
  if(x>=3900&&x<=4320)return '💧 Riachuelo';
- return x>11800?'💎 Grutas Cristalinas':x>8500?'🪨 Cañón Rojo':x>4320?'🌲 Bosque Antiguo':x>530&&x<1170?'🏞️ Lago de los Juncos':x>2500?'🌄 Colinas Doradas':'🌳 Valle Verde';
+ return x>LAVA_EXIT_X?'💎 Grutas Cristalinas':x>=LAVA_MOUTH_X?'🔥 Cueva de Lava':x>=LAVA_ZONE_START?'🌋 Mirador del Volcán':x>8500?'🪨 Cañón Rojo':x>4320?'🌲 Bosque Antiguo':x>530&&x<1170?'🏞️ Lago de los Juncos':x>2500?'🌄 Colinas Doradas':'🌳 Valle Verde';
 }
 function setMapRoute(target=null,announce=false){
  if(!sceneRef)return;
