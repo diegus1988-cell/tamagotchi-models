@@ -22,3 +22,25 @@ assert.equal(pick({...base,bored:true,history:{at:now-150000,types:{ball:now-150
 assert.equal(pick({...base,bored:true,history:{at:now-13*60000,types:{ball:now-13*60000}}}).kind,'play');
 assert.equal(history({at:now+1,types:{play:now+1,wat:now-1}},now).at,0);
 console.log('✓ La iniciativa cede ante el cuidado, propone planes viables y no repite sin pausa.');
+
+const {find,eligible,label}=vm.runInNewContext(x+'\n({find:findNeighborRematch,eligible:neighborRematchReady,label:dinoPlanLabel})');
+const pipo={name:'Pipo',sharedGame:'b1',obj:{active:true,x:345},energy:.72,thirst:.24,hunger:.55,intent:'idle'};
+const menta={...pipo,name:'Menta',sharedGame:null,obj:{active:true,x:321}};
+assert.equal(find([menta,pipo],325,100).name,'Pipo');
+assert.equal(find([menta],325,100),null);
+for(const condition of [{noPrankUntil:120},{joinedGame:true},{thirst:.9},{intent:'rest'},{energy:.25},{obj:{active:true,x:523}}]){
+ assert.equal(eligible({...pipo,...condition},325,100),false);
+}
+assert.equal(eligible({...pipo,obj:{active:true,x:535}},510,100),false);
+const rematch=find([pipo],325,100);
+const invitation={...base,x:325,rematch,idle:8000};
+assert.equal(pick(invitation).name,'Pipo');
+assert.equal(pick(invitation).mode,'ball');
+for(const condition of [{inside:true},{plot:true},{dark:true},{rain:true},{sick:true},{idle:6200},{meters:{...ok,energy:40}},
+ {history:{types:{rematch:now-600000}}}]){
+ assert.notEqual(pick({...invitation,...condition})?.kind,'rematch');
+}
+assert.equal(history({types:{rematch:now-600000}},now).types.rematch,now-600000);
+assert.equal(label('rematch',rematch).button,'Jugar a la pelota');
+assert.equal(label('rematch',{mode:'play'}).button,'Jugar a los saltos');
+console.log('✓ Las revanchas usan el juego de cada vecino, respetan sus necesidades y no insisten.');
