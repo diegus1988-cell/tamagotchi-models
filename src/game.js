@@ -3240,29 +3240,31 @@ const BRACHIOSAUR_LOOP_MS=56000,LAKE_HERD_WATCH_X=1280;
 const BRACHIOSAURS=Object.freeze([
  {pasture:1360,bank:1153,cover:1340,y:GROUND_Y-22,scale:1.04,tint:0xffffff,lag:0},
  {pasture:1464,bank:1211,cover:1440,y:GROUND_Y-40,scale:.88,tint:0xc9dcc7,lag:1120},
- {pasture:1412,bank:1183,cover:1395,y:GROUND_Y-8,scale:.62,tint:0xf0dda8,lag:2050}
+ {pasture:1412,bank:1183,cover:1395,y:GROUND_Y-8,scale:.64,tint:0xffffff,lag:2050,calf:true}
 ]);
-function mountBrachiosaurHerd(scene){
- const W=216,H=192,cols=4,baseY=179;
- const atlas=scene.textures.createCanvas('dm-brachiosaur-herd',W*cols,H*4),c=atlas.getContext();
+function makeBrachiosaurAtlas(scene,calf){
+ const W=216,H=192,cols=4,baseY=179,count=calf?25:16;
+ const key=calf?'dm-brachiosaur-calf':'dm-brachiosaur-herd';
+ const atlas=scene.textures.createCanvas(key,W*cols,H*Math.ceil(count/cols)),c=atlas.getContext();
  const shape=(draw,fill,outline=null)=>{
   c.beginPath();draw();
   if(fill){c.closePath();c.fillStyle=fill;c.fill();}
   if(outline){c.strokeStyle=outline;c.lineWidth=2;c.lineJoin='round';c.lineCap='round';c.stroke();}
  };
- for(let i=0;i<16;i++){
+ for(let i=0;i<count;i++){
   const ox=i%cols*W,oy=Math.floor(i/cols)*H;
   c.save();c.translate(ox,oy);
-  const walking=i<8,grazing=i>=13,step=walking?i*Math.PI/4:0;
-  const bend=walking||grazing?0:[0,.27,.54,.79,1][i-8],chew=grazing?i-14:0;
-  const bob=walking?Math.cos(step*2)*2:chew*.7,sway=walking?Math.sin(step)*5:chew;
-  const hx=153+18*bend+(grazing?3+chew*1.6:0),hy=44+114*bend+(grazing?-10+chew*4:0)+bob;
+  const trotting=i>=16&&i<24,blinking=i===24;
+  const walking=i<8||trotting,grazing=i>=13&&i<16||blinking,step=walking?(i%8)*Math.PI/4:0;
+  const bend=walking||grazing?0:[0,.27,.54,.79,1][i-8],chew=grazing&&!blinking?i-14:0;
+  const bob=walking?Math.cos(step*2)*(trotting?4:2):chew*.7,sway=walking?Math.sin(step)*(trotting?8:5):chew;
+  const hx=153+18*bend+(grazing?3+chew*1.6:0)+(calf&&!bend?2:0),hy=44+114*bend+(grazing?-10+chew*4:0)+bob+(calf?8*(1-bend):0);
   const hide=c.createLinearGradient(64,95,111,164);
-  hide.addColorStop(0,'#a9b182');hide.addColorStop(.45,'#6e9171');hide.addColorStop(1,'#476b60');
+  hide.addColorStop(0,calf?'#c4b585':'#a9b182');hide.addColorStop(.45,calf?'#9b9d71':'#6e9171');hide.addColorStop(1,calf?'#5c7767':'#476b60');
   const neck=c.createLinearGradient(106,0,152,162);
-  neck.addColorStop(0,'#a8b287');neck.addColorStop(.58,'#73987e');neck.addColorStop(1,'#5a7d67');
+  neck.addColorStop(0,calf?'#d8c99a':'#a8b287');neck.addColorStop(.58,calf?'#aab583':'#73987e');neck.addColorStop(1,calf?'#6c8b73':'#5a7d67');
   const leg=(x,phase,far)=>{
-   const stride=walking?Math.sin(phase)*14:0,lift=walking?Math.max(0,Math.cos(phase))*8:0,foot=baseY-lift-(far?3:0);
+   const stride=walking?Math.sin(phase)*(trotting?15:calf?10:14):0,lift=walking?Math.max(0,Math.cos(phase))*(trotting?13:8):0,foot=baseY-lift-(far?3:0);
    shape(()=>{c.moveTo(x-7,124+bob);c.quadraticCurveTo(x+7,117+bob,x+12,129+bob);c.lineTo(x+8+stride*.6,152-lift*.45);
     c.lineTo(x+8+stride,foot-6);c.quadraticCurveTo(x+15+stride,foot-5,x+15+stride,foot);c.lineTo(x-5+stride,foot);c.lineTo(x-9+stride,foot-6);c.lineTo(x-7+stride*.5,152-lift*.4);},far?'#45685f':'#729278','#39574e');
    c.fillStyle=far?'#7b907b':'#b0b491';c.fillRect(x+6+stride,foot-4,2.4,2.8);c.fillRect(x+10+stride,foot-4,2.4,2.8);
@@ -3280,17 +3282,41 @@ function mountBrachiosaurHerd(scene){
    c.fillStyle=j%3?'#466b5e66':'#e0c99979';c.beginPath();c.ellipse(62+j*8,119+bob-Math.sin(j*.47)*8,2.3+(j%3)*1.3,1.8+(j%2),-.35,0,Math.PI*2);c.fill();
   }
   leg(63,step,false);leg(108,step+Math.PI,false);
+  if(calf){
+   shape(()=>{c.moveTo(hx-12,hy+3);c.bezierCurveTo(hx-15,hy-8,hx-6,hy-17,hx+4,hy-16);
+    c.quadraticCurveTo(hx+14,hy-17,hx+18,hy-8);c.quadraticCurveTo(hx+24,hy-8,hx+27,hy-2);
+    c.quadraticCurveTo(hx+29,hy+7,hx+21,hy+11);c.quadraticCurveTo(hx+4,hy+17,hx-7,hy+10);
+    c.quadraticCurveTo(hx-11,hy+8,hx-12,hy+3);},'#b8b786','#40574d');
+   shape(()=>{c.moveTo(hx+2,hy+7);c.quadraticCurveTo(hx+9,hy+1,hx+18,hy+1);c.quadraticCurveTo(hx+27,hy+1,hx+26,hy+5);
+    c.quadraticCurveTo(hx+22,hy+13,hx+9,hy+12);c.quadraticCurveTo(hx+4,hy+12,hx+2,hy+7);},'#dfc998');
+   shape(()=>{c.moveTo(hx+8,hy+8);c.quadraticCurveTo(hx+17,hy+10+chew,hx+24,hy+4+chew);},null,'#56604d');
+   c.fillStyle='#78855e';c.beginPath();c.ellipse(hx+23,hy-3,1.8,1.15,.18,0,Math.PI*2);c.fill();
+   c.fillStyle='#e2b685';c.beginPath();c.ellipse(hx+2,hy+5.8,3.8,2.1,0,0,Math.PI*2);c.fill();
+   if(blinking){
+    shape(()=>{c.moveTo(hx+2,hy-4);c.quadraticCurveTo(hx+7,hy+1,hx+13,hy-5);},null,'#40574d');
+   }else{
+    c.fillStyle='#fff3c9';c.beginPath();c.ellipse(hx+7,hy-5,6.1,bend>.82?3.7:5.7,-.11,0,Math.PI*2);c.fill();
+    c.fillStyle='#314641';c.beginPath();c.ellipse(hx+8.8,hy-5,3.7,bend>.82?3:4.7,0,0,Math.PI*2);c.fill();
+    c.fillStyle='#fff9e8';c.beginPath();c.arc(hx+8,hy-7,1.4,0,Math.PI*2);c.fill();
+   }
+   shape(()=>{c.moveTo(hx+1,hy-12);c.quadraticCurveTo(hx+5,hy-15,hx+12,hy-12);},null,'#777e56');
+  }else{
   shape(()=>{c.moveTo(hx-6,hy+5);c.quadraticCurveTo(hx-10,hy-4,hx-2,hy-9);c.quadraticCurveTo(hx+8,hy-13,hx+11,hy-5);c.lineTo(hx+19,hy-1);
    c.quadraticCurveTo(hx+23,hy+6,hx+17,hy+9);c.quadraticCurveTo(hx+5,hy+12,hx-6,hy+5);},'#a3ad85','#39574e');
   shape(()=>{c.moveTo(hx+3,hy+7);c.quadraticCurveTo(hx+11,hy+7,hx+18,hy+4+chew);},null,'#516950');
   c.fillStyle='#efe3b8';c.beginPath();c.ellipse(hx+6,hy-4,3.8,3,0,0,Math.PI*2);c.fill();
   c.fillStyle='#31453e';c.beginPath();c.arc(hx+7,hy-4,1.8,0,Math.PI*2);c.fill();
   c.fillRect(hx+16,hy-1,2.1,1.8);
+  }
   c.restore();atlas.add(i,0,ox,oy,W,H);
  }
- atlas.refresh();
+ atlas.refresh();return {key,originY:baseY/H};
+}
+function mountBrachiosaurHerd(scene){
+ const adult=makeBrachiosaurAtlas(scene,false),calf=makeBrachiosaurAtlas(scene,true);
  const members=BRACHIOSAURS.map((spec,i)=>{
-  const sprite=scene.add.image(spec.pasture,spec.y,'dm-brachiosaur-herd',13).setOrigin(.5,baseY/H).setScale(spec.scale).setDepth(2.84+spec.y*.001).setName('brachiosaur-'+(i+1)).setVisible(false);
+  const art=spec.calf?calf:adult;
+  const sprite=scene.add.image(spec.pasture,spec.y,art.key,13).setOrigin(.5,art.originY).setScale(spec.scale).setDepth(2.84+spec.y*.001).setName('brachiosaur-'+(i+1)).setVisible(false);
   const shade=scene.add.ellipse(spec.pasture,spec.y+1,111*spec.scale,13*spec.scale,0x263e39,.22).setDepth(1.33+i*.006).setVisible(false);
   const rgb=spec.tint,nightTint=(((rgb>>16&255)*.78)|0)<<16|((((rgb>>8&255)*.83)|0)<<8)|(((rgb&255)*.88)|0);
   return {spec,sprite,shade,nightTint,lit:null};
@@ -3302,11 +3328,16 @@ function brachiosaurHabit(clock,spec,shelter=0,quiet=false){
  const ease=v=>v*v*(3-2*v);
  const outgoing=t>=13000&&t<22300,returning=t>=39900&&t<52000;
  const water=t>=22300&&t<39900;
- const toBank=t<13000?0:outgoing?ease((t-13000)/9300):t<39900?1:returning?1-ease((t-39900)/12100):0;
+ const progress=outgoing?(t-13000)/9300:returning?(t-39900)/12100:0;
+ // The calf starts cautiously, then closes the gap without a positional jump.
+ const pace=spec.calf?ease(progress*progress):ease(progress);
+ const toBank=t<13000?0:outgoing?pace:t<39900?1:returning?1-pace:0;
  const x=spec.pasture+(spec.bank-spec.pasture)*toBank;
  const sip=water?Math.min(1,(t-22300)/1600,(39900-t)/1450):0;
  const moving=outgoing||returning;
- let frame=moving?(quiet?1:Math.floor(t/135)%8):water?8+Math.round(sip*4):quiet?14:13+Math.floor(t/580)%3;
+ const trot=spec.calf&&moving&&progress>.48&&progress<.87&&shelter<.18;
+ const blink=spec.calf&&!moving&&!water&&t%3850>3690;
+ let frame=moving?(quiet?1:trot?16+Math.floor(t/77)%8:Math.floor(t/(spec.calf?110:135))%8):water?8+Math.round(sip*4):quiet?14:blink?24:13+Math.floor(t/580)%3;
  if(shelter>.28&&Math.abs(spec.cover-x)>16)frame=shelter<.96?(quiet?1:Math.floor(t/136)%8):14;
  return {x:x+(spec.cover-x)*shelter,frame,faceLeft:shelter>.28?false:!returning,drinking:sip>.94&&shelter<.14};
 }
@@ -3329,7 +3360,7 @@ function updateBrachiosaurHerd(scene,time,delta){
   if(sprite.frame.name!==b.frame)sprite.setFrame(b.frame);
   if(!b.drinking)continue;
   h.drinking=true;
-  const mouthX=Math.min(LAKE_WATER_RIGHT-9,b.x-73*spec.scale);
+  const mouthX=Math.min(LAKE_WATER_RIGHT-9,b.x-(spec.calf?86:73)*spec.scale);
   for(let ring=0;ring<2;ring++){
    const k=quiet?.38+ring*.24:((clock+ring*510+spec.lag)%1150)/1150;
    h.water.lineStyle(1.4,0xc0e8dd,(1-k)*.52);h.water.strokeEllipse(mouthX,LAKE_SURFACE_Y-2,6+k*40,2+k*8);
