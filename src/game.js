@@ -367,7 +367,7 @@ class ValleyScene extends Phaser.Scene {
     animateAction('eat');this.createPickupSpark(x,y,0xffa6d9);
     toast('🦋 ¡'+petName+' ha cazado y se ha comido una mariposa! +18 hambre');
     updateHud();saveProgress();
-    this.time.delayedCall(9500,()=>{if(!b.obj?.active)return;b.baseX=Phaser.Math.Clamp(player?.x||b.baseX,350,WORLD_W-350)+(Math.random()-.5)*850;b.baseY=GROUND_Y-105-Math.random()*100;b.phase=Math.random()*6.28;b.active=true;b.obj.setPosition(b.baseX,b.baseY).setVisible(true);});
+    this.time.delayedCall(9500,()=>{if(!b.obj?.active)return;b.baseY=GROUND_Y-105-Math.random()*100;b.phase=Math.random()*6.28;b.active=true;b.obj.setPosition(b.baseX,b.baseY).setVisible(true);});
    }
   }
  }
