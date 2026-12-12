@@ -6,7 +6,7 @@ let sceneRef, player, cursors, keys, apples, npcs = [], score = 0, lastHud = 0, 
 const SAVE_KEY='dinomundo-save-v5';
 const meters = { hunger: 82, thirst: 82, clean: 92, energy: 90, happiness: 88 };
 let inventory=0, actionLock=false, crouching=false, currentMood='Contento', moodIcon=null;
-let savedWorldX=110,gems=0,dailyQuest=null;
+let savedWorldX=110,gems=0,dailyQuest=null,liveSocket=null,livePeers={},peerSprites={},liveRetry=null,lastNetSend=0,lastNetX=-1;
 function initDailyQuest(){const day=new Date().toISOString().slice(0,10),tasks=[{kind:'apples',title:'Recoge 5 manzanas',target:5},{kind:'greet',title:'Saluda a 2 dinosaurios',target:2},{kind:'explore',title:'Descubre 3 regiones',target:3}];try{const old=JSON.parse(localStorage.getItem('dinomundo-daily-v1')||'null');if(old&&old.day===day){dailyQuest=old;return;}}catch(_){}const task=tasks[Math.floor(Date.now()/86400000)%tasks.length];dailyQuest={day:day,kind:task.kind,title:task.title,target:task.target,progress:0,claimed:false,visited:[]};saveDaily();}
 function saveDaily(){if(dailyQuest)localStorage.setItem('dinomundo-daily-v1',JSON.stringify(dailyQuest));}
 function updateDaily(){const el=$('#daily');if(el&&dailyQuest)el.textContent=dailyQuest.claimed?'🏆 ¡Misión diaria completada!':'🎯 '+dailyQuest.title+' · '+dailyQuest.progress+'/'+dailyQuest.target;}
@@ -182,6 +182,13 @@ function toast(message){const b=$('#bubble');b.textContent=message;b.style.displ
 function setMood(label,emoji,reason){if(currentMood===label)return;currentMood=label;const node=$('#petMood');if(node)node.textContent=emoji+' '+label;if(moodIcon){moodIcon.setText(emoji);sceneRef?.tweens?.add({targets:moodIcon,scale:1.35,duration:150,yoyo:true});}if(player?.active){if(label==='Dormido')player.setTint(0xb7c9bd);else if(label==='Triste'||label==='Agotado'||label==='Sediento'||label==='Hambriento')player.setTint(0xc5c9d8);else if(label==='Feliz')player.setTint(0xfff0b3);else player.clearTint();}if(reason)toast(emoji+' '+petName+' '+reason);}
 function refreshMood(){let label='Contento',emoji='😊';if(isSleeping){label='Dormido';emoji='💤';}else if(meters.thirst<22){label='Sediento';emoji='🥵';}else if(meters.hunger<22){label='Hambriento';emoji='🥺';}else if(meters.energy<18){label='Agotado';emoji='😴';}else if(meters.clean<20){label='Incómodo';emoji='😖';}else if(meters.happiness<22){label='Triste';emoji='😢';}else if(meters.happiness>82&&meters.energy>35){label='Feliz';emoji='🤩';}setMood(label,emoji,'');}
 function animateAction(kind){if(!player||!sceneRef)return;const t=sceneRef.tweens;if(kind==='eat'){player.setAngle(-7);t.add({targets:player,angle:7,duration:95,yoyo:true,repeat:3,onComplete:()=>player?.setAngle(0)});}else if(kind==='drink'){player.setAngle(-12);sceneRef.time.delayedCall(650,()=>player?.setAngle(0));}else if(kind==='wash'){player.setVelocityY(-230);player.setAngle(8);t.add({targets:player,angle:-8,duration:120,yoyo:true,repeat:3,onComplete:()=>player?.setAngle(0)});}else if(kind==='play'){player.setVelocityY(-360);player.setFlipX(!player.flipX);}}
+function liveFeed(message){const el=$('#liveFeed');if(el)el.textContent=message;}
+function onlineCount(){const el=$('#onlineCount'),pill=$('.online-pill');if(el)el.textContent=(Object.keys(livePeers).length+1)+' online';if(pill)pill.classList.toggle('connected',liveSocket?.readyState===1);}
+function addRemotePeer(peer){if(!sceneRef||!peer?.uid)return;const uid=String(peer.uid),key='peer-'+uid.replace(/[^a-zA-Z0-9_-]/g,'').slice(0,30);livePeers[uid]=peer;const target=(Number(peer.x)||0)/100*WORLD_W;if(peerSprites[uid]){peerSprites[uid].targetX=target;return;}const base=/^#[0-9a-f]{6}$/i.test(peer.color||'')?peer.color:'#70b8a0';makeNpcTexture(sceneRef,key,base,'#f5e8c9');const sprite=sceneRef.add.sprite(target,GROUND_Y-51,key,0).setScale(1.02).setDepth(4);sprite.anims.play(key+'-idle');const label=sceneRef.add.text(target,GROUND_Y-116,String(peer.name||'Dinosaurio').slice(0,18),{fontFamily:'system-ui,sans-serif',fontSize:'13px',fontStyle:'bold',color:'#173c2a',stroke:'#ffffff',strokeThickness:4}).setOrigin(.5).setDepth(6);peerSprites[uid]={sprite,label,targetX:target,bubble:null};onlineCount();}
+function removeRemotePeer(uid){const p=peerSprites[String(uid)];if(p){p.sprite.destroy();p.label.destroy();p.bubble?.destroy();delete peerSprites[String(uid)];}delete livePeers[String(uid)];onlineCount();}
+function handleLiveMessage(m){if(!m)return;if(m.type==='welcome'){Object.keys(peerSprites).forEach(removeRemotePeer);livePeers={};(m.peers||[]).forEach(addRemotePeer);onlineCount();liveFeed('🌐 Plaza compartida: conectado.');return;}if(m.type==='joined'){addRemotePeer(m.peer);liveFeed('🦕 '+m.peer.name+' ha entrado al mundo.');return;}if(m.type==='left'){removeRemotePeer(m.uid);liveFeed('👋 '+(m.name||'Un jugador')+' se ha marchado.');return;}if(m.type==='move'){const p=peerSprites[String(m.uid)];if(p)p.targetX=(Number(m.x)||0)/100*WORLD_W;return;}if(m.type==='emote'){const p=peerSprites[String(m.uid)];if(p&&sceneRef){const icon={wave:'👋',dance:'💃',jump:'✨',heart:'💚'}[m.action]||'👋';p.bubble?.destroy();p.bubble=sceneRef.add.text(p.sprite.x,p.sprite.y-104,icon,{fontSize:'25px'}).setOrigin(.5).setDepth(15);sceneRef.time.delayedCall(1500,()=>{p.bubble?.destroy();p.bubble=null;});}liveFeed('💚 '+(m.from||'Un jugador')+' está saludando.');return;}if(m.type==='chat')liveFeed('💬 '+m.from+': '+m.text);}
+window.dinomundoLiveHandle=handleLiveMessage;
+async function connectLive(){const tg=window.Telegram?.WebApp;if(!tg?.initData){liveFeed('🌐 Abre desde Telegram para jugar online.');return;}try{const res=await fetch('/api/live-ticket',{method:'POST',headers:{'content-type':'application/json','x-telegram-init-data':tg.initData}});if(!res.ok)throw new Error('No se pudo validar la sesión');const data=await res.json();const proto=location.protocol==='https:'?'wss:':'ws:';liveSocket=new WebSocket(proto+'//'+location.host+'/api/live?ticket='+encodeURIComponent(data.ticket));liveSocket.onopen=()=>{onlineCount();liveFeed('✨ Conectado a la plaza online.');};liveSocket.onmessage=e=>{try{handleLiveMessage(JSON.parse(e.data));}catch(_){}};liveSocket.onclose=()=>{onlineCount();liveFeed('🔄 Reconectando con la plaza…');if(liveRetry)clearTimeout(liveRetry);liveRetry=setTimeout(connectLive,3000);};liveSocket.onerror=()=>{try{liveSocket.close();}catch(_){}};}catch(e){liveFeed('🌐 Sin conexión: reintentando…');if(liveRetry)clearTimeout(liveRetry);liveRetry=setTimeout(connectLive,4500);}}
 
 class ValleyScene extends Phaser.Scene {
  constructor(){super('valley');}
@@ -239,6 +246,7 @@ class ValleyScene extends Phaser.Scene {
   this.input.on('pointerdown',(pointer)=>{if(pointer.y<this.scale.height-90)return;touchDirection=pointer.x<this.scale.width/2?-1:1;});
   this.input.on('pointerup',()=>{touchDirection=0;});this.input.on('pointerout',()=>{touchDirection=0;});
   // Phaser invoca update() automáticamente: no registrar un segundo listener.
+  connectLive();
  }
  update(time,delta){
   if(!player)return;
@@ -255,6 +263,8 @@ class ValleyScene extends Phaser.Scene {
   if(time-lastSave>12000){savedWorldX=player.x;saveProgress();lastSave=time;}savedWorldX=player.x;
   npcs.forEach(n=>{if(time>n.nextMove){n.direction=Math.random()<.5?-1:1;n.moveUntil=time+900+Math.random()*1800;n.nextMove=n.moveUntil+1200+Math.random()*2400;n.obj.setFlipX(n.direction<0);}if(time<n.moveUntil){if(Math.abs(n.obj.x-n.homeX)>180)n.direction=n.obj.x>n.homeX?-1:1;n.obj.setVelocityX(n.direction*42);}else n.obj.setVelocityX(0);n.x=n.obj.x;});
   const near=npcs.find(n=>Math.abs(n.x-player.x)<90);
+  if(liveSocket?.readyState===1&&time-lastNetSend>140){const nx=Math.round(player.x/WORLD_W*1000)/10;if(Math.abs(nx-lastNetX)>.18){liveSocket.send(JSON.stringify({type:'move',x:nx}));lastNetX=nx;}lastNetSend=time;}
+  Object.values(peerSprites).forEach(p=>{p.sprite.x=Phaser.Math.Linear(p.sprite.x,p.targetX,.16);p.label.setPosition(p.sprite.x,p.sprite.y-66).setDepth(6+p.sprite.y/1000);if(p.bubble)p.bubble.setPosition(p.sprite.x,p.sprite.y-104);});
   const zone=player.x>11800?'💎 Grutas Cristalinas':player.x>8500?'🪨 Cañón Rojo':player.x>4300?'🌲 Bosque Antiguo':player.x>3900&&player.x<4320?'💧 Riachuelo':player.x>2500?'🌄 Colinas Doradas':'🌳 Valle Verde';$('#zone').textContent=zone;if(dailyQuest?.kind==='explore'&&!dailyQuest.visited.includes(zone)){dailyQuest.visited.push(zone);progressDaily('explore');}
   this.nearNpc=near;
  }
@@ -319,7 +329,9 @@ $('#play').addEventListener('click',()=>performAction('play'));
 
 $('#rest').addEventListener('click',()=>performAction('sleep'));
 $('#visit').addEventListener('click',()=>{if(!player||!sceneRef)return;if(isSleeping)wakeUp();const n=npcs.reduce((a,b)=>Math.abs(a.x-player.x)<Math.abs(b.x-player.x)?a:b);if(Math.abs(n.x-player.x)<115){meters.happiness=Math.min(100,meters.happiness+10);progressDaily('greet');toast('👋 ¡Has saludado a '+n.name+'!');updateHud();saveProgress();return;}touchDirection=n.x>player.x?1:-1;const distance=Math.abs(n.x-player.x)-90;sceneRef.time.delayedCall(Math.min(6500,distance/230*1000),()=>{touchDirection=0;});toast('👣 ¡Acércate a '+n.name+' para saludar!');});
-$('#chat').addEventListener('click',()=>{if(!player)return;const n=npcs.find(p=>Math.abs(p.x-player.x)<115);if(!n){toast('💬 Acércate a Pipo, Luna o Tito para hablar.');return;}meters.happiness=Math.min(100,meters.happiness+8);toast(n.message);updateHud();saveProgress();});
+$('#chat').addEventListener('click',()=>{const panel=$('#liveChatPanel');if(!panel)return;if(liveSocket?.readyState!==1){toast('🌐 Conectando con la plaza online…');return;}panel.hidden=!panel.hidden;if(!panel.hidden)$('#liveText').focus();});
+$('#liveSend').addEventListener('click',()=>{const input=$('#liveText'),msg=input.value.trim();if(!msg||liveSocket?.readyState!==1)return;liveSocket.send(JSON.stringify({type:'chat',text:msg}));input.value='';$('#liveChatPanel').hidden=true;});
+$('#liveText').addEventListener('keydown',e=>{if(e.key==='Enter')$('#liveSend').click();});
 $('#map').addEventListener('click',()=>{if(!player||!sceneRef)return;if(isSleeping)wakeUp();const stops=[4115,6500,9700,12500];const target=stops.find(x=>x>player.x+300)||180;touchDirection=target>player.x?1:-1;sceneRef.time.delayedCall(Math.min(6500,Math.abs(target-player.x)/230*1000),()=>{touchDirection=0;});toast(target>1000?'🗺️ Ruta marcada hacia el riachuelo.':'🗺️ Ruta marcada hacia el valle.');});
 
 function restoreCloudProgress(){
@@ -342,7 +354,7 @@ function restoreCloudProgress(){
  });}catch(e){console.warn('CloudStorage no disponible',e);}
 }
 restoreCloudProgress();
-window.addEventListener('pagehide',saveProgress);document.addEventListener('visibilitychange',()=>{if(document.hidden)saveProgress();});
+window.addEventListener('pagehide',()=>{saveProgress();try{liveSocket?.close();}catch(_){}});document.addEventListener('visibilitychange',()=>{if(document.hidden)saveProgress();});
 document.querySelectorAll('[data-sex]').forEach(b=>b.addEventListener('click',()=>{sex=b.dataset.sex;document.querySelectorAll('[data-sex]').forEach(x=>x.classList.toggle('selected',x===b));$('#preview').textContent=sex==='macho'?'🦖':'🦕';saveCreation();}));
 document.querySelectorAll('[data-color]').forEach(b=>b.addEventListener('click',()=>{color=b.dataset.color;document.querySelectorAll('[data-color]').forEach(x=>x.classList.toggle('selected',x===b));$('#preview').style.color=color;saveCreation();}));
 $('#preview').textContent=sex==='hembra'?'🦕':'🦖';$('#preview').style.color=color;
