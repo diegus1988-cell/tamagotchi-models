@@ -707,7 +707,20 @@ for(let i=0;i<9;i++){const x=400+i*1470,y=220+(i%4)*35,wing=this.add.container(x
     const tired=meters.energy<40;
     const curious=!urgent&&!tired&&(age.stage==='Bebé'||age.stage==='Joven'||personality>.55);
     const choice=Math.random();
-    if(urgent&&need==='energy'||tired&&choice<.65){
+    const x=player.x,water=homeInside||(x>530&&x<1170)||(x>3930&&x<4300);
+    const nearby=npcs.find(n=>Math.abs(n.x-x)<150);
+    // Reacciones locales: no teletransportar ni consumir inventario.
+    if(water&&meters.thirst<45){
+     meters.thirst=Math.min(100,meters.thirst+18);
+     specialAnim='dino-drink';specialAnimUntil=Date.now()+1800;showPetThought('💧');
+    }else if(homeInside&&meters.energy<45){
+     specialAnim='dino-sleep';specialAnimUntil=Date.now()+1600;showPetThought('🏡');
+    }else if(!urgent&&nearby&&choice<.35){
+     player.setFlipX(nearby.x<x);specialAnim='dino-happy';specialAnimUntil=Date.now()+1100;showPetThought('👋');
+    }else if(!urgent&&!homeInside&&choice<.20){
+     showPetThought(x>11800?'💎':x>8500?'🪨':x>4300?'🌲':water?'💧':x>2500?'🌄':'🦋');
+     specialAnim='dino-blink';specialAnimUntil=Date.now()+350;
+    }else if(urgent&&need==='energy'||tired&&choice<.65){
      specialAnim='dino-sleep';specialAnimUntil=Date.now()+1400;showPetThought('🥱');
     }else if(urgent){
      showPetThought(icon);
