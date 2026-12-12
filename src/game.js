@@ -469,9 +469,10 @@ function readDinoAlbum(raw,today,habits=[]){
  const albumPlaces=raw?.albumPlaces?readDinoPlaceVisits(raw.albumPlaces,today):null;
  const albumFirefly=validDay(raw?.albumFirefly)?raw.albumFirefly:null,albumLakeStone=validDay(raw?.albumLakeStone)?raw.albumLakeStone:null,albumCrystal=validDay(raw?.albumCrystal)?raw.albumCrystal:null,albumLunaRace=validDay(raw?.albumLunaRace)?raw.albumLunaRace:null,albumFossils=validDay(raw?.albumFossils)?raw.albumFossils:null,albumCoopFossils=validDay(raw?.albumCoopFossils)?raw.albumCoopFossils:null;
  const albumObsidian=validDay(raw?.albumObsidian)?raw.albumObsidian:null,albumHerd=validDay(raw?.albumHerd)?raw.albumHerd:null,albumPteroTrail=validDay(raw?.albumPteroTrail)?raw.albumPteroTrail:null;
+ const planted=raw?.homeTreeAt,homeTreeAt=Number.isSafeInteger(planted)&&planted>=946684800000&&careCalendarDay(planted)<=today?planted:null;
  const stage=raw?.albumAge,marks=raw?.albumMilestones;
  const albumMilestones=Array.from({length:3},(_,i)=>validDay(marks?.[i])?marks[i]:null);
- return {albumDays,albumMilestones,...(albumNeighbors.length?{albumNeighbors}:{}),...(albumPlaces&&Object.keys(albumPlaces).length?{albumPlaces}:{}),...(albumFirefly?{albumFirefly}:{}),...(albumLakeStone?{albumLakeStone}:{}),...(albumCrystal?{albumCrystal}:{}),...(albumLunaRace?{albumLunaRace}:{}),...(albumFossils?{albumFossils}:{}),...(albumCoopFossils?{albumCoopFossils}:{}),...(albumObsidian?{albumObsidian}:{}),...(albumHerd?{albumHerd}:{}),...(albumPteroTrail?{albumPteroTrail}:{}),albumAge:Number.isInteger(stage)&&stage>=0&&stage<=3?stage:null};
+ return {albumDays,albumMilestones,...(albumNeighbors.length?{albumNeighbors}:{}),...(albumPlaces&&Object.keys(albumPlaces).length?{albumPlaces}:{}),...(albumFirefly?{albumFirefly}:{}),...(albumLakeStone?{albumLakeStone}:{}),...(albumCrystal?{albumCrystal}:{}),...(albumLunaRace?{albumLunaRace}:{}),...(albumFossils?{albumFossils}:{}),...(albumCoopFossils?{albumCoopFossils}:{}),...(albumObsidian?{albumObsidian}:{}),...(albumHerd?{albumHerd}:{}),...(albumPteroTrail?{albumPteroTrail}:{}),...(homeTreeAt?{homeTreeAt}:{}),albumAge:Number.isInteger(stage)&&stage>=0&&stage<=3?stage:null};
 }
 function writeDinoAlbumMoment(memory,kind,today){
  if(!Object.hasOwn(DINO_ALBUM,kind))return memory;
@@ -550,6 +551,10 @@ function dinoAlbumRows(memory,today,{neighborDetail=true,showPlaces=true}={}){
  if(showPlaces&&a.albumPteroTrail){
   const day=a.albumPteroTrail,list=rows.get(day)??[];
   list.push({id:'pterosaur-hidden-pool',icon:'🌿',line:'Un pterosaurio os guio hasta la Poza Escondida.'});rows.set(day,list);
+ }
+ if(showPlaces&&a.homeTreeAt){
+  const day=careCalendarDay(a.homeTreeAt),list=rows.get(day)??[];
+  list.push({id:'shelter-first-tree',icon:'🌱',line:'Plantasteis vuestro primer árbol junto al refugio.'});rows.set(day,list);
  }
  a.albumMilestones.forEach((day,i)=>{if(!day)return;const list=rows.get(day)??[];list.push({id:'age-'+(i+1),icon:'🎂',line:DINO_ALBUM_MILESTONE_TEXT[i]});rows.set(day,list);});
  return [...rows].sort((a,b)=>b[0]-a[0]);
@@ -3292,6 +3297,114 @@ function updatePteroTrail(scene,time,delta){
  }
 }
 
+const HOME_TREE_X=1825,HOME_TREE_DAY_MS=86400000;
+function homeTreeStage(plantedAt,now=Date.now()){
+ if(!Number.isSafeInteger(plantedAt)||plantedAt<=0)return 'soil';
+ const days=Math.max(0,now-plantedAt)/HOME_TREE_DAY_MS;
+ return days>=10?'mature':days>=3?'young':'sapling';
+}
+function mountHomeTree(scene){
+ const sizes={soil:[66,20],sapling:[78,81],young:[132,150],mature:[220,225]};
+ for(const [stage,[w,h]] of Object.entries(sizes)){
+  const tex=scene.textures.createCanvas('dm-home-tree-'+stage,w,h),c=tex.getContext(),ground=h-8,cx=w/2;
+  const ellipse=(x,y,rx,ry,col)=>{c.fillStyle=col;c.beginPath();c.ellipse(x,y,rx,ry,0,0,Math.PI*2);c.fill();};
+  const line=(p,col,sw)=>{c.strokeStyle=col;c.lineCap='round';c.lineJoin='round';c.lineWidth=sw;c.beginPath();p.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.stroke();};
+  const leaf=(x,y,angle,length,color)=>{
+   c.save();c.translate(x,y);c.rotate(angle);
+   c.fillStyle=color;c.beginPath();c.moveTo(0,0);c.quadraticCurveTo(length*.54,-length*.58,length,0);
+   c.quadraticCurveTo(length*.43,length*.49,0,0);c.fill();
+   c.strokeStyle='#e7e5a678';c.lineWidth=1;c.beginPath();c.moveTo(1,0);c.lineTo(length*.79,0);c.stroke();c.restore();
+  };
+  ellipse(cx,ground+3,stage==='soil'?30:w*.36,6,'#64583e30');
+  if(stage==='soil'){
+   ellipse(cx,ground+2,29,6,'#a58862');ellipse(cx-2,ground+2,19,3,'#81634b');
+   for(let i=0;i<6;i++)ellipse(cx-17+i*7,ground+1+(i%2)*2,2,1.3,i%2?'#bfa37e':'#614f42');
+   leaf(cx+7,ground-1,-.38,11,'#ccbd78');
+  }else if(stage==='sapling'){
+   line([[cx,ground],[cx-3,ground-23],[cx,ground-43],[cx+6,ground-57]],'#527b54',4);
+   leaf(cx-2,ground-38,-2.36,26,'#78a362');
+   leaf(cx,ground-48,-.58,28,'#a1b971');
+   leaf(cx+4,ground-56,-1.34,18,'#bac985');
+   leaf(cx-2,ground-24,-.26,16,'#719665');ellipse(cx,ground+1,19,3,'#82654b');
+  }else{
+   const mature=stage==='mature',top=ground-(mature?132:82),trunk=mature?23:12;
+   const wood=c.createLinearGradient(cx-trunk,0,cx+trunk,0);
+   wood.addColorStop(0,'#5d4947');wood.addColorStop(.52,'#a27c58');wood.addColorStop(1,'#674d47');
+   line([[cx,ground],[cx-4,ground-h*.28],[cx+3,top],[cx-5,top-18]],wood,trunk);
+   line([[cx-4,ground-h*.28],[cx-w*.21,top+18],[cx-w*.26,top-4]],wood,trunk*.54);
+   line([[cx,ground-h*.36],[cx+w*.21,top+13],[cx+w*.26,top-11]],wood,trunk*.57);
+   line([[cx-3,ground],[cx-16,ground+1],[cx-22,ground+3]],'#795b49',mature?5:3);
+   line([[cx+5,ground],[cx+15,ground+1],[cx+24,ground+4]],'#86664d',mature?5:3);
+   const branches=[[-.25,4,.23,.70],[-.12,-17,.26,.88],[.12,-23,.27,.87],[.26,3,.22,.73],[.02,4,.25,.83]];
+   branches.forEach(([dx,dy,rr,k],i)=>{
+    const x=cx+w*dx,y=top+dy*(mature?1.35:1),r=w*rr;
+    const g=c.createRadialGradient(x-r*.39,y-r*.49,r*.12,x,y,r*1.11);
+    g.addColorStop(0,i===2?'#c5cb7e':'#b1be78');g.addColorStop(.55,'#789d6b');g.addColorStop(1,'#4e7966');
+    ellipse(x,y,r,r*k,g);
+   });
+   for(let i=0;i<(mature?19:12);i++){
+    const x=cx+Math.sin(i*2.38)*(w*.12+(i%3)*w*.09),y=top-29+(i*19)%58;
+    leaf(x,y,-1.7+(i%7)*.53,(mature?9:6)+i%4,i%4?'#cad1969b':'#ded29a96');
+   }
+  }
+  tex.refresh();
+ }
+ const plant=scene.add.image(HOME_TREE_X,GROUND_Y,'dm-home-tree-soil').setOrigin(.5,.8).setDepth(1.63).setName('dino-home-tree').setVisible(false);
+ const shadow=scene.add.ellipse(HOME_TREE_X+27,GROUND_Y-2,198,21,0x293d3b,.22).setDepth(1.31).setVisible(false).setName('dino-home-tree-shade');
+ const glow=scene.add.ellipse(HOME_TREE_X,GROUND_Y+2,62,20,0xffd69a,.26).setDepth(1.57).setVisible(false).setName('dino-home-tree-seedbed');
+ const hit=scene.add.zone(HOME_TREE_X,GROUND_Y-31,88,60).setDepth(4.44).setInteractive({useHandCursor:true});
+ hit.input.enabled=false;
+ hit.on('pointerdown',(_ptr,_x,_y,event)=>event?.stopPropagation?.());
+ hit.on('pointerup',(_ptr,_x,_y,event)=>{event?.stopPropagation?.();useHomeTree(scene);});
+ scene.homeTreeView={plant,shadow,glow,hit,stage:null};
+}
+function syncHomeTreeAction(stage){
+ const b=$('#homeTreeAction');if(!b)return;
+ const hidden=homeInside||!!plotReturn;if(b.hidden!==hidden)b.hidden=hidden;
+ const label=stage==='soil'?'🌱 Plantar árbol':stage==='mature'?'🌳 Sombra del árbol':'🌿 Mi árbol';
+ if(b.textContent!==label)b.textContent=label;
+}
+function updateHomeTree(scene,time){
+ const t=scene.homeTreeView;if(!t||!player)return;
+ const stage=homeTreeStage(careMemory.homeTreeAt);
+ if(t.stage!==stage){
+  t.stage=stage;syncHomeTreeAction(stage);
+  const texture='dm-home-tree-'+stage;t.plant.setTexture(texture);t.plant.setOrigin(.5,(t.plant.height-8)/t.plant.height);
+ }
+ if(scene.homeTreeButtonInside!==homeInside||scene.homeTreeButtonPlot!==plotReturn){
+  scene.homeTreeButtonInside=homeInside;scene.homeTreeButtonPlot=plotReturn;syncHomeTreeAction(stage);
+ }
+ const allowed=!homeInside&&!plotReturn,near=allowed&&Math.abs(player.x-HOME_TREE_X)<780;
+ t.plant.setVisible(near);t.shadow.setVisible(near&&stage==='mature'&&worldSceneLight?.isDay!==false);
+ t.glow.setVisible(near&&stage==='soil'&&Math.abs(player.x-HOME_TREE_X)<245);
+ if(t.glow.visible)t.glow.setAlpha(reduceWindMotion(scene)?.26:.20+(Math.sin(time/460)+1)*.075);
+ if(t.hit.input)t.hit.input.enabled=near&&Math.abs(player.x-HOME_TREE_X)<=144;
+}
+function useHomeTree(scene=sceneRef){
+ if(!scene?.homeTreeView||!player?.active||homeInside||plotReturn)return;
+ if(Math.abs(player.x-HOME_TREE_X)>112){
+  travelToDinoSpot({key:'home-tree',x:HOME_TREE_X,reach:35},'el jardín del refugio');
+  return;
+ }
+ notePetInteraction();const now=Date.now(),stage=homeTreeStage(careMemory.homeTreeAt,now);
+ if(stage==='soil'){
+  careMemory={...careMemory,homeTreeAt:now};
+  scene.createPickupSpark(HOME_TREE_X,GROUND_Y-25,0xe5cc90);
+  showPetThought('🌱');toast('🌱 Habéis plantado vuestro árbol. Crece con los días, aunque cierres el juego.');
+  renderDinoAlbum();updateHomeTree(scene,scene.time.now);saveProgress();
+ }else if(stage==='mature'){
+  if(scene.scooter){toast('🌳 Baja del patinete para descansar a la sombra.');return;}
+  if(isSleeping)return;
+  beginCareBeat(620);
+  specialAnim='dino-seated';specialAnimUntil=now+2250;
+  showPetThought('💚');toast('🌳 Dino se sienta contigo bajo vuestro árbol.');
+ }else{
+  showPetThought('🌿');
+  const ageDays=Math.floor(Math.max(0,now-careMemory.homeTreeAt)/HOME_TREE_DAY_MS),days=(stage==='sapling'?3:10)-ageDays;
+  toast((stage==='sapling'?'🌱 El brote sigue creciendo.':'🌿 Vuestro árbol ya tiene ramas.')+' Próxima etapa en '+days+(days===1?' día.':' días.'));
+ }
+}
+
 function mountDinoParallax(scene){
  [.16,.33,.56].forEach((speed,layer)=>{for(let i=0;i<=Math.ceil((WORLD_W*speed+1050)/700);i++){
   const p=Math.max(0,Math.min(WORLD_W,(i*700-500)/speed));
@@ -5065,6 +5178,7 @@ class ValleyScene extends Phaser.Scene {
   mountLavaTrail(this);
   mountBrachiosaurHerd(this);
   mountPteroTrail(this);
+  mountHomeTree(this);
 
 
   // Casa permanente del jugador y habitación interior transitable.
@@ -5248,7 +5362,7 @@ class ValleyScene extends Phaser.Scene {
   const hidePublicLake=homeInside||!!plotReturn;
   if(this.lakeFront&&this.lakeFront.visible===hidePublicLake)this.lakeFront.setVisible(!hidePublicLake);
   if(!homeInside&&this.riverSurface&&Math.abs(player.x-4115)<850)this.riverSurface.tilePositionX=time*.021;
-  this.updateWeatherEffects(time,delta);updateLavaTrail(this,time);updateVolcanicWildlife(this,time,delta);updateBrachiosaurHerd(this,time,delta);updatePteroTrail(this,time,delta);updateWindScenery(this,time);drawTrailPuddles(this,time);paintForestFireflies(this,time);syncShelterWindow(this,time);updateLitterCleaning(this,time);
+  this.updateWeatherEffects(time,delta);updateLavaTrail(this,time);updateVolcanicWildlife(this,time,delta);updateBrachiosaurHerd(this,time,delta);updatePteroTrail(this,time,delta);updateHomeTree(this,time);updateWindScenery(this,time);drawTrailPuddles(this,time);paintForestFireflies(this,time);syncShelterWindow(this,time);updateLitterCleaning(this,time);
   if(this.bowlTouch?.input)this.bowlTouch.input.enabled=homeInside;
   const dimBedroom=homeInside&&isSleeping&&worldSceneLight?.isDay===false;
   if(this.bedtimeShade?.visible!==dimBedroom)this.bedtimeShade?.setVisible(dimBedroom);
@@ -6434,6 +6548,7 @@ async function purchaseShelterItem(item){
 }
 function bindShelterEditor(){
  $('#chooseShelter')?.addEventListener('click',openShelterEditor);
+ $('#homeTreeAction')?.addEventListener('click',()=>useHomeTree());
  $('#closeShelter')?.addEventListener('click',closeShelterEditor);
  $('#applyShelter')?.addEventListener('click',applyShelterEdit);
  $('#shelterDesignTab')?.addEventListener('click',()=>setShelterTab('edit'));
