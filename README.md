@@ -49,3 +49,13 @@ Videojuego de aventura y cuidado 2D para móvil, construido con **Phaser 4.3.0**
 ## Ejecutar
 
 Servir la carpeta como sitio estático. Entrada: `index.html`.
+
+
+## Clima local, refugio y animación de la mascota (12-12-2026)
+
+- El botón **Clima local** solicita permiso de geolocalización en el dispositivo; las coordenadas se usan solo en el navegador para consultar Open-Meteo y no se envían al servidor del juego.
+- Se consultan condiciones actuales, temperatura, nubosidad, precipitación, viento, dirección del viento, zona horaria e indicador día/noche. Actualización cada 15 minutos.
+- El escenario representa sol/luna según la luz local, nubosidad variable, lluvia/nieve y ráfagas de viento; dentro de casa se ocultan los efectos de intemperie.
+- La casa del jugador tiene exterior e interior, cama, ventana e iluminación cálida. Se accede desde el botón **Mi casa** al acercarse a la cabaña del valle. Dormir en la cama recupera energía más rápido y ralentiza el desgaste de hambre y sed.
+- Dino incorpora inercia de movimiento, sombra dinámica, partículas de polvo al correr, compresión al aterrizar y movimiento de cola en reposo.
+- Verificación estática: sintaxis JS correcta, IDs HTML sin duplicados y controles/funciones de clima y refugio presentes. La prueba visual y la concesión real de geolocalización deben completarse en un dispositivo Telegram/Android.
