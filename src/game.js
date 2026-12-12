@@ -98,13 +98,15 @@ function makeDinoTexture(scene) {
   const fw=160,fh=144,cols=6,rows=8;
   const sheet=scene.textures.createCanvas('dino',fw*cols,fh*rows);
   const ctx=sheet.getContext();
-  const base=color,ageStage=ageInfo().stage;
+  const ageStage=ageInfo().stage;
+  const original=parseInt(color.slice(1),16),fade=ageStage==='Anciano'?.22:0;
+  const base='#'+[original>>16&255,original>>8&255,original&255].map(v=>Math.round(v*(1-fade)+165*fade).toString(16).padStart(2,'0')).join('');
   const rgb=parseInt(base.slice(1),16),r=(rgb>>16)&255,g=(rgb>>8)&255,b=rgb&255;
   const light='rgb('+Math.min(255,r+55)+','+Math.min(255,g+55)+','+Math.min(255,b+55)+')';
   const dark='rgb('+Math.max(0,r-62)+','+Math.max(0,g-62)+','+Math.max(0,b-62)+')';
   const belly='#ffe8b5',bellyShade='#d9ad78',ink='#633b2c';
-  const headScale=ageStage==='Bebé'?1.04:ageStage==='Adulto'?1.12:1.07;
-  const bodyScale=ageStage==='Bebé'?.94:ageStage==='Adulto'?1.15:1.08;
+  const headScale=({Bebé:1.10,Joven:1.05,Adulto:1.02,Anciano:1.02})[ageStage];
+  const bodyScale=({Bebé:.90,Joven:1.00,Adulto:1.12,Anciano:1.06})[ageStage];
   const spotColor=sex==='hembra'?'#b85c37':'#a94f2c';
   function blob(x,y,rx,ry,fill,stroke=dark,lw=2){
     ctx.beginPath();ctx.ellipse(x,y,rx,ry,0,0,Math.PI*2);
@@ -670,14 +672,15 @@ for(let i=0;i<9;i++){const x=400+i*1470,y=220+(i%4)*35,wing=this.add.container(x
   if(homeInside){player.setX(Phaser.Math.Clamp(player.x,1300,1900));player.setY(GROUND_Y-62);player.body?.setAllowGravity(false);player.body?.setVelocityY(0);player.body?.setAccelerationY(0);}else if(player.body&&!player.body.allowGravity){player.body.setAllowGravity(true);}
   player.setDepth(3+player.y/1000+0.001);if(moodIcon)moodIcon.setPosition(22,22).setDepth(10000);
   npcs.forEach(n=>{n.obj.setDepth(3+n.obj.y/1000);n.label.setPosition(n.obj.x,n.obj.y-65).setDepth(5+n.obj.y/1000);});
-  const breathe=1+Math.sin(time/460)*.012;player.setScale(1.05*ageInfo().scale*(crouching ? .84 : 1)*breathe);
+  const lifeStage=ageInfo().stage;const breathe=1+Math.sin(time/(lifeStage==='Anciano'?720:lifeStage==='Bebé'?360:460))*.012;
+  player.setMaxVelocity(({Bebé:260,Joven:310,Adulto:290,Anciano:205})[lifeStage],900);player.setScale(1.05*ageInfo().scale*(crouching ? .84 : 1)*breathe);
   const manualLeft=cursors.left.isDown||keys.A.isDown||touchDirection<0,manualRight=cursors.right.isDown||keys.D.isDown||touchDirection>0;
   if(manualLeft||manualRight){autoWalkDirection=0;autoWalkUntil=0;nextAutoBehavior=time+5000;}
   if(autoWalkDirection&&time>=autoWalkUntil)autoWalkDirection=0;
   const left=!isSleeping&&(manualLeft||(!manualRight&&autoWalkDirection<0)),right=!isSleeping&&(manualRight||(!manualLeft&&autoWalkDirection>0));
   if(isSleeping){lastActivity='sleep';player.setAccelerationX(0);player.setVelocityX(0);meters.energy=Math.min(100,meters.energy+(homeInside?1.15:.22)*delta/1000);}
   else if(left){player.setAccelerationX(meters.energy<15?-620:-920);player.setFlipX(true);}else if(right){player.setAccelerationX(meters.energy<15?620:920);player.setFlipX(false);}else{player.setAccelerationX(0);}
-  if(!homeInside&&!isSleeping&&(cursors.up.isDown||cursors.space.isDown||keys.SPACE.isDown)&&player.body.blocked.down)player.setVelocityY(-570);
+  if(!homeInside&&!isSleeping&&(cursors.up.isDown||cursors.space.isDown||keys.SPACE.isDown)&&player.body.blocked.down)player.setVelocityY(lifeStage==='Anciano'?-510:lifeStage==='Bebé'?-530:-570);
    // Salto asistido: Dino encadena saltos sobre las piedras del riachuelo al avanzar.
    if(!homeInside&&!isSleeping&&(left||right)&&player.body.blocked.down&&player.x>3860&&player.x<4370&&time>=nextAutoJump){player.setVelocityY(-545);nextAutoJump=time+680;}
   const grounded=homeInside||!!player.body.blocked.down;if(grounded&&!this.wasGrounded){player.setScale(1.05*ageInfo().scale*1.08,1.05*ageInfo().scale*.9);this.tweens.add({targets:player,scaleX:1.05*ageInfo().scale,scaleY:1.05*ageInfo().scale,duration:190,ease:'Back.Out'});}if(grounded&&Math.abs(player.body.velocity.x)>85&&time-this.lastFootstep>170){this.lastFootstep=time;const dust=this.add.circle(player.x+(player.flipX?18:-18),GROUND_Y-2,3,0xcabda0,.55).setDepth(3);this.tweens.add({targets:dust,x:dust.x+(player.flipX?14:-14),y:dust.y-12,alpha:0,scale:2,duration:360,onComplete:()=>dust.destroy()});}this.wasGrounded=grounded;
