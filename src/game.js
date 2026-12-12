@@ -34,8 +34,8 @@ function activateLocalWeather(){
 }
 function enterOrLeaveHome(){
  if(!player||!sceneRef)return;
- if(homeInside){homeInside=false;player.setPosition(homeReturnX,GROUND_Y-42);player.setVelocity(0,0);sceneRef.cameras.main.setBounds(0,0,WORLD_W,GROUND_Y+180);$('#home').textContent='🏡 Mi casa';toast('🌿 Has salido al valle.');}
- else if(Math.abs(player.x-1600)<260){homeReturnX=player.x;homeInside=true;player.setPosition(13650,GROUND_Y-42);player.setVelocity(0,0);sceneRef.cameras.main.setBounds(13320,0,680,GROUND_Y+180);$('#home').textContent='🚪 Salir de casa';isSleeping=false;$('#rest').textContent='🌙 Dormir';toast('🏡 Bienvenido a tu refugio. Aquí estás protegido del tiempo.');}
+ if(homeInside){if(isSleeping)wakeUp();homeInside=false;player.setPosition(homeReturnX,GROUND_Y-42);player.setVelocity(0,0);sceneRef.cameras.main.setBounds(0,0,WORLD_W,GROUND_Y+180);$('#home').textContent='🏡 Mi casa';toast('🌿 Has salido al valle.');saveProgress();}
+ else if(Math.abs(player.x-1600)<260){homeReturnX=player.x;homeInside=true;player.setPosition(13650,GROUND_Y-42);player.setVelocity(0,0);sceneRef.cameras.main.setBounds(13320,0,680,GROUND_Y+180);$('#home').textContent='🚪 Salir de casa';isSleeping=false;$('#rest').textContent='🌙 Dormir';toast('🏡 Bienvenido a tu refugio. Aquí estás protegido del tiempo.');saveProgress();}
  else toast('🏡 Acércate a la cabaña del valle para entrar en tu casa.');
 }
 
