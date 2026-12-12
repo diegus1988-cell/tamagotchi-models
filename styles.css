@@ -161,3 +161,9 @@ header>div:first-child{min-width:0;flex:1 1 125px}
 /* Casa: el botón de decoración queda justo encima del indicador de ubicación. */
 .home-decor-toggle{top:auto!important;bottom:42px!important;right:10px!important;left:auto!important;}
 .home-decor-panel{top:auto!important;bottom:88px!important;right:10px!important;left:auto!important;}
+
+/* Acceso permanente a casa, visible en el lateral izquierdo del mundo. */
+.home-quick-button{position:absolute!important;z-index:23!important;top:52px!important;left:10px!important;right:auto!important;bottom:auto!important;display:flex!important;align-items:center;justify-content:center;min-height:42px;padding:9px 13px!important;border:2px solid #fff!important;border-radius:14px!important;background:linear-gradient(145deg,#fff3cf,#e9c98b)!important;color:#51391f!important;font-size:12px!important;font-weight:1000!important;letter-spacing:.1px;box-shadow:0 4px 14px #263b2c66!important;text-shadow:0 1px #fff8;cursor:pointer;}
+.home-quick-button:active{transform:translateY(2px);filter:brightness(.96)}
+.toolbar #home{display:none!important}
+.home-mode .home-quick-button{background:linear-gradient(145deg,#ffe8df,#e9a98e)!important;color:#76382c!important}
