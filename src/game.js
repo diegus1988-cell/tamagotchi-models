@@ -664,7 +664,7 @@ function socialTrick(kind){
    ball.add([sceneRef.add.circle(0,0,11,0xfff8e9,1).setStrokeStyle(3,0x3177bf),sceneRef.add.circle(0,0,3.5,0x3177bf,1)]);
    sceneRef.tweens.add({targets:npc,y:npc.y-18,duration:220,yoyo:true,repeat:1,ease:'Sine.easeOut'});
    sceneRef.tweens.add({targets:ball,x:nx-npcDir*34,y:ny-12,duration:560,ease:'Sine.easeInOut',onComplete:()=>{
-    ball.setFillStyle(0xffd45c);npc.setFlipX(player.x<npc.x);
+    ball.list[0].setFillStyle(0xffd45c);npc.setFlipX(player.x<npc.x);
     sceneRef.tweens.add({targets:ball,x:player.x+npcDir*38,y:player.y-68,duration:590,ease:'Sine.easeInOut',onComplete:()=>{
      ball.destroy();showPetThought('⚽');showPetThought('💚');
      toast('⚽ ¡'+nearbyNpc.name+' y '+petName+' se pasan la pelota!');
