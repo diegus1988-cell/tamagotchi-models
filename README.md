@@ -1,4 +1,4 @@
-# Dinomundo
+# Tamagotchi
 
 Videojuego de aventura y cuidado 2D para móvil, construido con **Phaser 4.3.0**. El objetivo es que la mascota, el mundo y la comunidad estén vivos incluso cuando el jugador no está realizando una acción.
 

@@ -50,7 +50,7 @@ function dinoMemoryJoin(items){
 }
 function dinoMemoryReply(intent,view,now=Date.now()){
  if(!intent)return null;
- if(!view)return '🐾 No tengo recuerdos recientes sincronizados. Abre Dinomundo y volvemos a hablar.';
+ if(!view)return '🐾 No tengo recuerdos recientes sincronizados. Abre Tamagotchi y volvemos a hablar.';
  if(intent==='favorite')return view.favorite?DINO_MEMORY_FAVORITES[view.favorite]+' 💚':'Todavía no tengo una costumbre favorita. Podemos descubrirla juntos.';
  if(intent==='today'||intent==='yesterday'){
   const today=dinoMemoryDay(now,view.offset),day=intent==='today'?today:today-1;

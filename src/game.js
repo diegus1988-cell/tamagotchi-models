@@ -240,7 +240,7 @@ function dinoFestivalDays(plain,country,national=[]){
   fixed('newyear','Año Nuevo','newyear','01-01',2,2);
   fixed('love','San Valentín','love','02-14',1,0);
   event('spring','Pascua','spring',westernFestivalEaster(y),2,1);
-  event('carnival','Carnaval de Dinomundo','carnival',westernFestivalEaster(y,-47),3,0,'game');
+  event('carnival','Carnaval de Tamagotchi','carnival',westernFestivalEaster(y,-47),3,0,'game');
   if(['ES','MX','AR','CO','PR','UY','PE'].includes(country))fixed('kings','Reyes','christmas','01-06',2,0);
   if(country==='MX')fixed('memorial','Día de Muertos','memorial','11-02',1,0);
   if(country==='ES')fixed('sun','Noche de San Juan','summer','06-23',0,1);
@@ -3456,7 +3456,7 @@ function showPetThought(icon){if(!sceneRef||!player?.active)return;const thought
 function apiHeaders(){const init=window.Telegram?.WebApp?.initData;return {'content-type':'application/json','x-telegram-init-data':init||''};}
 function addPetChatMessage(role,content){const log=$('#petChatLog');if(!log)return;const row=document.createElement('div');row.className='pet-chat-message '+(role==='user'?'human':'pet');const who=document.createElement('b'),body=document.createElement('span');who.textContent=role==='user'?'Tú':'🦖 '+petName;body.textContent=String(content||'').slice(0,700);row.append(who,body);log.append(row);log.scrollTop=log.scrollHeight;}
 async function loadPetChat(){const log=$('#petChatLog');if(!log||log.dataset.loaded==='1')return;log.innerHTML='<div class="pet-chat-empty">💚 Recuperando vuestra conversación…</div>';try{const r=await fetch('/api/chat/history',{headers:apiHeaders()});if(!r.ok)throw Error('No se pudo recuperar el historial.');const d=await r.json();log.innerHTML='';(d.messages||[]).forEach(m=>addPetChatMessage(m.role,m.content));if(!log.children.length){const empty=document.createElement('div');empty.className='pet-chat-empty';empty.textContent='💚 Aquí empieza vuestra conversación.';log.append(empty);}log.dataset.loaded='1';}catch(e){log.innerHTML='<div class="pet-chat-empty">No se pudo cargar el chat. Ábrelo desde Telegram y vuelve a intentarlo.</div>';}}
-async function sendPetChat(){const input=$('#petChatText'),send=$('#petChatSend'),message=input?.value.trim();if(!message||send?.disabled)return;if(!window.Telegram?.WebApp?.initData){toast('Abre Dinomundo desde Telegram para hablar con tu mascota.');return;}input.value='';send.disabled=true;addPetChatMessage('user',message);const log=$('#petChatLog'),typing=document.createElement('div');typing.className='pet-chat-typing';typing.textContent='🦖 '+petName+' está pensando…';log.append(typing);log.scrollTop=log.scrollHeight;try{const r=await fetch('/api/chat',{method:'POST',headers:apiHeaders(),body:JSON.stringify({message,memory:dinoConversationMemory()})});const d=await r.json();if(!r.ok)throw Error(d.error||'No se pudo enviar el mensaje.');typing.remove();addPetChatMessage('assistant',d.reply||'¡Estoy aquí contigo! 💚');meters.happiness=Math.min(100,meters.happiness+2);refreshMood();saveProgress();}catch(e){typing.remove();addPetChatMessage('assistant','Uy, he perdido un momento la conexión. ¿Me lo repites? 💚');}finally{send.disabled=false;input.focus();}}
+async function sendPetChat(){const input=$('#petChatText'),send=$('#petChatSend'),message=input?.value.trim();if(!message||send?.disabled)return;if(!window.Telegram?.WebApp?.initData){toast('Abre Tamagotchi desde Telegram para hablar con tu mascota.');return;}input.value='';send.disabled=true;addPetChatMessage('user',message);const log=$('#petChatLog'),typing=document.createElement('div');typing.className='pet-chat-typing';typing.textContent='🦖 '+petName+' está pensando…';log.append(typing);log.scrollTop=log.scrollHeight;try{const r=await fetch('/api/chat',{method:'POST',headers:apiHeaders(),body:JSON.stringify({message,memory:dinoConversationMemory()})});const d=await r.json();if(!r.ok)throw Error(d.error||'No se pudo enviar el mensaje.');typing.remove();addPetChatMessage('assistant',d.reply||'¡Estoy aquí contigo! 💚');meters.happiness=Math.min(100,meters.happiness+2);refreshMood();saveProgress();}catch(e){typing.remove();addPetChatMessage('assistant','Uy, he perdido un momento la conexión. ¿Me lo repites? 💚');}finally{send.disabled=false;input.focus();}}
 function openSocialHub(tab='players',focusTo=''){closePrivateChat();const hub=$('#socialHub');if(!hub)return;closePlazaChat();hub.hidden=false;switchSocialTab(tab);syncTelegramBackButton();if(focusTo)requestAnimationFrame(()=>$('#'+focusTo)?.scrollIntoView?.({block:'start'}));if(tab==='pet'){ $('#petChatName').textContent=petName;loadPetChat();$('#petChatText').focus();}}
 function switchSocialTab(tab){document.querySelectorAll('[data-social-tab]').forEach(b=>b.classList.toggle('active',b.dataset.socialTab===tab));$('#petSocialPanel').hidden=tab!=='pet';$('#playersSocialPanel').hidden=tab!=='players';$('#inviteSocialPanel').hidden=tab!=='invite';$('#privacySocialPanel').hidden=tab!=='privacy';$('#landSocialPanel').hidden=tab!=='land';if(tab==='privacy')loadSocialSettings();if(tab==='land'){loadLandDesign();loadMyPlotNotes();}if(tab==='players')loadFriends();if(tab==='invite')prepareDinoInvite();}
 
@@ -3811,7 +3811,7 @@ function handlePlazaGameMessage(m){
  }
  if(m.type==='pet_game_notice'){if(liveGame&&!isWaitingFossilInvite()&&$('#liveGameNotice'))$('#liveGameNotice').textContent=m.notice;else toast(m.notice);}
 }
-// Dinomundo plot presentation only. The existing room/socket remains authoritative.
+// Tamagotchi plot presentation only. The existing room/socket remains authoritative.
 const DINO_PLOT_SPAWN_X=1800;
 const DINO_PLOT_ORIGIN=1700,DINO_PLOT_LEFT=1290,DINO_PLOT_RIGHT=2180;
 const DINO_PLOT_ART=Object.freeze({
@@ -4155,12 +4155,12 @@ async function saveSocialSettings(event){
  }catch(_){feedback.textContent='No se pudo confirmar el cambio. Vuelve a cargar los ajustes.';privacyReady=false;$('#retryPrivacy').hidden=false;}
  finally{privacyWriting=false;setPrivacyEditable(succeeded&&privacyReady);}
 }
-const dinoInviteText='¡Ven a jugar conmigo a Dinomundo! Abre el bot y crea tu dinosaurio 🦕';
+const dinoInviteText='¡Ven a jugar conmigo a Tamagotchi! Abre el bot y crea tu dinosaurio 🦕';
 let dinoInviteLink='',dinoInviteLoading=null;
 function dinoInvitePayload(url){
  const t=encodeURIComponent(dinoInviteText),shareText=encodeURIComponent(dinoInviteText+'\n'+url);
  return {url,text:dinoInviteText,telegram:'https://t.me/share/url?url='+encodeURIComponent(url)+'&text='+t,
-  whatsapp:'https://wa.me/?text='+shareText,mail:'mailto:?subject=Dinomundo&body='+shareText};
+  whatsapp:'https://wa.me/?text='+shareText,mail:'mailto:?subject=Tamagotchi&body='+shareText};
 }
 function syncDinoInviteUI(){
  const value=$('#inviteLink'),note=$('#inviteStatus');
@@ -4194,7 +4194,7 @@ function displayDinoHomeShortcut(state){
   unconfirmed:'Telegram no confirmó la instalación. Si no ves el icono, usa la alternativa de Chrome o Safari.',
   ready:'El icono abrirá el juego dentro de Telegram.',
   prompt:'Confirma la instalación si el móvil te lo pide.',
-  added:'Ya puedes abrir Dinomundo desde tu pantalla de inicio.'
+  added:'Ya puedes abrir Tamagotchi desde tu pantalla de inicio.'
  })[state]??'';
  for(const [buttonId,noteId] of [['#dinoHomeShortcut','#dinoHomeShortcutStatus'],['#welcomeHomeShortcut','#welcomeHomeShortcutStatus']]){
   const button=$(buttonId),note=$(noteId);
@@ -4269,7 +4269,7 @@ async function shareDinomundoOther(){
  if(!dinoInviteLink)return;
  const fallback=$('#inviteFallback');
  if(typeof navigator.share==='function'){
-  try{await navigator.share({title:'Dinomundo',text:dinoInviteText,url:dinoInviteLink});return;}
+  try{await navigator.share({title:'Tamagotchi',text:dinoInviteText,url:dinoInviteLink});return;}
   catch(e){if(e.name==='AbortError')return;}
  }
  if(fallback){fallback.hidden=false;$('#inviteWhatsApp')?.focus();}
@@ -5043,7 +5043,7 @@ async function startGame(){
  bindDinoViewport();
  syncFestivalBadge();loadFestivalCalendar();fetchSharedWeather();if(!weatherTimer)weatherTimer=setInterval(()=>{if(!hiddenAt)fetchSharedWeather();},WORLD_WEATHER_POLL_MS);
  try{if(window.__dinomundoPhaserGame){window.__dinomundoPhaserGame.destroy(true);}window.__dinomundoPhaserGame=new Phaser.Game(config);updateHud();}
- catch(error){gameStarted=false;liveFeed('⚠️ No se pudo iniciar el mundo: '+(error?.message||error));console.error('Error iniciando Dinomundo',error);return;}
+ catch(error){gameStarted=false;liveFeed('⚠️ No se pudo iniciar el mundo: '+(error?.message||error));console.error('Error iniciando Tamagotchi',error);return;}
  if(webApp?.initData)ensureOnlineRegistration();
 }
 $('#start').addEventListener('click',startGame);
@@ -5074,13 +5074,13 @@ $('#privateChatForm')?.addEventListener('submit',event=>{
 });
 async function openOnlineShortcut(mode){
  if(mode==='invite'){openSocialHub('invite');return;}
- if(!window.Telegram?.WebApp?.initData){toast('🌐 Abre Dinomundo desde el bot de Telegram para jugar online.');return;}
+ if(!window.Telegram?.WebApp?.initData){toast('🌐 Abre Tamagotchi desde el bot de Telegram para jugar online.');return;}
  if(!onlineRegistered){
   const button=document.querySelector('[data-online-shortcut="'+mode+'"]');if(button?.disabled)return;
   if(button)button.disabled=true;
   const ready=await ensureOnlineRegistration(true);
   if(button)button.disabled=false;
-  if(!ready){toast(registrationNeedsReopen?'🌐 Sesión caducada. Abre Dinomundo desde el bot.':'🌐 Aún sin conexión. El juego volverá a intentarlo.');return;}
+  if(!ready){toast(registrationNeedsReopen?'🌐 Sesión caducada. Abre Tamagotchi desde el bot.':'🌐 Aún sin conexión. El juego volverá a intentarlo.');return;}
  }
  if(liveReplaced){liveReplaced=false;connectLive(liveRoom);}
  if(mode==='chat'){openPlazaChat();$('#liveText')?.focus();return;}

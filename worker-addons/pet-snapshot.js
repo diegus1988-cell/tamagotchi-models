@@ -47,7 +47,7 @@ function petSnapshotSensation(snapshot){
  return ({cold:'🥶 Tiene frío',hot:'🥵 Tiene calor',comfortable:'🌡️ Está a gusto con la temperatura',unknown:'🌡️ Sensación térmica sin confirmar'})[snapshot.feeling];
 }
 function petSnapshotText(name,snapshot,now=Date.now()){
- if(!snapshot)return '🐾 No tengo datos recientes de la partida. Abre Dinomundo en Telegram para actualizar el estado de tu Dino.';
+ if(!snapshot)return '🐾 No tengo datos recientes de la partida. Abre Tamagotchi en Telegram para actualizar el estado de tu Dino.';
  const m=snapshot.meter,age=Math.max(0,Math.floor((now-snapshot.updatedAt)/60000));
  return ['🦖 '+name+' · Último estado del juego',petSnapshotSensation(snapshot)+(snapshot.wet?' · Está mojado':''),
   (snapshot.indoors?'🏡 A cubierto':'🌿 Al aire libre')+(snapshot.sleeping?' · Durmiendo':'')+(snapshot.sick?(snapshot.treated?' · Recuperándose':' · Está enfermo'):''),

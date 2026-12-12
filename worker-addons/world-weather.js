@@ -51,7 +51,7 @@ async function dinomundoWeatherSnapshot(room){
   if(!room.worldWeatherFetch)room.worldWeatherFetch=(async()=>{
    const fresh={...cache,nextTryAt:now+WORLD_WEATHER_INTERVAL};
    try{
-    const res=await fetch(WORLD_WEATHER_SOURCE,{headers:{Accept:'application/json','User-Agent':'Dinomundo/1.0 (shared in-game weather)'},signal:AbortSignal.timeout(7000)});
+    const res=await fetch(WORLD_WEATHER_SOURCE,{headers:{Accept:'application/json','User-Agent':'Tamagotchi/1.0 (shared in-game weather)'},signal:AbortSignal.timeout(7000)});
     if(!res.ok)throw Error('METAR '+res.status);
     const rows=await res.json();
     const weather=Array.isArray(rows)?rows.map(x=>worldMetarWeather(x,now)).filter(Boolean).sort((a,b)=>b.observedAt-a.observedAt)[0]:null;
