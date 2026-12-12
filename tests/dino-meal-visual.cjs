@@ -1,0 +1,11 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const s=fs.readFileSync('src/game.js','utf8');
+const range=(a,b)=>s.slice(s.indexOf(a),s.indexOf(b,s.indexOf(a)+1));
+const step=vm.runInNewContext(range('const DINO_MEAL_VISUAL_MS=','function bittenAppleTextures')+'\ndinoMealVisualStep');
+for(const [time,bites] of [[0,0],[319,0],[320,1],[584,1],[585,2],[850,3],[1300,3]])assert.equal(step(time).bites,bites);
+assert.equal(step(1129).done,false);
+assert.equal(step(1130).done,true);
+const apply=range('function applyAppleMeal','async function eatOnlineApple');
+assert.ok(apply.indexOf('appliedGameMeals.includes(receipt)')<apply.indexOf('startDinoMealVisual(sceneRef)'));
+assert.match(apply,/meters\.hunger\+32/);
+console.log('✓ Tres bocados visuales sin repetir el efecto de un recibo de comida.');
