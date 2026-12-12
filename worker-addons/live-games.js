@@ -1,5 +1,6 @@
 const DINO_LIVE_GAMES=Object.freeze({
  ball:{label:'Pases de pelota',actions:['pass']},
+ fossils:{label:'Excavación en pareja',actions:Array.from({length:6},(_,i)=>'brush-'+i)},
  jumps:{label:'Saltos por turnos',actions:['jump']},
  rhythm:{label:'Imita el gesto',actions:['paw','jump','turn']},
  rps:{label:'Piedra, papel o tijera',actions:['rock','paper','scissors']},
@@ -22,12 +23,35 @@ function dinoGameSend(ws,value){try{ws?.send(JSON.stringify(value));}catch(_){}}
 function dinoGameMessage(room,game,value){
  for(const uid of game.players)dinoGameSend(dinoSocketPeer(room,uid)?.ws,{...value,id:game.id});
 }
+function dinoFossilAtSite(p,now){
+ return p?.countryWorld===true&&dinoWhisperZone(p,now)==='canyon'&&p.x*140>=9330&&p.x*140<=9760;
+}
+function makeDinoCoopFossils(){
+ const pieces=['concha','helecho','huella',null,null,null];
+ for(let i=pieces.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[pieces[i],pieces[j]]=[pieces[j],pieces[i]];}
+ return pieces.map(kind=>({kind,brushed:0}));
+}
+function dinoCoopFossilView(game){
+ return game.tiles.map(t=>({brushed:t.brushed,kind:t.brushed===2?t.kind:null}));
+}
+function dinoBrushCoopFossil(room,list,g,index,action,now){
+ if(index!==g.turn)return;
+ const tile=g.tiles[Number(action.slice(6))];if(!tile||tile.brushed>=2)return;
+ tile.brushed++;g.lastActionAt=now;g.stage++;g.turn=1-index;
+ const found=g.tiles.filter(t=>t.kind&&t.brushed===2).length;
+ if(found===3){
+  list.delete(g.id);
+  dinoGameMessage(room,g,{type:'pet_game_end',mode:'fossils',completed:true,tiles:dinoCoopFossilView(g),notice:'¡Encontrasteis los tres fósiles juntos!'});
+  return;
+ }
+ dinoGameView(room,g);
+}
 function dinoGameView(room,game,notice=''){
  for(const [index,uid] of game.players.entries()){
-  const action=DINO_LIVE_GAMES[game.mode].actions;const other=dinoSocketPeer(room,game.players[1-index])?.p.name||'tu amigo';
+  const action=DINO_LIVE_GAMES[game.mode].actions.filter((_,i)=>game.mode!=='fossils'||game.tiles[i].brushed<2);const other=dinoSocketPeer(room,game.players[1-index])?.p.name||'tu amigo';
   const enabled=game.mode==='rps'?!game.picks.has(uid):index===game.turn;
   dinoGameSend(dinoSocketPeer(room,uid)?.ws,{type:'pet_game_state',id:game.id,mode:game.mode,other,stage:game.stage,remainingMs:Math.max(0,game.expires-Date.now()),actions:enabled?action:[],cue:game.mode==='rhythm'?game.cues[game.stage]:null,
-    notice:notice||(enabled?'Te toca':'Turno de '+other),score:game.mode==='rps'?[game.scores[index],game.scores[1-index]]:null});
+    ...(game.mode==='fossils'?{tiles:dinoCoopFossilView(game),otherUid:game.players[1-index]}:{}),notice:notice||(enabled?'Te toca':'Turno de '+other),score:game.mode==='rps'?[game.scores[index],game.scores[1-index]]:null});
  }
 }
 function dinoGameOutcome(a,b){
@@ -47,6 +71,9 @@ async function dinoHandleGame(room,ws,me,packet){
  if(packet.type==='pet_game_invite'){
   const target=dinoSocketPeer(room,String(packet.target||'')),mode=packet.mode;
   if(!Object.hasOwn(DINO_LIVE_GAMES,mode)||!target?.p?._id||!me._id||target.p.uid===me.uid||now-(me.lastGameInvite||0)<12000)return;
+  if(mode==='fossils'&&(!dinoFossilAtSite(me,now)||!dinoFossilAtSite(target.p,now))){
+   dinoGameSend(ws,{type:'pet_game_notice',notice:'Las dos mascotas tienen que estar en la excavación del Cañón Rojo.'});return;
+  }
   if((mode==='tomato'||mode==='tease')&&me.countryWorld!==true){dinoGameSend(ws,{type:'pet_game_notice',notice:'Las bromas de visita usan la opción de la Tierra.'});return;}
   if(['ball','tomato','tease'].includes(mode)&&me.positionSet&&target.p.positionSet&&Math.abs(me.x-target.p.x)>3.2){
    dinoGameSend(ws,{type:'pet_game_notice',notice:'Acércate un poco más a esa mascota para jugar.'});return;
@@ -75,9 +102,21 @@ async function dinoHandleGame(room,ws,me,packet){
    dinoGameMessage(room,g,{type:'pet_game_end',notice:'¡Broma entre amigos, aceptada por los dos!'});
    return;
   }
-  g.active=true;g.expires=now+80000;dinoGameView(room,g);return;
+  if(g.mode==='fossils'){
+   if(!g.players.every(uid=>dinoFossilAtSite(dinoSocketPeer(room,uid)?.p,now))){
+    list.delete(g.id);dinoGameMessage(room,g,{type:'pet_game_end',notice:'Las dos mascotas deben estar en la excavación.'});return;
+   }
+   g.tiles=makeDinoCoopFossils();
+  }
+  g.active=true;g.expires=now+(g.mode==='fossils'?120000:80000);dinoGameView(room,g);return;
  }
  if(packet.type!=='pet_game_move'||!g.active||packet.stage!==g.stage||!DINO_LIVE_GAMES[g.mode].actions.includes(packet.action)||g.mode!=='rps'&&now-(g.lastActionAt||0)<350)return;
+ if(g.mode==='fossils'){
+  if(!g.players.every(uid=>dinoFossilAtSite(dinoSocketPeer(room,uid)?.p,now))){
+   list.delete(g.id);dinoGameMessage(room,g,{type:'pet_game_end',notice:'La excavación se cerró porque una mascota ya no está en el lugar.'});return;
+  }
+  dinoBrushCoopFossil(room,list,g,index,packet.action,now);return;
+ }
  if(g.mode==='rps'){
   if(g.picks.has(me.uid))return;
   g.picks.set(me.uid,packet.action);g.lastActionAt=now;
