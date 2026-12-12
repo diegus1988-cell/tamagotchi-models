@@ -92,8 +92,8 @@ function makeDinoTexture(scene) {
   const sheet=scene.textures.createCanvas('dino',fw*cols,fh*rows);
   const ctx=sheet.getContext();
   const base=color, ageStage=ageInfo().stage;
-  const headSize=ageStage==='Bebé'?1.14:ageStage==='Adulto'?1.07:ageStage==='Anciano'?1.02:1;
-  const bodySize=ageStage==='Bebé'?.94:ageStage==='Adulto'?1.08:1;
+  const headSize=ageStage==='Bebé'?1.02:ageStage==='Adulto'?1.16:ageStage==='Anciano'?1.08:1.08;
+  const bodySize=ageStage==='Bebé'?.9:ageStage==='Adulto'?1.18:ageStage==='Anciano'?1.12:1.04;
   const rgb=parseInt(base.slice(1),16);
   const r=(rgb>>16)&255,g=(rgb>>8)&255,b=rgb&255;
   const light='rgb('+Math.min(255,r+48)+','+Math.min(255,g+48)+','+Math.min(255,b+48)+')';
@@ -106,9 +106,9 @@ function makeDinoTexture(scene) {
     ctx.translate(0,bob);
     // tail behind the body
     ctx.lineCap='round';ctx.lineJoin='round';
-    ctx.strokeStyle=dark;ctx.lineWidth=17;
+    ctx.strokeStyle=dark;ctx.lineWidth=21;
     ctx.beginPath();ctx.moveTo(48,66);ctx.quadraticCurveTo(22,67,10,49+(pose==='run'?Math.sin(step)*5:pose==='idle'?Math.sin(step*Math.PI/2)*3:pose==='happy'?Math.sin(step*Math.PI/2)*5:0));ctx.stroke();
-    ctx.strokeStyle=base;ctx.lineWidth=12;
+    ctx.strokeStyle=base;ctx.lineWidth=15;
     ctx.beginPath();ctx.moveTo(48,65);ctx.quadraticCurveTo(23,66,11,49+(pose==='run'?Math.sin(step)*5:pose==='idle'?Math.sin(step*Math.PI/2)*3:pose==='happy'?Math.sin(step*Math.PI/2)*5:0));ctx.stroke();
     // legs with alternating stride
     const stride=pose==='run'?Math.sin(step*Math.PI/3)*11:pose==='jump'?-7:pose==='dance'?Math.sin(step*Math.PI/2)*8:0;
@@ -118,15 +118,15 @@ function makeDinoTexture(scene) {
     ctx.beginPath();ctx.roundRect(47,70+stride,12,27,5);ctx.roundRect(78,70-stride,12,27,5);ctx.fill();
     ctx.fillStyle=dark;ctx.beginPath();ctx.ellipse(55,98+stride,13,5,0,0,Math.PI*2);ctx.ellipse(86,98-stride,13,5,0,0,Math.PI*2);ctx.fill();
     // body, belly and neck
-    ctx.fillStyle=dark;ctx.beginPath();ctx.ellipse(67,66,34*bodySize,25*bodySize,0,0,Math.PI*2);ctx.fill();
-    const bodyGrad=ctx.createLinearGradient(42,38,92,91);bodyGrad.addColorStop(0,light);bodyGrad.addColorStop(.48,base);bodyGrad.addColorStop(1,dark);ctx.fillStyle=bodyGrad;ctx.beginPath();ctx.ellipse(67,62,33*bodySize,24*bodySize,0,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle=dark;ctx.beginPath();ctx.ellipse(66,66,38*bodySize,25*bodySize,0,0,Math.PI*2);ctx.fill();
+    const bodyGrad=ctx.createLinearGradient(42,38,92,91);bodyGrad.addColorStop(0,light);bodyGrad.addColorStop(.48,base);bodyGrad.addColorStop(1,dark);ctx.fillStyle=bodyGrad;ctx.beginPath();ctx.ellipse(66,62,37*bodySize,24*bodySize,0,0,Math.PI*2);ctx.fill();
     ctx.save();ctx.globalAlpha=.22;ctx.fillStyle=dark;for(let row=0;row<2;row++)for(let col=0;col<4;col++){ctx.beginPath();ctx.arc(48+col*12+(row%2)*5,49+row*14,2.1,0,Math.PI*2);ctx.fill();}ctx.restore();
     const bellyGrad=ctx.createLinearGradient(65,57,88,84);bellyGrad.addColorStop(0,'#fff0c9');bellyGrad.addColorStop(1,'#c89b68');ctx.fillStyle=bellyGrad;ctx.beginPath();ctx.ellipse(74,70,19,13,0,0,Math.PI*2);ctx.fill();ctx.strokeStyle='rgba(115,79,51,.38)';ctx.lineWidth=1.2;for(let k=0;k<3;k++){ctx.beginPath();ctx.moveTo(62,64+k*6);ctx.quadraticCurveTo(74,68+k*6,86,64+k*6);ctx.stroke();}
     ctx.fillStyle=base;ctx.beginPath();ctx.moveTo(75,58);ctx.quadraticCurveTo(80,34,83,28);ctx.lineTo(102,31);ctx.quadraticCurveTo(93,52,94,66);ctx.closePath();ctx.fill();
     // head and muzzle
-    ctx.fillStyle=dark;ctx.beginPath();ctx.ellipse(91,30,25*headSize,19*headSize,-.08,0,Math.PI*2);ctx.fill();
-    ctx.fillStyle=base;ctx.beginPath();ctx.ellipse(91,27,24*headSize,18*headSize,-.08,0,Math.PI*2);ctx.fill();
-    ctx.fillStyle=light;ctx.beginPath();ctx.ellipse(106,34,14,8,.12,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle=dark;ctx.beginPath();ctx.ellipse(91,29,27*headSize,19*headSize,-.08,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle=base;ctx.beginPath();ctx.ellipse(91,26,26*headSize,18*headSize,-.08,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle=light;ctx.beginPath();ctx.ellipse(108,34,18,9,.12,0,Math.PI*2);ctx.fill();
     // sex-specific silhouette: male has pronounced swept horns/spines; female has rounded crest and flank markings
     if(sex==='macho'){
       ctx.fillStyle=dark;ctx.beginPath();ctx.moveTo(69,18);ctx.lineTo(76,2);ctx.lineTo(83,20);ctx.lineTo(91,1);ctx.lineTo(98,20);ctx.closePath();ctx.fill();
@@ -172,8 +172,22 @@ function makeDinoTexture(scene) {
     for(let i=0;i<4;i++){ctx.beginPath();ctx.ellipse(83+i*5,42+i*2,2.2,1.4,-.3,0,Math.PI*2);ctx.fill();}
     ctx.restore();
     ctx.strokeStyle='rgba(255,255,255,.28)';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(52,47);ctx.quadraticCurveTo(64,39,76,45);ctx.stroke();
+// Nueva silueta más dinosaurio: lomo elevado, mandíbula marcada y cresta robusta.
+ctx.save();
+ctx.strokeStyle=dark;ctx.lineWidth=7;ctx.lineCap='round';
+ctx.beginPath();ctx.moveTo(42,49);ctx.quadraticCurveTo(62,34,83,39);ctx.stroke();
+ctx.strokeStyle=light;ctx.lineWidth=2.2;ctx.beginPath();ctx.moveTo(45,46);ctx.quadraticCurveTo(63,33,79,38);ctx.stroke();
+ctx.fillStyle=dark;ctx.beginPath();ctx.moveTo(94,38);ctx.quadraticCurveTo(107,43,121,39);ctx.quadraticCurveTo(113,49,99,47);ctx.closePath();ctx.fill();
+ctx.fillStyle='#f0d7a4';ctx.beginPath();ctx.ellipse(110,43,8,2.4,.08,0,Math.PI*2);ctx.fill();
+ctx.strokeStyle=ink;ctx.lineWidth=1.3;ctx.beginPath();ctx.moveTo(107,43);ctx.quadraticCurveTo(113,46,118,42);ctx.stroke();
+ctx.restore();
+// Escudos dorsales con puntas visibles y marcas en la cola.
+ctx.save();ctx.fillStyle=dark;
+[[31,55,5],[23,53,4],[15,49,3]].forEach(([px,py,pr])=>{ctx.beginPath();ctx.moveTo(px-pr,py+3);ctx.lineTo(px,py-pr);ctx.lineTo(px+pr,py+3);ctx.closePath();ctx.fill();});
+ctx.restore();
+
     // Placas dorsales más orgánicas, con borde oscuro y luz en cada punta.
-    const plates=ageStage==='Bebé'?[[48,39,5],[59,34,5],[70,31,4]]:ageStage==='Anciano'?[[47,42,6],[58,36,6],[69,32,5],[80,29,4]]:[[46,42,7],[57,36,8],[69,31,8],[81,27,7],[91,28,5]];
+    const plates=ageStage==='Bebé'?[[45,42,6],[57,36,7],[69,32,6],[80,29,5]]:ageStage==='Anciano'?[[44,43,8],[56,36,8],[68,31,7],[80,28,6],[91,29,5]]:[[43,43,9],[55,36,10],[68,31,10],[81,27,9],[93,28,7]];
     plates.forEach(([px,py,pr],i)=>{ctx.fillStyle=dark;ctx.beginPath();ctx.moveTo(px-pr,py+5);ctx.quadraticCurveTo(px-1,py-pr*1.6,px+pr,py+5);ctx.closePath();ctx.fill();ctx.fillStyle=light;ctx.beginPath();ctx.moveTo(px-1,py+2);ctx.lineTo(px,py-pr*1.15);ctx.lineTo(px+2,py+4);ctx.closePath();ctx.fill();});
     // Garras curvas y dedos definidos.
     ctx.lineCap='round';ctx.lineWidth=2.2;ctx.strokeStyle='#fff0ce';
