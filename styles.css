@@ -173,3 +173,5 @@ header>div:first-child{min-width:0;flex:1 1 125px}
 #game .home-quick-button{display:none!important;}
 #game .toolbar #home.home-active{background:linear-gradient(135deg,#b65a43,#873b32)!important;color:#fff!important;border-color:#fff!important;}
 #game .toolbar #home:not(.home-active){background:linear-gradient(135deg,#f6dfaa,#dfb96e)!important;color:#51391f!important;border-color:#fff!important;}
+
+#game.home-mode #jumpMotion{display:none}
