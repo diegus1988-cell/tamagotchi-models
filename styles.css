@@ -43,3 +43,16 @@
 
 .home-decor-panel{position:absolute;z-index:12;left:10px;bottom:10px;width:min(310px,calc(100% - 20px));padding:10px;border:2px solid #d5bd8d;border-radius:14px;background:#fff7e6ed;box-shadow:0 6px 20px #273c2c45;color:#60462f;backdrop-filter:blur(8px)}
 .home-decor-panel[hidden]{display:none}.home-decor-panel>b{display:block;font-size:12px;margin-bottom:7px}.home-decor-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}.home-decor-options button{padding:7px 4px;border-radius:9px;background:#e8d8b8;color:#65472b;font-size:10px;font-weight:900}.home-decor-options button.selected{background:#b8d7a2;color:#24512e;box-shadow:inset 0 0 0 1px #6b9a59}.home-decor-panel small{display:block;font-size:9px;margin-top:7px;opacity:.75}
+
+.plaza-chat-overlay{position:absolute;inset:8px;z-index:30;display:flex;flex-direction:column;gap:8px;padding:10px;border:2px solid #d5e5d1;border-radius:16px;background:#f4faeff5;box-shadow:0 8px 26px #17382b66;min-height:0}
+.plaza-chat-overlay[hidden]{display:none}.plaza-chat-head{display:flex;align-items:center;justify-content:space-between;color:#214533;font-size:13px}.plaza-chat-head button,.home-decor-heading button{width:30px;height:30px;border-radius:9px;background:#dcebd5;color:#264c35;font-weight:900}
+.plaza-chat-overlay .chat-log{position:static;display:flex;flex:1;min-height:0;width:100%;max-width:none;max-height:none;overflow:auto;gap:6px;padding:8px;background:#e4efdf;border-radius:12px;pointer-events:auto}
+.plaza-chat-overlay .chat-log:empty:after{content:'Todavía no hay mensajes. ¡Saluda a la plaza!';align-self:center;margin:auto;color:#6b826e;font-size:12px;text-align:center}
+.plaza-chat-overlay .chat-line{font-size:12px;padding:8px 10px}.plaza-chat-overlay .live-chat-panel{position:static;display:flex;width:100%;max-width:none;padding:0;background:transparent;box-shadow:none}
+.plaza-chat-overlay .live-chat-panel[hidden]{display:none}
+.home-decor-toggle{position:absolute;z-index:13;left:8px;bottom:8px;padding:7px 10px;border-radius:10px;background:#fff2d6;color:#60462f;font-size:10px;font-weight:900;box-shadow:0 3px 10px #273c2c45}
+.home-decor-panel{position:absolute;z-index:14;left:8px;bottom:48px;width:min(220px,70%);max-height:120px;overflow:auto;padding:7px;border:1px solid #d5bd8d;border-radius:12px;background:#fff7e6ed;box-shadow:0 4px 14px #273c2c45;color:#60462f;backdrop-filter:blur(8px)}
+.home-decor-panel[hidden]{display:none}.home-decor-heading{display:flex;justify-content:space-between;align-items:center;font-size:11px;margin-bottom:5px}.home-decor-heading button{width:24px;height:24px}
+.home-decor-panel .home-decor-options{display:none;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}.home-decor-panel.expanded .home-decor-options{display:grid}.home-decor-panel small{display:none}.home-decor-panel.expanded small{display:block;font-size:9px;margin-top:5px}
+.home-decor-panel .home-decor-options button{padding:5px 3px;font-size:9px}
+@media(max-width:430px){.plaza-chat-overlay{inset:5px;padding:8px}.home-decor-panel{width:min(205px,72%)}}
