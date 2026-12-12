@@ -124,20 +124,22 @@ function makeDinoTexture(scene) {
   if(maxX<minX||maxY<minY)throw new Error('Los fotogramas del dinosaurio no contienen píxeles visibles');
   const crop={x:minX,y:minY,w:maxX-minX+1,h:maxY-minY+1};
   if(scene.textures.exists('dino'))scene.textures.remove('dino');
-  const sheet=scene.textures.createCanvas('dino',fw*entries.length,fh),ctx=sheet.getContext();
+  const columns=8,rows=Math.ceil(entries.length/columns);
+  // Atlas en cuadrícula para respetar el límite de textura WebGL de móviles.
+  const sheet=scene.textures.createCanvas('dino',fw*columns,fh*rows),ctx=sheet.getContext();
   ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
   const ranges={};let frame=0;
   for(const [kind,keys] of Object.entries(sequences)){
     const first=frame;
     for(const key of keys){
-      const src=sourceByKey.get(key),x=frame*fw;
+      const src=sourceByKey.get(key),x=(frame%columns)*fw,y=Math.floor(frame/columns)*fh;
       // Las poses normales comparten recorte para evitar saltos de tamaño.
       // Las poses tumbadas (dormir) se ajustan por separado para no encoger al Dino al caminar.
       const box=kind==='dead'?(boundsByKey.get(key)||crop):crop;
       const ratio=Math.min((fw-12)/box.w,(fh-4)/box.h),w=Math.round(box.w*ratio),h=Math.round(box.h*ratio);
       const dx=Math.round((fw-w)/2),dy=fh-2-h;
-      ctx.drawImage(src,box.x,box.y,box.w,box.h,x+dx,dy,w,h);
-      sheet.add(frame,0,x,0,fw,fh);frame++;
+      ctx.drawImage(src,box.x,box.y,box.w,box.h,x+dx,y+dy,w,h);
+      sheet.add(frame,0,x,y,fw,fh);frame++;
     }
     ranges[kind]={start:first,end:frame-1};
   }
