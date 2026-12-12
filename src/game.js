@@ -475,26 +475,20 @@ for(let i=0;i<9;i++){const x=400+i*1470,y=220+(i%4)*35,wing=this.add.container(x
   const winR=this.add.rectangle(69,-103,40,38,0x9bd9e8).setStrokeStyle(4,0xffffff);
   const sign=this.add.text(0,-222,'MI CASA',{fontFamily:'system-ui',fontSize:'17px',fontStyle:'bold',color:'#fff4d6',stroke:'#553a2b',strokeThickness:5}).setOrigin(.5);
   home.add([houseShadow,houseBody,roof,door,knob,winL,winR,sign]);
-  // Montaña escénica al final del valle: sustituye la casa y no tiene interior ni muebles.
-  // Capas lejanas para dar profundidad al paisaje.
-  this.add.triangle(13520,GROUND_Y+8,-390,8,90,-430,560,8,0x718f83).setDepth(1.05);
-  this.add.triangle(13810,GROUND_Y+8,-430,8,80,-370,560,8,0x587b70).setDepth(1.08);
-  // Pico principal rocoso.
-  this.add.triangle(13650,GROUND_Y+10,-390,10,0,-500,390,10,0x526d66).setStrokeStyle(5,0x405a55).setDepth(1.12);
-  // Laderas iluminadas.
-  this.add.triangle(13585,GROUND_Y-245,-260,255,0,-255,10,255,0x789187).setDepth(1.14);
-  this.add.triangle(13715,GROUND_Y-245,0,-255,260,255,-10,255,0x405e59).setDepth(1.15);
-  // Nieve en la cumbre.
-  this.add.triangle(13650,GROUND_Y-420,-92,82,0,-80,92,82,0xe6eee4).setDepth(1.17);
-  this.add.triangle(13605,GROUND_Y-390,-48,42,0,-40,35,42,0xffffff).setDepth(1.18);
-  this.add.triangle(13692,GROUND_Y-390,0,-40,48,42,-35,42,0xd7e4dc).setDepth(1.18);
-  // Rocas y pinos al pie, colocados detrás del dinosaurio.
-  [[13310,0x536e59,1.1],[13415,0x3f6654,.85],[13900,0x3f6654,1.0],[14005,0x536e59,.8]].forEach(([x,c,sc])=>{
-   this.add.triangle(x,GROUND_Y+5,-38*sc,5,0,-105*sc,38*sc,5,c).setDepth(1.35);
-   this.add.rectangle(x,GROUND_Y-13*sc,9*sc,32*sc,0x76513b).setDepth(1.32);
+  // Gran montaña al fondo del valle, sin muebles ni elementos de la casa.
+  this.add.ellipse(13650,GROUND_Y+12,1250,220,0x405e55,1).setDepth(1.08);
+  this.add.triangle(13650,GROUND_Y-180,-610,310,0,-410,610,310,0x58766d).setDepth(1.12);
+  this.add.triangle(13475,GROUND_Y-145,-390,270,0,-300,390,270,0x789187).setDepth(1.14);
+  this.add.triangle(13825,GROUND_Y-145,-390,270,0,-300,390,270,0x3f5e56).setDepth(1.15);
+  this.add.triangle(13650,GROUND_Y-420,-135,100,0,-125,135,100,0xe8f0e9).setDepth(1.18);
+  this.add.triangle(13590,GROUND_Y-390,-70,55,0,-68,55,55,0xffffff).setDepth(1.19);
+  this.add.triangle(13710,GROUND_Y-390,0,-68,70,55,-55,55,0xd3e0d8).setDepth(1.19);
+  // Pinos pequeños en la base para integrar la montaña en el paisaje.
+  [[13280,0x456b51,1.15],[13400,0x315e49,.9],[13900,0x315e49,1.05],[14020,0x456b51,.85]].forEach(([x,c,sc])=>{
+   this.add.rectangle(x,GROUND_Y-8*sc,10*sc,34*sc,0x76513b).setDepth(1.28);
+   this.add.triangle(x,GROUND_Y-48*sc,-42*sc,26*sc,0,-86*sc,42*sc,26*sc,c).setDepth(1.3);
+   this.add.triangle(x,GROUND_Y-75*sc,-34*sc,22*sc,0,-65*sc,34*sc,22*sc,c).setDepth(1.31);
   });
-  this.renderHomeDecor();
-
   makeWorldTextures(this);this.createButterflies();
   const ground=this.physics.add.staticGroup();
   const segments=[[0,3920],[4310,WORLD_W]];
@@ -554,6 +548,7 @@ for(let i=0;i<9;i++){const x=400+i*1470,y=220+(i%4)*35,wing=this.add.container(x
 
   renderHomeDecor(){
    this.homeDecorObjects?.forEach(o=>o.destroy());this.homeDecorObjects=[];
+   if(!homeInside)return;
    const place=(key,w,h,draw)=>{const p=homeDecorPositions[key]||{x:13650,y:400},group=this.add.container(p.x,p.y);draw(group);group.setSize(w,h).setInteractive({useHandCursor:true});this.input.setDraggable(group);group.setDepth(2.65);this.homeDecorObjects.push(group);};
    if(homeDecor.rug)place('rug',260,38,o=>{o.add([this.add.ellipse(0,0,260,34,0xb65f55,.9).setStrokeStyle(3,0x81433e),this.add.ellipse(0,0,230,22,0xe7bd87,.85)]);});
    if(homeDecor.plant)place('plant',60,105,o=>{o.add([this.add.rectangle(0,35,48,38,0x9b5938).setStrokeStyle(3,0x633e2d),this.add.ellipse(0,-17,48,54,0x3e8b50),this.add.ellipse(-25,-8,28,37,0x5ca85b),this.add.ellipse(24,-9,28,37,0x347d48)]);});
