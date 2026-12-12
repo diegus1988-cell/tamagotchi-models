@@ -407,8 +407,8 @@ for(let i=0;i<9;i++){const x=400+i*1470,y=220+(i%4)*35,wing=this.add.container(x
    const w=this.currentWeather||localWeather,now=w?.time?new Date(w.time):new Date(),hour=now.getHours()+now.getMinutes()/60;
    const isDay=w&&typeof w.is_day==='number'?w.is_day===1:(hour>=6.5&&hour<20.5);
    const sunX=this.scale.width-94,sunY=78;
-   this.localSun?.setPosition(sunX,sunY).setVisible(isDay);
-   this.localMoon?.setPosition(sunX,sunY).setVisible(!isDay);
+   const cloudCover=Number(w?.cloud_cover??0);this.localSun?.setPosition(sunX,sunY).setVisible(isDay&&cloudCover<78);
+   this.localMoon?.setPosition(sunX,sunY).setVisible(!isDay&&cloudCover<82);
    this.nightOverlay?.setAlpha(isDay?0:.32);
    this.stars?.forEach(st=>st.setAlpha(isDay?0:.72));
    if(this.skyLayer&&time-this.lastSkyRefresh>30000){
