@@ -5844,8 +5844,16 @@ function suspendProgress(){
  if(hiddenAt)return;
  saveProgress();hiddenAt=Date.now();clearRegistrationRetry();if(sceneRef){sceneRef.jumpBufferedUntil=-Infinity;sceneRef.petTouch=null;}touchDirection=0;resetEdgeSteering();autoWalkDirection=0;autoWalkUntil=0;
 }
+function renewPublicWorldPresence(){
+ if(liveRoom!==WORLD_LIVE_REQUEST||liveReplaced||liveSocket?.readyState!==1)return;
+ // Messages received while hidden are ignored. Require a new welcome list instead of reusing stale peers.
+ const old=liveSocket;liveSocket=null;liveSelf=null;
+ for(const uid of Object.keys(peerSprites))removeRemotePeer(uid);
+ livePeers={};liveMapSeen.clear();
+ try{old.close(1000,'Volver al mundo');}catch(_){}
+}
 function resumeProgress(){
- if(hiddenAt){const since=hiddenAt;hiddenAt=0;if(gameStarted){notePetInteraction();fetchSharedWeather();syncFestivalBadge();loadFestivalCalendar();if(onlineRegistered){connectLive(liveRoom);syncFriendEffects();loadOnlineDaily();flushPickupQueue();}else ensureOnlineRegistration(true);}applyOfflineProgress(since);if(gameStarted)queueDinoReunion(sceneRef,Math.max(0,Date.now()-since));resumeClock=true;refreshMood();updateHud();if(gameStarted||localProgressLoaded)saveProgress();}
+ if(hiddenAt){const since=hiddenAt;hiddenAt=0;if(gameStarted){notePetInteraction();fetchSharedWeather();syncFestivalBadge();loadFestivalCalendar();if(onlineRegistered){renewPublicWorldPresence();connectLive(liveRoom);syncFriendEffects();loadOnlineDaily();flushPickupQueue();}else ensureOnlineRegistration(true);}applyOfflineProgress(since);if(gameStarted)queueDinoReunion(sceneRef,Math.max(0,Date.now()-since));resumeClock=true;refreshMood();updateHud();if(gameStarted||localProgressLoaded)saveProgress();}
 }
 window.addEventListener('pagehide',()=>{suspendProgress();try{liveSocket?.close();}catch(_){}});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)suspendProgress();else resumeProgress();});

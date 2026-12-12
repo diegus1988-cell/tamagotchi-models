@@ -97,7 +97,21 @@ assert.match(run("activitySkyBlock('stones',true,null)"),/Clima.*sin confirmar/)
 assert.equal(run("activitySkyBlock('crystals',null,null)"),'');
 console.log('✓ Los estados de hora, lluvia, viento y niebla coinciden con la lógica que habilita los juegos.');
 
-const part=range('function suspendProgress','function resumeProgress');
+const part=range('function suspendProgress','function renewPublicWorldPresence');
 assert.match(part,/closeCaveMemory\(false\);closeFossilDig\(false\);/);
 assert.match(range('function closeFossilDig','function giveFossilHint'),/if\(restoreFocus\).*focus/);
 console.log('✓ La excursión de fósiles libera los controles al suspender el juego sin robar el foco.');
+
+const presence=vm.runInNewContext(`
+const WORLD_LIVE_REQUEST='world:dinomundo';let liveRoom,liveReplaced,liveSocket,liveSelf,peerSprites,livePeers,liveMapSeen,closes,removed;
+const removeRemotePeer=id=>removed.push(id);
+`+range('function renewPublicWorldPresence','function resumeProgress')+`
+(room,replaced,ready)=>{liveRoom=room;liveReplaced=replaced;liveSelf='me';peerSprites={a:{}};livePeers={a:{}};liveMapSeen=new Map([['a',1]]);closes=[];removed=[];
+ liveSocket={readyState:ready,close(...x){closes.push(x);}};renewPublicWorldPresence();
+ return JSON.stringify({connected:!!liveSocket,liveSelf,seen:liveMapSeen.size,closes:closes.length,removed});
+}`);
+assert.equal(presence('world:dinomundo',false,1),'{"connected":false,"liveSelf":null,"seen":0,"closes":1,"removed":["a"]}');
+assert.equal(JSON.parse(presence('plot:mine',false,1)).closes,0);
+assert.equal(JSON.parse(presence('world:dinomundo',true,1)).closes,0);
+assert.equal(JSON.parse(presence('world:dinomundo',false,0)).closes,0);
+console.log('✓ Al volver del segundo plano solo se renueva la presencia de una sala pública ya abierta.');
