@@ -71,7 +71,10 @@ async function dinoHandleGame(room,ws,me,packet){
  const now=Date.now(),list=dinoActiveGames(room,now);
  if(packet.type==='pet_game_invite'){
   const target=dinoSocketPeer(room,String(packet.target||'')),mode=packet.mode;
-  if(!Object.hasOwn(DINO_LIVE_GAMES,mode)||!target?.p?._id||!me._id||target.p.uid===me.uid||now-(me.lastGameInvite||0)<12000)return;
+  if(!Object.hasOwn(DINO_LIVE_GAMES,mode)||!me._id)return;
+  if(!target?.p?._id||target.p.uid===me.uid){dinoGameSend(ws,{type:'pet_game_notice',notice:'Esa mascota ya no está en esta sala.'});return;}
+  if(now-(me.lastGameInvite||0)<12000){dinoGameSend(ws,{type:'pet_game_notice',notice:'Espera unos segundos antes de enviar otra invitación.'});return;}
+  if((mode==='tomato'||mode==='tease')&&(me.homeInside!==false||target.p.homeInside!==false)){dinoGameSend(ws,{type:'pet_game_notice',notice:'Salid los dos al camino para jugar.'});return;}
   if(mode==='fossils'&&(!dinoFossilAtSite(me,now)||!dinoFossilAtSite(target.p,now))){
    dinoGameSend(ws,{type:'pet_game_notice',notice:'Las dos mascotas tienen que estar en la excavación del Cañón Rojo.'});return;
   }

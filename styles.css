@@ -646,3 +646,10 @@ header>div:first-child{min-width:0;flex:1 1 125px}
 #game #dinoOnlineStatus{min-height:28px;cursor:pointer}
 #game .dino-connect-link{display:inline-flex;align-items:center;min-height:44px;background:#fff9e7;border:1px solid #d6dab4;color:#244a3a;border-radius:10px;padding:5px 8px;font-size:12px;font-weight:800}
 #game #dinoConnectionPanel [hidden]{display:none}
+
+#game .dino-meet-status[hidden]{display:none}
+
+#game .live-game-bar.in-social-menu{position:relative;inset:auto;transform:none;width:auto;z-index:auto;margin:8px 0;box-shadow:none}
+#game #socialGameFeedback{margin:8px 0;padding:8px 10px;border:1px solid #d0d5ac;border-radius:10px;background:#eff4d8;color:#213e34;overflow-wrap:anywhere}
+#game #socialGameFeedback[data-effect="tomato"]{border-color:#e3a58a;background:#ffe5d6;color:#63311f}
+#game #socialGameFeedback[data-effect="tease"]{border-color:#d6b3de;background:#f7e9fb;color:#592462}
