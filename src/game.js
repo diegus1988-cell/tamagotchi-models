@@ -351,6 +351,10 @@ function saveCreation(){
 function ageInfo(){const days=Math.floor(Math.max(0,Date.now()-bornAt)/86400000);const stage=days<3?'Bebé':days<10?'Joven':days<35?'Adulto':'Anciano';const nextStageDays=days<3?3-days:days<10?10-days:days<35?35-days:null;const scale=days<3?.9+(days*.025):days<10?.975+(days-3)*.022:days<35?1.13+Math.min(.09,(days-10)*.0037):1.22;const activity=stage==='Bebé'?'curioso':stage==='Joven'?'juguetón':stage==='Adulto'?'equilibrado':'tranquilo';return {days,stage,scale,nextStageDays,activity};}
 const WORLD_W = 14000, GROUND_Y = 440;
 const RIVER_LEFT=3920,RIVER_RIGHT=4310,RIVER_WATER_Y=GROUND_Y+8;
+const LAKE_X=850,LAKE_WATER_LEFT=530,LAKE_WATER_RIGHT=1170,LAKE_FORD_Y=GROUND_Y,LAKE_SURFACE_Y=LAKE_FORD_Y-5;
+function lakeFootContact(x,footY){
+ return x>LAKE_WATER_LEFT&&x<LAKE_WATER_RIGHT&&footY>=LAKE_SURFACE_Y;
+}
 function riverFootContact(x,footY,grounded){
  if(x<=RIVER_LEFT+5||x>=RIVER_RIGHT-5)return '';
  if(footY>=RIVER_WATER_Y-1)return 'water';
@@ -1146,7 +1150,30 @@ function paintDinoWorld(scene){
   for(const [x,y,w,h] of clusters){const g=c.createRadialGradient(x-w*.29,y-h*.47,1,x,y,w);g.addColorStop(0,light);g.addColorStop(.52,green);g.addColorStop(1,ink);ellipse(c,x,y,w,h,g);for(let k=0;k<19;k++){const a=rng()*Math.PI*2,f=Math.sqrt(rng())*.84;ellipse(c,x+Math.cos(a)*w*f,y+Math.sin(a)*h*f,1.3+rng()*3.8,.7+rng()*2.2,k%3?'#dce4a635':'#274c4a43');}}
  });
  paint('dm-bush',134,80,c=>{const rng=R(4761);for(const [x,y,w,h] of [[35,48,31,24],[80,42,40,31],[100,51,29,25],[63,56,41,20]]){const g=c.createRadialGradient(x-9,y-9,1,x,y,w);g.addColorStop(0,'#b4c985');g.addColorStop(.54,'#679268');g.addColorStop(1,'#345e53');ellipse(c,x,y,w,h,g);}for(let n=0;n<35;n++)ellipse(c,18+rng()*100,32+rng()*33,1+rng()*2,1+rng()*1.9,n%4?'#d9e7a446':'#f1cb9f88');});
- paint('dm-lake',702,176,c=>{ellipse(c,351,92,342,80,grad(c,0,12,0,177,[[0,'#68865f'],[.42,'#9c9566'],[1,'#514c49']]));ellipse(c,351,88,324,71,grad(c,0,14,0,160,[[0,'#91bda4'],[.24,'#519d99'],[.74,'#317483'],[1,'#234e66']]));const rng=R(4065);for(let i=0;i<97;i++){const a=rng()*Math.PI*2,q=Math.sqrt(rng())*.92,x=351+Math.cos(a)*306*q,y=90+Math.sin(a)*57*q;stroke(c,[[x-3,y],[x+5+rng()*22,y+(rng()-.5)*1.6]],i%4?'#b9dacf47':'#ece9ba74',.5+rng()*1.1);}for(let i=0;i<13;i++){const x=81+i*42,y=74+(i%3)*20;ellipse(c,x,y,5+rng()*5,2,'#8fae756e');}});
+ paint('dm-lake',702,176,c=>{
+  ellipse(c,351,92,342,80,grad(c,0,12,0,177,[[0,'#68865f'],[.42,'#9c9566'],[1,'#514c49']]));
+  ellipse(c,351,88,324,71,grad(c,0,14,0,160,[[0,'#91bda4'],[.24,'#519d99'],[.74,'#317483'],[1,'#234e66']]));
+  // The ford is a shallow strip under the water, centered on the same footing
+  // as the land trail. Its submerged pebbles and light gradient read as water.
+  c.save();c.beginPath();c.ellipse(351,88,323,70,0,0,Math.PI*2);c.clip();
+  c.fillStyle=grad(c,0,64,0,116,[[0,'#a8c9a000'],[.26,'#a7c59734'],[.51,'#acd5a95b'],[.67,'#8bd3c241'],[1,'#71ad9e00']]);
+  c.fillRect(22,64,658,52);
+  const rng=R(4963);
+  for(let i=0;i<78;i++){const x=28+rng()*646,y=74+rng()*28,w=1.5+rng()*4;ellipse(c,x,y,w,.7+rng()*1.28,i%4?'#507e766d':'#d6e0b09a');}
+  c.restore();
+  const waves=R(4065);
+  for(let i=0;i<97;i++){const a=waves()*Math.PI*2,q=Math.sqrt(waves())*.92,x=351+Math.cos(a)*306*q,y=90+Math.sin(a)*57*q;stroke(c,[[x,y],[x+5+waves()*22,y+(waves()-.5)*1.6]],i%4?'#b9dacf47':'#ece9ba74',.5+waves()*1.1);}
+  for(let i=0;i<13;i++){const x=81+i*42,y=74+(i%3)*20;ellipse(c,x,y,5+rng()*5,2,'#8fae756e');}
+ });
+ // Reuse a short strip of the same pixels in front of Dino's toes. This keeps
+ // the feet under the surface without changing the walking or scooter physics.
+ paint('dm-lake-wade',702,25,c=>{
+  const base=scene.textures.get('dm-lake').getSourceImage();
+  c.drawImage(base,0,83,702,25,0,0,702,25);
+  c.globalCompositeOperation='destination-in';
+  const mask=grad(c,0,0,0,25,[[0,'#0000'],[.16,'#0008'],[.36,'#000b'],[1,'#0000']]);
+  c.fillStyle=mask;c.fillRect(0,0,702,25);c.globalCompositeOperation='source-over';
+ });
  paint('dm-canyon',780,322,c=>{
   const rng=R(26228),face=[[3,279],[117,141],[157,137],[195,160],[231,159],[304,69],[340,62],[390,106],[450,178],[494,149],[565,117],[595,127],[634,161],[680,196],[780,292],[779,322],[1,322]];
   c.save();c.beginPath();face.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.closePath();c.clip();
@@ -1392,9 +1419,10 @@ function queueDinoJump(){
  sceneRef.jumpBufferedUntil=sceneRef.time.now+135;
 }
 function makeRiverSplash(scene,x,kind,downSpeed,horizontalSpeed){
- const stone=kind==='wet-stone',speed=Math.abs(horizontalSpeed),direction=Math.sign(horizontalSpeed);
- const intensity=stone?.32:Phaser.Math.Clamp(.52+Math.abs(downSpeed)/700+speed/1400,.48,1);
- const y=RIVER_WATER_Y+(stone?1:2),fx=scene.add.graphics({x,y}).setDepth(DINO_FRONT_DEPTH+.22);
+ const stone=kind==='wet-stone',lake=kind==='lake-shallows',speed=Math.abs(horizontalSpeed),direction=Math.sign(horizontalSpeed);
+ const intensity=stone?.32:lake?Phaser.Math.Clamp(.37+speed/850,.37,.77):Phaser.Math.Clamp(.52+Math.abs(downSpeed)/700+speed/1400,.48,1);
+ const left=lake?LAKE_WATER_LEFT:RIVER_LEFT,right=lake?LAKE_WATER_RIGHT:RIVER_RIGHT;
+ const y=(lake?LAKE_SURFACE_Y:RIVER_WATER_Y)+(stone?1:2),fx=scene.add.graphics({x,y}).setName(lake?'lake-footstep':'river-footstep').setDepth(DINO_FRONT_DEPTH+.22);
  const droplets=Array.from({length:stone?3:6},(_,i)=>({
   side:i%2?1:-1,reach:(8+Math.random()*17)*intensity,
   rise:(9+Math.random()*28)*intensity,radius:(.7+Math.random()*1.25)*intensity
@@ -1404,7 +1432,7 @@ function makeRiverSplash(scene,x,kind,downSpeed,horizontalSpeed){
   for(let i=0;i<2;i++){
    const k=t-i*.13;if(k<0)continue;
    const offset=(4+10*direction)*k,r=5+intensity*27*k;
-   const w=Math.min(r,Math.max(3,x-RIVER_LEFT+offset),Math.max(3,RIVER_RIGHT-x-offset));
+   const w=Math.min(r,Math.max(3,x-left+offset),Math.max(3,right-x-offset));
    fx.lineStyle(i?1:1.55,i?0x9fded6:0xe9f9e1,(1-t)*(stone?.47:.68));
    fx.strokeEllipse(offset,2+i*3,w*2,4+r*.34);
   }
@@ -1433,6 +1461,18 @@ function updateRiverFootstep(scene,dino,time){
  }
  scene.riverContactKind=kind;
  return kind;
+}
+function updateLakeFootstep(scene,dino,time){
+ const body=dino.body,inWater=!!(!homeInside&&!isSleeping&&body&&lakeFootContact(dino.x,body.bottom));
+ if(inWater){
+  const elapsed=time-(scene.lakeLastSplashAt??-Infinity),moving=Math.abs(body.velocity.x)>37;
+  if((!scene.lakeWasWading&&elapsed>110)||(moving&&elapsed>(scene.scooter?285:236))){
+   scene.lakeLastSplashAt=time;
+   makeRiverSplash(scene,dino.x,'lake-shallows',body.velocity.y,body.velocity.x);
+  }
+ }
+ scene.lakeWasWading=inWater;
+ return inWater;
 }
 function makeDinoDust(scene,count,floor){
  for(let i=0;i<count;i++){
@@ -1654,8 +1694,9 @@ class ValleyScene extends Phaser.Scene {
   mountGroundTufts(this);
 
   // Lago de los Juncos: cubeta hundida bajo la superficie del terreno.
-  const lakeX=850,lakeY=GROUND_Y+66;
-  this.add.image(lakeX,lakeY+4,'dm-lake').setDepth(1.31);
+  const lakeX=LAKE_X,lakeY=LAKE_FORD_Y;
+  this.add.image(lakeX,lakeY,'dm-lake').setDepth(1.31);
+  this.lakeFront=this.add.image(lakeX,LAKE_SURFACE_Y,'dm-lake-wade').setOrigin(.5,0).setDepth(DINO_FRONT_DEPTH+.14);
   for(let i=0;i<13;i++){const rx=lakeX-250+(i*43)%500,ry=lakeY+3+(i%4)*13;const ripple=this.add.ellipse(rx,ry,25+(i%3)*8,4,0xd9ffff,.52).setDepth(1.35);this.tweens.add({targets:ripple,scaleX:1.9,alpha:0,duration:1900+(i%4)*260,repeat:-1,delay:i*105});}
   for(const side of [-1,1])for(let i=0;i<9;i++){const rx=lakeX+side*(285+i%3*13),ry=GROUND_Y-5-(i%3)*5;const reeds=this.add.graphics().setDepth(1.7);reeds.lineStyle(3,0x3c7547,.95);reeds.beginPath();reeds.moveTo(rx,ry+18);reeds.lineTo(rx+side*(i%2?7:-5),ry-13-(i%4)*5);reeds.strokePath();reeds.fillStyle(i%2?0xb7a65a:0x8eaa55,1);reeds.fillEllipse(rx+side*2,ry-14,7,12);}
   this.lake=this.add.zone(lakeX,GROUND_Y-8,610,100);this.physics.world.enable(this.lake);this.lake.body.setAllowGravity(false);this.lake.body.setImmovable(true);
@@ -1766,6 +1807,7 @@ class ValleyScene extends Phaser.Scene {
   if(resumeClock){lastHud=time;lastSave=time;resumeClock=false;delta=0;}
   if(this.skyBackdrop&&(this.skyBackdrop.displayWidth!==this.scale.width||this.skyBackdrop.displayHeight!==this.scale.height))this.skyBackdrop.setDisplaySize(this.scale.width,this.scale.height);
   cullScenery(this);
+  if(this.lakeFront&&this.lakeFront.visible===homeInside)this.lakeFront.setVisible(!homeInside);
   if(!homeInside&&this.riverSurface&&Math.abs(player.x-4115)<850)this.riverSurface.tilePositionX=time*.021;
   this.updateWeatherEffects(time,delta);const butterflyJump=this.updateButterflies(time);
   if(homeInside){player.setX(Phaser.Math.Clamp(player.x,1300,1900));player.setY(GROUND_Y-62);player.body?.setAllowGravity(false);player.body?.setVelocityY(0);player.body?.setAccelerationY(0);}else if(player.body&&!player.body.allowGravity){player.body.setAllowGravity(true);}
@@ -1794,7 +1836,9 @@ class ValleyScene extends Phaser.Scene {
   if(isSleeping){lastActivity='sleep';player.setAccelerationX(0);player.setVelocityX(0);meters.energy=Math.min(100,meters.energy+(homeInside?1.15:.22)*delta/1000);}
   else if(bed||acting){player.setAccelerationX(0);player.setVelocityX(0);}
   else if(left!==right){const direction=left?-1:1;player.setAccelerationX(direction*(meters.energy<15?620:920));player.setFlipX(left);}else{player.setAccelerationX(0);}
-  const waterContact=updateRiverFootstep(this,player,time);
+  const inRiver=updateRiverFootstep(this,player,time);
+  const inLake=updateLakeFootstep(this,player,time);
+  const waterContact=inRiver||inLake;
   if(!homeInside&&player.x>3920&&player.x<4310&&player.body.bottom>GROUND_Y+106){
    const bank=riverRescueX(player.x,this.lastDryX,route.direction||Number(right)-Number(left));
    player.body.reset(bank,OUTDOOR_SPAWN_Y);player.setVelocity(0,0);nextAutoJump=time+210;
