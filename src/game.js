@@ -595,12 +595,29 @@ document.addEventListener('selectstart',e=>{if(e.target.closest('#game'))e.preve
 
 async function registerOnlinePet(){const tg=window.Telegram?.WebApp;if(!tg?.initData)return false;const response=await fetch('/api/setup',{method:'POST',headers:{'content-type':'application/json','x-telegram-init-data':tg.initData},body:JSON.stringify({name:petName,species:'Dinosaurio',sex:sex==='macho'?'male':'female',color})});if(!response.ok){let detail='No se pudo registrar la mascota online.';try{const data=await response.json();detail=data.error||detail;}catch(_){}throw new Error(detail);}return true;}
 async function startGame(){
- if(gameStarted)return;saveCreation();gameStarted=true;$('#petTitle').textContent=petName+' '+(sex==='hembra'?'♀️':'♂️');saveProgress();
+ if(gameStarted)return;
+ saveCreation();gameStarted=true;
+ $('#petTitle').textContent=petName+' '+(sex==='hembra'?'♀️':'♂️');saveProgress();
  $('#creation').hidden=true;$('#game').hidden=false;
  const webApp=window.Telegram?.WebApp;if(webApp){webApp.ready();webApp.expand();}
- if(webApp?.initData)liveFeed('🌐 Registrando tu dinosaurio en la plaza…');
- try{onlineRegistered=await registerOnlinePet();}catch(error){onlineRegistered=false;liveFeed('⚠️ '+error.message+' La partida local seguirá disponible.');}
- if(window.__dinomundoPhaserGame){try{window.__dinomundoPhaserGame.destroy(true);}catch(_){}}window.__dinomundoPhaserGame=new Phaser.Game(config);updateHud();
+ // El mundo local arranca inmediatamente: el registro online nunca debe bloquear Phaser.
+ try{
+  if(window.__dinomundoPhaserGame){window.__dinomundoPhaserGame.destroy(true);}
+  window.__dinomundoPhaserGame=new Phaser.Game(config);
+  updateHud();
+ }catch(error){
+  gameStarted=false;
+  liveFeed('⚠️ No se pudo iniciar el mundo: '+(error?.message||error));
+  console.error('Error iniciando Dinomundo',error);
+  return;
+ }
+ if(webApp?.initData){
+  liveFeed('🌐 Registrando tu dinosaurio en la plaza…');
+  registerOnlinePet().then(ok=>{onlineRegistered=ok;}).catch(error=>{
+   onlineRegistered=false;
+   liveFeed('⚠️ '+error.message+' La partida local sigue disponible.');
+  });
+ }
 }
 $('#start').addEventListener('click',startGame);
 $('#weather').addEventListener('click',activateLocalWeather);$('#home').addEventListener('click',enterOrLeaveHome);
