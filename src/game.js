@@ -603,7 +603,7 @@ for(let i=0;i<9;i++){const x=400+i*1470,y=220+(i%4)*35,wing=this.add.container(x
  update(time,delta){
   if(!player)return;
   this.updateWeatherEffects(time,delta);this.updateButterflies(time);
-  if(homeInside){player.setX(Phaser.Math.Clamp(player.x,13400,13900));player.setY(GROUND_Y-62);player.body?.setAllowGravity(false);player.body?.setVelocityY(0);player.body?.setAccelerationY(0);}else if(player.body&&!player.body.allowGravity){player.body.setAllowGravity(true);}
+  if(homeInside){player.setX(Phaser.Math.Clamp(player.x,1300,1900));player.setY(GROUND_Y-62);player.body?.setAllowGravity(false);player.body?.setVelocityY(0);player.body?.setAccelerationY(0);}else if(player.body&&!player.body.allowGravity){player.body.setAllowGravity(true);}
   player.setDepth(3+player.y/1000+0.001);if(this.playerShadow){this.playerShadow.setPosition(player.x,GROUND_Y+4).setScale(1,Phaser.Math.Clamp(1-(GROUND_Y-42-player.y)/360,.35,1)).setAlpha(Phaser.Math.Clamp(.25-(GROUND_Y-42-player.y)/1500,.07,.25));}if(moodIcon)moodIcon.setPosition(player.x,player.y-76).setDepth(12);
   npcs.forEach(n=>{n.obj.setDepth(3+n.obj.y/1000);n.label.setPosition(n.obj.x,n.obj.y-65).setDepth(5+n.obj.y/1000);});
   const breathe=1+Math.sin(time/460)*.012;player.setScale(1.05*ageInfo().scale*(crouching ? .84 : 1)*breathe);
