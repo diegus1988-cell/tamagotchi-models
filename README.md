@@ -11,7 +11,10 @@ Videojuego de aventura y cuidado 2D para móvil, construido con **Phaser 4.3.0**
 - **Necesidades y emociones:** hambre, sed, aseo, energía y felicidad modifican el estado emocional y la expresión visible.
 - **Mundo con vida:** seis NPC con movimiento y animación de paseo, además de manzanas y cristales coleccionables.
 - **Progresión:** misiones diarias rotativas, puntos, gemas y recompensa por completar objetivos.
-- **Multijugador en tiempo real:** WebSocket con Durable Objects; presencia, avatares de otros jugadores, sincronización de posición, saludos, bailes, chat de plaza e historial breve de mensajes. El identificador de presencia se deriva mediante HMAC para no publicar el ID numérico de Telegram. El servidor limita la frecuencia de mensajes, gestos y actualizaciones de posición.
+- **Multijugador en tiempo real:** WebSocket con Durable Objects; presencia, avatares de otros jugadores, sincronización de posición, saludos, bailes, chat de plaza e historial breve de mensajes.
+- **Vínculo con la mascota:** panel de conversación privada conectado a `/api/chat` y `/api/chat/history`; la IA responde en primera persona según sus necesidades, estado de ánimo y recuerdos de la conversación, y el historial se recupera desde D1.
+- **Comunidad:** directorio de dinosaurios registrados mediante `/api/friends`, chat público de plaza y acceso a compartir el enlace del juego desde Telegram o el menú nativo del dispositivo.
+- **Interfaz social:** panel unificado con pestañas para mascota, jugadores e invitaciones, diseñado para móvil. El identificador de presencia se deriva mediante HMAC para no publicar el ID numérico de Telegram. El servidor limita la frecuencia de mensajes, gestos y actualizaciones de posición.
 - **Guardado:** aspecto, necesidades, edad, inventario, gemas y posición del mundo en almacenamiento local y Telegram CloudStorage, con recuperación de versiones anteriores.
 - **Interfaz móvil:** cruceta, salto independiente, acciones visibles, contador de jugadores, misión y chat dentro del área de juego.
 
@@ -32,7 +35,9 @@ Videojuego de aventura y cuidado 2D para móvil, construido con **Phaser 4.3.0**
 - Añadir más actividades, retos cooperativos, eventos temporales y personalización desbloqueable.
 - Probar la conexión con varias cuentas reales de Telegram, incluida reconexión, concurrencia y pérdida de cobertura.
 - Probar visualmente controles, rendimiento, guardado y WebView en distintos móviles.
-- Añadir herramientas de moderación y límites de frecuencia al chat antes de abrirlo a una comunidad grande.
+- Añadir controles de privacidad aplicados en servidor para visitas/terrenos, invitaciones aceptadas, solicitudes de amistad y bloqueo.
+- Implementar perfiles, solicitudes de match mutuas, compatibilidad y reproducción de dinosaurios con confirmación de ambos jugadores, límites de edad de la mascota y gestión de huevos/crías.
+- Añadir chat privado entre usuarios, notificaciones proactivas generadas por el estado emocional de la mascota y moderación/reportes antes de abrirlo a una comunidad grande.
 
 **Estado de pruebas:** el código se ha validado sintácticamente y Cloudflare ha aceptado la publicación. La sincronización multijugador y el aspecto final todavía requieren una prueba real con varias cuentas y dispositivos.
 
