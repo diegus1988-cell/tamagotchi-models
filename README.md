@@ -2,7 +2,7 @@
 
 Videojuego móvil 2D de aventura y cuidado, construido con Phaser 3.
 
-## Estado de la Fase 4
+## Estado de la Fase 5 — motor gráfico y experiencia móvil
 
 - Corrección del arranque: el estado de necesidades se inicializa antes de recuperar el guardado.
 - Guardado persistente de nombre, aspecto, edad, necesidades, manzanas y progreso.
@@ -10,7 +10,7 @@ Videojuego móvil 2D de aventura y cuidado, construido con Phaser 3.
 - Acciones con efecto en el estado: **Comer**, **Beber**, **Bañar**, **Jugar** y **Dormir/Despertar**.
 - Beber y bañarse requieren estar en la zona del riachuelo.
 - Jugar y hablar requieren acercarse a los dinosaurios NPC.
-- El río interrumpe físicamente el terreno y se cruza mediante piedras transitables.
+- Motor actualizado a Phaser 4.3.0.\n- Mundo ampliado a 9.200 unidades con montañas, colinas y bosque con paralaje.\n- Árboles y copas quedan detrás del personaje para no ocultarlo.\n- Mandos y acciones reorganizados en una barra compacta visible en pantalla.\n- Estados emocionales dinámicos según hambre, sed, aseo, energía y diversión; animaciones al comer, beber, bañarse y jugar.\n- El río interrumpe físicamente el terreno y se cruza mediante piedras transitables.
 - Terreno con capas de hierba y tierra, y árboles retirados del cauce.
 - Controles táctiles de dirección, salto y navegación hacia objetivos.
 
