@@ -4181,18 +4181,20 @@ function canAddDinoHomeShortcut(tg){
 }
 function displayDinoHomeShortcut(state){
  dinoShortcutState=state;
- const button=$('#dinoHomeShortcut'),note=$('#dinoHomeShortcutStatus');
- if(!button||!note)return;
- const added=state==='added';
- button.disabled=!['ready','prompt'].includes(state);
- button.textContent=added?'✓ Acceso directo añadido':'Añadir a pantalla de inicio';
- note.textContent=({
+ const added=state==='added',enabled=['ready','prompt'].includes(state),welcome=$('#welcomeShortcut');
+ if(welcome)welcome.hidden=!enabled&&!added;
+ const line=({
   outside:'Abre Dinomundo desde Telegram para crear el acceso directo.',
   unsupported:'Este Telegram no permite añadir el icono en este dispositivo. Comprueba que la app esté actualizada.',
   ready:'El icono abrirá el juego dentro de Telegram.',
-  prompt:'Confirma en la pantalla de inicio si Android te lo pide.',
+  prompt:'Confirma la instalación si el móvil te lo pide.',
   added:'Ya puedes abrir Dinomundo desde tu pantalla de inicio.'
  })[state]??'';
+ for(const [buttonId,noteId] of [['#dinoHomeShortcut','#dinoHomeShortcutStatus'],['#welcomeHomeShortcut','#welcomeHomeShortcutStatus']]){
+  const button=$(buttonId),note=$(noteId);
+  if(button){button.disabled=!enabled;button.textContent=added?'✓ Acceso directo añadido':'Añadir a pantalla de inicio';}
+  if(note&&note.textContent!==line)note.textContent=line;
+ }
 }
 function syncDinoHomeShortcut(){
  const tg=window.Telegram?.WebApp;
@@ -5956,7 +5958,8 @@ $('#shareInviteOther')?.addEventListener('click',shareDinomundoOther);
 $('#copyInvite')?.addEventListener('click',copyDinoInvite);
 $('#inviteRetry')?.addEventListener('click',prepareDinoInvite);
 $('#dinoHomeShortcut')?.addEventListener('click',addDinoHomeShortcut);
-window.addEventListener('focus',()=>{if($('#inviteSocialPanel')?.hidden===false)syncDinoHomeShortcut();});
+$('#welcomeHomeShortcut')?.addEventListener('click',addDinoHomeShortcut);
+window.addEventListener('focus',()=>{if($('#inviteSocialPanel')?.hidden===false||$('#creation')?.hidden===false)syncDinoHomeShortcut();});
 privacyControls.forEach(id=>$('#'+id)?.addEventListener('change',saveSocialSettings));$('#retryPrivacy')?.addEventListener('click',loadSocialSettings);
 $('#choosePlotPermissions')?.addEventListener('click',()=>switchSocialTab('privacy'));$('#laterPlotPermissions')?.addEventListener('click',hideFirstPlotOffer);
 $('#liveSend').addEventListener('click',()=>{const input=$('#liveText'),msg=input.value.trim();if(!msg||liveSocket?.readyState!==1){if(liveSocket?.readyState!==1)toast('🌐 Conectando… espera un momento.');return;}liveSocket.send(JSON.stringify({type:'chat',text:msg}));input.value='';});
@@ -6038,5 +6041,6 @@ window.addEventListener('pageshow',resumeProgress);
 document.querySelectorAll('[data-sex]').forEach(b=>b.addEventListener('click',()=>{if(cloudRestorePending)return;sex=b.dataset.sex;document.querySelectorAll('[data-sex]').forEach(x=>x.classList.toggle('selected',x===b));renderDinoAdoption();saveCreation();}));
 document.querySelectorAll('[data-color]').forEach(b=>b.addEventListener('click',()=>{if(cloudRestorePending)return;color=b.dataset.color;document.querySelectorAll('[data-color]').forEach(x=>x.classList.toggle('selected',x===b));renderDinoAdoption();saveCreation();}));
 renderDinoAdoption();
+syncDinoHomeShortcut();
 restoreCloudProgress();
 $('#nameInput').value=petName;$('#nameInput').addEventListener('change',saveCreation);$('#nameInput').addEventListener('input',()=>{if(cloudRestorePending)return;petName=$('#nameInput').value.slice(0,16);saveCreation();});document.querySelectorAll('[data-sex]').forEach(x=>x.classList.toggle('selected',x.dataset.sex===sex));document.querySelectorAll('[data-color]').forEach(x=>x.classList.toggle('selected',x.dataset.color===color));
