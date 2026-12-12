@@ -2826,6 +2826,72 @@ function queueDinoJump(){
  if(!sceneRef||!player||homeInside||isSleeping||hiddenAt)return;
  sceneRef.jumpBufferedUntil=sceneRef.time.now+135;
 }
+const TRAIL_PUDDLE_DRY_MS=7*60000;
+const TRAIL_PUDDLES=[
+ [390,61],[1238,54],[2080,69],[2660,59],[3195,64],[3715,57],[4550,56],[4930,64],
+ [5490,58],[5970,68],[6700,72],[7260,65],[7880,59],[8560,55],[9140,69],[9840,72],
+ [10475,54],[11170,64],[11650,58],[12290,60],[12990,62],[13530,55]
+].map(([x,width],i)=>({x,width,y:GROUND_Y+2+(i%3)*3,seed:i}));
+function trailRainWetness(snapshot,now){
+ if(!snapshot||!Number.isFinite(now))return 0;
+ const {sample}=sharedWeatherAt(snapshot,now);
+ if(!sample)return 0;
+ if(dinoRainNow(sample))return Math.min(1,.70+(Number(sample.precipitation)||0)*.13);
+ if(now>=snapshot.effectiveAt&&dinoRainNow(snapshot.previous)){
+  const elapsed=now-snapshot.effectiveAt;
+  return Math.max(0,.82*(1-elapsed/TRAIL_PUDDLE_DRY_MS));
+ }
+ return 0;
+}
+function trailPuddleAt(x,grounded,wet,puddles=TRAIL_PUDDLES){
+ if(!grounded||wet<.14||!Number.isFinite(x))return null;
+ return puddles.find(p=>Math.abs(p.x-x)<p.width*wet*.48)??null;
+}
+function drawTrailPuddles(scene,time){
+ const wet=trailRainWetness(sharedWeather,worldWeatherClock());
+ scene.trailWet=wet;
+ if(homeInside||plotReturn||wet<.14){scene.trailPuddleArt?.setVisible(false);return;}
+ const g=scene.trailPuddleArt??=(scene.add.graphics().setName('trail-puddle-art').setDepth(.94));
+ g.setVisible(true);
+ if(time<(scene.trailPuddlePaintAt??0))return;scene.trailPuddlePaintAt=time+73;
+ const cam=scene.cameras.main.worldView,night=worldSceneLight?.isDay===false,raining=dinoRainNow(localWeather);
+ g.clear();
+ for(const p of TRAIL_PUDDLES){
+  if(p.x<cam.left-120||p.x>cam.right+120)continue;
+  const w=p.width*(.56+.44*wet),h=(7+p.seed%3*2)*(.62+.38*wet),x=p.x,y=p.y;
+  g.fillStyle(0x5c4c3b,.39*wet);g.fillEllipse(x,y+3,w+9,h+5);
+  g.fillStyle(night?0x40556b:0x68878c,.79*wet);g.fillEllipse(x,y,w,h);
+  g.fillStyle(night?0x637c94:0x99b0af,.65*wet);g.fillEllipse(x-w*.1,y-1,w*.69,h*.57);
+  g.fillStyle(night?0x344656:0x537478,.70*wet);g.fillEllipse(x+w*.16,y+1.6,w*.51,h*.38);
+  g.lineStyle(1.05,night?0xa2b9c9:0xcfdfd4,.66*wet);g.lineBetween(x-w*.23,y-h*.28,x-w*.04,y-h*.35);
+  if(raining)for(let i=0;i<2;i++){
+   const k=((time+p.seed*173+i*533)%1160)/1160;
+   g.lineStyle(.85,0xe1eee5,(1-k)*.64*wet);
+   g.strokeEllipse(x+(i?1:-1)*w*.19,y+(i?.5:-.5),3+k*16,1+k*4.4);
+  }
+ }
+}
+function updateTrailPuddleFootstep(scene,dino,time){
+ const body=dino.body,p=!homeInside&&!plotReturn&&!isSleeping&&body?trailPuddleAt(dino.x,body.blocked.down,scene.trailWet??0):null;
+ if(homeInside||plotReturn){
+  scene.trailSplash=null;scene.trailSplashArt?.setVisible(false);return false;
+ }
+ if(p&&Math.abs(body.velocity.x)>37&&time-(scene.trailSplashAt??-Infinity)>(scene.scooter?280:205)){
+  scene.trailSplashAt=time;
+  scene.trailSplash={at:time,x:dino.x,y:p.y,dir:Math.sign(body.velocity.x),size:scene.scooter?1.13:1};
+ }
+ const a=scene.trailSplash,k=a?(time-a.at)/415:1;
+ if(k>=1){scene.trailSplash=null;scene.trailSplashArt?.setVisible(false);return !!p;}
+ const g=scene.trailSplashArt??=(scene.add.graphics().setName('trail-puddle-splash').setDepth(DINO_FRONT_DEPTH+.19));
+ g.clear().setVisible(true);
+ g.lineStyle(1.12,0xe0f3ee,(1-k)*.8);g.strokeEllipse(a.x+a.dir*5*k,a.y,6+27*k,2+6*k);
+ for(let i=0;i<5;i++){
+  const arc=Math.sin(k*Math.PI)*(5+i*2.7)*a.size,dx=(i-2)*5*k+a.dir*8*k;
+  g.fillStyle(i%2?0xa1c5c6:0xe9f8eb,.84*(1-k));
+  g.fillEllipse(a.x+dx,a.y-arc,(1.9+i%3)*a.size,2.4*a.size);
+ }
+ return !!p;
+}
 function makeRiverSplash(scene,x,kind,downSpeed,horizontalSpeed){
  const stone=kind==='wet-stone',lake=kind==='lake-shallows',speed=Math.abs(horizontalSpeed),direction=Math.sign(horizontalSpeed);
  const intensity=stone?.32:lake?Phaser.Math.Clamp(.37+speed/850,.37,.77):Phaser.Math.Clamp(.52+Math.abs(downSpeed)/700+speed/1400,.48,1);
@@ -4002,8 +4068,8 @@ class ValleyScene extends Phaser.Scene {
     const t=Math.max(0,Math.min(1,(worldWeatherClock()-solar[0])/(solar[1]-solar[0])));
     this.localSun?.setPosition(v.left+v.width*(.20+t*.59),v.top+v.height*(.26-Math.sin(t*Math.PI)*.17));
    }else if(!isDay&&!homeInside)this.localMoon?.setPosition(v.left+v.width*.69,v.top+v.height*.13);
-   const cloudCover=Number(w?.cloud_cover??0);this.localSun?.setVisible(!homeInside&&isDay&&!!solar&&cloudCover<78);
-   this.localMoon?.setVisible(!homeInside&&!isDay&&cloudCover<82);
+   const cloudCover=Number(w?.cloud_cover??0),wetSky=dinoRainNow(w);this.localSun?.setVisible(!homeInside&&isDay&&!!solar&&cloudCover<78&&!wetSky);
+   this.localMoon?.setVisible(!homeInside&&!isDay&&cloudCover<82&&!wetSky);
    if(this.weatherDay!==isDay){
     this.weatherDay=isDay;this.lastSkyRefresh=-30000;this.nightOverlay?.setAlpha(isDay?0:.32);
     this.stars?.forEach(st=>st.setVisible(!isDay));
@@ -4042,7 +4108,7 @@ class ValleyScene extends Phaser.Scene {
   const hidePublicLake=homeInside||!!plotReturn;
   if(this.lakeFront&&this.lakeFront.visible===hidePublicLake)this.lakeFront.setVisible(!hidePublicLake);
   if(!homeInside&&this.riverSurface&&Math.abs(player.x-4115)<850)this.riverSurface.tilePositionX=time*.021;
-  this.updateWeatherEffects(time,delta);syncShelterWindow(this,time);updateLitterCleaning(this,time);
+  this.updateWeatherEffects(time,delta);drawTrailPuddles(this,time);syncShelterWindow(this,time);updateLitterCleaning(this,time);
   if(this.bowlTouch?.input)this.bowlTouch.input.enabled=homeInside;
   const dimBedroom=homeInside&&isSleeping&&worldSceneLight?.isDay===false;
   if(this.bedtimeShade?.visible!==dimBedroom)this.bedtimeShade?.setVisible(dimBedroom);
@@ -4087,6 +4153,7 @@ class ValleyScene extends Phaser.Scene {
   const inRiver=updateRiverFootstep(this,player,time);
   const inLake=updateLakeFootstep(this,player,time);
   const waterContact=inRiver||inLake;
+  const puddleContact=updateTrailPuddleFootstep(this,player,time);
   if(!homeInside&&player.x>3920&&player.x<4310&&player.body.bottom>GROUND_Y+106){
    const bank=riverRescueX(player.x,this.lastDryX,route.direction||Number(right)-Number(left));
    player.body.reset(bank,OUTDOOR_SPAWN_Y);player.setVelocity(0,0);nextAutoJump=time+210;
@@ -4112,8 +4179,8 @@ class ValleyScene extends Phaser.Scene {
   if(grounded&&this.greetingPending){this.greetingPending=false;this.greetingUntil=time+3650;this.lastPlayerContact=time;}
   const height=Math.max(0,GROUND_Y-player.body.bottom);
   this.rexGroundShadow?.setPosition(player.x,GROUND_Y+1).setScale(Math.max(.45,1-height/220),1).setAlpha(Math.max(.08,.26-height/700)).setVisible(!homeInside&&(player.x<=3920||player.x>=4310));
-  if(grounded&&!this.wasGrounded&&!homeInside){this.landingAt=time;if(!waterContact)makeDinoDust(this,4,player.body.bottom);}
-  if(grounded&&!homeInside&&!waterContact&&!this.scooter&&Math.abs(player.body.velocity.x)>95&&time-this.lastFootstep>170){this.lastFootstep=time;makeDinoDust(this,1,player.body.bottom);}
+  if(grounded&&!this.wasGrounded&&!homeInside){this.landingAt=time;if(!waterContact&&!puddleContact)makeDinoDust(this,4,player.body.bottom);}
+  if(grounded&&!homeInside&&!waterContact&&!puddleContact&&!this.scooter&&Math.abs(player.body.velocity.x)>95&&time-this.lastFootstep>170){this.lastFootstep=time;makeDinoDust(this,1,player.body.bottom);}
   this.wasGrounded=grounded;
   const landing=grounded&&time-this.landingAt<160;
   // Keep the physics sprite at its age scale. Breathing and landing are atlas frames,

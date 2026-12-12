@@ -1,0 +1,16 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const s=fs.readFileSync('src/game.js','utf8');
+const range=(a,b)=>s.slice(s.indexOf(a),s.indexOf(b,s.indexOf(a)+1));
+const {wet,at,all,dryMs}=vm.runInNewContext('const GROUND_Y=440;'+range('function dinoRainNow','function rainHasWindow')+range('function sharedWeatherAt','function worldWeatherClock')+range('const TRAIL_PUDDLE_DRY_MS=','function drawTrailPuddles')+'\n({wet:trailRainWetness,at:trailPuddleAt,all:TRAIL_PUDDLES,dryMs:TRAIL_PUDDLE_DRY_MS})');
+const now=Date.parse('2026-12-12T12:00:00Z'),rain={observedAt:now,weather_code:61,precipitation:.65},clear={observedAt:now,weather_code:0,precipitation:0};
+const base={latest:rain,previous:clear,effectiveAt:now,maxAgeMs:3600000,solar:[]};
+assert.equal(wet(null,now),0);assert.equal(wet(base,now-1),0);assert.ok(wet(base,now)>.7);
+const ends={...base,latest:clear,previous:rain};
+assert.ok(wet(ends,now)>wet(ends,now+dryMs/2));
+assert.equal(wet(ends,now+dryMs),0);
+assert.equal(at(390,false,1),null);
+assert.equal(at(390,true,0),null);
+assert.equal(at(390,true,.8).x,390);
+assert.equal(at(390+60,true,.8),null);
+assert.ok(all.every(p=>!(p.x+p.width/2>=530&&p.x-p.width/2<=1170)&&!(p.x+p.width/2>=3840&&p.x-p.width/2<=4410)));
+console.log('✓ Charcos solo en el camino, se secan con el reloj compartido y no salpican en el aire.');
