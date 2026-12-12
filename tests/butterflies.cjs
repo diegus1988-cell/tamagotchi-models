@@ -6,7 +6,7 @@ const player={x:237,y:383,active:true,body:{blocked:{down:true}}};let facing=fal
 player.setFlipX=x=>{facing=x;};
 const makeScene=()=>{const obj={active:true,visible:true,frame:{name:0},setVisible(v){this.visible=v;},setPosition(x,y){this.x=x;this.y=y;},setFrame(f){this.frame.name=f;}};
  return {mapRoute:null,butterflies:[{obj,active:true,baseX:315,baseY:328,phase:0}],createPickupSpark(){},time:{delayedCall(_,fn){this.respawn=fn;}}};};
-const ctx={player,meters:hud,homeInside:false,isSleeping:false,steeringDirection:()=>1,cursors:null,keys:null,petName:'Dino',toast(){},updateHud(){poses.updates++;},saveProgress(){poses.saves++;}};
+const ctx={player,meters:hud,homeInside:false,plotReturn:null,isSleeping:false,steeringDirection:()=>1,cursors:null,keys:null,petName:'Dino',toast(){},updateHud(){poses.updates++;},saveProgress(){poses.saves++;}};
 const update=vm.runInNewContext('({'+body+'}).updateButterflies',ctx);
 const scene=makeScene();
 assert.equal(update.call(scene,0),true,'holding an arrow must not block hunting');
@@ -19,6 +19,11 @@ player.body.blocked.down=true;
 for(const mode of [{scooter:{}},{mapRoute:13920}]){
  const other=Object.assign(makeScene(),mode);assert.equal(update.call(other,500),false);assert.equal(other.butterflies[0].active,true);
 }
+ctx.plotReturn={room:'plot:mine'};
+const privateScene=makeScene();
+assert.equal(update.call(privateScene,600),false);
+assert.equal(privateScene.butterflies[0].obj.visible,false,'public scenery does not bleed into a private plot');
+ctx.plotReturn=null;
 assert.equal(facing,false,'hunting never turns the player against held input');
 assert.ok(!s.includes('ambientWings'),'the old floating shapes are not rendered');
 console.log('✓ Salto de caza, captura con flecha pulsada, premio único y reaparición.');
