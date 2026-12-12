@@ -109,3 +109,7 @@ header>div:first-child{min-width:0;flex:1 1 125px}
 .start-form .primary{display:block;width:100%;padding:13px 15px;border-radius:14px;background:linear-gradient(135deg,#34875a,#246c48);box-shadow:0 4px #1b5839;font-size:14px}
 .start-foot{margin:12px auto 0;color:#6b8c70;font-size:9px;font-weight:800;letter-spacing:.5px;text-align:center}
 @media(max-height:700px){#creation{padding-top:8px;padding-bottom:8px}.start-brand{margin-bottom:5px}.start-hero{height:115px;margin-bottom:6px}.hero-pet{font-size:78px}.start-copy{margin-bottom:7px}.start-form{padding:10px 13px}.start-form .pick{margin-top:7px}.start-form .preview{height:38px;font-size:38px}.start-foot{margin-top:7px}}
+
+/* Sin cruceta: controles táctiles directos sobre el escenario. */
+.toolbar{grid-template-columns:minmax(0,1fr)!important}.gamepad{display:none!important}.verbs{width:100%;}
+@media(min-width:700px){.toolbar{grid-template-columns:minmax(0,1fr)!important}}
