@@ -1,5 +1,6 @@
 function dinoWhisperZone(p,now){
- if(!p||p.countryWorld!==true||p.homeInside!==false||p.positionSet!==true||!Number.isFinite(p.x)||p.x<0||p.x>100||!Number.isFinite(p.lastMove)||now-p.lastMove>12000)return null;
+ if(!p||p.countryWorld!==true&&p.plotWorld!==true||p.homeInside!==false||p.positionSet!==true||!Number.isFinite(p.x)||p.x<0||p.x>100||!Number.isFinite(p.lastMove)||now-p.lastMove>12000)return null;
+ if(p.plotWorld===true)return 'plot';
  const x=p.x*140;
  if(x>=3900&&x<=4320)return 'river';
  return x>11800?'grotto':x>8500?'canyon':x>4320?'forest':x>530&&x<1170?'lake':x>2500?'hills':'valley';

@@ -6,7 +6,12 @@ const DINO_LIVE_GAMES=Object.freeze({
  tomato:{label:'Broma del tomate',actions:[]},
  tease:{label:'Hacer muecas',actions:[]}
 });
-function publicDinoPeer(p){return {uid:p.uid,friendId:p.friendId,name:p.name,species:p.species,sex:p.sex,color:p.color,x:p.x,y:p.y,facing:p.facing,state:p.state,crouching:p.crouching,canWhisper:dinoWhisperZone(p,Date.now())!==null};}
+function dinoPeerStage(birth,now=Date.now()){
+ const raw=String(birth||''),iso=/^\d{4}-\d{2}-\d{2} \d/.test(raw)?raw.replace(' ','T')+'Z':raw;
+ const n=Date.parse(iso),age=Number.isFinite(n)?Math.floor(Math.max(0,now-n)/86400000):0;
+ return age<3?'Bebé':age<10?'Joven':age<35?'Adulto':'Anciano';
+}
+function publicDinoPeer(p){return {uid:p.uid,friendId:p.friendId,name:p.name,species:p.species,sex:p.sex,color:p.color,stage:p.stage,x:p.x,y:p.y,facing:p.facing,state:p.state,crouching:p.crouching,canWhisper:dinoWhisperZone(p,Date.now())!==null};}
 function dinoSocketPeer(room,uid){
  for(const ws of room.ctx.getWebSockets()){
   try{const p=ws.deserializeAttachment();if(p?.uid===uid)return {ws,p};}catch(_){}

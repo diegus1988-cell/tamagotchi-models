@@ -2,11 +2,11 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('nod
 const {DatabaseSync}=require('node:sqlite');
 const native=new DatabaseSync(':memory:');
 const db={prepare(sql){const stmt=()=>native.prepare(sql);const out={bind(...a){const named=[];let max=0;for(const m of sql.matchAll(/\?(\d+)/g)){max=Math.max(max,Number(m[1]));named.push(m[1]);}out.args=max?[Object.fromEntries([...new Set(named)].map(n=>['?'+n,a[Number(n)-1]])),...a.slice(max)]:a;return out;},run(){return Promise.resolve({meta:{changes:Number(stmt().run(...(out.args||[])).changes)}});},first(){return Promise.resolve(stmt().get(...(out.args||[])));},all(){return Promise.resolve({results:stmt().all(...(out.args||[]))});}};return out;},async batch(stmts){native.exec('BEGIN');try{const result=[];for(const x of stmts)result.push(await x.run());native.exec('COMMIT');return result;}catch(e){native.exec('ROLLBACK');throw e;}}};
-native.exec("CREATE TABLE pets(telegram_id TEXT PRIMARY KEY,name TEXT,sex TEXT,birth_at TEXT,hunger INTEGER DEFAULT 80,hygiene INTEGER DEFAULT 80,happiness INTEGER DEFAULT 80,poop_count INTEGER DEFAULT 0); CREATE TABLE pet_social_events(id INTEGER PRIMARY KEY AUTOINCREMENT,owner_id TEXT,actor_id TEXT,action TEXT,message TEXT,created_at TEXT DEFAULT CURRENT_TIMESTAMP); CREATE TABLE pet_social_settings(owner_id TEXT PRIMARY KEY,allow_visits INTEGER DEFAULT 1,allow_invites INTEGER DEFAULT 1,allow_match INTEGER DEFAULT 1); INSERT INTO pets(telegram_id,name,sex,birth_at) VALUES('11','Pipo','male',CURRENT_TIMESTAMP),('22','Luna','female',CURRENT_TIMESTAMP);");
-const js=['social-bonds.js','plot-economy.js','pet-family.js','private-chat.js','live-games.js','game-meals.js','game-launch-and-care.js','plot-notices.js','plot-activity.js'].map(x=>fs.readFileSync('worker-addons/'+x,'utf8')).join('\n');
+native.exec("CREATE TABLE pets(telegram_id TEXT PRIMARY KEY,name TEXT,sex TEXT,birth_at TEXT,hunger INTEGER DEFAULT 80,hygiene INTEGER DEFAULT 80,happiness INTEGER DEFAULT 80,poop_count INTEGER DEFAULT 0); CREATE TABLE pet_social_events(id INTEGER PRIMARY KEY AUTOINCREMENT,owner_id TEXT,actor_id TEXT,action TEXT,message TEXT,created_at TEXT DEFAULT CURRENT_TIMESTAMP); CREATE TABLE pet_social_settings(owner_id TEXT PRIMARY KEY,allow_visits INTEGER DEFAULT 1,allow_invites INTEGER DEFAULT 1,allow_match INTEGER DEFAULT 1,updated_at TEXT DEFAULT CURRENT_TIMESTAMP); INSERT INTO pets(telegram_id,name,sex,birth_at) VALUES('11','Pipo','male',CURRENT_TIMESTAMP),('22','Luna','female',CURRENT_TIMESTAMP);");
+const js=['social-bonds.js','plot-economy.js','pet-family.js','private-chat.js','live-games.js','game-meals.js','game-launch-and-care.js','plot-notices.js','plot-activity.js','social-privacy.js','wallet-pickups.js'].map(x=>fs.readFileSync('worker-addons/'+x,'utf8')).join('\n');
 const env={DB:db},crypto=require('node:crypto').webcrypto;
 const sent=[];const context=vm.createContext({Response,Request,AbortSignal,crypto,console,socialSchema:async()=>{},fetch:async(url,options)=>{sent.push(JSON.parse(options.body));return Response.json({ok:true});}});
-const m=vm.runInContext(js+'\n({dinoRecordPublicId,dinoAreFriends,dinoSocialRoute,dinoAwardGame,dinoPlotSpend,dinoPlotPassValid,dinoPlotSetPranks,dinoPlotSetScope,dinoPlotCanVisit,dinoGameOutcome,publicDinoPeer,dinoHandleGame,dinoHandleWhisper,dinoEatFromBag,ensureDinoCareSettlement,plotRecordArrival,plotNoticesSet,plotNoticesEnabled,plotSendOwnerNotice,plotGuestNoteRoute,plotActivityRoute})',context);
+const m=vm.runInContext(js+'\n({dinoRecordPublicId,dinoAreFriends,dinoSocialRoute,dinoAwardGame,dinoPlotSpend,dinoPlotPassValid,dinoPlotSetPranks,dinoPlotSetScope,dinoPlotCanVisit,dinoGameOutcome,publicDinoPeer,dinoHandleGame,dinoHandleWhisper,dinoEatFromBag,ensureDinoCareSettlement,plotRecordArrival,plotNoticesSet,plotNoticesEnabled,plotSendOwnerNotice,plotGuestNoteRoute,plotActivityRoute,dinoPrivacyRoute,dinoPickupRoute,dinoPeerStage})',context);
 const route=(path,a,b)=>m.dinoSocialRoute(new Request('https://fixture.test'+path,b?{method:'POST',body:JSON.stringify(b)}:{}),env,a,path);
 (async()=>{
  const A='a'.repeat(20),B='b'.repeat(20);
@@ -16,6 +16,12 @@ const route=(path,a,b)=>m.dinoSocialRoute(new Request('https://fixture.test'+pat
  assert.equal((await route('/api/social/bonds','11',{target:B,kind:'friend_accept'})).status,409);
  assert.equal((await (await route('/api/social/bonds','22',{target:A,kind:'friend_accept'})).json()).friend,'friends');
  assert.equal(await m.dinoAreFriends(db,'11','22'),true);
+ const prefs=(body)=>m.dinoPrivacyRoute(new Request('https://fixture.test/api/social/settings',body?{method:'POST',body:JSON.stringify(body)}:{}),env,'22');
+ await prefs({visit_scope:'none',allow_invites:false,allow_match:false,allow_pranks:false});
+ assert.equal((await prefs({plot_notices:true})).status,200);
+ const privacy=await (await prefs()).json();assert.deepEqual(privacy,{allow_visits:false,allow_invites:false,allow_match:false,visit_scope:'none',allow_pranks:false,plot_notices:true});
+ await prefs({visit_scope:'all',allow_invites:true,allow_match:true,allow_pranks:true,plot_notices:false});
+ assert.equal(m.dinoPeerStage('2026-12-01 01:00:00',Date.parse('2026-12-12T02:00:00Z')),'Adulto');
  assert.equal((await (await route('/api/social/bonds','11',{target:B,kind:'love_request'})).json()).love,'outgoing');
  assert.equal((await (await route('/api/social/bonds','22',{target:A,kind:'love_accept'})).json()).love,'couple');
  assert.equal((await route('/api/social/care-friend','11',{target:B,kind:'food',request:crypto.randomUUID()})).status,200);
@@ -92,6 +98,22 @@ const route=(path,a,b)=>m.dinoSocialRoute(new Request('https://fixture.test'+pat
  assert.equal(sockets[0].received[0].from.name,'Dino 0');assert.equal(sockets[1].received[0].text,'Hola');assert.equal(sockets[2].received.length,0);
  await m.dinoHandleWhisper(room,sockets[2],sockets[2].state,{target:'two',text:'No debe llegar'});
  assert.equal(sockets[1].received.length,1);assert.equal(sockets[2].received.at(-1).type,'pet_whisper_notice');
+ for(const ws of sockets){ws.state.countryWorld=false;ws.state.plotWorld=true;delete ws.state.whisperAt;}
+ const privatePlot={env,ctx:{getWebSockets:()=>sockets.slice(0,2)}};
+ await m.dinoHandleWhisper(privatePlot,sockets[0],sockets[0].state,{target:'two',text:'Hola desde la Tierra'});
+ assert.equal(sockets[1].received.at(-1).text,'Hola desde la Tierra');
+ await m.dinoHandleWhisper(privatePlot,sockets[2],sockets[2].state,{target:'one',text:'Otra sala'});
+ assert.equal(sockets[0].received.at(-1).text,'Hola desde la Tierra');
+ const earn=(key)=>m.dinoPickupRoute(new Request('https://fixture.test/api/wallet/earn',{method:'POST',body:JSON.stringify({item:'apples',key})}),env,'11');
+ const firstPick=await (await earn('apple:260')).json();
+ const repeatPick=await (await earn('apple:260')).json();
+ assert.equal(firstPick.credited,true);assert.equal(repeatPick.credited,false);assert.equal(firstPick.wallet.apples,repeatPick.wallet.apples);
+ native.exec("CREATE TEMP TRIGGER fail_pickup BEFORE UPDATE OF apples ON pet_wallets WHEN NEW.apples>OLD.apples BEGIN SELECT RAISE(ABORT,'fallo de prueba'); END");
+ assert.equal((await earn('apple:405')).status,503);
+ assert.equal(native.prepare("SELECT COUNT(*) AS n FROM pet_wallet_events WHERE event_key='apple:405'").get().n,0);
+ native.exec('DROP TRIGGER fail_pickup');
+ assert.equal((await (await earn('apple:405')).json()).wallet.apples,firstPick.wallet.apples+1);
+ console.log('✓ Privacidad por campo, chat solo en la sala correcta y recibos de mochila atómicos en reintentos.');
  native.exec("UPDATE pet_wallets SET apples=1 WHERE owner_id='11'");
  const meal=crypto.randomUUID();
  const eat=key=>m.dinoEatFromBag(new Request('https://fixture.test/api/game/meal',{method:'POST',body:JSON.stringify({request:key})}),env,'11');
