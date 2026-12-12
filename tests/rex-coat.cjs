@@ -1,0 +1,13 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const s=fs.readFileSync('src/game.js','utf8'),html=fs.readFileSync('index.html','utf8');
+const range=s.slice(s.indexOf('function rexDorsalPalette('),s.indexOf('function recolorRex('));
+const {shadeRexDorsal}=vm.runInNewContext(range+'\n({shadeRexDorsal})');
+const make=()=>{const p=new Uint8ClampedArray(160*144*4);for(let y=80;y<123;y++)for(let x=28;x<70;x++){const i=(y*160+x)*4;p.set([120,155,83,255],i);}return p;};
+const male=make(),female=make(),front=make(),base=make();
+shadeRexDorsal(male,160,144,{variant:'macho'});shadeRexDorsal(female,160,144,{variant:'hembra'});shadeRexDorsal(front,160,144,{variant:'hembra',front:true});
+const i=(84*160+47)*4,j=(112*160+47)*4;
+assert.ok(female[i]>male[i]+40&&female[i+1]>male[i+1]+34);
+assert.deepEqual([...female.slice(j,j+4)],[...base.slice(j,j+4)],'body color stays intact outside the back');
+assert.deepEqual(front,base,'the back mark cannot appear on the chest of a front view');
+assert.ok(html.includes('id="petSexMark" class="pet-sex-mark" role="img"'));
+console.log('✓ Marcas dorsales distintas, color elegido intacto y símbolo accesible.');

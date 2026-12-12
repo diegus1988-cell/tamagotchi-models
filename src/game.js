@@ -452,12 +452,43 @@ function rexSkinHueWeight(r,g,b){
  if(span<29)return 0;
  return Math.max(0,Math.min(1,((g-b)/span-.275)/.115));
 }
-function recolorRex(ctx,w,h,paint,elder=false){
- if(paint.toLowerCase()==='#f28a27')return;
+function rexDorsalPalette(variant){
+ return variant==='hembra'?{rgb:[241,220,179],strength:.88}:{rgb:[170,126,93],strength:.74};
+}
+function shadeRexDorsal(data,width,height,{age=0,variant='macho',front=false,painted=false}={}){
+ if(front||data.length!==width*height*4||width%160||height%144)return;
+ const cols=width/160,count=cols*(height/144),pigment=rexDorsalPalette(variant);
+ const clamp=v=>Math.max(0,Math.min(1,v));
+ const fade=(a,b,x)=>{const u=clamp((x-a)/(b-a));return u*u*(3-2*u);};
+ for(let f=0;f<count;f++){
+  // A frontal pose exposes the chest, not the anatomical back.
+  if(painted&&f>=60&&f<=69)continue;
+  const sleeping=f>=32&&f<=35,seated=f>=70&&f<=73||f>=76;
+  const baby=age===0,ox=(f%cols)*160,oy=Math.floor(f/cols)*144;
+  const left=sleeping?28:seated?36:baby?25:22,right=sleeping?77:seated?(baby?68:96):baby?65:101;
+  const from=sleeping?58:seated?73:baby?61:42,to=seated?128:119;
+  for(let x=left;x<right;x++){
+   let edge=from;
+   while(edge<to&&data[((oy+edge)*width+ox+x)*4+3]<183)edge++;
+   if(edge>=to||edge===from)continue;
+   // Select just the shoulder/tail silhouette and fall off softly into the flank.
+   const run=fade(left,left+13,x)*(1-fade(right-14,right,x)),depth=(baby?10:13)+(seated?2:0);
+   for(let dy=0;dy<depth;dy++){
+    const i=((oy+edge+dy)*width+ox+x)*4;
+    if(data[i+3]<135)continue;
+    const alpha=pigment.strength*run*fade(-.65,2.4,dy)*(1-fade(depth*.43,depth,dy));
+    const shade=.75+.38*(.28*data[i]+.55*data[i+1]+.17*data[i+2])/255;
+    for(let k=0;k<3;k++)data[i+k]+=(pigment.rgb[k]*shade-data[i+k])*alpha;
+   }
+  }
+ }
+}
+function recolorRex(ctx,w,h,paint,elder=false,back=null){
+ const recolor=paint.toLowerCase()!=='#f28a27';if(!recolor&&!back)return;
  const [r,g,b]=[1,3,5].map(i=>parseInt(paint.slice(i,i+2),16)),dest=rexHue([r,g,b]);
  const data=ctx.getImageData(0,0,w,h),a=data.data, vivid=elder?.87:1;
  const clamp=x=>Math.max(0,Math.min(1,x));
- for(let k=0;k<a.length;k+=4){
+ if(recolor)for(let k=0;k<a.length;k+=4){
   const rr=a[k],gg=a[k+1],bb=a[k+2];
   if(a[k+3]<8||rr-gg<15||rr-bb<29||rr<=bb||gg<bb)continue;
   const d=(rr-bb)/255,l=(rr+bb)/510,h0=(gg-bb)/(rr-bb)/6;
@@ -470,6 +501,7 @@ function recolorRex(ctx,w,h,paint,elder=false){
   a[k+1]=gg+(255*clamp(cols[1]+base)-gg)*m;
   a[k+2]=bb+(255*clamp(cols[2]+base)-bb)*m;
  }
+ if(back)shadeRexDorsal(a,w,h,back);
  ctx.putImageData(data,0,0);
 }
 // Age-specific neck anchors for the painted 160×144 atlas. Only the head
@@ -529,7 +561,7 @@ function retargetRexHead(ctx,w,h,cols,rows,ageId){
  }
  ctx.putImageData(pixels,0,0);
 }
-function makeDinoTexture(scene,previewCtx=null) {
+function makeDinoTexture(scene,previewCtx=null,previewFront=false) {
  const art=typeof getReadyRexArt==='function'?getReadyRexArt():null;
  if(!art)return makeLegacyDinoTexture(scene,previewCtx);
  const w=160,h=144,age=ageInfo(),elder=age.stage==='Anciano';
@@ -537,8 +569,8 @@ function makeDinoTexture(scene,previewCtx=null) {
   previewCtx.clearRect(0,0,w,h);
   previewCtx.drawImage(art,0,0,w,h,0,0,w,h);
   retargetRexHead(previewCtx,w,h,1,1,rexAgeIds[age.stage]);
-  if(rexPoses)paintRexPoseRow(previewCtx,w,h,1,rexPoseRow(rexAgeIds[age.stage],sex),0,1,1,0,0,sex);
-  recolorRex(previewCtx,w,h,color,elder);
+  if(rexPoses)paintRexPoseRow(previewCtx,w,h,1,rexPoseRow(rexAgeIds[age.stage],sex),0,previewFront?1:0,1,0,0,sex);
+  recolorRex(previewCtx,w,h,color,elder,{age:rexAgeIds[age.stage],variant:sex,front:previewFront&&!!rexPoses,painted:!!rexPoses});
   return;
  }
  const sheet=scene.textures.createCanvas('dino',w*6,h*13),ctx=sheet.getContext();
@@ -557,7 +589,7 @@ function makeDinoTexture(scene,previewCtx=null) {
  if(!rexPoses){
   for(let n=66;n<78;n++){const src=n<70?24+(n-66):28+(n-70)%4;const x=(n%6)*w,y=Math.floor(n/6)*h;ctx.drawImage(art,(src%6)*w,Math.floor(src/6)*h,w,h,x,y,w,h);}
  }else applyRexBodyPoses(ctx,w,h,6,rexAgeIds[age.stage],sex);
- recolorRex(ctx,w*6,h*13,color,elder);
+ recolorRex(ctx,w*6,h*13,color,elder,{age:rexAgeIds[age.stage],variant:sex,painted:!!rexPoses});
  registerDinoFrames(scene,sheet,w,h,6,13);
  if(typeof sheet.getSourceImage==='function')makeDinoCoat(scene,sheet,w,h,6,13,age.stage);
  scene.rexPosesApplied=!!rexPoses;scene.rexVisualKey=rexArtKey();
@@ -704,7 +736,7 @@ function makeLegacyDinoTexture(scene,previewCtx=null) {
     const dip=drink?8+Math.round(Math.abs(cycle)*4):eat?Math.round(Math.abs(cycle)*3):sad?3:jump?-4:fall?2:0;
     head(baby?32:elder?36:35,(baby?11:elder?17:14)+bob+dip);
   }
-  if(previewCtx){previewCtx.clearRect(0,0,fw,fh);drawFrame(0,'idle',0,false);return;}
+  if(previewCtx){previewCtx.clearRect(0,0,fw,fh);drawFrame(0,'idle',0,false);if(typeof ctx.getImageData==='function'&&typeof shadeRexDorsal==='function')recolorRex(ctx,fw,fh,'#f28a27',elder,{age:rexAgeIds[stage],variant:sex});return;}
   for(let i=0;i<4;i++)drawFrame(i,'idle',i,false);
   for(let i=0;i<6;i++)drawFrame(6+i,'run',i,false);
   drawFrame(4,'jump',0,false);drawFrame(5,'jump',1,false);
@@ -717,6 +749,7 @@ function makeLegacyDinoTexture(scene,previewCtx=null) {
   drawFrame(60,'sad',0,false);drawFrame(61,'sad',1,true);drawFrame(62,'sad',2,false);drawFrame(63,'sad',3,true);
   drawFrame(64,'happy',0,false);drawFrame(65,'happy',1,true);
   for(let i=0;i<4;i++){drawFrame(66+i,'happy',i,false);drawFrame(70+i,'sad',i,false);drawFrame(74+i,'sad',i,false);}
+  if(typeof sheet.getSourceImage==='function')recolorRex(ctx,fw*cols,fh*rows,'#f28a27',elder,{age:rexAgeIds[stage],variant:sex});
   registerDinoFrames(scene,sheet,fw,fh,cols,rows);
   if(typeof sheet.getSourceImage==='function')makeDinoCoat(scene,sheet,fw,fh,cols,rows,stage);
 }
@@ -1228,6 +1261,11 @@ function refreshDinoAppearance(force=false){
  makeDinoTexture(sceneRef);
  player.setTexture('dino',0);
  player.anims.play(anim,true);
+}
+function reflectPetSex(){
+ const marker=$('#petSexMark');if(!marker)return;
+ const female=sex==='hembra',label=female?'Hembra':'Macho';
+ marker.textContent=female?'♀':'♂';marker.setAttribute('aria-label',label);marker.title=label;
 }
 function updateHud(){
  updateHomeCareUI();
@@ -1893,7 +1931,7 @@ async function startGame(){
  const startButton=$('#start');startButton.disabled=true;
  try{const selected=rexArtKey();await Promise.all([requestRexArt(),requestNpcArt(),requestRexPoses()]);if(selected!==rexArtKey())await requestRexArt();}
  finally{dinoStarting=false;startButton.disabled=false;}
- saveCreation();gameStarted=true;notePetInteraction();$('#petTitle').textContent=petName;saveProgress();
+ saveCreation();gameStarted=true;notePetInteraction();$('#petTitle').textContent=petName;reflectPetSex();saveProgress();
  if(SHELTER_DECOR[shelterAppearance.decor]?.paid)loadShelterShop();
  $('#creation').hidden=true;$('#game').hidden=false;
  const webApp=window.Telegram?.WebApp;try{webApp?.ready?.();webApp?.expand?.();}catch(error){console.warn('Telegram no pudo ajustar la pantalla',error);}
@@ -2336,7 +2374,7 @@ function renderDinoAdoption(load=true){
  if(!context)return;
  makeDinoTexture(null,context);
  const header=$('#heroDino'),headerCtx=header?.getContext?.('2d');
- if(headerCtx)makeDinoTexture(null,headerCtx);
+ if(headerCtx)makeDinoTexture(null,headerCtx,true);
  if(load){warmSelectedRex();if(!rexPosesPromise)requestRexPoses().then(im=>{if(im&&!gameStarted)renderDinoAdoption(false);});}
  canvas.setAttribute('aria-label','Vista previa: dinosaurio '+sex+', etapa '+ageInfo().stage.toLowerCase());
 }

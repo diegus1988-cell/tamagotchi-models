@@ -299,3 +299,8 @@ header>div:first-child{min-width:0;flex:1 1 125px}
 #game .hud-notices [hidden]{display:none!important}
 #game .hud-notices .bubble:not([hidden]) + .live-feed{visibility:hidden}
 #game .hud-notices *{pointer-events:none}
+
+#game .pet-title-line{display:flex;align-items:center;gap:4px;min-width:0}
+#game #petTitle{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#game .pet-sex-mark{flex:none;display:inline-grid;place-items:center;min-width:1.04em;color:#3e6752;font-size:.81em;font-weight:850;line-height:1.1}
+#game .pet-sex-mark:empty{display:none}
