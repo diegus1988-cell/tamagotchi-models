@@ -494,7 +494,7 @@ for(let i=0;i<9;i++){const x=400+i*1470,y=220+(i%4)*35,wing=this.add.container(x
   this.add.circle(13555,GROUND_Y-74,13,0xffe6a3,.22).setDepth(2.3);
   this.add.text(13650,GROUND_Y-184,'DULCE HOGAR',{fontFamily:'system-ui',fontSize:'16px',fontStyle:'bold',color:'#76513b',stroke:'#fff1d8',strokeThickness:3}).setOrigin(.5).setDepth(2.4);
   // Fachada opaca por delante del personaje: desde fuera no se ve el interior.
-  this.finalHouseFacade=this.add.container(13650,GROUND_Y-112).setDepth(8);
+  this.finalHouseFacade=this.add.container(13650,GROUND_Y-112).setDepth(2.5);
   this.finalHouseFacade.add([
    this.add.rectangle(0,0,600,224,0xe9d5aa).setStrokeStyle(10,0x604733),
    this.add.triangle(0,-110,-340,82,340,82,0,-128,0x8e4d38).setStrokeStyle(8,0x633b30),
@@ -709,7 +709,7 @@ function ensureSoccerBallTexture(scene){
 }
 function createVisibleBall(x,y){
  ensureSoccerBallTexture(sceneRef);
- return sceneRef.add.image(x,y,'soccer-ball').setDisplaySize(40,40).setDepth(10000).setScrollFactor(1);
+ return sceneRef.add.image(x,y,'soccer-ball').setDisplaySize(58,58).setDepth(10000).setScrollFactor(1).setVisible(true).setAlpha(1);
 }
 function startCoopPlay(friendName){
  if(!player||!sceneRef)return;
@@ -732,9 +732,9 @@ function socialTrick(kind){
    const npc=nearbyNpc.obj,nx=npc.x,ny=npc.y-48,npcDir=nx>player.x?1:-1,startX=player.x+npcDir*34,startY=player.y-56;
    player.setFlipX(npcDir<0);npc.setFlipX(npcDir>0);
    const ball=createVisibleBall(startX,startY);
-   sceneRef.tweens.add({targets:npc,y:npc.y-18,duration:220,yoyo:true,repeat:1,ease:'Sine.easeOut'});
+   const reaction=sceneRef.add.text(nx,ny-34,'👀',{fontSize:'30px',stroke:'#ffffff',strokeThickness:4}).setOrigin(.5).setDepth(10002).setScrollFactor(1);sceneRef.tweens.add({targets:reaction,y:ny-72,alpha:0,duration:1150,ease:'Sine.easeOut',onComplete:()=>reaction.destroy()});sceneRef.tweens.add({targets:npc,y:npc.y-34,scaleX:npc.scaleX*1.16,scaleY:npc.scaleY*1.16,angle:npcDir*12,duration:260,yoyo:true,repeat:1,ease:'Back.Out',onComplete:()=>{if(npc?.active)npc.setAngle(0);}});
    sceneRef.tweens.add({targets:ball,x:nx-npcDir*34,y:ny-12,duration:560,ease:'Sine.easeInOut',onComplete:()=>{
-    ball.setTint(0xffd45c);npc.setFlipX(player.x<npc.x);
+    ball.setTint(0xffd45c);npc.setFlipX(player.x<npc.x);showPetThought('⚽');const gotIt=sceneRef.add.text(nx,ny-22,'¡LA TENGO!',{fontSize:'15px',fontStyle:'bold',color:'#ffffff',stroke:'#17445a',strokeThickness:5}).setOrigin(.5).setDepth(10003);sceneRef.tweens.add({targets:gotIt,y:gotIt.y-38,alpha:0,duration:950,onComplete:()=>gotIt.destroy()});
     sceneRef.tweens.add({targets:ball,x:player.x+npcDir*38,y:player.y-68,duration:590,ease:'Sine.easeInOut',onComplete:()=>{
      ball.destroy();showPetThought('⚽');showPetThought('💚');
      toast('⚽ ¡'+nearbyNpc.name+' y '+petName+' se pasan la pelota!');
