@@ -133,7 +133,7 @@ function enterOrLeaveHome(){
   if(sceneRef.bedWalk){sceneRef.bedWalk.stop();sceneRef.bedWalk=null;}if(isSleeping)wakeUp();homeInside=false;document.querySelector('#game')?.classList.remove('home-mode');sceneRef.homeExterior?.setVisible(true);sceneRef.homeInterior?.setVisible(false);sceneRef.renderHomeDecor?.();player.body?.setAllowGravity(true);player.setPosition(homeReturnX,GROUND_Y-42);player.body?.reset(homeReturnX,GROUND_Y-42);player.setVelocity(0,0);player.setAcceleration(0,0);player.setBounce(0);player.setDragX(1050);
   sceneRef.cameras.main.setBounds(0,0,WORLD_W,GROUND_Y+180);$('#home').textContent='🏡 Mi casa';$('#home').classList.toggle('home-active',false);toast('🌿 Has salido al valle.');updateHomeDecorUI();saveProgress();
  }else{
-  homeReturnX=player.x;homeInside=true;document.querySelector('#game')?.classList.add('home-mode');isSleeping=false;player.setPosition(1600,GROUND_Y-62);player.body?.setAllowGravity(false);player.body?.setBounce(0);player.body?.setVelocity(0,0);player.body?.setAcceleration(0,0);player.body?.reset(1600,GROUND_Y-62);sceneRef.homeExterior?.setVisible(false);sceneRef.homeInterior?.setVisible(true);sceneRef.renderHomeDecor?.();
+  setMapRoute(null);removeScooter();homeReturnX=player.x;homeInside=true;document.querySelector('#game')?.classList.add('home-mode');isSleeping=false;player.setPosition(1600,GROUND_Y-62);player.body?.setAllowGravity(false);player.body?.setBounce(0);player.body?.setVelocity(0,0);player.body?.setAcceleration(0,0);player.body?.reset(1600,GROUND_Y-62);sceneRef.homeExterior?.setVisible(false);sceneRef.homeInterior?.setVisible(true);sceneRef.renderHomeDecor?.();
   sceneRef.cameras.main.setBounds(1260,0,680,GROUND_Y+180);$('#home').textContent='🚪 Salir';$('#home').classList.toggle('home-active',true);$('#rest').textContent='🌙 Dormir';sceneRef.renderHomeDecor?.();toast('🏡 Bienvenido a tu refugio. Aquí estás protegido del tiempo.');updateHomeDecorUI();saveProgress();
  }
 }
@@ -1080,19 +1080,31 @@ for(let i=0;i<9;i++){const x=400+i*1470,y=220+(i%4)*35,wing=this.add.container(x
   const lifeStage=ageInfo().stage,readTime=Date.now();
   const manualLeft=cursors.left.isDown||keys.A.isDown||touchDirection<0,manualRight=cursors.right.isDown||keys.D.isDown||touchDirection>0;
   const manual=manualLeft||manualRight;
-  if(manual){autoWalkDirection=0;autoWalkUntil=0;nextAutoBehavior=time+5000;if(specialAnim)specialAnim='';}
+  const route=routeDecision(player.x,this.mapRoute,manual);
+  if(route.finish||route.cancel){
+   setMapRoute(null,route.finish);autoWalkDirection=0;autoWalkUntil=0;
+   if(route.finish)player.setVelocityX(0);
+  }
+  if(manual||route.direction){autoWalkDirection=0;autoWalkUntil=0;nextAutoBehavior=time+5000;if(specialAnim)specialAnim='';}
   if(autoWalkDirection&&time>=autoWalkUntil)autoWalkDirection=0;
   if(specialAnim&&readTime>=specialAnimUntil)specialAnim='';
   const bed=!!this.bedWalk;
   const acting=Object.values(dinoCareAnimations).includes(specialAnim);
   const canTravel=!isSleeping&&!bed&&!acting;
-  const left=canTravel&&(manualLeft||(!manualRight&&autoWalkDirection<0)),right=canTravel&&(manualRight||(!manualLeft&&autoWalkDirection>0));
-  const topSpeed=({Bebé:260,Joven:310,Adulto:290,Anciano:205})[lifeStage];
-  player.setMaxVelocity(!manual&&autoWalkDirection?105:meters.energy<15?topSpeed*.68:topSpeed,900);
+  const left=canTravel&&(manualLeft||(!manualRight&&(route.direction<0||autoWalkDirection<0))),right=canTravel&&(manualRight||(!manualLeft&&(route.direction>0||autoWalkDirection>0)));
+  const topSpeed=this.scooter?345:({Bebé:260,Joven:310,Adulto:290,Anciano:205})[lifeStage];
+  const cap=route.direction?Math.min(topSpeed,Math.max(85,Math.abs(this.mapRoute-player.x)*2.5)):topSpeed;
+  player.setMaxVelocity(!manual&&!route.direction&&autoWalkDirection?105:!this.scooter&&meters.energy<15?cap*.75:cap,900);
   if(isSleeping){lastActivity='sleep';player.setAccelerationX(0);player.setVelocityX(0);meters.energy=Math.min(100,meters.energy+(homeInside?1.15:.22)*delta/1000);}
   else if(bed||acting){player.setAccelerationX(0);player.setVelocityX(0);}
   else if(left!==right){const direction=left?-1:1;player.setAccelerationX(direction*(meters.energy<15?620:920));player.setFlipX(left);}else{player.setAccelerationX(0);}
+  if(!homeInside&&player.x>3920&&player.x<4310&&player.body.bottom>GROUND_Y+106){
+   const bank=riverRescueX(player.x,this.lastDryX,route.direction||Number(right)-Number(left));
+   player.body.reset(bank,GROUND_Y-72);player.setVelocity(0,0);nextAutoJump=time+210;
+   toast('💧 De vuelta a la orilla.');
+  }
   const onFloor=homeInside||!!player.body.blocked.down;
+  if(!homeInside&&onFloor&&(player.x<=3910||player.x>=4320))this.lastDryX=player.x;
   if(onFloor)this.lastOnGround=time;
   const justDown=Phaser.Input.Keyboard.JustDown;
   if(justDown(cursors.up)||justDown(cursors.space))queueDinoJump();
@@ -1108,7 +1120,7 @@ for(let i=0;i<9;i++){const x=400+i*1470,y=220+(i%4)*35,wing=this.add.container(x
   const height=Math.max(0,GROUND_Y-player.body.bottom);
   this.rexGroundShadow?.setPosition(player.x,GROUND_Y+1).setScale(Math.max(.45,1-height/220),1).setAlpha(Math.max(.08,.26-height/700)).setVisible(!homeInside&&(player.x<=3920||player.x>=4310));
   if(grounded&&!this.wasGrounded&&!homeInside){this.landingAt=time;makeDinoDust(this,4,player.body.bottom);}
-  if(grounded&&!homeInside&&Math.abs(player.body.velocity.x)>95&&time-this.lastFootstep>170){this.lastFootstep=time;makeDinoDust(this,1,player.body.bottom);}
+  if(grounded&&!homeInside&&!this.scooter&&Math.abs(player.body.velocity.x)>95&&time-this.lastFootstep>170){this.lastFootstep=time;makeDinoDust(this,1,player.body.bottom);}
   this.wasGrounded=grounded;
   const landing=grounded&&time-this.landingAt<160;
   const amount=landing?1-(time-this.landingAt)/160:0;
@@ -1120,7 +1132,9 @@ for(let i=0;i<9;i++){const x=400+i*1470,y=220+(i%4)*35,wing=this.add.container(x
    if(player.anims.currentAnim?.key==='dino-blink'&&player.anims.isPlaying)pose='dino-blink';
    else if(time>=nextBlinkAt){nextBlinkAt=time+3600+Math.random()*5200;pose='dino-blink';}
   }
+  if(this.scooter&&grounded&&!specialAnim&&!isSleeping)pose=Math.abs(player.body.velocity.x)>20?'dino-happy':'dino-idle';
   if(player.anims.currentAnim?.key!==pose)player.anims.play(pose,true);
+  updateScooter(this,delta);
   
   if(!bed&&!isSleeping&&(homeInside||player.body.blocked.down)&&Math.abs(player.body.velocity.x)<8&&time>nextPetThought&&(!specialAnim||Date.now()>specialAnimUntil)){
    nextPetThought=time+8500+Math.random()*7500;
@@ -1131,7 +1145,7 @@ for(let i=0;i<9;i++){const x=400+i*1470,y=220+(i%4)*35,wing=this.add.container(x
    if(currentMood==='Feliz'&&Math.random()<.38){specialAnim='dino-happy';specialAnimUntil=Date.now()+950;player.anims.play('dino-happy',true);sceneRef.tweens.add({targets:player,angle:player.flipX?-5:5,duration:140,yoyo:true,repeat:2,onComplete:()=>player?.setAngle(0)});}
   }
   // Motor autónomo: pequeños gestos y decisiones espontáneas cuando el jugador no lo dirige.
-  if(!bed&&!isSleeping&&grounded&&Math.abs(player.body.velocity.x)<8&&!manualLeft&&!manualRight&&(!specialAnim||Date.now()>specialAnimUntil)){
+  if(!bed&&!route.direction&&!isSleeping&&grounded&&Math.abs(player.body.velocity.x)<8&&!manualLeft&&!manualRight&&(!specialAnim||Date.now()>specialAnimUntil)){
    if(!nextAutoBehavior)nextAutoBehavior=time+4200+Math.random()*4200;
    if(time>=nextAutoBehavior){
     const age=ageInfo();const interval=age.stage==='Bebé'?5200:age.stage==='Joven'?6800:age.stage==='Adulto'?8500:10500;nextAutoBehavior=time+interval+Math.random()*(age.stage==='Bebé'?5200:age.stage==='Joven'?6500:age.stage==='Adulto'?8000:9500);
@@ -1193,7 +1207,10 @@ for(let i=0;i<9;i++){const x=400+i*1470,y=220+(i%4)*35,wing=this.add.container(x
   if(liveSocket?.readyState===1&&time-lastNetSend>100){const nx=Math.round(player.x/WORLD_W*1000)/10,ny=Math.round(player.y),state=!player.body.blocked.down?'jump':isSleeping?'sleep':specialAnim&&Date.now()<specialAnimUntil?specialAnim.replace('dino-',''):Math.abs(player.body.velocity.x)>10?'run':currentMood==='Feliz'?'happy':['Triste','Agotado','Sediento','Hambriento','Incómodo'].includes(currentMood)?'sad':'idle',facing=!!player.flipX;if(Math.abs(nx-lastNetX)>.12||Math.abs(ny-lastNetY)>3||state!==lastNetState||facing!==lastNetFacing||!!crouching!==lastNetCrouching){liveSocket.send(JSON.stringify({type:'move',x:nx,y:ny,facing,state,crouching:!!crouching}));lastNetX=nx;lastNetY=ny;lastNetState=state;lastNetFacing=facing;lastNetCrouching=!!crouching;}lastNetSend=time;}
   Object.values(peerSprites).forEach(p=>{const moving=Math.abs(p.targetX-p.sprite.x)>3||Math.abs(p.targetY-p.sprite.y)>3;p.sprite.x=Phaser.Math.Linear(p.sprite.x,p.targetX,.22);p.sprite.y=Phaser.Math.Linear(p.sprite.y,p.targetY,.28);p.sprite.setFlipX(!!p.facing);const animMap={idle:'dino-idle',run:'dino-run',jump:'dino-jump',sleep:'dino-sleep',happy:'dino-happy',sad:'dino-sad',eat:'dino-eat',drink:'dino-drink',dance:'dino-dance',blink:'dino-blink'};const anim=animMap[p.state]||(moving?(p.key==='dino'?'dino-run':p.key+'-walk'):(p.key==='dino'?'dino-idle':p.key+'-idle'));if(p.sprite.anims.currentAnim?.key!==anim)p.sprite.anims.play(anim,true);p.sprite.setScale(1.05,p.crouching?.88:1.05);if(p.state==='sleep')p.sprite.setTint(0x9eb7d5);else if(p.state==='happy')p.sprite.setTint(0xffe39a);else if(p.state==='sad')p.sprite.setTint(0xb7c5d8);else p.sprite.clearTint();if(p.bubble)p.bubble.setPosition(p.sprite.x,p.sprite.y-104);});
 
-  const zone=homeInside?'🏡 Mi casa':player.x>11800?'💎 Grutas Cristalinas':player.x>8500?'🪨 Cañón Rojo':player.x>4300?'🌲 Bosque Antiguo':player.x>3900&&player.x<4320?'💧 Riachuelo':player.x>530&&player.x<1170?'🏞️ Lago de los Juncos':player.x>2500?'🌄 Colinas Doradas':'🌳 Valle Verde';$('#zone').textContent=zone;if(!homeInside&&dailyQuest?.kind==='explore'&&!dailyQuest.visited.includes(zone)){dailyQuest.visited.push(zone);progressDaily('explore');}
+  const zone=activeMapZone(player.x,homeInside),zoneChip=$('#zone');
+  if(zoneChip.textContent!==zone)zoneChip.textContent=zone;
+  if(time>=(this.nextMapPosition??0)){this.nextMapPosition=time+180;zoneChip.dataset.position=String(Math.round(player.x));}
+  if(!homeInside&&dailyQuest?.kind==='explore'&&!dailyQuest.visited.includes(zone)){dailyQuest.visited.push(zone);progressDaily('explore');}
   this.nearNpc=near;
  }
 }
@@ -1283,8 +1300,81 @@ function startCoopPlay(friendName){
  sceneRef.tweens.add({targets:player,angle:8,duration:160,yoyo:true,repeat:5,onComplete:()=>player?.setAngle(0)});
  meters.happiness=Math.min(100,meters.happiness+12);meters.energy=Math.max(0,meters.energy-4);updateHud();saveProgress();
 }
+const MAP_ROUTE_LEFT=105,MAP_ROUTE_RIGHT=13920;
+function routeDecision(x,target,manual=false){
+ if(target==null)return {direction:0,finish:false,cancel:false};
+ if(manual)return {direction:0,finish:false,cancel:true};
+ const dx=target-x;
+ return {direction:Math.abs(dx)<32?0:Math.sign(dx),finish:Math.abs(dx)<32,cancel:false};
+}
+function activeMapZone(x,inside=false){
+ if(inside)return '🏡 Mi casa';
+ if(x>=3900&&x<=4320)return '💧 Riachuelo';
+ return x>11800?'💎 Grutas Cristalinas':x>8500?'🪨 Cañón Rojo':x>4320?'🌲 Bosque Antiguo':x>530&&x<1170?'🏞️ Lago de los Juncos':x>2500?'🌄 Colinas Doradas':'🌳 Valle Verde';
+}
+function setMapRoute(target=null,announce=false){
+ if(!sceneRef)return;
+ sceneRef.mapRoute=target;
+ const button=$('#map');if(button){
+  button.textContent=target==null?'🏞️ Ruta':'⏹ Parar ruta';
+  button.setAttribute('aria-pressed',String(target!=null));
+ }
+ if(announce)toast(target==null?'🏁 Has llegado.':target===MAP_ROUTE_RIGHT?'🗺️ Rumbo a las Grutas Cristalinas.':'🗺️ De vuelta al Valle Verde.');
+}
+function toggleMapRoute(){
+ if(!sceneRef||!player)return;
+ if(sceneRef.mapRoute!=null){setMapRoute(null);player.setVelocityX(0);return;}
+ if(homeInside)enterOrLeaveHome();
+ if(isSleeping)wakeUp();
+ touchDirection=0;autoWalkDirection=0;specialAnim='';
+ setMapRoute(player.x>=MAP_ROUTE_RIGHT-140?MAP_ROUTE_LEFT:MAP_ROUTE_RIGHT,true);
+}
+function removeScooter(scene=sceneRef){
+ if(!scene?.scooter)return;
+ scene.scooter.deck.destroy();scene.scooter=null;
+ const button=$('#skate');if(button){button.textContent='🛴 Patinete';button.setAttribute('aria-pressed','false');}
+}
+function toggleScooter(){
+ if(!sceneRef||!player)return;
+ if(sceneRef.scooter){removeScooter();toast('🛴 Patinete guardado.');return;}
+ if(homeInside){toast('🛴 Sal al valle para usar el patinete.');return;}
+ if(isSleeping)wakeUp();
+ const scene=sceneRef;
+ const deck=scene.add.container(player.x,player.y+46).setDepth(4.5);
+ const base=scene.add.roundedRect?.(0,0,74,7,3,0x446e65)??scene.add.rectangle(0,0,74,7,0x446e65);
+ base.setStrokeStyle(2,0x233d3a);
+ const grip=scene.add.rectangle(-7,-3,52,2,0xd7e6bf);
+ const stem=scene.add.line(0,0,26,0,24,-33,0x264f4a).setLineWidth(4);
+ const bars=scene.add.line(0,0,16,-32,33,-32,0xc0ad7b).setLineWidth(4);
+ const wheels=[];
+ for(const x of [-26,30]){
+  const wheel=scene.add.container(x,5);
+  wheel.add([scene.add.circle(0,0,6,0x243b3b).setStrokeStyle(2,0x9ca7a1),scene.add.circle(0,0,2,0xe2ba75),scene.add.rectangle(0,0,1.3,9,0xc4cdad)]);
+  wheels.push(wheel);
+ }
+ deck.add([base,grip,stem,bars,...wheels]);
+ scene.scooter={deck,wheels,spin:0};
+ if(scene.events?.once)scene.events.once('shutdown',()=>removeScooter(scene));
+ const button=$('#skate');if(button){button.textContent='🛴 Bajar';button.setAttribute('aria-pressed','true');}
+ toast('🛴 Patinete listo. Puedes conducir o tocar Ruta.');
+ if(liveSocket?.readyState===1)sendLiveEmote('skate');
+}
+function updateScooter(scene,delta){
+ if(!scene.scooter)return;
+ const ride=scene.scooter,velocity=player.body.velocity;
+ ride.spin+=velocity.x*delta*.023;
+ const scale=Math.min(1.02,player.scaleX);
+ ride.deck.setPosition(player.x,player.y+57*scale).setScale(player.flipX?-scale:scale,scale);
+ ride.deck.setRotation(Math.max(-.18,Math.min(.18,velocity.y*.00027)));
+ ride.wheels.forEach(w=>w.setAngle(ride.spin));
+}
+function riverRescueX(x,lastSafe,direction=0){
+ if(Number.isFinite(lastSafe)&&lastSafe>3760&&lastSafe<4480&&(lastSafe<=3910||lastSafe>=4320))return lastSafe;
+ return direction<0?4350:direction>0?3880:x<4115?3880:4350;
+}
 function socialTrick(kind){
  if(!player||!sceneRef)return;
+ if(kind==='skate'){toggleScooter();return;}
  if(isSleeping)wakeUp();
  if(actionLock)return;actionLock=true;setTimeout(()=>actionLock=false,700);
  const x=player.x,y=player.y-55,flip=player.flipX?-1:1;
@@ -1315,26 +1405,6 @@ function socialTrick(kind){
   }
   meters.happiness=Math.min(100,meters.happiness+9);meters.energy=Math.max(0,meters.energy-2);
   broadcastTrick('ball','¡Vamos a jugar a la pelota!');
- }else if(kind==='skate'){
-  const board=sceneRef.add.container(player.x,player.y+48).setDepth(3.8);
-  const shadow=sceneRef.add.ellipse(0,18,90,12,0x1d3c30,.24);const deck=sceneRef.add.rectangle(0,0,76,11,0xd18a3d).setStrokeStyle(2,0x593a24);
-  const grip=sceneRef.add.rectangle(0,-2,64,3,0x3c4748);
-  const truckA=sceneRef.add.rectangle(-22,7,5,9,0xb7c4c6),truckB=sceneRef.add.rectangle(22,7,5,9,0xb7c4c6);
-  const wheelA=sceneRef.add.circle(-25,11,6,0x26343b).setStrokeStyle(2,0x9caeb2),wheelB=sceneRef.add.circle(25,11,6,0x26343b).setStrokeStyle(2,0x9caeb2);
-  const hubA=sceneRef.add.circle(-25,11,2,0xe7f0ed),hubB=sceneRef.add.circle(25,11,2,0xe7f0ed);
-  const bolts=[-29,29].map(bx=>sceneRef.add.circle(bx,-1,1.5,0xffe6ae));board.add([shadow,deck,grip,truckA,truckB,wheelA,wheelB,hubA,hubB,...bolts]);
-  const startX=player.x,startY=player.y,duration=1150,travel=flip*285;
-  let boardFollow=true;
-  const followBoard=()=>{if(boardFollow&&player?.active){board.setPosition(player.x,player.y+48);board.setRotation(player.angle*.012);}};
-  sceneRef.events.on('update',followBoard);
-  player.setVelocityX(flip*285);touchDirection=flip;player.setAngle(flip*-8);
-  sceneRef.tweens.add({targets:[wheelA,wheelB,hubA,hubB],angle:1440,duration:duration,ease:'Linear'});
-  sceneRef.tweens.add({targets:player,angle:flip*5,duration:190,yoyo:true,repeat:2,ease:'Sine.easeInOut'});
-  specialAnim='dino-run';specialAnimUntil=Date.now()+duration;
-  sceneRef.time.delayedCall(duration,()=>{boardFollow=false;sceneRef.events.off('update',followBoard);board.destroy();touchDirection=0;if(player?.active){player.setVelocityX(0);player.setAngle(0);}});
-  meters.happiness=Math.min(100,meters.happiness+10);meters.energy=Math.max(0,meters.energy-5);
-  toast('🛹 ¡'+petName+' impulsa el patinete y rueda sobre sus ruedas!');
-  broadcastTrick('skate','¡Mirad cómo patino!');
  }else if(kind==='joke'){
   showPetThought('😜');player.setFlipX(!player.flipX);player.setAngle(13);
   sceneRef.tweens.add({targets:player,angle:-13,duration:110,yoyo:true,repeat:4,onComplete:()=>player?.setAngle(0)});
@@ -1424,7 +1494,7 @@ $('#shareInvite').addEventListener('click',shareDinomundo);
 $('#allowVisits').addEventListener('change',saveSocialSettings);
 $('#liveSend').addEventListener('click',()=>{const input=$('#liveText'),msg=input.value.trim();if(!msg||liveSocket?.readyState!==1){if(liveSocket?.readyState!==1)toast('🌐 Conectando… espera un momento.');return;}liveSocket.send(JSON.stringify({type:'chat',text:msg}));input.value='';});
 $('#liveText').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('#liveSend').click();}});
-$('#map').addEventListener('click',()=>{if(!player||!sceneRef)return;if(isSleeping)wakeUp();const stops=[4115,6500,9700,12500];const target=stops.find(x=>x>player.x+300)||180;touchDirection=target>player.x?1:-1;sceneRef.time.delayedCall(Math.min(6500,Math.abs(target-player.x)/230*1000),()=>{touchDirection=0;});toast(target===4115?'🗺️ Ruta al riachuelo.':target===6500?'🗺️ Ruta al bosque profundo.':target===9700?'🗺️ Ruta al cañón.':target===12500?'🗺️ Ruta a las grutas.':'🗺️ Regreso al valle.');});
+$('#map').addEventListener('click',toggleMapRoute);
 
 function setCreationLoading(loading){
  document.querySelectorAll('#nameInput,#start,[data-sex],[data-color]').forEach(control=>{control.disabled=loading;});

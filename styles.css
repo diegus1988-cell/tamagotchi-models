@@ -208,3 +208,5 @@ header>div:first-child{min-width:0;flex:1 1 125px}
 #neighborSpeaker{color:#17665b}
 #game .neighbor-line strong{margin-right:.16em}
 @media(max-width:480px){#game .neighbor-line{margin:0 6px 1px;padding:6px 8px;font-size:12px}#game .world{border-radius:15px}#game .verbs button{min-height:36px;border-radius:10px}}
+
+#game .verbs button[aria-pressed="true"]{background:linear-gradient(145deg,#347964,#265950);color:#fff3ce;border-color:#285c57;box-shadow:0 2px 0 #20493f}
