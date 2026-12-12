@@ -4,7 +4,7 @@ const range=(a,b)=>s.slice(s.indexOf(a),s.indexOf(b,s.indexOf(a)+1));
 const els=Object.fromEntries(['#neighborLine','#neighborSpeaker','#neighborWords'].map(k=>[k,{hidden:true,textContent:''}]));
 const disk=new Map();const ctx=vm.createContext({el:els,localStorage:{getItem:k=>disk.get(k),setItem:(k,v)=>disk.set(k,v)},setTimeout(){return 1},clearTimeout(){},console});
 const run=x=>vm.runInContext(x,ctx);
-run("const $=s=>el[s];let homeInside=false,localWeather={is_day:1,precipitation:0},sceneRef={time:{now:1200}},player={x:180};"+range('const NEIGHBORS','function makeNpcTexture'));
+run("const $=s=>el[s];let homeInside=false,worldSceneLight={isDay:true},localWeather={precipitation:0},sceneRef={time:{now:1200}},player={x:180};"+range('const NEIGHBORS','function makeNpcTexture'));
 assert.equal(run('new Set(NEIGHBORS.map(n=>n.species)).size'),6);
 assert.equal(run("chooseNeighborPlan({...NEIGHBORS[0],x:422,thirst:.9,energy:.5},{wet:true,neighbors:[]}).kind"),'shelter');
 assert.equal(run("chooseNeighborPlan({...NEIGHBORS[0],x:422,thirst:.9,energy:.5},{wet:false,dark:false,neighbors:[]}).target"),865);

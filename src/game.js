@@ -192,31 +192,60 @@ function offerCareMemoryGreeting(scene,time){
 }
 const LITTER_X=1325,POTTY_INTERVAL=2*3600000;let poopCount=0,nextPottyAt=Date.now()+POTTY_INTERVAL;
 let inventory=0, actionLock=false, crouching=false, currentMood='Contento', moodIcon=null, nextPetThought=0, pendingChallenge=null,outgoingChallenge=null;
-let homeInside=false,homeReturnX=1600,insideWorldX=1600,placeChangedAt=0,localWeather=null,weatherCoords=null,weatherClouds=[],rainStreaks=[],weatherTimer=null,homeDecor={rug:true,plant:true,lamp:true,toy:true,shelf:true},homeDecorPositions={rug:{x:1600,y:423},plant:{x:1390,y:400},lamp:{x:1830,y:287},toy:{x:1500,y:407},shelf:{x:1435,y:303}},autoShelterAt=0,seekingShelter=false;
+let homeInside=false,homeReturnX=1600,insideWorldX=1600,placeChangedAt=0,localWeather=null,weatherTimer=null,homeDecor={rug:true,plant:true,lamp:true,toy:true,shelf:true},homeDecorPositions={rug:{x:1600,y:423},plant:{x:1390,y:400},lamp:{x:1830,y:287},toy:{x:1500,y:407},shelf:{x:1435,y:303}},autoShelterAt=0;
 let nextAutoJump=0,nextAutoBehavior=0,nextBlinkAt=0,autoWalkDirection=0,autoWalkUntil=0,savedWorldX=110,lastActivity='idle',gems=0,dailyQuest=null,liveSocket=null,liveRoom='world:dinomundo',plotReturnX=null,plotReturnY=null,livePeers={},peerSprites={},liveRetry=null,lastNetSend=0,lastNetX=-1,lastNetY=-1,lastNetState='',lastNetFacing=null,lastNetCrouching=null,specialAnim='',specialAnimUntil=0,onlineRegistered=false,lastNearbyNpc='';
 
 const WEATHER_LABELS={0:'☀️ Despejado',1:'🌤️ Poco nuboso',2:'⛅ Parcialmente nublado',3:'☁️ Nublado',45:'🌫️ Niebla',48:'🌫️ Niebla',51:'🌦️ Llovizna',53:'🌦️ Llovizna',55:'🌧️ Llovizna intensa',56:'🌧️ Llovizna helada',57:'🌧️ Llovizna helada',61:'🌧️ Lluvia',63:'🌧️ Lluvia',65:'🌧️ Lluvia fuerte',66:'🌧️ Lluvia helada',67:'🌧️ Lluvia helada',71:'❄️ Nieve',73:'❄️ Nieve',75:'❄️ Nevada intensa',77:'❄️ Granizo',80:'🌦️ Chubascos',81:'🌧️ Chubascos',82:'⛈️ Chubascos fuertes',85:'🌨️ Nieve',86:'🌨️ Nevada',95:'⛈️ Tormenta',96:'⛈️ Tormenta con granizo',99:'⛈️ Tormenta fuerte'};
-async function fetchLocalWeather(){
- if(!weatherCoords)return;
- try{
-  const {latitude,longitude}=weatherCoords;
-  const url='https://api.open-meteo.com/v1/forecast?latitude='+latitude+'&longitude='+longitude+'&current=temperature_2m,relative_humidity_2m,is_day,precipitation,weather_code,cloud_cover,wind_speed_10m,wind_direction_10m&timezone=auto';
-  const response=await fetch(url);if(!response.ok)throw Error('Servicio meteorológico no disponible');
-  const data=await response.json();localWeather=data.current;localWeather.timezone=data.timezone;
-  sceneRef?.applyLocalWeather(localWeather);maybeSeekShelter();
-  const label=WEATHER_LABELS[localWeather.weather_code]||'🌤️ Tiempo local';
-  const hud=$('#weatherHud');if(hud)hud.textContent=label+' · '+Math.round(localWeather.temperature_2m)+'°C · 💨 '+Math.round(localWeather.wind_speed_10m)+' km/h';
- }catch(e){const hud=$('#weatherHud');if(hud)hud.textContent='🌍 Tiempo local no disponible';console.warn('Weather:',e);}
+const WORLD_WEATHER_POLL_MS=42000;
+let sharedWeather=null,weatherAnchorMs=0,weatherAnchorTick=0,weatherRequest=null,worldSceneLight=null,hasWorldWeatherError=false;
+const weatherTickNow=()=>globalThis.performance?.now?.()??Date.now();
+function sharedWeatherAt(snapshot,now){
+ if(!snapshot)return {sample:null,isDay:null,window:null};
+ const periods=Array.isArray(snapshot.solar)?snapshot.solar:[];
+ const window=periods.find(v=>Array.isArray(v)&&now>=v[0]&&now<v[1])??null;
+ const candidate=now<snapshot.effectiveAt?(snapshot.previous||null):snapshot.latest;
+ const sample=candidate&&now-candidate.observedAt<=snapshot.maxAgeMs?candidate:null;
+ return {sample,isDay:periods.length?!!window:null,window};
 }
-function activateLocalWeather(){
- if(!navigator.geolocation){toast('Este navegador no permite consultar la ubicación.');return;}
- const hud=$('#weatherHud');if(hud)hud.textContent='📍 Consultando tu ubicación…';
- navigator.geolocation.getCurrentPosition(async pos=>{
-  weatherCoords={latitude:pos.coords.latitude,longitude:pos.coords.longitude};
-  await fetchLocalWeather();
-  if(weatherTimer)clearInterval(weatherTimer);weatherTimer=setInterval(fetchLocalWeather,15*60*1000);
-  toast('🌦️ Clima real de tu ubicación activado.');
- },err=>{if(hud)hud.textContent='🌍 Activa el permiso de ubicación para ver tu clima';toast('No tengo permiso de ubicación. Actívalo en los permisos del navegador.');},{enableHighAccuracy:false,timeout:12000,maximumAge:10*60*1000});
+function worldWeatherClock(){return sharedWeather?weatherAnchorMs+Math.max(0,weatherTickNow()-weatherAnchorTick):Date.now();}
+function updateSharedWeather(){
+ const info=sharedWeatherAt(sharedWeather,worldWeatherClock()),previous=localWeather;
+ localWeather=info.sample;worldSceneLight=info;
+ if(previous!==localWeather){
+  sceneRef?.applyLocalWeather(localWeather);maybeSeekShelter();
+ }
+ const hud=$('#weatherHud');
+ if(hud){
+  const light=info.isDay===null?'':info.isDay?'☀️ Día · ':'🌙 Noche · ';
+  const label=localWeather?(localWeather.weather_code===0&&info.isDay===false?'Cielo despejado':(WEATHER_LABELS[localWeather.weather_code]||'Clima compartido')):'';
+  const air=localWeather?.temperature_2m==null?'':' · '+Math.round(localWeather.temperature_2m)+'°C';
+  const speed=localWeather?.wind_speed_10m==null?'':' · 💨 '+Math.round(localWeather.wind_speed_10m)+' km/h';
+  const text=light+(label?label+air+speed:sharedWeather||hasWorldWeatherError?'Valencia · sin datos recientes':'Sincronizando clima…');
+  if(hud.textContent!==text)hud.textContent=text;
+ }
+}
+async function fetchSharedWeather(){
+ if(weatherRequest)return weatherRequest;
+ const sent=weatherTickNow();
+ weatherRequest=(async()=>{
+  try{
+   const response=await fetch('/api/world/weather',{cache:'no-store',signal:globalThis.AbortSignal?.timeout?.(8500)});
+   if(!response.ok)throw Error('Clima HTTP '+response.status);
+   const payload=await response.json(),received=weatherTickNow();
+   if(payload.version!==1||!Number.isFinite(payload.serverNow)||!Array.isArray(payload.solar))throw Error('Reloj compartido no válido');
+   sharedWeather=payload;weatherAnchorTick=received;weatherAnchorMs=payload.serverNow+Math.min(1500,(received-sent)/2);
+   hasWorldWeatherError=false;
+  }catch(e){hasWorldWeatherError=true;}
+  finally{updateSharedWeather();weatherRequest=null;}
+ })();
+ return weatherRequest;
+}
+async function showWorldWeather(){
+ await fetchSharedWeather();
+ if(!localWeather){toast('🌦️ Clima de Valencia: no hay una observación reciente.');return;}
+ const hour=new Intl.DateTimeFormat('es-ES',{timeZone:'Europe/Madrid',hour:'2-digit',minute:'2-digit'}).format(localWeather.observedAt);
+ const label=localWeather.weather_code===0?'Cielo despejado':WEATHER_LABELS[localWeather.weather_code]||'Clima compartido';
+ toast('🌦️ Valencia · '+label+' · '+hour+' · Observación del aeropuerto (NOAA/NWS)');
 }
 
 const HOME_DECOR_LABELS={rug:'🧶 Alfombra',plant:'🪴 Planta',lamp:'💡 Lámpara',toy:'🧸 Juguete',shelf:'📚 Estantería'};
@@ -237,17 +266,54 @@ function updateHomeDecorUI(){
  Object.keys(HOME_DECOR_LABELS).forEach(key=>{const b=$('[data-home-decor="'+key+'"]');if(b){b.textContent=HOME_DECOR_LABELS[key]+' '+(homeDecor[key]?'✓':'＋');b.classList.toggle('selected',!!homeDecor[key]);}});
 }
 function toggleHomeDecor(key){if(!Object.prototype.hasOwnProperty.call(homeDecor,key))return;if(!homeInside){toast('Entra en tu casa para decorarla.');return;}homeDecor[key]=!homeDecor[key];saveHomeDecor();toast(homeDecor[key]?'✨ '+HOME_DECOR_LABELS[key]+' colocado.':'📦 '+HOME_DECOR_LABELS[key]+' guardado.');}
+function normalizeThermal(raw){
+ const limit=(v,min,max)=>Number.isFinite(v)?Math.max(min,Math.min(max,v)):0;
+ return {wet:limit(raw?.wet,0,1),load:limit(raw?.load,-1,1),feeling:['cold','hot'].includes(raw?.feeling)?raw.feeling:'comfortable'};
+}
+function advanceDinoThermal(body,weather,seconds,{indoors=false,water=false,ageStage=null}={}){
+ const elapsed=Math.max(0,Math.min(3,Number(seconds)||0));
+ const temperature=weather?.temperature_2m;
+ const known=indoors||Number.isFinite(temperature);
+ const rain=!indoors&&(weather?.precipitation??0)>0;
+ body.wet=Math.max(0,Math.min(1,body.wet+elapsed*(water?.065:rain?.025:indoors?-.016:-.006)));
+ if(!known)return {feeling:'unknown',wet:body.wet};
+ const wind=indoors?0:(weather?.wind_speed_10m??0);
+ const felt=indoors?21:temperature-Math.min(7,wind*.15)*(temperature<22?1:.25)-body.wet*(temperature<23?5:1);
+ const sensitive=ageStage==='Bebé'||ageStage==='Anciano',coldAt=sensitive?15.5:14,hotAt=sensitive?28:29;
+ const target=felt<coldAt?-Math.min(1,(coldAt-felt)/8):felt>hotAt?Math.min(1,(felt-hotAt)/7):0;
+ body.load+=Math.min(1,elapsed*(indoors?.069:.035))*(target-body.load);
+ let label='comfortable';
+ if(body.load<-(body.feeling==='cold'?.24:.42))label='cold';
+ else if(body.load>(body.feeling==='hot'?.24:.42))label='hot';
+ body.feeling=label;
+ return {feeling:label,wet:body.wet};
+}
+let petThermal=normalizeThermal(null),lastThermalStatus='unknown',lastThermalSentAt=0,lastThermalSig='',thermalSending=false;
+function reportPetSnapshot(force=false){
+ if(!onlineRegistered||!window.Telegram?.WebApp?.initData||thermalSending)return;
+ const now=Date.now(),feeling=lastThermalStatus,sig=[feeling,homeInside,petThermal.wet>=.32,isSleeping,petLife.sick,petLife.treated].join(':');
+ if(!force&&now-lastThermalSentAt<(sig===lastThermalSig?120000:8000))return;
+ const payload={feeling,indoors:homeInside,wet:petThermal.wet>=.32,sleeping:isSleeping,sick:petLife.sick,treated:petLife.treated,meter:Object.fromEntries(Object.entries(meters).map(([k,v])=>[k,Math.round(v)]))};
+ thermalSending=true;lastThermalSentAt=now;lastThermalSig=sig;
+ fetch('/api/pet/snapshot',{method:'POST',headers:apiHeaders(),body:JSON.stringify(payload)})
+  .catch(()=>{}).finally(()=>{thermalSending=false;});
+}
+function updateThermalStatus(seconds,water){
+ const prev=lastThermalStatus,next=advanceDinoThermal(petThermal,localWeather,seconds,{indoors:homeInside,water,ageStage:ageInfo().stage}).feeling;
+ lastThermalStatus=next;
+ if(next!==prev&&['cold','hot'].includes(next)&&!isSleeping){
+  showPetThought(next==='cold'?'🥶':'🥵');
+  toast(next==='cold'?'🥶 '+petName+': «Tengo frío'+(petThermal.wet>.32?' y estoy mojado':'')+'».':'🥵 '+petName+': «Tengo calor. Me vendría bien descansar a la sombra».');
+ }
+ reportPetSnapshot();
+}
+
 function maybeSeekShelter(){
- if(!localWeather||homeInside||isSleeping||seekingShelter||Date.now()<autoShelterAt||!player||!sceneRef)return;
- const code=Number(localWeather.weather_code||0),wind=Number(localWeather.wind_speed_10m||0);
- const dangerous=[65,67,75,82,86,95,96,99].includes(code)||wind>=55;
- if(!dangerous)return;
- const distance=Math.abs(player.x-1600);
- if(distance>2200){toast('⛈️ '+petName+' busca refugio. La casa está lejos; vuelve hacia el valle.');autoShelterAt=Date.now()+10*60*1000;return;}
- seekingShelter=true;autoShelterAt=Date.now()+10*60*1000;touchDirection=0;toast('⛈️ ¡Mal tiempo! '+petName+' corre a refugiarse en casa.');
- if(player.anims?.exists('dino-run'))player.anims.play('dino-run',true);
- const duration=Math.max(900,Math.min(6500,distance*2.4));
- sceneRef.tweens.add({targets:player,x:1600,duration,ease:'Sine.easeInOut',onUpdate:()=>{player.setFlipX(player.x>1600);},onComplete:()=>{seekingShelter=false;if(player?.active){player.setPosition(HOME_DOOR_X,OUTDOOR_SPAWN_Y);enterHome();}}});
+ if(!localWeather||homeInside||isSleeping||Date.now()<autoShelterAt||!player||!sceneRef)return;
+ const code=Number(localWeather.weather_code||0),wind=Number(localWeather.wind_gust_10m??localWeather.wind_speed_10m??0);
+ if(![65,67,75,82,86,95,96,99].includes(code)&&wind<55)return;
+ autoShelterAt=Date.now()+10*60*1000;
+ toast('⛈️ '+petName+' mira al cielo. Si quieres, puedes llevarlo a su refugio.');
 }
 
 const HOME_DOOR_X=1600,HOME_DOOR_REACH=92;
@@ -450,7 +516,7 @@ function restoreSavedState(s){
  savedWorldX=Math.max(110,Math.min(WORLD_W-120,Number(s.worldX)||110));gems=Math.max(0,Number(s.gems)||0);
  if(s.name)petName=String(s.name).slice(0,16);if(s.sex==='hembra'||s.sex==='macho')sex=s.sex;
  if(/^#[0-9a-f]{6}$/i.test(s.color||''))color=s.color;
- petLife=normalizePetLife(s.life);careMemory=readCareMemory(s.careMemory);
+ petLife=normalizePetLife(s.life);careMemory=readCareMemory(s.careMemory);petThermal=normalizeThermal(s.petThermal);
  const shelter=readShelter(s.shelter);shelterAppearance=shelter.appearance;shelterDiscovery=shelter.discovered;
  applyOfflineProgress(s.savedAt);return true;
 }
@@ -469,7 +535,7 @@ function loadProgress(){
 }
 function saveProgress(){
  if(cloudRestorePending||hiddenAt)return;
- const data={version:13,life:petLife,careMemory:readCareMemory(careMemory),homeInside,placeChangedAt,insideWorldX:homeInside?(player?.x??insideWorldX):insideWorldX,poopCount,nextPottyAt,name:petName,sex,color,score,inventory,bornAt,meters,worldX:homeInside?homeReturnX:(player?.x??savedWorldX),homeReturnX,isSleeping,lastActivity,gems,shelter:{...shelterAppearance,discovered:shelterDiscovery},savedAt:Date.now()};
+ const data={version:14,life:petLife,careMemory:readCareMemory(careMemory),petThermal,homeInside,placeChangedAt,insideWorldX:homeInside?(player?.x??insideWorldX):insideWorldX,poopCount,nextPottyAt,name:petName,sex,color,score,inventory,bornAt,meters,worldX:homeInside?homeReturnX:(player?.x??savedWorldX),homeReturnX,isSleeping,lastActivity,gems,shelter:{...shelterAppearance,discovered:shelterDiscovery},savedAt:Date.now()};
  const raw=JSON.stringify(data);cacheProgress(cloudSaveUnverified?JSON.stringify({...data,cloudUnverified:true}):raw);queueCloudSave(raw);
 }
 function saveCreation(){
@@ -1041,8 +1107,8 @@ function neighborSpeech(n,kind,wet,dark){
 function speakNeighbor(n,kind,now=sceneRef?.time?.now??0){
  if(!n||homeInside||kind==='near'&&(now<npcSpeechAt+5500||now<n.canSpeak))return false;
  const card=$('#neighborLine'),speaker=$('#neighborSpeaker'),words=$('#neighborWords');if(!card||!speaker||!words)return false;
- const dark=localWeather?Number(localWeather.is_day)===0:[0,1,2,3,4,5,6,20,21,22,23].includes(new Date().getHours());
- const wet=(localWeather?.precipitation??0)>1;
+ const dark=worldSceneLight?.isDay===false;
+ const wet=(localWeather?.precipitation??0)>0;
  let memory={};try{memory=JSON.parse(localStorage.getItem('dinomundo-neighbors-v1')||'{}')||{};}catch(_){}
  const remembered=Number(memory[n.name])||0;
  n.encounters=remembered;n.talkUntil=now+2300;n.canSpeak=now+23000;npcSpeechAt=now;
@@ -1505,6 +1571,7 @@ function setMood(label,emoji){
 }
 function refreshMood(){
  const [label,emoji]=petFeeling(meters,petLife,{sleep:isSleeping,comfort:Date.now()<comfortUntil,bored:petBored});setMood(label,emoji);
+ const sensation=$('#petThermal');if(sensation){sensation.hidden=!['cold','hot'].includes(lastThermalStatus);sensation.textContent=lastThermalStatus==='cold'?'🥶 Tiene frío':lastThermalStatus==='hot'?'🥵 Tiene calor':'';}
  const btn=$('#petMedicine');if(btn)btn.hidden=!petLife.sick||petLife.treated;
 }
 function petTone(){return isSleeping?0xb7c9bd:currentMood==='Enfermo'?0xb8c3ae:currentMood==='Llorando'?0xd5c8ca:currentMood==='Recuperándose'?0xe5e6cc:0xffffff;}
@@ -1585,7 +1652,7 @@ function steeringDirection(){
 function bindEdgeSteering(button,direction){
  if(!button)return;
  button.addEventListener('pointerdown',event=>{
-  if(event.button!==0||!player||hiddenAt||isSleeping||seekingShelter||$('#shelterHub')?.hidden===false)return;
+  if(event.button!==0||!player||hiddenAt||isSleeping||$('#shelterHub')?.hidden===false)return;
   edgeSteering={direction,pointerId:event.pointerId,until:performance.now()+EDGE_TAP_MS};
   button.setPointerCapture?.(event.pointerId);
   if(mobileActionsOpen())toggleMobileActions(false);
@@ -1598,7 +1665,7 @@ function bindEdgeSteering(button,direction){
  button.addEventListener('lostpointercapture',cancel);
  // Native clicks from keyboard or assistive technology have no pointer press.
  button.addEventListener('click',event=>{
-  if(event.detail===0&&player&&!hiddenAt&&!isSleeping&&!seekingShelter&&$('#shelterHub')?.hidden!==false)edgeSteering={direction,pointerId:null,until:performance.now()+EDGE_TAP_MS};
+  if(event.detail===0&&player&&!hiddenAt&&!isSleeping&&$('#shelterHub')?.hidden!==false)edgeSteering={direction,pointerId:null,until:performance.now()+EDGE_TAP_MS};
  });
 }
 bindEdgeSteering($('#moveLeft'),-1);bindEdgeSteering($('#moveRight'),1);
@@ -1843,8 +1910,8 @@ class ValleyScene extends Phaser.Scene {
   sky.fillGradientStyle(0x6596a5,0x6596a5,0xe9e5bc,0xe9e5bc,1);
   sky.fillRect(0,0,WORLD_W,GROUND_Y+180);
 
-  this.localSun=this.add.container(12600,70).setScrollFactor(1).setDepth(20);this.localSun.add([this.add.circle(0,0,24,0xffe58b),this.add.circle(0,0,38,0xffe58b,.18)]);
-  this.localMoon=this.add.container(12600,70).setScrollFactor(1).setDepth(20);this.localMoon.add([this.add.circle(0,0,22,0xe5edff),this.add.circle(8,-7,19,0x17284d)]);
+  this.localSun=this.add.container(12600,70).setScrollFactor(1).setDepth(-4);this.localSun.add([this.add.circle(0,0,24,0xffe58b),this.add.circle(0,0,38,0xffe58b,.18)]);
+  this.localMoon=this.add.container(12600,70).setScrollFactor(1).setDepth(-4);this.localMoon.add([this.add.circle(0,0,22,0xe5edff),this.add.circle(8,-7,19,0x17284d)]);
   this.weatherClouds=[];
   for(let i=0;i<18;i++){const x=170+i*760,y=80+(i%3)*34,cloud=this.add.container(x,y).setDepth(-5).setScrollFactor(.72,1);cloud.add([this.add.ellipse(0,0,96,28,0xffffff,.48),this.add.ellipse(-23,-8,48,31,0xffffff,.48),this.add.ellipse(18,-10,54,34,0xffffff,.48)]);this.weatherClouds.push(cloud);this.tweens.add({targets:cloud,x:x+260,duration:22000+(i%5)*5000,yoyo:true,repeat:-1,ease:'Sine.easeInOut'});}
   this.weatherRain=[];for(let i=0;i<70;i++){const drop=this.add.line(0,0,0,0,0,15,0x9edbff,.72).setLineWidth(1.6).setScrollFactor(0).setDepth(19);drop.setVisible(false);this.weatherRain.push(drop);}
@@ -1959,7 +2026,7 @@ class ValleyScene extends Phaser.Scene {
    this.homeFurnitureObjects=this.homeDecorObjects;
   }
   applyLocalWeather(w){
-   this.currentWeather=w||null;
+   this.lastSkyRefresh=-30000;
    const code=Number(w?.weather_code??0),cloud=Number(w?.cloud_cover??0),wind=Number(w?.wind_speed_10m??0);
    this.weatherClouds?.forEach((cl,i)=>cl.setAlpha(Math.max(.04,Math.min(.92,cloud/100*.9+(i%3)*.025))));
    const rainy=[51,53,55,56,57,61,63,65,66,67,71,73,75,77,80,81,82,85,86,95,96,99].includes(code);
@@ -1967,12 +2034,17 @@ class ValleyScene extends Phaser.Scene {
    this.weatherWind?.forEach(d=>d.setVisible(wind>=18&&!homeInside));
   }
   updateWeatherEffects(time,delta){
-   const w=this.currentWeather||localWeather,now=w?.time?new Date(w.time):new Date(),hour=now.getHours()+now.getMinutes()/60;
-   const isDay=w&&typeof w.is_day==='number'?w.is_day===1:(hour>=6.5&&hour<20.5);
-   const cloudCover=Number(w?.cloud_cover??0);this.localSun?.setVisible(isDay&&cloudCover<78);
-   this.localMoon?.setVisible(!isDay&&cloudCover<82);
+   if(time>=(this.nextSharedWeatherTick??0)){this.nextSharedWeatherTick=time+500;updateSharedWeather();}
+   const w=localWeather,isDay=worldSceneLight?.isDay!==false;
+   const v=this.cameras.main.worldView,solar=worldSceneLight?.window;
+   if(solar&&!homeInside&&isDay){
+    const t=Math.max(0,Math.min(1,(worldWeatherClock()-solar[0])/(solar[1]-solar[0])));
+    this.localSun?.setPosition(v.left+v.width*(.20+t*.59),v.top+v.height*(.26-Math.sin(t*Math.PI)*.17));
+   }else if(!isDay&&!homeInside)this.localMoon?.setPosition(v.left+v.width*.69,v.top+v.height*.13);
+   const cloudCover=Number(w?.cloud_cover??0);this.localSun?.setVisible(!homeInside&&isDay&&!!solar&&cloudCover<78);
+   this.localMoon?.setVisible(!homeInside&&!isDay&&cloudCover<82);
    if(this.weatherDay!==isDay){
-    this.weatherDay=isDay;this.nightOverlay?.setAlpha(isDay?0:.32);
+    this.weatherDay=isDay;this.lastSkyRefresh=-30000;this.nightOverlay?.setAlpha(isDay?0:.32);
     this.stars?.forEach(st=>st.setVisible(!isDay));
    }
    if(this.skyLayer&&time-this.lastSkyRefresh>30000){
@@ -1989,11 +2061,12 @@ class ValleyScene extends Phaser.Scene {
     this.weatherRain?.forEach(d=>d.setVisible(this.hasRain));this.weatherWind?.forEach(d=>d.setVisible(this.hasWind));
    }
    if(!this.hasRain&&!this.hasWind)return;
-   const snow=[71,73,75,77,85,86].includes(code),direction=Number(w?.wind_direction_10m??270);
-   const vx=Math.cos(direction*Math.PI/180)*wind*delta*.012;
+   const snow=[71,73,75,77,85,86].includes(code),direction=w?.wind_direction_10m;
+   const windX=direction==null?0:-Math.sin(direction*Math.PI/180)*wind;
+   const vx=windX*delta*.012;
    const width=this.scale.width,height=this.scale.height;
    this.weatherRain?.forEach((d,i)=>{if(!d.visible)return;let x=d.x+vx+delta*.015,y=d.y+delta*(snow?.12:.62);if(y>height+25){y=-20;x=Math.random()*width;}if(x< -20)x=width+20;if(x>width+20)x=-20;d.setPosition(x,y);d.setTo(0,0,snow?1:3,snow?5:15);});
-   this.weatherWind?.forEach((d,i)=>{if(!d.visible)return;const y=(i*41+(time*.025))%height,x=(i*89+time*.12)%width;d.setPosition(x,y);d.setTo(0,0,18+Math.min(30,wind),0);});
+   this.weatherWind?.forEach((d,i)=>{if(!d.visible)return;const y=(i*41+(time*.025))%height,x=((i*89+worldWeatherClock()*(Math.sign(windX)||1)*.12)%width+width)%width;d.setPosition(x,y);d.setTo(0,0,(Math.sign(windX)||1)*(18+Math.min(30,wind)),0);});
   }
 
  update(time,delta){
@@ -2123,10 +2196,9 @@ class ValleyScene extends Phaser.Scene {
     if(Math.abs(dx)<55){autoWalkDirection=0;autoWalkUntil=0;player.setAccelerationX(0);player.setVelocityX(0);addLitterWaste();}
     else if(!autoWalkDirection){autoWalkDirection=dx<0?-1:1;autoWalkUntil=time+700;}
    }
-   if(time-lastHud>1000){const seconds=Math.min(3,(time-lastHud)/1000);meters.hunger=Math.max(0,meters.hunger-(homeInside ? .08 : .16)*seconds);meters.thirst=Math.max(0,meters.thirst-(homeInside ? .1 : .2)*seconds);meters.clean=Math.max(0,meters.clean-(!homeInside&&Math.abs(player.body.velocity.x)>30?.11:.045)*seconds);meters.happiness=Math.max(0,meters.happiness-(.055+(homeInside?poopCount*.012:0))*seconds);if(!isSleeping)meters.energy=Math.max(0,meters.energy-(Math.abs(player.body.velocity.x)>20?.12:.025)*seconds);const health=advancePetLife(petLife,meters,seconds,{resting:isSleeping,sheltered:homeInside});if(health==='sick'||health==='recovered')saveProgress();if(health==='recovered')showPetThought('💚');updateHud();refreshMood();lastHud=time;}
+   if(time-lastHud>1000){const seconds=Math.min(3,(time-lastHud)/1000);updateThermalStatus(seconds,waterContact);meters.hunger=Math.max(0,meters.hunger-(homeInside ? .08 : .16)*seconds);meters.thirst=Math.max(0,meters.thirst-(homeInside ? .1 : .2)*seconds);meters.clean=Math.max(0,meters.clean-(!homeInside&&Math.abs(player.body.velocity.x)>30?.11:.045)*seconds);meters.happiness=Math.max(0,meters.happiness-(.055+(homeInside?poopCount*.012:0))*seconds);if(!isSleeping)meters.energy=Math.max(0,meters.energy-(Math.abs(player.body.velocity.x)>20?.12:.025)*seconds);const health=advancePetLife(petLife,meters,seconds,{resting:isSleeping,sheltered:homeInside});if(health==='sick'||health==='recovered')saveProgress();if(health==='recovered')showPetThought('💚');updateHud();refreshMood();lastHud=time;}
   if(time-lastSave>12000){savedWorldX=homeInside?homeReturnX:player.x;saveProgress();lastSave=time;}savedWorldX=homeInside?homeReturnX:player.x;
-  const hour=new Date().getHours();
-  const npcWorld={now:time,wet:(localWeather?.precipitation??0)>1,dark:localWeather?Number(localWeather.is_day)===0:hour<7||hour>=20,playerX:homeInside||isSleeping?null:player.x,neighbors:npcs};
+  const npcWorld={now:time,wet:(localWeather?.precipitation??0)>0,dark:worldSceneLight?.isDay===false,playerX:homeInside||isSleeping?null:player.x,neighbors:npcs};
   npcs.forEach(n=>{updateNeighbor(n,npcWorld);n.shadow?.setPosition(n.obj.x,GROUND_Y+1).setVisible(!homeInside);});
   const near=homeInside||isSleeping?null:npcs.filter(n=>Math.abs(n.x-player.x)<110).sort((a,b)=>Math.abs(a.x-player.x)-Math.abs(b.x-player.x))[0];
   if(near&&!near.joinedGame&&lastNearbyNpc!==near.name){if(speakNeighbor(near,'near',time))lastNearbyNpc=near.name;}
@@ -2181,9 +2253,10 @@ async function startGame(){
  $('#creation').hidden=true;$('#game').hidden=false;
  const webApp=window.Telegram?.WebApp;try{webApp?.ready?.();webApp?.expand?.();}catch(error){console.warn('Telegram no pudo ajustar la pantalla',error);}
  bindDinoViewport();
+ fetchSharedWeather();if(!weatherTimer)weatherTimer=setInterval(()=>{if(!hiddenAt)fetchSharedWeather();},WORLD_WEATHER_POLL_MS);
  try{if(window.__dinomundoPhaserGame){window.__dinomundoPhaserGame.destroy(true);}window.__dinomundoPhaserGame=new Phaser.Game(config);updateHud();}
  catch(error){gameStarted=false;liveFeed('⚠️ No se pudo iniciar el mundo: '+(error?.message||error));console.error('Error iniciando Dinomundo',error);return;}
- if(webApp?.initData){liveFeed('🌐 Registrando tu dinosaurio en la plaza…');registerOnlinePet().then(ok=>{onlineRegistered=ok;}).catch(error=>{onlineRegistered=false;liveFeed('⚠️ '+error.message+' La partida local sigue disponible.');});}
+ if(webApp?.initData){liveFeed('🌐 Registrando tu dinosaurio en la plaza…');registerOnlinePet().then(ok=>{onlineRegistered=ok;if(ok)reportPetSnapshot(true);}).catch(error=>{onlineRegistered=false;liveFeed('⚠️ '+error.message+' La partida local sigue disponible.');});}
 }
 $('#start').addEventListener('click',startGame);
 for(const event of ['pointerdown','click','input']){
@@ -2192,7 +2265,7 @@ for(const event of ['pointerdown','click','input']){
 window.addEventListener('keydown',event=>{
  if(gameStarted&&!hiddenAt&&(/^(Arrow| |a$|d$|Enter|Escape)/i.test(event.key)||$('#game')?.contains?.(event.target)))notePetInteraction();
 });
-$('#weather').addEventListener('click',activateLocalWeather);$('#home').addEventListener('click',useHomeButton);
+$('#weather').addEventListener('click',showWorldWeather);$('#home').addEventListener('click',useHomeButton);
 document.querySelectorAll('[data-home-decor]').forEach(b=>b.addEventListener('click',()=>toggleHomeDecor(b.dataset.homeDecor)));
 // El salto es automático al cruzar el riachuelo; no hay botón dedicado.
 function wakeUp(){isSleeping=false;if(homeInside)markDinoPlacement();lastActivity='awake';$('#rest').textContent='🌙 Dormir';if(player){player.clearTint();player.setAngle(0);player.setScale(1.05*ageInfo().scale);}toast('☀️ ¡A despertar, '+petName+'!');saveProgress();}
@@ -2774,7 +2847,7 @@ function suspendProgress(){
  saveProgress();hiddenAt=Date.now();if(sceneRef)sceneRef.jumpBufferedUntil=-Infinity;touchDirection=0;resetEdgeSteering();autoWalkDirection=0;autoWalkUntil=0;
 }
 function resumeProgress(){
- if(hiddenAt){const since=hiddenAt;hiddenAt=0;if(gameStarted)notePetInteraction();applyOfflineProgress(since);resumeClock=true;refreshMood();updateHud();if(gameStarted||localProgressLoaded)saveProgress();}
+ if(hiddenAt){const since=hiddenAt;hiddenAt=0;if(gameStarted){notePetInteraction();fetchSharedWeather();}applyOfflineProgress(since);resumeClock=true;refreshMood();updateHud();if(gameStarted||localProgressLoaded)saveProgress();}
 }
 window.addEventListener('pagehide',()=>{suspendProgress();try{liveSocket?.close();}catch(_){}});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)suspendProgress();else resumeProgress();});

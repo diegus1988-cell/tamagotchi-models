@@ -78,3 +78,7 @@ Servir la carpeta como sitio estático. Entrada: `index.html`.
 - Cierre del chat con su botón, Escape, botón Atrás de Telegram y navegación atrás del navegador; el botón Atrás de Telegram se muestra mientras hay un panel abierto.
 - El cliente conserva una sola instancia Phaser por página. El Durable Object cierra una conexión anterior del mismo jugador y no anuncia su salida si otra sesión del mismo UID sigue conectada.
 - Validación estática: JavaScript compila, HTML sin IDs duplicados. Despliegue Worker actualizado; no se ha podido probar la interfaz visual en un dispositivo Telegram real ni dos cuentas/sesiones simultáneas desde aquí.
+
+### Clima compartido y estado del bot
+
+El clima del mundo bebe de las observaciones METAR del [aeropuerto de Valencia (LEVC), distribuidas por NOAA/NWS AWC](https://aviationweather.gov/data/api/). El servidor comparte el reloj y los momentos aproximados de salida y puesta del sol; no solicita la ubicación de los jugadores. Las observaciones antiguas no se presentan como actuales. La sensación de Dino depende de la exposición, viento, humedad y edad. En Telegram, `/estado` en privado devuelve el último estado reciente que su propia partida haya sincronizado. Las cifras térmicas son reglas del juego, no recomendaciones médicas.
