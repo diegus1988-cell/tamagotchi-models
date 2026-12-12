@@ -19,7 +19,16 @@ function moved(ws,x,inside=false){ws.serializeAttachment({...ws.deserializeAttac
  permission=0;await packet(A,{type:'pet_game_invite',target:'Luna',mode:'fossils'});assert.equal(B.messages.length,0);
  now+=13000;[A,B,C].forEach(w=>moved(w,w.deserializeAttachment().x));permission=1;
  await packet(A,{type:'pet_game_invite',target:'Luna',mode:'fossils'});
- const {id}=B.messages.at(-1);assert.equal(B.messages.at(-1).type,'pet_game_invitation');assert.equal(C.messages.length,0);
+ const first=B.messages.at(-1);assert.equal(first.type,'pet_game_invitation');assert.equal(C.messages.length,0);
+ assert.equal(A.messages.at(-1).type,'pet_game_waiting');
+ assert.equal(A.messages.at(-1).id,first.id);assert.equal(A.messages.at(-1).other,'Luna');
+ assert.ok(A.messages.at(-1).remainingMs>0&&A.messages.at(-1).remainingMs<=30000);
+ await packet(A,{type:'pet_game_cancel',id:first.id});
+ assert.equal(room.dinoGames.size,0);
+ for(const p of [A,B])assert.match(p.messages.at(-1).notice,/se canceló/);
+ now+=13000;[A,B].forEach(w=>moved(w,w.deserializeAttachment().x));
+ await packet(A,{type:'pet_game_invite',target:'Luna',mode:'fossils'});
+ const {id}=B.messages.at(-1);assert.equal(B.messages.at(-1).type,'pet_game_invitation');
  await packet(A,{type:'pet_game_answer',id,accept:true});assert.equal(room.dinoGames.get(id).active,false);
  await packet(B,{type:'pet_game_answer',id,accept:true});
  assert.equal(room.dinoGames.get(id).active,true);

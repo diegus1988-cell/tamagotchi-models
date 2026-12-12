@@ -372,6 +372,7 @@ header>div:first-child{min-width:0;flex:1 1 125px}
 #game .coop-excavation .fossil-tiles{width:100%;margin:4px 0}
 #game .coop-excavation .fossil-tiles button{min-height:59px}
 #game .coop-excavation .fossil-tiles button[aria-disabled=true]{cursor:default}
+#game .fossil-wait-clock{font-variant-numeric:tabular-nums;font-weight:850}
 #game .live-game-bar.game-invitation{position:absolute;top:3px;left:8px;right:8px;box-shadow:0 3px 15px #1f382c55}
 #game .plaza-players{display:grid;gap:6px;margin-block:5px 8px}
 #game .plaza-players select{min-height:44px;border:1px solid #d6dab4;border-radius:10px;color:#244a3a;background:#fffaf0;padding:4px 8px}

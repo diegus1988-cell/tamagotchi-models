@@ -62,6 +62,7 @@ function dinoActiveGames(room,now){
  const list=room.dinoGames??(room.dinoGames=new Map());
  for(const [key,g] of list)if(g.expires<=now||g.players.some(u=>!dinoSocketPeer(room,u))){
   if(g.active)dinoGameMessage(room,g,{type:'pet_game_end',notice:'El juego ha terminado por desconexión o inactividad.'});
+  else if(g.mode==='fossils')dinoGameMessage(room,g,{type:'pet_game_end',notice:'La invitación a excavar ya no está disponible.'});
   list.delete(key);
  }
  return list;
@@ -87,13 +88,14 @@ async function dinoHandleGame(room,ws,me,packet){
   const game={id:crypto.randomUUID(),mode,players:[me.uid,target.p.uid],owners:[me._id,target.p._id],active:false,expires:now+30000,stage:0,turn:0,picks:new Map(),scores:[0,0],cues:['paw','jump','turn','jump']};
   list.set(game.id,game);
   dinoGameSend(target.ws,{type:'pet_game_invitation',id:game.id,mode,from:me.name});
-  dinoGameSend(ws,{type:'pet_game_notice',notice:'Invitación enviada a '+target.p.name+'.'});
+  if(mode==='fossils')dinoGameSend(ws,{type:'pet_game_waiting',id:game.id,mode,other:target.p.name,otherUid:target.p.uid,remainingMs:Math.max(0,game.expires-Date.now())});
+  else dinoGameSend(ws,{type:'pet_game_notice',notice:'Invitación enviada a '+target.p.name+'.'});
   return;
  }
  const g=list.get(packet.id),index=g?.players.indexOf(me.uid)??-1;
  if(!g){if(dinoSocialCallId(packet.id))dinoGameSend(ws,{type:'pet_game_end',id:packet.id,notice:'Esa partida ya ha terminado. Puedes enviar otra invitación.'});return;}
  if(index<0)return;
- if(packet.type==='pet_game_cancel'){list.delete(g.id);dinoGameMessage(room,g,{type:'pet_game_end',notice:'La invitación o el juego se ha cerrado.'});return;}
+ if(packet.type==='pet_game_cancel'){list.delete(g.id);dinoGameMessage(room,g,{type:'pet_game_end',notice:g.mode==='fossils'&&!g.active?'La invitación a excavar se canceló.':'La invitación o el juego se ha cerrado.'});return;}
  if(packet.type==='pet_game_answer'&&!g.active&&index===1){
   if(packet.accept!==true){list.delete(g.id);dinoGameMessage(room,g,{type:'pet_game_end',notice:'La invitación no se aceptó.'});return;}
   if(g.mode==='tomato'||g.mode==='tease'){
