@@ -653,3 +653,11 @@ header>div:first-child{min-width:0;flex:1 1 125px}
 #game #socialGameFeedback{margin:8px 0;padding:8px 10px;border:1px solid #d0d5ac;border-radius:10px;background:#eff4d8;color:#213e34;overflow-wrap:anywhere}
 #game #socialGameFeedback[data-effect="tomato"]{border-color:#e3a58a;background:#ffe5d6;color:#63311f}
 #game #socialGameFeedback[data-effect="tease"]{border-color:#d6b3de;background:#f7e9fb;color:#592462}
+
+#game #socialGamesArea{gap:9px;scroll-margin-block:8px}
+#game #socialGamesArea .plaza-players{display:grid;gap:8px}
+#game .social-extra>summary{cursor:pointer;padding:9px 0;color:#315d3d;font-weight:650}
+#game .social-extra[open]>summary{margin-bottom:5px}
+#game #socialGamesArea .in-social-menu{position:static}
+
+#game #socialHub{z-index:29}
