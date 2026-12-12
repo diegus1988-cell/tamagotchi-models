@@ -496,6 +496,18 @@ header>div:first-child{min-width:0;flex:1 1 125px}
 #game .dino-destination-trail span[data-visited=false]{background:#e2e4c9;border-color:#536b54}
 #game .dino-destination-trail span[data-visited=true]{background:#4b815b}
 
+#game .fossil-card{max-width:385px}
+#game .fossil-tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:12px 0}
+#game .fossil-tiles button{position:relative;display:grid;place-items:center;min-height:75px;overflow:hidden;border-color:#945f49;background:repeating-linear-gradient(169deg,#daa67a 0 9px,#e6b98e 10px 19px,#d39a71 20px 21px);color:#542f22;isolation:isolate}
+#game .fossil-tiles button::before{content:'';position:absolute;inset:5px 6px;border-radius:48% 43% 46% 41%;background:radial-gradient(circle at 30% 23%,#f0ca94 0 3%,transparent 4%),radial-gradient(circle at 75% 64%,#9f6448 0 2%,transparent 3%),#d7a076;box-shadow:0 2px 6px #86482a66;z-index:-1}
+#game .fossil-tiles [data-brushed="1"]::before{inset:17px 19px 13px;background:#d8aa7b88;box-shadow:0 1px 4px #86482a55}
+#game .fossil-tiles [data-brushed="2"]::before{background:none;box-shadow:none}
+#game .fossil-tiles button[data-found=true]{background:#ebc77f;border-color:#805332}
+#game .fossil-tiles button[data-hint=true]{outline:3px dashed #35533c;outline-offset:-5px}
+#game .fossil-tiles button:focus-visible,#game .fossil-actions button:focus-visible{outline:2px solid #3b543b;outline-offset:1px}
+#game .fossil-tiles svg{width:39px;height:39px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+#game .fossil-tiles .fossil-sand{font-size:19px;opacity:.72}
+#game .fossil-actions{display:flex;gap:6px;flex-wrap:wrap}
 #game .cave-memory-card{max-width:385px}
 #game .cave-memory-tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:12px 0}
 #game .cave-memory-tiles button{min-height:84px;display:grid;place-items:center;gap:3px;background:#ebe9e6;border-color:#c5bfc9}

@@ -41,11 +41,11 @@ assert.equal(run("routeDecision(3921,3910,false,7).direction"),-1);
 const html=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8');
 assert.match(html,/<button[^>]+id="zone"[^>]+aria-controls="dinoDestinations"/);
 console.log('✓ Siete destinos válidos, el río tiene una parada segura y el mapa se abre desde la zona.');
-assert.equal(run("DINO_MAP_GUIDE.length"),4);
+assert.equal(run("DINO_MAP_GUIDE.length"),5);
 assert.equal(run("DINO_MAP_GUIDE[0].x"),487);
 assert.notEqual(run("DINO_MAP_GUIDE[0].x"),run("dinoDestination('lake').x"));
 run(`
-let homeInside=false,plotReturn=false,isSleeping=false,petLife={sick:false},caveMemory=null;
+let homeInside=false,plotReturn=false,isSleeping=false,petLife={sick:false},caveMemory=null,fossilDig=null;
 const meters={energy:70,hunger:80,thirst:80};
 const player={active:true,x:250,body:{blocked:{down:true}}};
 const scene={};let canPlay=true,worldSceneLight={isDay:true},localWeather={weather_code:0,wind_speed_10m:6};
@@ -64,7 +64,7 @@ run("plotReturn=false; meters.energy=70; player.x=250; localWeather={weather_cod
 assert.match(run("mapGuideState(DINO_MAP_GUIDE[0],scene).hint"),/lluvia/);
 assert.equal(run("mapGuideState(DINO_MAP_GUIDE[0],scene).key"),'route');
 assert.equal(run("player.x=487; mapGuideState(DINO_MAP_GUIDE[0],scene).key"),'wait');
-assert.match(run("mapGuideState(DINO_MAP_GUIDE[3],scene).hint"),/cualquier clima/);
+assert.match(run("mapGuideState(DINO_MAP_GUIDE.find(g=>g.key==='crystals'),scene).hint"),/cualquier clima/);
 assert.match(run("activitySkyBlock('fireflies',true,localWeather)"),/de noche/);
 assert.match(run("activitySkyBlock('hillrace',false,localWeather)"),/de día/);
 assert.match(run("activitySkyBlock('fireflies',false,{weather_code:45})"),/niebla/);
