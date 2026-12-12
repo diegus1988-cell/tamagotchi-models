@@ -67,10 +67,10 @@ function enterOrLeaveHome(){
  if(!player||!sceneRef)return;
  if(homeInside){
   if(isSleeping)wakeUp();homeInside=false;sceneRef.finalHouseFacade?.setVisible(true);document.querySelector('#game')?.classList.remove('home-mode');player.body?.setAllowGravity(true);player.setPosition(homeReturnX,GROUND_Y-42);player.body?.reset(homeReturnX,GROUND_Y-42);player.setVelocity(0,0);player.setAcceleration(0,0);player.setBounce(0);player.setDragX(1050);
-  sceneRef.cameras.main.setBounds(0,0,WORLD_W,GROUND_Y+180);$('#home').textContent='🏡 Mi casa';const quickHome=$('#homeQuick');if(quickHome)quickHome.textContent='🏡 Mi casa';toast('🌿 Has salido al valle.');updateHomeDecorUI();saveProgress();
+  sceneRef.cameras.main.setBounds(0,0,WORLD_W,GROUND_Y+180);$('#home').textContent='🏡 Mi casa';$('#home').classList.toggle('home-active',false);toast('🌿 Has salido al valle.');updateHomeDecorUI();saveProgress();
  }else{
   homeReturnX=player.x;homeInside=true;sceneRef.finalHouseFacade?.setVisible(false);document.querySelector('#game')?.classList.add('home-mode');isSleeping=false;player.setPosition(13650,GROUND_Y-62);player.body?.setAllowGravity(false);player.body?.setBounce(0);player.body?.setVelocity(0,0);player.body?.setAcceleration(0,0);player.body?.reset(13650,GROUND_Y-62);
-  sceneRef.cameras.main.setBounds(13320,0,680,GROUND_Y+180);$('#home').textContent='🚪 Salir';const quickHome=$('#homeQuick');if(quickHome)quickHome.textContent='🚪 Salir';$('#rest').textContent='🌙 Dormir';toast('🏡 Bienvenido a tu refugio. Aquí estás protegido del tiempo.');updateHomeDecorUI();saveProgress();
+  sceneRef.cameras.main.setBounds(13320,0,680,GROUND_Y+180);$('#home').textContent='🚪 Salir';$('#home').classList.toggle('home-active',true);$('#rest').textContent='🌙 Dormir';toast('🏡 Bienvenido a tu refugio. Aquí estás protegido del tiempo.');updateHomeDecorUI();saveProgress();
  }
 }
 
@@ -645,7 +645,7 @@ async function startGame(){
  if(window.__dinomundoPhaserGame){try{window.__dinomundoPhaserGame.destroy(true);}catch(_){}}window.__dinomundoPhaserGame=new Phaser.Game(config);updateHud();
 }
 $('#start').addEventListener('click',startGame);
-$('#weather').addEventListener('click',activateLocalWeather);$('#home').addEventListener('click',enterOrLeaveHome);$('#homeQuick')?.addEventListener('click',enterOrLeaveHome);
+$('#weather').addEventListener('click',activateLocalWeather);$('#home').addEventListener('click',enterOrLeaveHome);
 document.querySelectorAll('[data-home-decor]').forEach(b=>b.addEventListener('click',()=>toggleHomeDecor(b.dataset.homeDecor)));
 // El salto es automático al cruzar el riachuelo; no hay botón dedicado.
 function wakeUp(){isSleeping=false;$('#rest').textContent='🌙 Dormir';if(player){player.clearTint();player.setAngle(0);player.setScale(1.05*ageInfo().scale);}toast('☀️ ¡A despertar, '+petName+'!');saveProgress();}
@@ -683,12 +683,26 @@ function broadcastTrick(action, text){
 }
 function sendLiveEmote(action, extra={}){if(liveSocket?.readyState===1)liveSocket.send(JSON.stringify(Object.assign({type:'emote',action},extra)));}
 function challengePlayer(){if(!player||liveSocket?.readyState!==1){toast('🌐 Conéctate a la plaza online para retar a alguien.');return;}if(!Object.keys(peerSprites).length){toast('🦕 Espera a que entre otro jugador en la plaza.');return;}outgoingChallenge=Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,10);sendLiveEmote('challenge',{challengeId:outgoingChallenge});toast('🤝 ¡Reto abierto en la plaza! Cuando alguien lo acepte, jugaréis juntos.');}
+function ensureSoccerBallTexture(scene){
+ if(scene.textures.exists('soccer-ball'))return;
+ const g=scene.make.graphics({x:0,y:0,add:false});
+ g.fillStyle(0xfffdf4,1);g.fillCircle(20,20,18);
+ g.lineStyle(3,0x173b58,1);g.strokeCircle(20,20,18);
+ g.fillStyle(0x183f69,1);g.fillPoints([{x:20,y:9},{x:27,y:14},{x:24,y:22},{x:16,y:22},{x:13,y:14}],true);
+ g.fillStyle(0x183f69,1);[[7,9],[32,9],[8,30],[31,31]].forEach(([x,y])=>g.fillCircle(x,y,3.4));
+ g.lineStyle(1.5,0x9ba9ad,1);g.strokeCircle(20,20,13);
+ g.generateTexture('soccer-ball',40,40);g.destroy();
+}
+function createVisibleBall(x,y){
+ ensureSoccerBallTexture(sceneRef);
+ return sceneRef.add.image(x,y,'soccer-ball').setDisplaySize(40,40).setDepth(10000).setScrollFactor(1);
+}
 function startCoopPlay(friendName){
  if(!player||!sceneRef)return;
  $('#acceptChallenge').hidden=true;pendingChallenge=null;
  const x=player.x,y=player.y-52;
- const ball=sceneRef.add.circle(x+35,y,12,0xfff8e9,1).setStrokeStyle(3,0x337bb4).setDepth(16);
- sceneRef.tweens.add({targets:ball,x:x+240,y:y-30,duration:900,ease:'Sine.easeInOut',yoyo:true,onYoyo:()=>{ball.setFillStyle(0xffd65c);},onComplete:()=>{ball.destroy();showPetThought('⚽');toast('🎉 ¡Partido amistoso con '+friendName+'!');sendLiveEmote('goal');}});
+ const ball=createVisibleBall(x+35,y);
+ sceneRef.tweens.add({targets:ball,x:x+240,y:y-30,duration:900,ease:'Sine.easeInOut',yoyo:true,onYoyo:()=>{ball.setTint(0xffd65c);},onComplete:()=>{ball.destroy();showPetThought('⚽');toast('🎉 ¡Partido amistoso con '+friendName+'!');sendLiveEmote('goal');}});
  specialAnim='dino-dance';specialAnimUntil=Date.now()+1800;player.anims.play('dino-dance',true);
  sceneRef.tweens.add({targets:player,angle:8,duration:160,yoyo:true,repeat:5,onComplete:()=>player?.setAngle(0)});
  meters.happiness=Math.min(100,meters.happiness+12);meters.energy=Math.max(0,meters.energy-4);updateHud();saveProgress();
@@ -703,11 +717,10 @@ function socialTrick(kind){
   if(nearbyNpc){
    const npc=nearbyNpc.obj,nx=npc.x,ny=npc.y-48,npcDir=nx>player.x?1:-1,startX=player.x+npcDir*34,startY=player.y-56;
    player.setFlipX(npcDir<0);npc.setFlipX(npcDir>0);
-   const ball=sceneRef.add.container(startX,startY).setDepth(16);
-   ball.add([sceneRef.add.circle(0,0,11,0xfff8e9,1).setStrokeStyle(3,0x3177bf),sceneRef.add.circle(0,0,3.5,0x3177bf,1)]);
+   const ball=createVisibleBall(startX,startY);
    sceneRef.tweens.add({targets:npc,y:npc.y-18,duration:220,yoyo:true,repeat:1,ease:'Sine.easeOut'});
    sceneRef.tweens.add({targets:ball,x:nx-npcDir*34,y:ny-12,duration:560,ease:'Sine.easeInOut',onComplete:()=>{
-    ball.list[0].setFillStyle(0xffd45c);npc.setFlipX(player.x<npc.x);
+    ball.setTint(0xffd45c);npc.setFlipX(player.x<npc.x);
     sceneRef.tweens.add({targets:ball,x:player.x+npcDir*38,y:player.y-68,duration:590,ease:'Sine.easeInOut',onComplete:()=>{
      ball.destroy();showPetThought('⚽');showPetThought('💚');
      toast('⚽ ¡'+nearbyNpc.name+' y '+petName+' se pasan la pelota!');
@@ -718,9 +731,8 @@ function socialTrick(kind){
    meters.happiness=Math.min(100,meters.happiness+14);meters.energy=Math.max(0,meters.energy-3);
    toast('⚽ ¡'+petName+' juega a pasarse la pelota con '+nearbyNpc.name+'!');
   }else{
-   const ball=sceneRef.add.circle(x+flip*35,y,12,0xf5f2e7,1).setStrokeStyle(3,0x3177bf).setDepth(14);
-   sceneRef.add.circle(x+flip*35,y,4,0x3177bf,1).setDepth(15);
-   sceneRef.tweens.add({targets:ball,x:x+flip*205,y:y-12,duration:620,ease:'Sine.easeOut',yoyo:true,onYoyo:()=>{ball.setFillStyle(0xffd45c);},onComplete:()=>ball.destroy()});
+   const ball=createVisibleBall(x+flip*35,y);
+   sceneRef.tweens.add({targets:ball,x:x+flip*205,y:y-12,duration:620,ease:'Sine.easeOut',yoyo:true,onYoyo:()=>{ball.setTint(0xffd45c);},onComplete:()=>ball.destroy()});
    sceneRef.tweens.add({targets:player,angle:flip*10,duration:120,yoyo:true,repeat:2,onComplete:()=>player?.setAngle(0)});
    specialAnim='dino-dance';specialAnimUntil=Date.now()+950;player.anims.play('dino-dance',true);
    toast('⚽ '+petName+' lanza la pelota. ¡A jugar!');
