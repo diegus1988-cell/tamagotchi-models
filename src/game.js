@@ -902,10 +902,24 @@ function updateRainTogether(scene,time,manual){
 }
 const DINO_FIREFLY_CLUSTERS=[6040,6460,6920,7380,7935];
 const FIREFLY_MOMENT_MS=6500,FIREFLY_MEMORY_MS=2300;
+function activitySkyBlock(kind,isDay,weather){
+ if(!['stones','hillrace','fireflies'].includes(kind))return '';
+ if(isDay!==true&&isDay!==false)return 'Hora del valle sin confirmar';
+ if(kind==='fireflies'&&isDay)return 'Vuelve de noche';
+ if(kind!=='fireflies'&&!isDay)return 'Vuelve de día';
+ if(!weather)return 'Clima del valle sin confirmar';
+ const code=Number(weather.weather_code),wind=Number(weather.wind_speed_10m)||0;
+ if(dinoRainNow(weather))return 'Espera a que pare la lluvia';
+ if(kind==='stones'&&wind>=23)return 'Espera a que baje el viento';
+ if(kind==='fireflies'){
+  if([45,48].includes(code))return 'Espera a que se disipe la niebla';
+  if([71,73,75,77,85,86,95,96,99].includes(code))return 'Espera a que se calme el tiempo';
+  if(wind>=22||(Number(weather.wind_gust_10m)||0)>=32)return 'Espera a que baje el viento';
+ }
+ return '';
+}
 function forestCanGlow({dark,weather,inside=false,plot=false}={}){
- return dark===true&&!!weather&&!inside&&!plot&&!dinoRainNow(weather)&&
-  ![45,48,71,73,75,77,85,86,95,96,99].includes(Number(weather.weather_code))&&
-  (Number(weather.wind_speed_10m)||0)<22&&(Number(weather.wind_gust_10m)||0)<32;
+ return !inside&&!plot&&!activitySkyBlock('fireflies',dark===true?false:dark===false?true:null,weather);
 }
 function nearForestLights(x){return Number.isFinite(x)&&DINO_FIREFLY_CLUSTERS.some(center=>Math.abs(center-x)<155);}
 function fireflyPoint(center,index,clock,reduce=false){
@@ -981,8 +995,8 @@ function lakeStoneFrame(x,side,time,surface,reduce=false){
 }
 function canSkipLakeStone(scene){
  return !!scene&&!!player?.active&&!scene.scooter&&!homeInside&&!plotReturn&&!isSleeping&&!petLife.sick&&meters.energy>=32&&
-  meters.hunger>=30&&meters.thirst>=32&&!!lakeStoneDirection(player.x)&&worldSceneLight?.isDay===true&&
-  !!localWeather&&!dinoRainNow(localWeather)&&(Number(localWeather.wind_speed_10m)||0)<23;
+  meters.hunger>=30&&meters.thirst>=32&&!!lakeStoneDirection(player.x)&&
+  !activitySkyBlock('stones',worldSceneLight?.isDay,localWeather);
 }
 function startLakeStone(scene){
  if(!canSkipLakeStone(scene)||scene.lakeStone)return;
@@ -1113,7 +1127,7 @@ function hillRaceNumber(ms){return Math.max(0,Math.ceil(ms/1000));}
 function hillRaceNeighbor(scene){
  if(!scene||scene.hillRace||scene.scooter||scene.neighborGame||scene.pendingNeighborGame||scene.mapRoute!=null||homeInside||plotReturn||isSleeping||
     !player?.body?.blocked.down||player.x<2580||player.x>3080||petLife.sick||meters.energy<38||meters.hunger<32||meters.thirst<34||
-    worldSceneLight?.isDay!==true||!localWeather||dinoRainNow(localWeather))return null;
+    activitySkyBlock('hillrace',worldSceneLight?.isDay,localWeather))return null;
  return npcs.find(n=>n.name==='Luna'&&n.obj?.active&&!n.joinedGame&&Math.abs(n.obj.x-player.x)<=134&&scene.time.now>=(n.noPrankUntil??0))??null;
 }
 function hillRaceHud(text){
@@ -5069,14 +5083,20 @@ const DINO_MAP_GUIDE=[
 function dinoDestination(key){return DINO_DESTINATIONS.find(point=>point.key===key)??null;}
 function mapGuideState(guide,scene){
  if(!scene||!player?.active||homeInside||plotReturn)return {key:'wait',label:'No disponible',hint:guide.hint};
- if(!guide.near(player.x))return {key:'route',label:'Ir →',hint:guide.hint};
+ const sky=activitySkyBlock(guide.key,worldSceneLight?.isDay,localWeather);
+ if(!guide.near(player.x))return {key:'route',label:'Ir →',hint:sky||({
+  stones:'Buen momento para ir a la orilla',hillrace:'Buen tiempo para buscar a Luna',
+  fireflies:'Ya es de noche y el tiempo está tranquilo',crystals:'Puedes ir con cualquier clima'
+ }[guide.key]??guide.hint)};
+ if(sky)return {key:'wait',label:'Aún no',hint:sky};
  if(scene.scooter)return {key:'wait',label:'A pie',hint:'Baja del patinete para empezar'};
  if(scene.mapRoute!=null||scene.neighborGame||scene.pendingNeighborGame||scene.hillRace||caveMemory||scene.fireflyWatch||scene.lakeStone||scene.bedWalk||!player.body?.blocked.down)
   return {key:'wait',label:'En pausa',hint:'Termina lo que está haciendo Dino'};
  const [energy,hunger,thirst]=guide.min;
  if(isSleeping||petLife.sick||meters.energy<energy||meters.hunger<hunger||meters.thirst<thirst)
   return {key:'wait',label:'En pausa',hint:'Dino necesita cuidados antes de jugar'};
- return guide.ready(scene)?{key:'play',label:'Empezar',hint:guide.hint}:{key:'wait',label:'Aún no',hint:guide.hint};
+ return guide.ready(scene)?{key:'play',label:'Empezar',hint:'Ya puedes empezar'}:
+  {key:'wait',label:'Aún no',hint:guide.key==='hillrace'?'Acércate a Luna cuando esté libre':guide.hint};
 }
 function renderDinoMapGuide(){
  const list=$('#dinoMapGuide');if(!list||list.hidden)return;

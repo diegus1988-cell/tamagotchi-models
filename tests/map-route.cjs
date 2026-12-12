@@ -3,7 +3,8 @@ const s=fs.readFileSync(path.join(__dirname,'../src/game.js'),'utf8');
 const range=(a,b)=>s.slice(s.indexOf(a),s.indexOf(b,s.indexOf(a)+1));
 const context=vm.createContext({});
 const run=code=>vm.runInContext(code,context);
-run(range('const MAP_ROUTE_LEFT','function setMapRoute')+range('function riverRescueX','function socialTrick'));
+run(range('function dinoRainNow','function rainHasWindow')+range('function activitySkyBlock','function fireflyPoint')+
+ range('const MAP_ROUTE_LEFT','function setMapRoute')+range('function riverRescueX','function socialTrick'));
 assert.equal(run("routeDecision(1000,13920,false).direction"),1);
 assert.equal(run("routeDecision(13600,105,false).direction"),-1);
 assert.equal(run("routeDecision(13901,13920,false).finish"),true);
@@ -47,7 +48,7 @@ run(`
 let homeInside=false,plotReturn=false,isSleeping=false,petLife={sick:false},caveMemory=null;
 const meters={energy:70,hunger:80,thirst:80};
 const player={active:true,x:250,body:{blocked:{down:true}}};
-const scene={};let canPlay=true;
+const scene={};let canPlay=true,worldSceneLight={isDay:true},localWeather={weather_code:0,wind_speed_10m:6};
 function lakeStoneDirection(x){return x>=441&&x<=525;}
 function canSkipLakeStone(){return canPlay;}
 `);
@@ -59,3 +60,18 @@ assert.match(run("scene.scooter=false; meters.energy=30; mapGuideState(DINO_MAP_
 assert.equal(run("plotReturn=true; mapGuideState(DINO_MAP_GUIDE[0],scene).key"),'wait');
 assert.match(html,/id="dinoMapActivities"[^>]+aria-controls="dinoMapGuide"/);
 console.log('✓ La guía separa las rutas de actividad y respeta sus condiciones antes de empezar.');
+run("plotReturn=false; meters.energy=70; player.x=250; localWeather={weather_code:61,precipitation:.6}");
+assert.match(run("mapGuideState(DINO_MAP_GUIDE[0],scene).hint"),/lluvia/);
+assert.equal(run("mapGuideState(DINO_MAP_GUIDE[0],scene).key"),'route');
+assert.equal(run("player.x=487; mapGuideState(DINO_MAP_GUIDE[0],scene).key"),'wait');
+assert.match(run("mapGuideState(DINO_MAP_GUIDE[3],scene).hint"),/cualquier clima/);
+assert.match(run("activitySkyBlock('fireflies',true,localWeather)"),/de noche/);
+assert.match(run("activitySkyBlock('hillrace',false,localWeather)"),/de día/);
+assert.match(run("activitySkyBlock('fireflies',false,{weather_code:45})"),/niebla/);
+assert.match(run("activitySkyBlock('fireflies',false,{wind_gust_10m:32})"),/viento/);
+assert.match(run("activitySkyBlock('stones',true,{wind_speed_10m:23})"),/viento/);
+assert.equal(run("activitySkyBlock('stones',true,{wind_speed_10m:22.9})"),'');
+assert.match(run("activitySkyBlock('stones',null,null)"),/Hora.*sin confirmar/);
+assert.match(run("activitySkyBlock('stones',true,null)"),/Clima.*sin confirmar/);
+assert.equal(run("activitySkyBlock('crystals',null,null)"),'');
+console.log('✓ Los estados de hora, lluvia, viento y niebla coinciden con la lógica que habilita los juegos.');
