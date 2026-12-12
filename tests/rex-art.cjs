@@ -25,8 +25,8 @@ run("let sex='hembra',color='#6fa9ed',ageInfo=()=>({stage:'Anciano',scale:1.22})
  run('makeDinoTexture(null,ctx)');assert.equal(calls[0].length,9);assert(painted[2]>painted[0]);
  assert.deepEqual(Array.from(painted.slice(4,8)),[255,243,216,255]);
  calls.length=0;run('makeDinoTexture(scene)');
- assert.equal(run('registers'),1);assert.equal(calls.length,5);
- for(const args of calls.slice(1)){
+ assert.equal(run('registers'),1);assert.equal(calls.length,17);
+ for(const args of calls.slice(1,5)){
   const scale=args[8]/144;const y=args[6];const sy=args[2];
   assert(Math.abs(y-sy+132*scale-75)<.00001);
   assert(138*scale*1.22*1.05<=142.01);

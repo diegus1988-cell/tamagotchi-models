@@ -272,3 +272,18 @@ header>div:first-child{min-width:0;flex:1 1 125px}
 #game .edge-move span{display:grid;place-content:center;width:32px;height:32px;border:1px solid #fff9dc9e;border-radius:10px;background:#1f3b31c9;box-shadow:0 2px 6px #152b2d55;font-size:28px;line-height:1;font-weight:800;pointer-events:none}
 #game .edge-move:active span{background:#386b4d;transform:scale(.94)}
 #game .edge-move:focus-visible{outline:2px solid #fff7cf;outline-offset:-3px}
+
+/* Telegram can present a short sheet despite a tall physical screen. */
+#game{height:var(--dino-viewport,100svh)}
+#game.home-mode .zone{top:6px;bottom:auto}
+#game.home-mode .edge-move{top:auto;bottom:4px;transform:none}
+@media(max-width:600px){
+ #game.home-mode .world{aspect-ratio:1.55;max-height:min(350px,53svh)}
+}
+#game.dino-short{gap:4px}
+#game.dino-short header{min-height:44px;padding:4px 8px;margin-block:0}
+#game.dino-short header h2{font-size:17px}
+#game.dino-short .weather-hud{display:none!important}
+#game.dino-short .stats{padding-block:3px}
+#game.dino-short .stats label{padding-top:2px;padding-bottom:2px}
+#game.dino-short.home-mode .world{max-height:none;min-height:66px;flex:1 1 0;aspect-ratio:auto}

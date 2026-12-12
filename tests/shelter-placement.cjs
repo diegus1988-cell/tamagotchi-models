@@ -1,0 +1,13 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const s=fs.readFileSync('src/game.js','utf8');
+const range=(a,b)=>s.slice(s.indexOf(a),s.indexOf(b,s.indexOf(a)));
+const ctx={saveTime:s=>Number(s?.savedAt)||0};
+const merge=vm.runInNewContext(range('function matchDinoIdentity','function markDinoPlacement')+'\nmergeRecentPlacement',ctx);
+const stale={bornAt:55,savedAt:100,homeInside:false,worldX:612,meters:{hunger:80},placeChangedAt:70};
+const entered={...stale,savedAt:125,placeChangedAt:115,homeInside:true,isSleeping:false,homeReturnX:630,insideWorldX:1680,meters:{hunger:20},cloudUnverified:true};
+const x=merge(stale,entered);assert.equal(x.homeInside,true);assert.equal(x.insideWorldX,1680);assert.equal(x.meters.hunger,80);
+const fresh={...stale,savedAt:140,homeInside:false};assert.equal(merge(fresh,entered),fresh);
+assert.equal(merge(stale,{...entered,bornAt:90}),stale);
+const sleeping=merge(stale,{...entered,isSleeping:true});assert.equal(sleeping.isSleeping,true);
+const leave=merge({...entered,savedAt:120},{...entered,placeChangedAt:148,homeInside:false,worldX:715});assert.equal(leave.homeInside,false);assert.equal(leave.worldX,715);
+console.log('✓ La ubicación explícita más reciente sobrevive sin pisar el progreso de Telegram.');

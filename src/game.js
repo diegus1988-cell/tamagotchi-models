@@ -96,6 +96,7 @@ function petFeeling(m,life,{sleep=false,comfort=false}={}){
  if(m.hunger<23)return ['Hambriento','🍎'];
  if(m.energy<20)return ['Agotado','😴'];
  if(m.happiness<42&&!comfort)return ['Triste','🥺'];
+ if(m.happiness<55&&!comfort)return ['Aburrido','😔'];
  if(comfort)return ['Feliz','😊'];
  if(m.clean<40)return ['Sucio','🫧'];
  if(m.happiness>78)return ['Feliz','😊'];
@@ -119,7 +120,7 @@ function rememberPetCare(kind,now=Date.now()){
 }
 const LITTER_X=1325,POTTY_INTERVAL=2*3600000;let poopCount=0,nextPottyAt=Date.now()+POTTY_INTERVAL;
 let inventory=0, actionLock=false, crouching=false, currentMood='Contento', moodIcon=null, nextPetThought=0, pendingChallenge=null,outgoingChallenge=null;
-let homeInside=false,homeReturnX=1600,localWeather=null,weatherCoords=null,weatherClouds=[],rainStreaks=[],weatherTimer=null,homeDecor={rug:true,plant:true,lamp:true,toy:true,shelf:true},homeDecorPositions={rug:{x:1600,y:423},plant:{x:1390,y:400},lamp:{x:1830,y:287},toy:{x:1500,y:407},shelf:{x:1435,y:303}},autoShelterAt=0,seekingShelter=false;
+let homeInside=false,homeReturnX=1600,insideWorldX=1600,placeChangedAt=0,localWeather=null,weatherCoords=null,weatherClouds=[],rainStreaks=[],weatherTimer=null,homeDecor={rug:true,plant:true,lamp:true,toy:true,shelf:true},homeDecorPositions={rug:{x:1600,y:423},plant:{x:1390,y:400},lamp:{x:1830,y:287},toy:{x:1500,y:407},shelf:{x:1435,y:303}},autoShelterAt=0,seekingShelter=false;
 let nextAutoJump=0,nextAutoBehavior=0,nextBlinkAt=0,autoWalkDirection=0,autoWalkUntil=0,savedWorldX=110,lastActivity='idle',gems=0,dailyQuest=null,liveSocket=null,liveRoom='world:dinomundo',plotReturnX=null,plotReturnY=null,livePeers={},peerSprites={},liveRetry=null,lastNetSend=0,lastNetX=-1,lastNetY=-1,lastNetState='',lastNetFacing=null,lastNetCrouching=null,specialAnim='',specialAnimUntil=0,onlineRegistered=false,lastNearbyNpc='';
 
 const WEATHER_LABELS={0:'☀️ Despejado',1:'🌤️ Poco nuboso',2:'⛅ Parcialmente nublado',3:'☁️ Nublado',45:'🌫️ Niebla',48:'🌫️ Niebla',51:'🌦️ Llovizna',53:'🌦️ Llovizna',55:'🌧️ Llovizna intensa',56:'🌧️ Llovizna helada',57:'🌧️ Llovizna helada',61:'🌧️ Lluvia',63:'🌧️ Lluvia',65:'🌧️ Lluvia fuerte',66:'🌧️ Lluvia helada',67:'🌧️ Lluvia helada',71:'❄️ Nieve',73:'❄️ Nieve',75:'❄️ Nevada intensa',77:'❄️ Granizo',80:'🌦️ Chubascos',81:'🌧️ Chubascos',82:'⛈️ Chubascos fuertes',85:'🌨️ Nieve',86:'🌨️ Nevada',95:'⛈️ Tormenta',96:'⛈️ Tormenta con granizo',99:'⛈️ Tormenta fuerte'};
@@ -178,7 +179,8 @@ function maybeSeekShelter(){
 }
 
 function shelterViewport(width,height){
- return Math.max(.22,Math.min(1.15,(width-16)/690,(height-16)/330));
+ const margin=Math.max(14,Math.min(46,height*.18));
+ return Math.max(.08,Math.min(1.15,(width-20)/700,(height-margin)/342));
 }
 function fitShelterCamera(scene=sceneRef){
  const c=scene?.cameras?.main;if(!c||!scene.scale)return;
@@ -203,10 +205,10 @@ function enterOrLeaveHome(){
  if(!player||!sceneRef)return;
  resetEdgeSteering();
  if(homeInside){
-  if(sceneRef.bedWalk){sceneRef.bedWalk.stop();sceneRef.bedWalk=null;}if(isSleeping)wakeUp();homeInside=false;document.querySelector('#game')?.classList.remove('home-mode');sceneRef.homeExterior?.setVisible(true);sceneRef.homeInterior?.setVisible(false);sceneRef.renderHomeDecor?.();player.body?.setAllowGravity(true);player.setPosition(outdoorSpawnX(homeReturnX),OUTDOOR_SPAWN_Y);player.body?.reset(player.x,OUTDOOR_SPAWN_Y);player.setVelocity(0,0);player.setAcceleration(0,0);player.setBounce(0);player.setDragX(1050);
+  if(sceneRef.bedWalk){sceneRef.bedWalk.stop();sceneRef.bedWalk=null;}if(isSleeping)wakeUp();homeInside=false;markDinoPlacement();document.querySelector('#game')?.classList.remove('home-mode');sceneRef.homeExterior?.setVisible(true);sceneRef.homeInterior?.setVisible(false);sceneRef.renderHomeDecor?.();player.body?.setAllowGravity(true);player.setPosition(outdoorSpawnX(homeReturnX),OUTDOOR_SPAWN_Y);player.body?.reset(player.x,OUTDOOR_SPAWN_Y);player.setVelocity(0,0);player.setAcceleration(0,0);player.setBounce(0);player.setDragX(1050);
   followDinoOutdoors();$('#home').textContent=activeMapZone(player.x,true,shelterAppearance.type);$('#home').classList.toggle('home-active',false);toast('🌿 Has salido al valle.');updateHomeDecorUI();saveProgress();
  }else{
-  setMapRoute(null);removeScooter();homeReturnX=player.x;homeInside=true;document.querySelector('#game')?.classList.add('home-mode');isSleeping=false;player.setPosition(1600,GROUND_Y-62);player.body?.setAllowGravity(false);player.body?.setBounce(0);player.body?.setVelocity(0,0);player.body?.setAcceleration(0,0);player.body?.reset(1600,GROUND_Y-62);sceneRef.homeExterior?.setVisible(false);sceneRef.homeInterior?.setVisible(true);sceneRef.renderHomeDecor?.();
+  setMapRoute(null);removeScooter();homeReturnX=player.x;homeInside=true;insideWorldX=1600;markDinoPlacement();document.querySelector('#game')?.classList.add('home-mode');isSleeping=false;player.setPosition(1600,GROUND_Y-62);player.body?.setAllowGravity(false);player.body?.setBounce(0);player.body?.setVelocity(0,0);player.body?.setAcceleration(0,0);player.body?.reset(1600,GROUND_Y-62);sceneRef.homeExterior?.setVisible(false);sceneRef.homeInterior?.setVisible(true);sceneRef.renderHomeDecor?.();
   fitShelterCamera();$('#home').textContent='🚪 Salir';$('#home').classList.toggle('home-active',true);$('#rest').textContent='🌙 Dormir';sceneRef.renderHomeDecor?.();toast('🏡 Bienvenido a tu refugio. Aquí estás protegido del tiempo.');updateHomeDecorUI();saveProgress();
  }
 }
@@ -279,12 +281,24 @@ function discoverShelterMaterial(x){
  saveProgress();
  if(!$('#shelterHub')?.hidden)renderShelterEditor();
 }
+function matchDinoIdentity(a,b){
+ return !!a&&!!b&&Number(a.bornAt)===Number(b.bornAt);
+}
+function mergeRecentPlacement(remote,local){
+ if(!matchDinoIdentity(remote,local))return remote;
+ const ts=Number(local.placeChangedAt);
+ if(!Number.isFinite(ts)||ts<=Math.max(Number(remote.placeChangedAt)||0,saveTime(remote)))return remote;
+ return {...remote,placeChangedAt:ts,homeInside:!!local.homeInside,isSleeping:!!local.isSleeping,
+  insideWorldX:local.insideWorldX,homeReturnX:local.homeReturnX,worldX:local.worldX};
+}
+function markDinoPlacement(){placeChangedAt=Math.max(placeChangedAt+1,Date.now());}
 function restoreSavedState(s){
  if(!s||typeof s!=='object'||!s.meters||!Number.isFinite(Number(s.bornAt)))return false;
  score=Math.max(0,Number(s.score)||0);inventory=Math.max(0,Number(s.inventory)||0);
  bornAt=Number(s.bornAt)>0?Number(s.bornAt):Date.now();
  for(const k of Object.keys(meters)){const v=Number(s.meters[k]??meters[k]);if(Number.isFinite(v))meters[k]=Math.max(0,Math.min(100,v));}
  isSleeping=!!s.isSleeping;homeInside=isSleeping||!!s.homeInside;
+ placeChangedAt=Math.max(0,Number(s.placeChangedAt)||0);insideWorldX=Math.max(1300,Math.min(1900,Number(s.insideWorldX)||1600));
  poopCount=Math.max(0,Math.min(5,Math.floor(Number(s.poopCount)||0)));nextPottyAt=Number(s.nextPottyAt)>0?Number(s.nextPottyAt):Date.now()+POTTY_INTERVAL;
  lastActivity=String(s.lastActivity||(isSleeping?'sleep':'idle'));
  homeReturnX=Math.max(110,Math.min(WORLD_W-120,Number(s.homeReturnX)||1600));
@@ -310,7 +324,7 @@ function loadProgress(){
 }
 function saveProgress(){
  if(cloudRestorePending||hiddenAt)return;
- const data={version:11,life:petLife,homeInside,poopCount,nextPottyAt,name:petName,sex,color,score,inventory,bornAt,meters,worldX:homeInside?homeReturnX:(player?.x??savedWorldX),homeReturnX,isSleeping,lastActivity,gems,shelter:{...shelterAppearance,discovered:shelterDiscovery},savedAt:Date.now()};
+ const data={version:12,life:petLife,homeInside,placeChangedAt,insideWorldX:homeInside?(player?.x??insideWorldX):insideWorldX,poopCount,nextPottyAt,name:petName,sex,color,score,inventory,bornAt,meters,worldX:homeInside?homeReturnX:(player?.x??savedWorldX),homeReturnX,isSleeping,lastActivity,gems,shelter:{...shelterAppearance,discovered:shelterDiscovery},savedAt:Date.now()};
  const raw=JSON.stringify(data);cacheProgress(cloudSaveUnverified?JSON.stringify({...data,cloudUnverified:true}):raw);queueCloudSave(raw);
 }
 function saveCreation(){
@@ -342,6 +356,44 @@ initDailyQuest();
 
 function hexColor(hex) { return Number.parseInt(hex.replace('#',''),16); }
 const REX_ART_URL='https://raw.githubusercontent.com/diegus1988-cell/tamagotchi-models/96242d13192ec6ef1fc62c0d4be755c7d40d48cf/art/rex/';
+const REX_POSES_URL='https://raw.githubusercontent.com/diegus1988-cell/tamagotchi-models/bb6bb8b22bf1c01908be319abe75ec7a9b026523/art/rex/poses-v1.webp';
+let rexPoses=null,rexPosesPromise=null;
+function requestRexPoses(){
+ if(typeof Image!=='function')return Promise.resolve(null);
+ if(rexPosesPromise)return rexPosesPromise;
+ rexPosesPromise=new Promise(resolve=>{
+  const im=new Image();im.crossOrigin='anonymous';im.decoding='async';
+  const timer=setTimeout(()=>resolve(null),4400);
+  im.onload=()=>{clearTimeout(timer);if(im.naturalWidth===640&&im.naturalHeight===720)rexPoses=im;resolve(rexPoses);if(rexPoses&&gameStarted&&sceneRef&&!sceneRef.rexPosesApplied)refreshDinoAppearance(true);};
+  im.onerror=()=>{clearTimeout(timer);resolve(null);};im.src=REX_POSES_URL;
+ });
+ return rexPosesPromise;
+}
+function rexPoseRow(age,variant){
+ return age===0?(variant==='hembra'?1:0):Math.min(4,age+1);
+}
+function paintRexPoseRow(ctx,w,h,cols,row,frame,column,breath=1,shift=0,tilt=0,variant='macho'){
+ const x=(frame%cols)*w,y=Math.floor(frame/cols)*h;
+ ctx.save();ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip();ctx.clearRect(x,y,w,h);
+ // All poses share the same floor baseline; breaths and greeting nods do not move the feet.
+ const width=(row>=2&&variant==='hembra'?w*.965:w);
+ ctx.translate(x+w/2+shift,y+132);if(tilt)ctx.rotate(tilt);
+ ctx.drawImage(rexPoses,column*w,row*h,w,h,-width/2,-132*breath,width,h*breath);
+ ctx.restore();
+}
+function applyRexBodyPoses(ctx,w,h,cols,age,variant){
+ if(!rexPoses)return;
+ const row=rexPoseRow(age,variant);
+ const appearance=(f,c,b=1,x=0,t=0)=>paintRexPoseRow(ctx,w,h,cols,row,f,c,b,x,t,variant);
+ for(let i=0;i<4;i++){appearance(i,0,[1,1.016,1.008,.992][i]);appearance(18+i,0,[1,1.005,1.005,.998][i]);}
+ for(let i=0;i<4;i++){
+  appearance(66+i,1,[.988,1,1.022,1][i],[0,-1,1,0][i],[0,-.013,.018,0][i]);
+  appearance(70+i,2,[1,1.009,1.004,.995][i]);
+ }
+ appearance(60,3,1);appearance(61,3,1.018);
+ appearance(62,3,.982);appearance(63,3,.965);
+ appearance(64,1,1);appearance(65,1,1.021,1,.014);
+}
 const rexArtCache=new Map();
 const rexAgeIds={'Bebé':0,'Joven':1,'Adulto':2,'Anciano':3};
 let dinoStarting=false;
@@ -427,7 +479,7 @@ function retargetRexHead(ctx,w,h,cols,rows,ageId){
  const smooth=(v,a,b)=>{const t=Math.max(0,Math.min(1,(v-a)/(b-a)));return t*t*(3-2*t);};
  const colWeight=Array.from({length:w},(_,x)=>smooth(x,rig.minX,rig.fullX));
  const rowWeight=Array.from({length:h},(_,y)=>1-smooth(y,rig.fullY,rig.maxY));
- for(let f=0;f<cols*rows;f++){
+ for(let f=0;f<Math.min(cols*rows,66);f++){
   const base=f===4?0:f===5?2:f===58||f===59?12:f>=60?[28,19,29,20,24,19][f-60]:f;
   if(cols===6&&f!==base){
    const bx=(base%cols)*w,by=Math.floor(base/cols)*h,fx=(f%cols)*w,fy=Math.floor(f/cols)*h;
@@ -465,10 +517,11 @@ function makeDinoTexture(scene,previewCtx=null) {
   previewCtx.clearRect(0,0,w,h);
   previewCtx.drawImage(art,0,0,w,h,0,0,w,h);
   retargetRexHead(previewCtx,w,h,1,1,rexAgeIds[age.stage]);
+  if(rexPoses)paintRexPoseRow(previewCtx,w,h,1,rexPoseRow(rexAgeIds[age.stage],sex),0,1,1,0,0,sex);
   recolorRex(previewCtx,w,h,color,elder);
   return;
  }
- const sheet=scene.textures.createCanvas('dino',w*6,h*11),ctx=sheet.getContext();
+ const sheet=scene.textures.createCanvas('dino',w*6,h*13),ctx=sheet.getContext();
  ctx.drawImage(art,0,0);
  // Place the curled pose on top of the mattress without changing its hit box.
  const restWidth=[103,118,134,138][rexAgeIds[age.stage]??0];
@@ -479,16 +532,20 @@ function makeDinoTexture(scene,previewCtx=null) {
   ctx.drawImage(art,x,y,w,h,x+(w-w*fit)/2,y+75-132*fit,w*fit,h*fit);
   ctx.restore();
  }
- retargetRexHead(ctx,w,h,6,11,rexAgeIds[age.stage]);
- recolorRex(ctx,w*6,h*11,color,elder);
- registerDinoFrames(scene,sheet,w,h,6,11);
- if(typeof sheet.getSourceImage==='function')makeDinoCoat(scene,sheet,w,h,6,11,age.stage);
- scene.rexVisualKey=rexArtKey();
+ retargetRexHead(ctx,w,h,6,13,rexAgeIds[age.stage]);
+ // Copy valid legacy poses if the optional art download is unavailable.
+ if(!rexPoses){
+  for(let n=66;n<78;n++){const src=n<70?24+(n-66):28+(n-70)%4;const x=(n%6)*w,y=Math.floor(n/6)*h;ctx.drawImage(art,(src%6)*w,Math.floor(src/6)*h,w,h,x,y,w,h);}
+ }else applyRexBodyPoses(ctx,w,h,6,rexAgeIds[age.stage],sex);
+ recolorRex(ctx,w*6,h*13,color,elder);
+ registerDinoFrames(scene,sheet,w,h,6,13);
+ if(typeof sheet.getSourceImage==='function')makeDinoCoat(scene,sheet,w,h,6,13,age.stage);
+ scene.rexPosesApplied=!!rexPoses;scene.rexVisualKey=rexArtKey();
 }
 function makeLegacyDinoTexture(scene,previewCtx=null) {
   // Original 16-bit character: polygons are rasterized onto an 80×72 pixel grid.
   // Existing frame numbers, palette choice and save/age data stay compatible.
-  const fw=160,fh=144,cols=6,rows=11;
+  const fw=160,fh=144,cols=6,rows=13;
   const sheet=previewCtx?null:scene.textures.createCanvas('dino',fw*cols,fh*rows);
   const ctx=previewCtx??sheet.getContext(), stage=ageInfo().stage;
   const baby=stage==='Bebé', adult=stage==='Adulto', elder=stage==='Anciano';
@@ -639,6 +696,7 @@ function makeLegacyDinoTexture(scene,previewCtx=null) {
   for(let i=0;i<4;i++){drawFrame(24+i,'happy',i,false);drawFrame(28+i,'sad',i,false);drawFrame(32+i,'sleep',i,true);drawFrame(36+i,'eat',i,false);drawFrame(40+i,'drink',i,false);drawFrame(44+i,'dance',i,false);}
   drawFrame(60,'sad',0,false);drawFrame(61,'sad',1,true);drawFrame(62,'sad',2,false);drawFrame(63,'sad',3,true);
   drawFrame(64,'happy',0,false);drawFrame(65,'happy',1,true);
+  for(let i=0;i<4;i++){drawFrame(66+i,'happy',i,false);drawFrame(70+i,'sad',i,false);drawFrame(74+i,'sad',i,false);}
   registerDinoFrames(scene,sheet,fw,fh,cols,rows);
   if(typeof sheet.getSourceImage==='function')makeDinoCoat(scene,sheet,fw,fh,cols,rows,stage);
 }
@@ -661,11 +719,11 @@ function makeDinoCoat(scene,sheet,w,h,cols,rows,stage){
 function registerDinoFrames(scene,sheet,fw,fh,cols,rows){
   for(let i=0;i<cols*rows;i++)sheet.add(i,0,(i%cols)*fw,Math.floor(i/cols)*fh,fw,fh);
   sheet.refresh();
-  ['dino-idle','dino-run','dino-jump','dino-blink','dino-happy','dino-sad','dino-sleep','dino-eat','dino-drink','dino-dance','dino-walk','dino-fall','dino-land','dino-wash','dino-play','dino-look-up','dino-hunt-jump','dino-cry','dino-sick','dino-affection'].forEach(key=>{if(scene.anims.exists(key))scene.anims.remove(key);});
+  ['dino-idle','dino-run','dino-jump','dino-blink','dino-happy','dino-sad','dino-sleep','dino-eat','dino-drink','dino-dance','dino-walk','dino-fall','dino-land','dino-wash','dino-play','dino-look-up','dino-hunt-jump','dino-cry','dino-sick','dino-affection','dino-hello','dino-seated','dino-sit-down'].forEach(key=>{if(scene.anims.exists(key))scene.anims.remove(key);});
   scene.anims.create({key:'dino-idle',frames:scene.anims.generateFrameNumbers('dino',{start:0,end:3}),frameRate:4,repeat:-1});
   scene.anims.create({key:'dino-run',frames:scene.anims.generateFrameNumbers('dino',{start:6,end:11}),frameRate:12,repeat:-1});
   for(const [key,start,end,frameRate,repeat] of [
-    ['jump',12,12,10,0],['look-up',4,5,5,-1],['hunt-jump',58,59,9,-1],['cry',60,61,3,-1],['sick',62,63,3,-1],['affection',64,65,4,-1],['fall',13,13,10,0],['land',22,23,12,0],
+    ['jump',12,12,10,0],['look-up',4,5,5,-1],['hunt-jump',58,59,9,-1],['cry',60,61,3,-1],['sick',62,63,3,-1],['affection',64,65,4,-1],['hello',66,69,6,-1],['seated',70,73,3,-1],['sit-down',74,77,11,0],['fall',13,13,10,0],['land',22,23,12,0],
     ['walk',48,53,9,-1],['wash',14,17,9,-1],['play',54,57,9,-1]
   ])scene.anims.create({key:'dino-'+key,frames:scene.anims.generateFrameNumbers('dino',{start,end}),frameRate,repeat});
   scene.anims.create({key:'dino-blink',frames:scene.anims.generateFrameNumbers('dino',{start:18,end:21}),frameRate:12,repeat:0});
@@ -972,6 +1030,11 @@ function paintShelterInside(c,look){
    line([[x+57,58],[x+57,142]],'#ecd1a7',4);line([[x+8,101],[x+107,101]],'#ecd1a7',4);
   }
  }
+ if(look.type==='house'||look.type==='cabin'){
+  c.fillStyle=fade(p.line,p.shade,24);c.fillRect(0,0,660,20);
+  line([[8,21],[651,21]],'#f2dcaa6b',2);
+  for(const x of [22,184,345,506,644])line([[x,0],[x,20]],'#4b3b3370',2);
+ }else if(look.type==='tent'){line([[6,25],[313,5],[654,25]],'#634e4290',3);}
  c.fillStyle=fade('#ac8a65','#665246',310);c.fillRect(0,261,660,49);
  for(let y=273;y<309;y+=10)line([[0,y],[660,y]],'#453d37a0',1.5);
  line([[4,4],[4,307]],p.line,8);line([[656,4],[656,307]],p.line,8);
@@ -1136,10 +1199,10 @@ function makeTree(scene,x,y,s=1){
  addScenery(scene,scene.add.image(x,y,'dm-tree-'+variant).setOrigin(.5,238/244).setScale(s).setDepth(d+.02),105*s);
 }
 function makeBush(scene,x,y,s=1){const d=1.2+y/10000;addScenery(scene,scene.add.ellipse(x,y+4,58*s,12*s,0x294a34,.18).setDepth(d),45*s);addScenery(scene,scene.add.image(x,y,'dm-bush').setOrigin(.5,1).setScale(s).setDepth(d+.02),70*s);}
-function refreshDinoAppearance(){
+function refreshDinoAppearance(force=false){
  if(!sceneRef||!player?.active)return;
  if(typeof Image==='function'&&!getReadyRexArt()){warmSelectedRex();return;}
- if(sceneRef.rexVisualKey===rexArtKey())return;
+ if(!force&&sceneRef.rexVisualKey===rexArtKey())return;
  const anim=(isSleeping?'dino-sleep':player.anims.currentAnim?.key)||'dino-idle';
  sceneRef.textures.remove('dino');
  makeDinoTexture(sceneRef);
@@ -1183,10 +1246,10 @@ function updatePetExpression(scene,time,pose){
   }
  }
  if(isSleeping||time<(scene.nextFeelingFx??0))return;
- const [ex,ey]=[[10,-12],[44,-20],[46,-17],[39,-15]][rexAgeIds[ageInfo().stage]??0];
+ const [ex,ey]=rexPoses?[-15,0]:[[10,-12],[44,-20],[46,-17],[39,-15]][rexAgeIds[ageInfo().stage]??0];
  if(pose==='dino-cry'){
   scene.nextFeelingFx=time+550+Math.random()*190;
-  const eye=petFaceWorld(ex,ey),drop=scene.add.ellipse(eye.x,eye.y,4.7,7.8,0xa8d9ef,.86).setStrokeStyle(.65,0xe8ffff,.8).setName('dino-tear').setDepth(DINO_FRONT_DEPTH+.22);
+  const eye=petFaceWorld(rexPoses&&(Math.floor(time/500)%2)===0?-ex:ex,ey),drop=scene.add.ellipse(eye.x,eye.y,4.7,7.8,0xa8d9ef,.86).setStrokeStyle(.65,0xe8ffff,.8).setName('dino-tear').setDepth(DINO_FRONT_DEPTH+.22);
   scene.tweens.add({targets:drop,x:eye.x+eye.face*3,y:eye.y+22,alpha:0,scale:.66,duration:520,ease:'Quad.In',onComplete:()=>drop.destroy()});
  }else if(pose==='dino-sick'){
   scene.nextFeelingFx=time+2200+Math.random()*1600;
@@ -1196,7 +1259,7 @@ function updatePetExpression(scene,time,pose){
  }
 }
 const dinoCareAnimations={eat:'dino-eat',drink:'dino-drink',wash:'dino-wash',play:'dino-play'};
-function dinoMotionPose({sleep,bed,grounded,vy,vx,landing,action,mood,lookUp=false,hunting=false}){
+function dinoMotionPose({sleep,bed,grounded,vy,vx,landing,action,mood,lookUp=false,hunting=false,seated=false}){
  if(sleep)return 'dino-sleep';
  if(bed)return 'dino-walk';
  if(!grounded)return vy<0?(hunting?'dino-hunt-jump':'dino-jump'):'dino-fall';
@@ -1205,15 +1268,23 @@ function dinoMotionPose({sleep,bed,grounded,vy,vx,landing,action,mood,lookUp=fal
  if(Math.abs(vx)>13)return Math.abs(vx)<145?'dino-walk':'dino-run';
  if(mood==='Llorando')return 'dino-cry';
  if(mood==='Enfermo'||mood==='Recuperándose')return 'dino-sick';
+ if(mood==='Aburrido'||mood==='Triste')return 'dino-seated';
  if(lookUp)return 'dino-look-up';
- if(mood==='Feliz')return 'dino-happy';
+ if(seated)return 'dino-seated';
+ if(mood==='Feliz')return 'dino-idle';
  if(['Triste','Agotado','Sediento','Hambriento','Incómodo','Sucio'].includes(mood))return 'dino-sad';
  return 'dino-idle';
 }
+function beginCareBeat(ms){
+ if(!player||!sceneRef)return;
+ touchDirection=0;resetEdgeSteering();sceneRef.petTouch=null;sceneRef.lastPlayerContact=sceneRef.time.now;sceneRef.greetingUntil=0;sceneRef.greetingPending=false;
+ setMapRoute(null);autoWalkDirection=0;autoWalkUntil=0;
+ sceneRef.careBeatUntil=Date.now()+ms;player.setAccelerationX(0);player.setVelocityX(0);
+}
 function animateAction(kind){
  const anim=dinoCareAnimations[kind];if(!player||!sceneRef||!anim)return;
- specialAnim=anim;specialAnimUntil=Date.now()+(kind==='play'?1500:1150);
- autoWalkDirection=0;autoWalkUntil=0;player.setAccelerationX(0);player.setVelocityX(0);
+ const duration=kind==='play'?1500:1150;beginCareBeat(duration);
+ specialAnim=anim;specialAnimUntil=Date.now()+duration;
  player.anims.play(anim,true);
  if(kind==='play'&&!homeInside)player.setVelocityY(-300);
  if(kind==='wash'){
@@ -1433,7 +1504,7 @@ class ValleyScene extends Phaser.Scene {
   }
  }
  updateButterflies(time){
-  const canHunt=!homeInside&&!isSleeping&&!this.scooter&&this.mapRoute==null&&player?.active&&!this.bedWalk;
+  const canHunt=!homeInside&&!isSleeping&&!this.scooter&&this.mapRoute==null&&player?.active&&!this.bedWalk&&Date.now()>=(this.careBeatUntil??0);
   let hop=false;this.butterflyInSight=false;
   if(!canHunt||time>(this.huntUntil??0))this.butterflyTarget=null;
   for(const b of this.butterflies??[]){
@@ -1522,7 +1593,7 @@ class ValleyScene extends Phaser.Scene {
   // River: visible water with a shallow bank and a trigger zone.
   for(let i=0;i<12;i++){const ripple=this.add.ellipse(3940+i*30,GROUND_Y+15+(i%3)*5,34,7,0xd7ffff,.75).setDepth(1);this.tweens.add({targets:ripple,scaleX:1.8,alpha:0,duration:1800+(i%4)*250,repeat:-1,delay:i*120});}for(const x of [3932,4300]){const reeds=this.add.graphics().setDepth(1.05);reeds.lineStyle(3,0x3c7b4d,.9);for(let i=0;i<5;i++){reeds.beginPath();reeds.moveTo(x+i*5,GROUND_Y+7);reeds.lineTo(x-4+i*8,GROUND_Y-18-(i%3)*7);reeds.strokePath();}}this.river=this.add.zone(4115,GROUND_Y-22,390,90);this.physics.world.enable(this.river);this.river.body.setAllowGravity(false);this.river.body.setImmovable(true);
   makeDinoTexture(this); makeAppleTexture(this);makeGemTexture(this);
-  lastAgeStage=ageInfo().stage;player=this.physics.add.sprite(homeInside?1600:outdoorSpawnX(savedWorldX),OUTDOOR_SPAWN_Y,'dino',0).setDepth(DINO_FRONT_DEPTH).setScale(1.05*ageInfo().scale);player.anims.play('dino-idle');if(homeInside){const resumeX=isSleeping?BED_SLEEP_X:1600;player.setPosition(resumeX,GROUND_Y-62);player.body?.reset(resumeX,GROUND_Y-62);player.body?.setAllowGravity(false);player.body?.setVelocity(0,0);this.homeExterior?.setVisible(false);this.homeInterior?.setVisible(true);document.querySelector('#game')?.classList.add('home-mode');if(isSleeping){player.anims.play('dino-sleep',true);player.setTint(0xb7c9bd);player.setAngle(0);}const rest=$('#rest');if(rest)rest.textContent=isSleeping?'☀️ Despertar':'🌙 Dormir';const home=$('#home');if(home){home.textContent='🚪 Salir';home.classList.add('home-active');}this.renderHomeDecor?.();updateHomeDecorUI();}
+  lastAgeStage=ageInfo().stage;player=this.physics.add.sprite(homeInside?1600:outdoorSpawnX(savedWorldX),OUTDOOR_SPAWN_Y,'dino',0).setDepth(DINO_FRONT_DEPTH).setScale(1.05*ageInfo().scale);player.anims.play('dino-idle');if(homeInside){const resumeX=isSleeping?BED_SLEEP_X:insideWorldX;player.setPosition(resumeX,GROUND_Y-62);player.body?.reset(resumeX,GROUND_Y-62);player.body?.setAllowGravity(false);player.body?.setVelocity(0,0);this.homeExterior?.setVisible(false);this.homeInterior?.setVisible(true);document.querySelector('#game')?.classList.add('home-mode');if(isSleeping){player.anims.play('dino-sleep',true);player.setTint(0xb7c9bd);player.setAngle(0);}const rest=$('#rest');if(rest)rest.textContent=isSleeping?'☀️ Despertar':'🌙 Dormir';const home=$('#home');if(home){home.textContent='🚪 Salir';home.classList.add('home-active');}this.renderHomeDecor?.();updateHomeDecorUI();}
   player.setCollideWorldBounds(true);player.setBounce(0);player.setDragX(1050);player.setMaxVelocity(310,900);// The collider's sole must line up with the painted feet (frame y=132).
   player.body.setSize(55,58).setOffset(52,74);
   this.rexGroundShadow=this.add.ellipse(player.x,GROUND_Y,54,10,0x243b35,.24).setDepth(1.38);this.wasGrounded=true;this.lastFootstep=0;this.lastOnGround=-Infinity;this.landingAt=-Infinity;this.jumpBufferedUntil=-Infinity;
@@ -1559,7 +1630,8 @@ class ValleyScene extends Phaser.Scene {
     if(Math.hypot(touch.x-pointer.x,touch.y-pointer.y)<16)performAction('pet');
    }
   });this.input.on('pointerupoutside',()=>{touchDirection=0;this.petTouch=null;});this.input.on('gameout',()=>{touchDirection=0;this.petTouch=null;});
-  nextAutoBehavior=this.time.now+2700+Math.random()*1800;refreshMood();
+  this.lastPlayerContact=this.time.now;this.greetingPending=true;this.greetingUntil=0;
+  nextAutoBehavior=this.time.now+5900+Math.random()*1800;refreshMood();
   // Phaser invoca update() automáticamente: no registrar un segundo listener.
   connectLive();
  }
@@ -1630,19 +1702,19 @@ class ValleyScene extends Phaser.Scene {
   if(homeInside){player.setX(Phaser.Math.Clamp(player.x,1300,1900));player.setY(GROUND_Y-62);player.body?.setAllowGravity(false);player.body?.setVelocityY(0);player.body?.setAccelerationY(0);}else if(player.body&&!player.body.allowGravity){player.body.setAllowGravity(true);}
   for(const n of npcs)changeDepth(n.obj,3+Math.round(n.obj.y/8)*.008);
   const lifeStage=ageInfo().stage,readTime=Date.now();
-  const steering=steeringDirection();
-  const manualLeft=cursors.left.isDown||keys.A.isDown||steering<0,manualRight=cursors.right.isDown||keys.D.isDown||steering>0;
+  const steering=steeringDirection(),careBeat=readTime<(this.careBeatUntil??0);
+  const manualLeft=!careBeat&&(cursors.left.isDown||keys.A.isDown||steering<0),manualRight=!careBeat&&(cursors.right.isDown||keys.D.isDown||steering>0);
   const manual=manualLeft||manualRight;
   const route=routeDecision(player.x,this.mapRoute,manual);
   if(route.finish||route.cancel){
    setMapRoute(null,route.finish);autoWalkDirection=0;autoWalkUntil=0;
    if(route.finish)player.setVelocityX(0);
   }
-  if(manual||route.direction){autoWalkDirection=0;autoWalkUntil=0;nextAutoBehavior=time+5000;if(specialAnim)specialAnim='';}
+  if(manual||route.direction){this.lastPlayerContact=time;this.greetingUntil=0;this.greetingPending=false;autoWalkDirection=0;autoWalkUntil=0;nextAutoBehavior=time+5000;if(specialAnim)specialAnim='';}
   if(autoWalkDirection&&time>=autoWalkUntil)autoWalkDirection=0;
   if(specialAnim&&readTime>=specialAnimUntil)specialAnim='';
   const bed=!!this.bedWalk;
-  const acting=Object.values(dinoCareAnimations).includes(specialAnim);
+  const acting=careBeat||Object.values(dinoCareAnimations).includes(specialAnim);
   const canTravel=!isSleeping&&!bed&&!acting;
   const left=canTravel&&(manualLeft||(!manualRight&&(route.direction<0||autoWalkDirection<0))),right=canTravel&&(manualRight||(!manualLeft&&(route.direction>0||autoWalkDirection>0)));
   const topSpeed=this.scooter?345:({Bebé:260,Joven:310,Adulto:290,Anciano:205})[lifeStage];
@@ -1671,6 +1743,7 @@ class ValleyScene extends Phaser.Scene {
    player.setVelocityY(lifeStage==='Anciano'?-510:lifeStage==='Bebé'?-530:-570);
   }
   const grounded=onFloor&&!jump;
+  if(grounded&&this.greetingPending){this.greetingPending=false;this.greetingUntil=time+3650;this.lastPlayerContact=time;}
   const height=Math.max(0,GROUND_Y-player.body.bottom);
   this.rexGroundShadow?.setPosition(player.x,GROUND_Y+1).setScale(Math.max(.45,1-height/220),1).setAlpha(Math.max(.08,.26-height/700)).setVisible(!homeInside&&(player.x<=3920||player.x>=4310));
   if(grounded&&!this.wasGrounded&&!homeInside){this.landingAt=time;if(!waterContact)makeDinoDust(this,4,player.body.bottom);}
@@ -1679,14 +1752,20 @@ class ValleyScene extends Phaser.Scene {
   const landing=grounded&&time-this.landingAt<160;
   // Keep the physics sprite at its age scale. Breathing and landing are atlas frames,
   // not changes to the collider's size. Changing it here caused false airborne frames.
-  let pose=dinoMotionPose({sleep:isSleeping,bed,grounded,vy:player.body.velocity.y,vx:player.body.velocity.x,landing,action:specialAnim,mood:currentMood,lookUp:this.butterflyInSight,hunting:!!this.butterflyTarget});
-  if(grounded&&!bed&&!isSleeping&&!specialAnim&&Math.abs(player.body.velocity.x)<13&&!landing){
+  let pose=dinoMotionPose({sleep:isSleeping,bed,grounded,vy:player.body.velocity.y,vx:player.body.velocity.x,landing,action:specialAnim,mood:currentMood,lookUp:this.butterflyInSight,hunting:!!this.butterflyTarget,seated:time-(this.lastPlayerContact??time)>12500&&!this.scooter});
+  if(grounded&&!bed&&!isSleeping&&!specialAnim&&Math.abs(player.body.velocity.x)<13&&!landing&&pose==='dino-idle'){
    if(player.anims.currentAnim?.key==='dino-blink'&&player.anims.isPlaying)pose='dino-blink';
    else if(time>=nextBlinkAt){nextBlinkAt=time+3600+Math.random()*5200;pose='dino-blink';}
   }
   if(!isSleeping&&time<(this.butterflyBiteUntil??0))pose='dino-eat';
   if(this.scooter&&grounded&&!specialAnim&&!isSleeping)pose=Math.abs(player.body.velocity.x)>20?'dino-happy':'dino-idle';
-  if(player.anims.currentAnim?.key!==pose)player.anims.play(pose,true);
+  if(!isSleeping&&!acting&&grounded&&!manual&&!route.direction&&time<(this.greetingUntil??0)&&['Contento','Feliz'].includes(currentMood))pose='dino-hello';
+  const currentPose=player.anims.currentAnim?.key;
+  if((pose==='dino-seated'||pose==='dino-cry')&&currentPose!=='dino-seated'&&currentPose!=='dino-cry'){
+   if(currentPose!=='dino-sit-down'||player.anims.isPlaying)pose='dino-sit-down';
+  }
+  if(!player.anims.currentAnim||player.anims.currentAnim.key!==pose)player.anims.play(pose,true);
+  if(['dino-hello','dino-affection','dino-cry','dino-sick'].includes(pose))player.setFlipX(false);
   updatePetExpression(this,time,pose);
   updateScooter(this,delta);
   
@@ -1747,17 +1826,40 @@ document.addEventListener('contextmenu',e=>{if(e.target.closest('#game button,#j
 document.addEventListener('selectstart',e=>{if(e.target.closest('#game'))e.preventDefault();});
 
 async function registerOnlinePet(){const tg=window.Telegram?.WebApp;if(!tg?.initData)return false;const response=await fetch('/api/setup',{method:'POST',headers:{'content-type':'application/json','x-telegram-init-data':tg.initData},body:JSON.stringify({name:petName,species:'Dinosaurio',sex:sex==='macho'?'male':'female',color})});if(!response.ok){let detail='No se pudo registrar la mascota online.';try{const data=await response.json();detail=data.error||detail;}catch(_){}throw new Error(detail);}return true;}
+let dinoViewportBound=false;
+function syncDinoViewport(){
+ const browserHeight=window.visualViewport?.height||window.innerHeight;
+ const telegramHeight=Number(window.Telegram?.WebApp?.viewportHeight);
+ const height=Math.max(120,Math.floor(telegramHeight>100?Math.min(browserHeight,telegramHeight):browserHeight));
+ if(Number.isFinite(height)){document.documentElement?.style?.setProperty?.('--dino-viewport',height+'px');$('#game')?.classList?.toggle('dino-short',height<520);}
+}
+function bindDinoViewport(){
+ if(dinoViewportBound)return;dinoViewportBound=true;
+ const resize=()=>{syncDinoViewport();window.requestAnimationFrame?.(()=>{
+  const scene=sceneRef,stage=$('#scene');if(!scene?.scale||!stage||!gameStarted)return;
+  const w=Math.floor(stage.clientWidth),h=Math.floor(stage.clientHeight);
+  if(w>100&&h>65&&(scene.scale.width!==w||scene.scale.height!==h))scene.scale.resize(w,h);
+ });};
+ if(typeof ResizeObserver==='function'){const observer=new ResizeObserver(resize);observer.observe($('#scene'));}
+ window.visualViewport?.addEventListener('resize',resize);
+ window.addEventListener('resize',resize);
+ const tg=window.Telegram?.WebApp;
+ tg?.onEvent?.('viewportChanged',resize);
+ if(tg?.isVersionAtLeast?.('8.0')){tg.onEvent?.('deactivated',suspendProgress);tg.onEvent?.('activated',resumeProgress);}
+ syncDinoViewport();window.requestAnimationFrame?.(resize);
+}
 async function startGame(){
  if(gameStarted||dinoStarting)return;
  if(cloudRestorePending){toast('☁️ Recuperando tu partida de Telegram…');return;}
  dinoStarting=true;
  const startButton=$('#start');startButton.disabled=true;
- try{const selected=rexArtKey();await Promise.all([requestRexArt(),requestNpcArt()]);if(selected!==rexArtKey())await requestRexArt();}
+ try{const selected=rexArtKey();await Promise.all([requestRexArt(),requestNpcArt(),requestRexPoses()]);if(selected!==rexArtKey())await requestRexArt();}
  finally{dinoStarting=false;startButton.disabled=false;}
  saveCreation();gameStarted=true;$('#petTitle').textContent=petName;saveProgress();
  if(SHELTER_DECOR[shelterAppearance.decor]?.paid)loadShelterShop();
  $('#creation').hidden=true;$('#game').hidden=false;
  const webApp=window.Telegram?.WebApp;try{webApp?.ready?.();webApp?.expand?.();}catch(error){console.warn('Telegram no pudo ajustar la pantalla',error);}
+ bindDinoViewport();
  try{if(window.__dinomundoPhaserGame){window.__dinomundoPhaserGame.destroy(true);}window.__dinomundoPhaserGame=new Phaser.Game(config);updateHud();}
  catch(error){gameStarted=false;liveFeed('⚠️ No se pudo iniciar el mundo: '+(error?.message||error));console.error('Error iniciando Dinomundo',error);return;}
  if(webApp?.initData){liveFeed('🌐 Registrando tu dinosaurio en la plaza…');registerOnlinePet().then(ok=>{onlineRegistered=ok;}).catch(error=>{onlineRegistered=false;liveFeed('⚠️ '+error.message+' La partida local sigue disponible.');});}
@@ -1766,7 +1868,7 @@ $('#start').addEventListener('click',startGame);
 $('#weather').addEventListener('click',activateLocalWeather);$('#home').addEventListener('click',enterOrLeaveHome);
 document.querySelectorAll('[data-home-decor]').forEach(b=>b.addEventListener('click',()=>toggleHomeDecor(b.dataset.homeDecor)));
 // El salto es automático al cruzar el riachuelo; no hay botón dedicado.
-function wakeUp(){isSleeping=false;lastActivity='awake';$('#rest').textContent='🌙 Dormir';if(player){player.clearTint();player.setAngle(0);player.setScale(1.05*ageInfo().scale);}toast('☀️ ¡A despertar, '+petName+'!');saveProgress();}
+function wakeUp(){isSleeping=false;if(homeInside)markDinoPlacement();lastActivity='awake';$('#rest').textContent='🌙 Dormir';if(player){player.clearTint();player.setAngle(0);player.setScale(1.05*ageInfo().scale);}toast('☀️ ¡A despertar, '+petName+'!');saveProgress();}
 
 function performAction(kind){
  if(!player||!sceneRef||sceneRef.bedWalk)return;
@@ -1777,12 +1879,12 @@ function performAction(kind){
  careUnlockTimer=setTimeout(()=>{actionLock=false;lastCareCommand='';},420);
  const x=player.x,nearRiver=x>3930&&x<4300,nearLake=x>530&&x<1170,nearNpc=npcs.find(n=>Math.abs(n.x-x)<115);
  if(kind==='pet'){
-   const recent=Date.now()<comfortUntil;comfortUntil=Date.now()+5200;
+   beginCareBeat(1050);const recent=Date.now()<comfortUntil;comfortUntil=Date.now()+5200;
    if(!recent)meters.happiness=Math.min(100,meters.happiness+9);
    specialAnim=petLife.sick?'dino-sick':'dino-affection';specialAnimUntil=Date.now()+1050;showPetThought('💚');
  }else if(kind==='medicine'){
    if(!petLife.sick||petLife.treated)return;
-   petLife.treated=true;petLife.remedy=34;petLife.strain=Math.min(62,petLife.strain);
+   beginCareBeat(900);petLife.treated=true;petLife.remedy=34;petLife.strain=Math.min(62,petLife.strain);
    specialAnim='dino-drink';specialAnimUntil=Date.now()+900;showPetThought('🤍');
    toast('🤍 '+petName+' está recuperándose. Descansar en casa le ayuda.');
  }else if(kind==='eat'){
@@ -1804,7 +1906,7 @@ function performAction(kind){
    meters.happiness=Math.min(100,meters.happiness+(homeInside?22:30));meters.energy=Math.max(0,meters.energy-(homeInside?5:8));if(liveSocket?.readyState===1)liveSocket.send(JSON.stringify({type:'emote',action:'dance'}));
    animateAction('play');player.setTint(0xffd5ec);sceneRef.time.delayedCall(500,()=>player?.clearTint());if(homeInside)toast('🧸 ¡'+petName+' juega con su juguete en casa!');else speakNeighbor(nearNpc,'play');
  }else if(kind==='sleep'){
-   if(isSleeping){wakeUp();return;}if(!homeInside){toast('🏡 Para descansar bien, entra primero en tu casa.');return;}touchDirection=0;autoWalkDirection=0;specialAnim='';player.setVelocity(0,0);player.setFlipX(player.x>BED_SLEEP_X);player.anims.play('dino-walk',true);const room=sceneRef;room.bedWalk=room.tweens.add({targets:player,x:BED_SLEEP_X,duration:520,ease:'Sine.easeInOut',onComplete:()=>{room.bedWalk=null;if(!player?.active||!homeInside)return;player.body?.reset(BED_SLEEP_X,player.y);isSleeping=true;if(player.anims?.exists('dino-sleep'))player.anims.play('dino-sleep',true);$('#rest').textContent='☀️ Despertar';player.setVelocity(0,0);player.setTint(0xb7c9bd);player.setAngle(0);toast('🌙 '+petName+' se acomoda en su cama y se duerme.');saveProgress();}});return;
+   if(isSleeping){wakeUp();return;}if(!homeInside){toast('🏡 Para descansar bien, entra primero en tu casa.');return;}touchDirection=0;autoWalkDirection=0;specialAnim='';player.setVelocity(0,0);player.setFlipX(player.x>BED_SLEEP_X);player.anims.play('dino-walk',true);const room=sceneRef;room.bedWalk=room.tweens.add({targets:player,x:BED_SLEEP_X,duration:520,ease:'Sine.easeInOut',onComplete:()=>{room.bedWalk=null;if(!player?.active||!homeInside)return;player.body?.reset(BED_SLEEP_X,player.y);isSleeping=true;markDinoPlacement();if(player.anims?.exists('dino-sleep'))player.anims.play('dino-sleep',true);$('#rest').textContent='☀️ Despertar';player.setVelocity(0,0);player.setTint(0xb7c9bd);player.setAngle(0);toast('🌙 '+petName+' se acomoda en su cama y se duerme.');saveProgress();}});return;
  }
  rememberPetCare(kind);refreshMood();updateHud();saveProgress();
 }
@@ -2111,6 +2213,7 @@ function bindShelterEditor(){
 function toggleMobileActions(open,focus=false){
  const toolbar=$('#actionToolbar'),toggle=$('#moreActions');if(!toolbar||!toggle)return;
  if(open&&!window.matchMedia?.('(max-width: 600px)')?.matches)open=false;
+ if(open){touchDirection=0;resetEdgeSteering();if(sceneRef)sceneRef.petTouch=null;}
  toolbar.classList.toggle('actions-open',open);toggle.setAttribute('aria-expanded',String(open));
  if(focus&&!open)toggle.focus();
  syncTelegramBackButton();
@@ -2190,7 +2293,7 @@ function renderDinoAdoption(load=true){
  makeDinoTexture(null,context);
  const header=$('#heroDino'),headerCtx=header?.getContext?.('2d');
  if(headerCtx)makeDinoTexture(null,headerCtx);
- if(load)warmSelectedRex();
+ if(load){warmSelectedRex();if(!rexPosesPromise)requestRexPoses().then(im=>{if(im&&!gameStarted)renderDinoAdoption(false);});}
  canvas.setAttribute('aria-label','Vista previa: dinosaurio '+sex+', etapa '+ageInfo().stage.toLowerCase());
 }
 function reflectRestoredCreation(){
@@ -2219,8 +2322,9 @@ function restoreCloudProgress(){
      try{localStorage.setItem('dinomundo-save-recovery-v1',JSON.stringify(localSave));}
      catch(error){console.warn('No se pudo conservar la copia local de recuperación',error);}
     }
-    restoreSavedState(remote);if(hiddenAt)hiddenAt=Date.now();
-    localSave=remote;localProgressLoaded=true;cacheProgress(value);
+    const restored=mergeRecentPlacement(remote,localSave);
+    restoreSavedState(restored);if(hiddenAt)hiddenAt=Date.now();
+    localSave=restored;localProgressLoaded=true;cacheProgress(restored===remote?value:JSON.stringify(restored));
    }
    verifiedCloudSave=primaryRaw;cloudWriteAllowed=true;
   }catch(error){
