@@ -170,12 +170,13 @@ function makeDinoTexture(scene) {
     // Al dormir se acuesta de lado: cabeza apoyada, cuerpo horizontal y patas recogidas.
     if(sleep){ctx.translate(82,82);ctx.rotate(.82);ctx.scale(.76,.76);ctx.translate(-82,-82);}
     const stride=run?Math.sin(step*Math.PI/3)*10:pose==='jump'?-7:pose==='dance'?Math.sin(step*Math.PI/2)*7:0;
+    const tailSway=run?Math.sin(step*Math.PI/3)*5:pose==='jump'?Math.sin(step*Math.PI/2)*4:Math.sin((step+1)*Math.PI/2)*3;
     // sombra suave
     ctx.fillStyle='rgba(55,38,25,.16)';ctx.beginPath();ctx.ellipse(82,132,52,7,0,0,Math.PI*2);ctx.fill();
     // cola curvada hacia arriba, con punta redonda
     ctx.lineCap='round';ctx.lineJoin='round';
-    ctx.strokeStyle=dark;ctx.lineWidth=25;ctx.beginPath();ctx.moveTo(91,94);ctx.bezierCurveTo(55,106,35,100,23,76);ctx.quadraticCurveTo(15,61,23+(run?Math.sin(step)*5:0),48);ctx.stroke();
-    ctx.strokeStyle=base;ctx.lineWidth=19;ctx.beginPath();ctx.moveTo(91,92);ctx.bezierCurveTo(57,101,39,96,28,75);ctx.quadraticCurveTo(20,60,28+(run?Math.sin(step)*5:0),49);ctx.stroke();
+    ctx.strokeStyle=dark;ctx.lineWidth=25;ctx.beginPath();ctx.moveTo(91,94);ctx.bezierCurveTo(55,106,35,100,23,76);ctx.quadraticCurveTo(15,61,23+tailSway,48);ctx.stroke();
+    ctx.strokeStyle=base;ctx.lineWidth=19;ctx.beginPath();ctx.moveTo(91,92);ctx.bezierCurveTo(57,101,39,96,28,75);ctx.quadraticCurveTo(20,60,28+tailSway,49);ctx.stroke();
     // patas traseras y pies
     for(const [x,dy] of [[62,stride],[106,-stride]]){
       blob(x,111+dy,13,22,dark,dark,1);blob(x+1,108+dy,10,19,base,null);
@@ -267,6 +268,21 @@ function makeDinoTexture(scene) {
     // etapa anciana: arrugas suaves
     if(ageStage==='Anciano'){ctx.strokeStyle='rgba(111,73,47,.45)';ctx.lineWidth=1.3;for(let n=0;n<3;n++){ctx.beginPath();ctx.moveTo(85,51+n*4);ctx.lineTo(95,53+n*4);ctx.stroke();}}
     if(pose==='sleep'){ctx.fillStyle='#fff';ctx.font='bold 15px sans-serif';ctx.fillText('z',145,16);}
+    // Burbujas juguetonas inspiradas en el GIF de referencia: nacen sobre la cabeza
+    // y cambian de altura entre fotogramas, sin mover el sprite completo.
+    if(pose==='idle'||pose==='happy'||pose==='dance'){
+      const phase=step%4;
+      const bubbles=[[139,12,4.2],[151,5,3.2],[145,24,2.4]];
+      bubbles.forEach(([bx,by,br],n)=>{
+        const lift=((phase+n*1.35)%4)*2.1;
+        const radius=br*(.82+((phase+n)%3)*.08);
+        ctx.beginPath();ctx.arc(bx+(n===1?Math.sin(step)*1.5:0),by-lift,radius,0,Math.PI*2);
+        ctx.fillStyle='rgba(220,248,255,.28)';ctx.fill();
+        ctx.strokeStyle='rgba(255,255,255,.88)';ctx.lineWidth=1.35;ctx.stroke();
+        ctx.beginPath();ctx.arc(bx-radius*.32,by-lift-radius*.32,Math.max(1,radius*.22),0,Math.PI*2);
+        ctx.fillStyle='rgba(255,255,255,.95)';ctx.fill();
+      });
+    }
     ctx.restore();
   }
   for(let i=0;i<4;i++)drawFrame(i,'idle',i,false);
