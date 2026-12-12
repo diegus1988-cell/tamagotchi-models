@@ -137,10 +137,15 @@ function fitShelterCamera(scene=sceneRef){
  c.stopFollow();c.setDeadzone(0,0);c.setBounds(550,-300,2100,1200);
  c.setZoom(shelterViewport(w,h));c.centerOn(1600,GROUND_Y-155);
 }
+function outdoorCameraCenterY(height){return GROUND_Y-height*.15;}
 function followDinoOutdoors(scene=sceneRef){
  const c=scene?.cameras?.main;if(!c||!player)return;
- scene.shelterCameraSize=null;c.setZoom(1);c.setBounds(0,0,WORLD_W,GROUND_Y+180);
- c.centerOn(player.x,player.y);c.startFollow(player,true,.15,.13);c.setDeadzone(84,58);
+ scene.shelterCameraSize=null;scene.outdoorCameraSize=scene.scale.width+'x'+scene.scale.height;
+ c.setZoom(1);c.setBounds(0,0,WORLD_W,GROUND_Y+180);
+ // Keep the lane in the same part of the window while Dino jumps or lands.
+ // startFollow recenters once, so apply the vertical framing afterwards.
+ c.setDeadzone(0,0);c.startFollow(player,true,.2,0);
+ c.centerOn(player.x,outdoorCameraCenterY(scene.scale.height));
 }
 function enterOrLeaveHome(){
  if(!player||!sceneRef)return;
@@ -266,6 +271,7 @@ const WORLD_W = 14000, GROUND_Y = 440;
 // The atlas aligns its feet at y=132 on a 144px frame. Start above the terrain,
 // including for the largest adults, so Arcade never starts inside a floor tile.
 const OUTDOOR_SPAWN_Y=GROUND_Y-82;
+const DINO_FRONT_DEPTH=5;
 function outdoorSpawnX(x){return x>3890&&x<4340?(x<4115?3870:4360):x;}
 function changeDepth(object,depth){if(object&&object.depth!==depth)object.setDepth(depth);}
 loadProgress();
@@ -1208,7 +1214,7 @@ this.ambientWings=[];for(let i=0;i<9;i++){const x=400+i*1470,y=220+(i%4)*35,wing
   // River: visible water with a shallow bank and a trigger zone.
   for(let i=0;i<12;i++){const ripple=this.add.ellipse(3940+i*30,GROUND_Y+15+(i%3)*5,34,7,0xd7ffff,.75).setDepth(1);this.tweens.add({targets:ripple,scaleX:1.8,alpha:0,duration:1800+(i%4)*250,repeat:-1,delay:i*120});}for(const x of [3932,4300]){const reeds=this.add.graphics().setDepth(1.05);reeds.lineStyle(3,0x3c7b4d,.9);for(let i=0;i<5;i++){reeds.beginPath();reeds.moveTo(x+i*5,GROUND_Y+7);reeds.lineTo(x-4+i*8,GROUND_Y-18-(i%3)*7);reeds.strokePath();}}this.river=this.add.zone(4115,GROUND_Y-22,390,90);this.physics.world.enable(this.river);this.river.body.setAllowGravity(false);this.river.body.setImmovable(true);
   makeDinoTexture(this); makeAppleTexture(this);makeGemTexture(this);
-  lastAgeStage=ageInfo().stage;player=this.physics.add.sprite(homeInside?1600:outdoorSpawnX(savedWorldX),OUTDOOR_SPAWN_Y,'dino',0).setDepth(4).setScale(1.05*ageInfo().scale);player.anims.play('dino-idle');if(homeInside){const resumeX=isSleeping?BED_SLEEP_X:1600;player.setPosition(resumeX,GROUND_Y-62);player.body?.reset(resumeX,GROUND_Y-62);player.body?.setAllowGravity(false);player.body?.setVelocity(0,0);this.homeExterior?.setVisible(false);this.homeInterior?.setVisible(true);document.querySelector('#game')?.classList.add('home-mode');if(isSleeping){player.anims.play('dino-sleep',true);player.setTint(0xb7c9bd);player.setAngle(0);}const rest=$('#rest');if(rest)rest.textContent=isSleeping?'☀️ Despertar':'🌙 Dormir';const home=$('#home');if(home){home.textContent='🚪 Salir';home.classList.add('home-active');}this.renderHomeDecor?.();updateHomeDecorUI();}
+  lastAgeStage=ageInfo().stage;player=this.physics.add.sprite(homeInside?1600:outdoorSpawnX(savedWorldX),OUTDOOR_SPAWN_Y,'dino',0).setDepth(DINO_FRONT_DEPTH).setScale(1.05*ageInfo().scale);player.anims.play('dino-idle');if(homeInside){const resumeX=isSleeping?BED_SLEEP_X:1600;player.setPosition(resumeX,GROUND_Y-62);player.body?.reset(resumeX,GROUND_Y-62);player.body?.setAllowGravity(false);player.body?.setVelocity(0,0);this.homeExterior?.setVisible(false);this.homeInterior?.setVisible(true);document.querySelector('#game')?.classList.add('home-mode');if(isSleeping){player.anims.play('dino-sleep',true);player.setTint(0xb7c9bd);player.setAngle(0);}const rest=$('#rest');if(rest)rest.textContent=isSleeping?'☀️ Despertar':'🌙 Dormir';const home=$('#home');if(home){home.textContent='🚪 Salir';home.classList.add('home-active');}this.renderHomeDecor?.();updateHomeDecorUI();}
   player.setCollideWorldBounds(true);player.setBounce(0);player.setDragX(1050);player.setMaxVelocity(310,900);// The collider's sole must line up with the painted feet (frame y=132).
   player.body.setSize(55,58).setOffset(52,74);
   this.rexGroundShadow=this.add.ellipse(player.x,GROUND_Y,54,10,0x243b35,.24).setDepth(1.38);this.wasGrounded=true;this.lastFootstep=0;this.lastOnGround=-Infinity;this.landingAt=-Infinity;this.jumpBufferedUntil=-Infinity;
@@ -1291,7 +1297,9 @@ this.ambientWings=[];for(let i=0;i<9;i++){const x=400+i*1470,y=220+(i%4)*35,wing
 
  update(time,delta){
   if(!player||hiddenAt)return;
-  if(homeInside&&this.shelterCameraSize!==this.scale.width+'x'+this.scale.height)fitShelterCamera(this);
+  const cameraSize=this.scale.width+'x'+this.scale.height;
+  if(homeInside&&this.shelterCameraSize!==cameraSize)fitShelterCamera(this);
+  else if(!homeInside&&this.outdoorCameraSize!==cameraSize)followDinoOutdoors(this);
   if($('#shelterHub')?.hidden===false){player.setAccelerationX(0);player.setVelocityX(0);return;}
   if(resumeClock){lastHud=time;lastSave=time;resumeClock=false;delta=0;}
   if(this.skyBackdrop&&(this.skyBackdrop.displayWidth!==this.scale.width||this.skyBackdrop.displayHeight!==this.scale.height))this.skyBackdrop.setDisplaySize(this.scale.width,this.scale.height);
@@ -1301,7 +1309,6 @@ this.ambientWings=[];for(let i=0;i<9;i++){const x=400+i*1470,y=220+(i%4)*35,wing
   cullScenery(this);
   this.updateWeatherEffects(time,delta);this.updateButterflies(time);
   if(homeInside){player.setX(Phaser.Math.Clamp(player.x,1300,1900));player.setY(GROUND_Y-62);player.body?.setAllowGravity(false);player.body?.setVelocityY(0);player.body?.setAccelerationY(0);}else if(player.body&&!player.body.allowGravity){player.body.setAllowGravity(true);}
-  changeDepth(player,3+Math.round(player.y/8)*.008+.001);
   for(const n of npcs)changeDepth(n.obj,3+Math.round(n.obj.y/8)*.008);
   const lifeStage=ageInfo().stage,readTime=Date.now();
   const manualLeft=cursors.left.isDown||keys.A.isDown||touchDirection<0,manualRight=cursors.right.isDown||keys.D.isDown||touchDirection>0;
@@ -1565,7 +1572,7 @@ function toggleScooter(){
  if(homeInside){toast('🛴 Sal al valle para usar el patinete.');return;}
  if(isSleeping)wakeUp();
  const scene=sceneRef;
- const deck=scene.add.container(player.x,player.y+46).setDepth(4.5);
+ const deck=scene.add.container(player.x,player.y+46).setDepth(DINO_FRONT_DEPTH+.1);
  const base=scene.add.roundedRect?.(0,0,74,7,3,0x446e65)??scene.add.rectangle(0,0,74,7,0x446e65);
  base.setStrokeStyle(2,0x233d3a);
  const grip=scene.add.rectangle(-7,-3,52,2,0xd7e6bf);

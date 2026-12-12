@@ -260,3 +260,9 @@ header>div:first-child{min-width:0;flex:1 1 125px}
  #game .toolbar[data-group=social] [data-action-group=social]{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
  #game #scene canvas{filter:none}
 }
+
+/* Keep the playfield in a landscape frame on portrait phones. The action
+   drawer remains out of flow, so opening it never changes the camera. */
+@media(max-width:600px){
+ #game .world{flex:0 1 auto;aspect-ratio:4/3;min-height:145px;max-height:min(350px,53svh)}
+}

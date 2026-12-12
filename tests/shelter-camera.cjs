@@ -11,4 +11,7 @@ for(const [w,h] of [[320,190],[390,340],[924,374],[1000,800]]){
 }
 run('fitShelterCamera(scene)');assert(calls.some(([f])=>f==='stopFollow'));assert(calls.some(([f,x,y])=>f==='centerOn'&&x===1600&&y===285));
 run('followDinoOutdoors(scene)');assert(calls.some(([f,z])=>f==='setZoom'&&z===1));assert(calls.some(([f])=>f==='startFollow'));
+assert(calls.some(([f,_target,_round,_x,y])=>f==='startFollow'&&y===0),'jumps must not move the vertical camera');
+assert(calls.some(([f,x,y])=>f==='centerOn'&&x===650&&y===398),'place the trail in a stable lane');
+assert(s.includes('.setDepth(DINO_FRONT_DEPTH)'),'the player uses a dedicated foreground layer');
 console.log('✓ Casa completa en móvil y escritorio; retorno al zoom y seguimiento del mapa.');
