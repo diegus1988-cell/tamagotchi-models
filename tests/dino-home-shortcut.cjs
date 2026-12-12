@@ -1,0 +1,18 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const s=fs.readFileSync('src/game.js','utf8');
+const range=s.slice(s.indexOf('let dinoShortcutApp='),s.indexOf('function prepareDinoInvite'));
+const nodes={dinoHomeShortcut:{},dinoHomeShortcutStatus:{}};
+const event={},checks=[];let calls=0;
+const tg={initData:'fixture',isVersionAtLeast:v=>v==='8.0',checkHomeScreenStatus(cb){checks.push(cb);},addToHomeScreen(){calls++;},onEvent:(k,fn)=>event[k]=fn};
+const ctx={window:{Telegram:{WebApp:tg}},$:selector=>nodes[selector.slice(1)]};
+const {sync,add}=vm.runInNewContext(range+'\n({sync:syncDinoHomeShortcut,add:addDinoHomeShortcut})',ctx);
+const state=()=>nodes.dinoHomeShortcutStatus.textContent;
+sync();assert.equal(calls,0);assert.equal(nodes.dinoHomeShortcut.disabled,false);
+checks.shift()('missed');add();assert.equal(calls,1);assert.match(state(),/Confirma/);
+sync();const beforeEvent=checks.shift();
+event.homeScreenAdded();beforeEvent('missed');
+assert.equal(nodes.dinoHomeShortcut.disabled,true);assert.match(state(),/Ya puedes/);
+sync();checks.shift()('missed');assert.equal(nodes.dinoHomeShortcut.disabled,false);
+sync();checks.shift()('unsupported');add();assert.equal(calls,1);assert.match(state(),/no permite/);
+tg.initData='';sync();assert.match(state(),/Abre Dinomundo desde Telegram/);
+console.log('✓ La instalación requiere un toque, solo se confirma por Telegram y el juego web no intenta instalar nada.');
