@@ -3185,8 +3185,14 @@ function mountLavaTrail(scene){
  token.fillStyle(0x282239,1);token.fillTriangle(-15,8,2,-16,11,8);token.fillTriangle(-7,8,12,-9,21,8);
  token.fillStyle(0x8d79a2,1);token.fillTriangle(-8,6,2,-13,4,0);token.fillTriangle(10,4,12,-7,15,4);
  token.lineStyle(2,0xf1af81,.9);token.lineBetween(-6,-1,1,-11);
- scene.lavaTrail={backdrop,nearPuffs,lookout,wall,bridge,sparks,token,next:0};
- for(const o of Object.values(scene.lavaTrail))o?.setVisible?.(false);
+ const tokenHit=scene.add.zone(LAVA_OBSIDIAN_X,GROUND_Y-19,64,42).setDepth(4.51).setInteractive({useHandCursor:true});
+ tokenHit.input.enabled=false;
+ tokenHit.on('pointerdown',(_ptr,_x,_y,event)=>{
+  if(nearbyInteractionTarget(scene)?.key!=='obsidian')return;
+  event?.stopPropagation?.();discoverObsidian(scene);
+ });
+ scene.lavaTrail={backdrop,nearPuffs,lookout,wall,bridge,sparks,token,tokenHit,next:0};
+ for(const o of [backdrop,lookout,wall,bridge,sparks,token])o.setVisible(false);
 }
 function updateLavaTrail(scene,time){
  const f=scene.lavaTrail;if(!f||!player?.active)return;
@@ -3213,12 +3219,21 @@ function updateLavaTrail(scene,time){
   }
   f.token.setAlpha(quiet?1:.86+Math.sin(time/210)*.14);
  }
- if(!careMemory.albumObsidian&&!isSleeping&&Math.abs(x-LAVA_OBSIDIAN_X)<=36&&player.body?.bottom>=GROUND_Y-42){
-  careMemory={...careMemory,albumObsidian:careCalendarDay()};f.token.setVisible(false);
-  scene.createPickupSpark(LAVA_OBSIDIAN_X,GROUND_Y-19,0xf2bc9e);
-  toast('🪨 Encontrasteis obsidiana. El recuerdo queda en el álbum.');
-  renderDinoAlbum();saveProgress();
- }
+}
+function nearObsidian(x){return Math.abs(x-LAVA_OBSIDIAN_X)<=110;}
+function canDiscoverObsidian(scene){
+ return !!(scene?.lavaTrail?.token.visible&&player?.active&&player.body?.blocked.down&&
+  !careMemory.albumObsidian&&!homeInside&&!plotReturn&&!isSleeping&&!scene.scooter&&
+  scene.mapRoute==null&&nearObsidian(player.x)&&Math.abs(player.body.velocity.x)<48);
+}
+function discoverObsidian(scene){
+ if(!canDiscoverObsidian(scene))return;
+ notePetInteraction();stopDinoReunion(scene);autoWalkDirection=0;autoWalkUntil=0;
+ player.setVelocityX(0).setAccelerationX(0).setFlipX(player.x>LAVA_OBSIDIAN_X);
+ careMemory={...careMemory,albumObsidian:careCalendarDay()};scene.lavaTrail.token.setVisible(false);
+ scene.createPickupSpark(LAVA_OBSIDIAN_X,GROUND_Y-19,0xf2bc9e);
+ toast('🪨 Encontrasteis obsidiana. El recuerdo queda en el álbum.');
+ renderDinoAlbum();saveProgress();updateNearbyInteractionHint(scene,scene.time.now);
 }
 
 const BRACHIOSAUR_LOOP_MS=56000,LAKE_HERD_WATCH_X=1280;
@@ -3852,6 +3867,8 @@ function nearbyInteractionTarget(scene){
   return {key:'herd',x:LAKE_HERD_WATCH_X,y:GROUND_Y-127};
  if(stone)return stone;
  if(x>=2580&&x<=3080)return hillRaceNearbyTarget(scene);
+ if(nearObsidian(x)&&!specialAnim&&Date.now()>=(scene.careBeatUntil??0)&&canDiscoverObsidian(scene))
+  return {key:'obsidian',x:LAVA_OBSIDIAN_X,y:GROUND_Y-124};
  if(Math.abs(x-FOSSIL_DIG_X)<=112&&Math.abs(player.body.velocity.x)<48&&
   !specialAnim&&Date.now()>=(scene.careBeatUntil??0)&&canSearchFossils(scene))
   return {key:'fossils',x:FOSSIL_DIG_X,y:GROUND_Y-123};
@@ -3892,6 +3909,7 @@ function mountNearbyInteractionHint(scene){
   else if(t.key==='mud')inspectMudTrack(scene,t.i);
   else if(t.key==='firefly')startFireflyWatch(scene);
   else if(t.key==='hillrace')startHillRace(scene);
+  else if(t.key==='obsidian')discoverObsidian(scene);
   updateNearbyInteractionHint(scene,scene.time.now);
  });
 }
@@ -3899,6 +3917,7 @@ function updateNearbyInteractionHint(scene,time){
  const hint=scene.nearbyInteraction;if(!hint)return;
  const t=nearbyInteractionTarget(scene),arrow=hint.arrow;hint.target=t;
  if(scene.fossilGround?.hit?.input)scene.fossilGround.hit.input.enabled=t?.key==='fossils';
+ if(scene.lavaTrail?.tokenHit?.input)scene.lavaTrail.tokenHit.input.enabled=t?.key==='obsidian';
  if(scene.caveMemoryCrystals?.hit?.input)scene.caveMemoryCrystals.hit.input.enabled=t?.key==='crystals';
  scene.lakeStoneBanks?.forEach((bank,i)=>{if(bank.hit.input)bank.hit.input.enabled=t?.key==='stones'&&t.i===i;});
  if(scene.forestFireflyTap?.input){
@@ -6604,7 +6623,7 @@ const DINO_DESTINATIONS=[
  {key:'hills',x:2850,title:'Colinas Doradas'},{key:'river',x:3910,reach:7,title:'Riachuelo'},
  {key:'forest',x:6420,title:'Bosque Antiguo'},{key:'canyon',x:FOSSIL_DIG_X,title:'Cañón Rojo'},
  {key:'lookout',x:VOLCANO_LOOKOUT_X,title:'Mirador del Volcán'},
- {key:'lava',x:LAVA_OBSIDIAN_X,title:'Cueva de Lava'},
+ {key:'lava',x:LAVA_OBSIDIAN_X-58,title:'Cueva de Lava'},
  {key:'caves',x:CAVE_MEMORY_X-58,title:'Grutas Cristalinas'}
 ];
 // Routes to activities target dry, playable spots, not the general map markers.
@@ -6615,6 +6634,7 @@ const DINO_MAP_GUIDE=[
  {key:'fireflies',memory:'albumFirefly',x:DINO_FIREFLY_CLUSTERS[1]-65,reach:22,area:'Bosque Antiguo',title:'Mirar luciérnagas',hint:'En noches tranquilas y secas',near:x=>nearForestLights(x),min:[32,30,32],ready:s=>canWatchFireflies(s),start:s=>startFireflyWatch(s)},
  {key:'mudtracks',memory:'albumMudTrail',x:MUD_TRACK_X[0],reach:23,area:'Bosque Antiguo',title:'Huellas en el barro',hint:'Sigue las huellas cuando pase la lluvia',near:nearMudTrailStart,min:[28,28,28],ready:canStartMudTrail,start:startMudTrail},
  {key:'fossils',memory:'albumFossils',x:FOSSIL_DIG_X,reach:24,area:'Cañón Rojo',title:'Buscar fósiles',hint:'Cepilla las piedras junto a Dino',near:x=>insideFossilSite(x),min:[30,30,30],ready:s=>canSearchFossils(s),start:s=>openFossils(s)},
+ {key:'obsidian',icon:'🪨',memory:'albumObsidian',x:LAVA_OBSIDIAN_X-58,reach:21,area:'Cueva de Lava',title:'Buscar obsidiana',hint:'Busca la piedra negra junto al puente',near:nearObsidian,min:[0,0,0],ready:canDiscoverObsidian,start:discoverObsidian},
  {key:'pterosaur',memory:'albumPteroTrail',x:PTERO_PERCH_X,reach:23,area:'Mirador del Volcán',title:'Seguir al pterosaurio',hint:'Busca al pterosaurio posado en la roca',near:x=>pteroNearLookout(x),min:[28,28,30],ready:canStartPteroTrail,start:startPteroTrail},
  {key:'crystals',memory:'albumCrystal',x:CAVE_MEMORY_X-58,reach:24,area:'Grutas Cristalinas',title:'Memoria de cristales',hint:'Repite el orden de las luces',near:x=>Math.abs(x-CAVE_MEMORY_X)<=114,min:[30,30,30],ready:s=>canPlayCaveMemory(s),start:s=>openCaveMemory(s,true)}
 ];
@@ -6625,6 +6645,7 @@ function mapAdventureDone(guide,memory){
 function mapAdventureCount(memory){return DINO_MAP_GUIDE.filter(g=>mapAdventureDone(g,memory)).length;}
 function mapGuideState(guide,scene){
  if(!scene||!player?.active||homeInside||plotReturn)return {key:'wait',label:'No disponible',hint:guide.hint};
+ if(guide.key==='obsidian'&&careMemory.albumObsidian)return {key:'wait',label:'Guardada',hint:'Ya está en vuestro álbum'};
  const sky=activitySkyBlock(guide.key,worldSceneLight?.isDay,localWeather);
  if(!guide.near(player.x))return {key:'route',label:'Ir →',hint:sky||({
   stones:'Buen momento para ir a la orilla',hillrace:'Buen tiempo para buscar a Luna',
