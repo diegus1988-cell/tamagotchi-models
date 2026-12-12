@@ -11,5 +11,6 @@ assert.equal(n,1,'unchanged layers must not reorder the scene');
 const update=game.slice(game.indexOf(' update(time,delta){'),game.indexOf('const config='));
 assert.ok(!update.includes('player.setScale('),'physics must not resize Dino on every frame');
 const toolbar=html.slice(html.indexOf('id="actionToolbar"'),html.indexOf('</main>'));
-for(const id of ['jumpMotion','skate','map','home','moreActions','eat','drink','rest','wash','play','ball','chooseShelter','homeDecorToggle','weather','visit','joke','prank','challenge','acceptChallenge','chat','petChat','social'])assert.equal((toolbar.match(new RegExp('id="'+id+'"','g'))||[]).length,1,id+' retained');
+for(const id of ['skate','map','home','moreActions','eat','drink','rest','wash','play','ball','chooseShelter','homeDecorToggle','weather','visit','joke','prank','challenge','acceptChallenge','chat','petChat','social'])assert.equal((toolbar.match(new RegExp('id="'+id+'"','g'))||[]).length,1,id+' retained');
+assert.ok(!toolbar.includes('id="jumpMotion"'),'automatic jumping has no dedicated button');
 console.log('✓ Apoyo seguro, profundidad sin reordenar y todos los botones conservados.');

@@ -13,11 +13,11 @@ const scene={
 };
 vm.runInNewContext('const WORLD_W=14000,GROUND_Y=440;'+range('function paintDinoWorld','function makeWorldTextures')+
  'paintDinoWorld(scene);mountDinoParallax(scene);mountDinoTerrain(scene,0,3920);mountDinoTerrain(scene,4310,14000);',{scene});
-assert.equal(keys.size,33);assert(scenes.length<38);
-assert.equal(tiles.reduce((v,[a,b])=>v+b-a,0),13610);
+assert.equal(keys.size,38);assert(scenes.length<38);
+assert.equal(tiles.reduce((v,[a,b])=>v+b-a,0),27220);
 assert(!tiles.some(([a,b])=>b>3920&&a<4310));
 assert(s.includes('setSize(55,58).setOffset(52,74)'));
 assert(s.includes('room.add(this.add.image')&&s.includes('dm-cottage'));
-console.log('✓ 33 texturas reutilizables, cinco biomas y parallax; el hueco del río permanece libre.');
+console.log('✓ 38 texturas reutilizables, cinco biomas y parallax; el hueco del río permanece libre.');
 
 assert(s.includes("'dm-room-mask'")&&s.includes("'dm-overlook'")&&!s.includes('13650,GROUND_Y-35'));
