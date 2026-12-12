@@ -6647,7 +6647,7 @@ function mapGuideState(guide,scene){
  if(!scene||!player?.active||homeInside||plotReturn)return {key:'wait',label:'No disponible',hint:guide.hint};
  if(guide.key==='obsidian'&&careMemory.albumObsidian)return {key:'wait',label:'Guardada',hint:'Ya está en vuestro álbum'};
  const sky=activitySkyBlock(guide.key,worldSceneLight?.isDay,localWeather);
- if(!guide.near(player.x))return {key:'route',label:'Ir →',hint:sky||({
+ if(!guide.near(player.x))return {key:'route',label:'Ir →',blocked:!!sky,hint:sky||({
   stones:'Buen momento para ir a la orilla',hillrace:'Buen tiempo para buscar a Luna',
   fireflies:'Ya es de noche y el tiempo está tranquilo',fossils:'Cepilla las piedras junto a Dino',crystals:'Puedes ir con cualquier clima'
  }[guide.key]??guide.hint)};
@@ -6664,6 +6664,14 @@ function mapGuideState(guide,scene){
  return guide.ready(scene)?{key:'play',label:'Empezar',hint:'Ya puedes empezar'}:
   {key:'wait',label:'Aún no',hint:guide.key==='hillrace'?'Acércate a Luna cuando esté libre':guide.hint};
 }
+function mapGuidePriority(guide,state,distance,done){
+ if(guide.key==='obsidian'&&done)return 5;
+ if(state.key==='play')return 0;
+ const readyRoute=state.key==='route'&&!state.blocked;
+ if(readyRoute&&distance<=1100)return 1;
+ if(distance<=1100)return 2;
+ return readyRoute?3:4;
+}
 function renderDinoMapGuide(){
  const panel=$('#dinoMapGuide'),list=$('#dinoMapGuideEntries');if(!list||panel?.hidden!==false)return;
  const count=mapAdventureCount(careMemory),total=DINO_MAP_GUIDE.length,counter=$('#dinoGuideCount'),bar=$('#dinoGuideProgress');
@@ -6671,6 +6679,10 @@ function renderDinoMapGuide(){
   counter.dataset.count=count;counter.textContent=count===total?'¡'+total+' de '+total+' aventuras completas!':count+' de '+total+' aventuras completadas';
   bar.max=total;bar.value=count;
  }
+ const x=player?.x??0,items=DINO_MAP_GUIDE.map((guide,i)=>{
+  const state=mapGuideState(guide,sceneRef),distance=Math.abs(guide.x-x),done=mapAdventureDone(guide,careMemory);
+  return {guide,state,distance,done,i,rank:mapGuidePriority(guide,state,distance,done)};
+ });
  if(!list.children.length)for(const guide of DINO_MAP_GUIDE){
   const button=document.createElement('button');button.type='button';button.dataset.mapGuide=guide.key;
   const icon=document.createElement('span');icon.className='map-guide-icon';icon.setAttribute('aria-hidden','true');icon.textContent=guide.icon??DINO_PLAN_LABELS[guide.key].icon;
@@ -6679,9 +6691,22 @@ function renderDinoMapGuide(){
   const tick=document.createElement('span');tick.className='map-guide-tick';tick.hidden=true;tick.textContent='✓';tick.setAttribute('aria-hidden','true');title.append(tick);
   text.append(title,detail);button.append(icon,text,action);list.append(button);
  }
- for(let i=0;i<DINO_MAP_GUIDE.length;i++){
-  const guide=DINO_MAP_GUIDE[i],button=list.children[i],state=mapGuideState(guide,sceneRef),detail=guide.area+' · '+state.hint;
-  const done=mapAdventureDone(guide,careMemory),label=done&&state.key==='play'?'Repetir':state.label;
+ const buttons=new Map([...list.children].map(button=>[button.dataset.mapGuide,button]));
+ // Pick the order on entry, then keep touch targets stable while the map is open.
+ if(panel.dataset.sorted!=='yes'){
+  const ordered=[...items].sort((a,b)=>a.rank-b.rank||a.distance-b.distance||Number(a.done)-Number(b.done)||a.i-b.i);
+  for(const item of ordered)list.append(buttons.get(item.guide.key));
+  panel.dataset.sorted='yes';
+ }
+ const note=$('#dinoGuideNearby');
+ const line=items.some(i=>i.state.key==='play')?'📍 Puedes empezar aquí':
+  homeInside?'🏠 Sal del refugio para empezar una aventura.':
+  items.some(i=>i.rank===1)?'📍 Primero, las actividades cerca de ti':
+  '🧭 No hay una actividad lista aquí. Elige un destino.';
+ if(note&&note.textContent!==line)note.textContent=line;
+ for(const {guide,state,done} of items){
+  const button=buttons.get(guide.key),detail=guide.area+(state.key==='play'?'':' · '+state.hint);
+  const label=done&&state.key==='play'?'Repetir':state.label;
   if(button.dataset.state===state.key&&button.dataset.guideDetail===detail&&button.dataset.completed===String(done))continue;
   button.dataset.state=state.key;button.dataset.guideDetail=detail;button.dataset.completed=String(done);
   button.setAttribute('aria-disabled',String(state.key==='wait'));
@@ -6693,7 +6718,9 @@ function renderDinoMapGuide(){
 function selectDinoMapView(guide=false){
  $('#dinoMapDestinations')?.setAttribute('aria-pressed',String(!guide));
  $('#dinoMapActivities')?.setAttribute('aria-pressed',String(guide));
- $('#dinoMapTravel').hidden=guide;$('#dinoMapGuide').hidden=!guide;
+ $('#dinoMapTravel').hidden=guide;const panel=$('#dinoMapGuide');
+ if(guide&&panel.hidden)delete panel.dataset.sorted;
+ panel.hidden=!guide;
  renderDinoMapGuide();
 }
 function useDinoMapGuide(key){
@@ -6829,8 +6856,9 @@ function openDinoDestinations(){
  closeNeedsPanel();closeFestivalPanel();closeDinoPlanPanel();
  if(mobileActionsOpen())toggleMobileActions(false);
  touchDirection=0;resetEdgeSteering();
+ const guide=$('#dinoMapGuide');if(guide)delete guide.dataset.sorted;
  renderDinoDestinations(activeMapZone(player.x,homeInside,shelterAppearance.type));
- panel.hidden=false;$('#zone')?.setAttribute('aria-expanded','true');$('#closeDinoDestinations')?.focus();
+ panel.hidden=false;panel.querySelector('.dino-detail-card')?.scrollTo(0,0);$('#zone')?.setAttribute('aria-expanded','true');$('#closeDinoDestinations')?.focus();
  syncTelegramBackButton();
 }
 function goToDinoDestination(key){
