@@ -1020,6 +1020,7 @@ function updateFireflyWatch(scene,time,move){
  return elapsed<1050?'dino-look-up':'dino-seated';
 }
 const LAKE_STONE_START=240,LAKE_STONE_END=1730;
+const LAKE_STONE_BANKS=[{x:509,side:1},{x:1207,side:-1}];
 const LAKE_STONE_ARCS=[{time:420,dx:94,lift:20},{time:310,dx:71,lift:22},{time:205,dx:47,lift:12}];
 function lakeStoneDirection(x){
  if(x>=441&&x<=525)return 1;
@@ -1044,6 +1045,39 @@ function canSkipLakeStone(scene){
  return !!scene&&!!player?.active&&!scene.scooter&&!homeInside&&!plotReturn&&!isSleeping&&!petLife.sick&&meters.energy>=32&&
   meters.hunger>=30&&meters.thirst>=32&&!!lakeStoneDirection(player.x)&&
   !activitySkyBlock('stones',worldSceneLight?.isDay,localWeather);
+}
+function mountLakeStoneBanks(scene){
+ scene.lakeStoneBanks=LAKE_STONE_BANKS.map((bank,i)=>{
+  const {x}=bank,y=GROUND_Y-5;
+  const g=scene.add.graphics({x,y}).setDepth(1.48).setName('skipping-pebbles-'+i).setVisible(false);
+  g.fillStyle(0x483a2d,.27);g.fillEllipse(0,0,49,12);
+  for(const [a,b,w,base,light] of [[-13,-1,15,0x806956,0xb59c80],[-1,-3,19,0x988571,0xdbc7ad],[12,0,13,0x736359,0xc0ad98]]){
+   g.fillStyle(base);g.fillEllipse(a,b,w,7.5);g.fillStyle(light,.88);g.fillEllipse(a-1,b-1.6,w*.70,2.4);
+  }
+  const hit=scene.add.zone(x,y-4,56,28).setDepth(2.6).setInteractive({useHandCursor:true});
+  hit.input.enabled=false;
+  hit.on('pointerdown',(_ptr,_x,_y,event)=>{
+   const target=nearbyInteractionTarget(scene);
+   if(target?.key!=='stones'||target.i!==i)return;
+   event?.stopPropagation?.();startLakeStone(scene);updateNearbyInteractionHint(scene,scene.time.now);
+  });
+  return {x,g,hit};
+ });
+}
+function syncLakeStoneBanks(scene){
+ const open=!homeInside&&!plotReturn;
+ for(const bank of scene.lakeStoneBanks??[]){
+  const visible=open&&Math.abs(player.x-bank.x)<490;
+  if(bank.g.visible!==visible)bank.g.setVisible(visible);
+ }
+}
+function lakeStoneNearbyTarget(scene){
+ if(Math.abs(player.x-LAKE_STONE_BANKS[0].x)>97&&Math.abs(player.x-LAKE_STONE_BANKS[1].x)>97)return null;
+ if(scene.lakeStone||scene.lakeHerdWatch||scene.mapRoute!=null||scene.neighborGame||scene.pendingNeighborGame||scene.bedWalk||
+  !player.body?.blocked.down||Math.abs(player.body.velocity.x)>=48||specialAnim||
+  Date.now()<(scene.careBeatUntil??0)||!canSkipLakeStone(scene))return null;
+ const i=lakeStoneDirection(player.x)>0?0:1;
+ return {key:'stones',i,x:LAKE_STONE_BANKS[i].x,y:GROUND_Y-119};
 }
 function startLakeStone(scene){
  if(!canSkipLakeStone(scene)||scene.lakeStone)return;
@@ -3774,8 +3808,12 @@ function nearbyInteractionTarget(scene){
   return {key:'plant',x:HOME_TREE_X,y:GROUND_Y-129};
  if(garden?.run?.phase==='rest'&&!garden.run.joined&&garden.hit?.input?.enabled)
   return {key:'seat',x:garden.hit.x,y:GROUND_Y-47};
+ const stone=lakeStoneNearbyTarget(scene);
+ // On the east bank choose the nearer activity, not whichever was added first.
+ if(stone&&(stone.i===0||Math.abs(x-stone.x)<=Math.abs(x-LAKE_HERD_WATCH_X)))return stone;
  if(!scene.lakeHerdWatch&&scene.time.now>=(scene.nextLakeHerdWatch??0)&&Math.abs(player.body.velocity.x)<48&&canWatchLakeHerd(scene))
   return {key:'herd',x:LAKE_HERD_WATCH_X,y:GROUND_Y-127};
+ if(stone)return stone;
  if(Math.abs(x-FOSSIL_DIG_X)<=112&&Math.abs(player.body.velocity.x)<48&&
   !specialAnim&&Date.now()>=(scene.careBeatUntil??0)&&canSearchFossils(scene))
   return {key:'fossils',x:FOSSIL_DIG_X,y:GROUND_Y-123};
@@ -3809,6 +3847,7 @@ function mountNearbyInteractionHint(scene){
   if(t.key==='plant')useHomeTree(scene);
   else if(t.key==='seat')joinGardenNook(scene);
   else if(t.key==='herd')startLakeHerdWatch(scene);
+  else if(t.key==='stones')startLakeStone(scene);
   else if(t.key==='fossils')openFossils(scene);
   else if(t.key==='crystals')openCaveMemory(scene,true);
   else if(t.key==='pterosaur')startPteroTrail(scene);
@@ -3821,6 +3860,7 @@ function updateNearbyInteractionHint(scene,time){
  const t=nearbyInteractionTarget(scene),arrow=hint.arrow;hint.target=t;
  if(scene.fossilGround?.hit?.input)scene.fossilGround.hit.input.enabled=t?.key==='fossils';
  if(scene.caveMemoryCrystals?.hit?.input)scene.caveMemoryCrystals.hit.input.enabled=t?.key==='crystals';
+ scene.lakeStoneBanks?.forEach((bank,i)=>{if(bank.hit.input)bank.hit.input.enabled=t?.key==='stones'&&t.i===i;});
  arrow.setVisible(!!t);if(arrow.input)arrow.input.enabled=!!t;
  if(!t)return;
  const z=scene.cameras.main.zoom||1;
@@ -5623,6 +5663,7 @@ class ValleyScene extends Phaser.Scene {
   mountVolcanicWildlife(this);
   mountLavaTrail(this);
   mountBrachiosaurHerd(this);
+  mountLakeStoneBanks(this);
   mountPteroTrail(this);
   mountHomeTree(this);
   mountMudTrail(this);
@@ -5818,7 +5859,7 @@ class ValleyScene extends Phaser.Scene {
   const dimBedroom=homeInside&&isSleeping&&worldSceneLight?.isDay===false;
   if(this.bedtimeShade?.visible!==dimBedroom)this.bedtimeShade?.setVisible(dimBedroom);
   const choosingFossilPartner=$('#fossilPartners')?.hidden===false;
-  const butterflyJump=this.updateButterflies(time,choosingFossilPartner||isCoopFossilOpen()||!!this.gardenNook?.run||!!this.lakeHerdWatch);
+  const butterflyJump=this.updateButterflies(time,choosingFossilPartner||isCoopFossilOpen()||!!this.gardenNook?.run||!!this.lakeHerdWatch||!!this.lakeStone);
   if(homeInside){player.setX(Phaser.Math.Clamp(player.x,1300,1900));player.setY(GROUND_Y-62);player.body?.setAllowGravity(false);player.body?.setVelocityY(0);player.body?.setAccelerationY(0);}else if(player.body&&!player.body.allowGravity){player.body.setAllowGravity(true);}
   for(const n of npcs){n.obj.setVisible(!homeInside&&!plotReturn);changeDepth(n.obj,3+Math.round(n.obj.y/8)*.008);}
   const lifeStage=ageInfo().stage,readTime=Date.now();
@@ -5852,7 +5893,7 @@ class ValleyScene extends Phaser.Scene {
   const acting=careBeat||Object.values(dinoCareAnimations).includes(specialAnim);
   const garden=gardenNookMotion(this,time,interactionNow,textEntry||manual||acting||bed||rainCalm||fireflyPose||stonePose||!!specialAnim||
    ['#needsPanel','#festivalPanel','#dinoPlanPanel','#socialHub','#plazaChatOverlay','#privateChatOverlay'].some(id=>$(id)?.hidden===false));
-  syncFossilGround(this);syncCaveMemoryCrystals(this,time);updateNearbyInteractionHint(this,time);
+  syncLakeStoneBanks(this);syncFossilGround(this);syncCaveMemoryCrystals(this,time);updateNearbyInteractionHint(this,time);
   const canTravel=!isSleeping&&!bed&&!acting;
   const left=canTravel&&(manualLeft||(!manualRight&&(route.direction<0||garden.direction<0||!garden.direction&&!garden.pose&&autoWalkDirection<0))),right=canTravel&&(manualRight||(!manualLeft&&(route.direction>0||garden.direction>0||!garden.direction&&!garden.pose&&autoWalkDirection>0)));
   const topSpeed=this.scooter?345:({Bebé:260,Joven:310,Adulto:290,Anciano:205})[lifeStage];
@@ -6524,7 +6565,7 @@ const DINO_DESTINATIONS=[
 // Routes to activities target dry, playable spots, not the general map markers.
 const DINO_MAP_GUIDE=[
  {key:'herd',icon:'🦕',memory:'albumHerd',x:LAKE_HERD_WATCH_X,reach:20,area:'Lago de los Juncos',title:'Mirar la manada',hint:'Acércate a la orilla este cuando no llueva',near:nearLakeHerdWatch,min:[20,20,20],ready:s=>!s.lakeHerdWatch&&s.time.now>=(s.nextLakeHerdWatch??0)&&canWatchLakeHerd(s),start:startLakeHerdWatch},
- {key:'stones',memory:'albumLakeStone',x:487,reach:12,area:'Orilla del Lago de los Juncos',title:'Piedras saltarinas',hint:'De día y sin lluvia ni viento fuerte',near:x=>!!lakeStoneDirection(x),min:[32,30,32],ready:s=>canSkipLakeStone(s),start:s=>startLakeStone(s)},
+ {key:'stones',memory:'albumLakeStone',x:465,reach:12,area:'Orilla del Lago de los Juncos',title:'Piedras saltarinas',hint:'De día y sin lluvia ni viento fuerte',near:x=>!!lakeStoneDirection(x),min:[32,30,32],ready:s=>canSkipLakeStone(s),start:s=>startLakeStone(s)},
  {key:'hillrace',memory:'albumLunaRace',x:2800,reach:22,area:'Colinas Doradas',title:'Carrera con Luna',hint:'Acércate a Luna de día, sin lluvia',near:x=>x>=2580&&x<=3080,min:[38,32,34],ready:s=>hillRaceNeighbor(s),start:s=>startHillRace(s)},
  {key:'fireflies',memory:'albumFirefly',x:6460,reach:22,area:'Bosque Antiguo',title:'Mirar luciérnagas',hint:'En noches tranquilas y secas',near:x=>nearForestLights(x),min:[32,30,32],ready:s=>canWatchFireflies(s),start:s=>startFireflyWatch(s)},
  {key:'mudtracks',memory:'albumMudTrail',x:MUD_TRACK_X[0],reach:23,area:'Bosque Antiguo',title:'Huellas en el barro',hint:'Sigue las huellas cuando pase la lluvia',near:nearMudTrailStart,min:[28,28,28],ready:canStartMudTrail,start:startMudTrail},
