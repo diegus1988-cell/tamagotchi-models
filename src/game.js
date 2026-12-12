@@ -90,157 +90,22 @@ loadProgress();initDailyQuest();
 
 function hexColor(hex) { return Number.parseInt(hex.replace('#',''),16); }
 function makeDinoTexture(scene) {
-  // Modelo renovado: dinosaurio bebé naranja, volumétrico y expresivo.
+  // Se usa el GIF original de Tenor como arte fuente. No se redibuja ni se recrea
+  // la silueta: se copia el fotograma original a los cuadros del atlas de Phaser.
   const fw=160,fh=144,cols=6,rows=8;
+  const source=scene.textures.get('tio-original')?.getSourceImage();
+  if(!source) throw new Error('No se ha cargado el GIF original del dinosaurio');
   const sheet=scene.textures.createCanvas('dino',fw*cols,fh*rows);
   const ctx=sheet.getContext();
-  const base=color,ageStage=ageInfo().stage;
-  const rgb=parseInt(base.slice(1),16),r=(rgb>>16)&255,g=(rgb>>8)&255,b=rgb&255;
-  const light='rgb('+Math.min(255,r+55)+','+Math.min(255,g+55)+','+Math.min(255,b+55)+')';
-  const dark='rgb('+Math.max(0,r-62)+','+Math.max(0,g-62)+','+Math.max(0,b-62)+')';
-  const belly='#ffe8b5',bellyShade='#d9ad78',ink='#633b2c';
-  const headScale=ageStage==='Bebé'?1.04:ageStage==='Adulto'?1.12:1.07;
-  const bodyScale=ageStage==='Bebé'?.94:ageStage==='Adulto'?1.15:1.08;
-  const spotColor=sex==='hembra'?'#b85c37':'#a94f2c';
-  function blob(x,y,rx,ry,fill,stroke=dark,lw=2){
-    ctx.beginPath();ctx.ellipse(x,y,rx,ry,0,0,Math.PI*2);
-    ctx.fillStyle=fill;ctx.fill();if(stroke){ctx.lineWidth=lw;ctx.strokeStyle=stroke;ctx.stroke();}
+  ctx.imageSmoothingEnabled=false;
+  const ratio=Math.min((fw-8)/source.width,(fh-4)/source.height);
+  const w=Math.round(source.width*ratio),h=Math.round(source.height*ratio);
+  const dx=Math.round((fw-w)/2),dy=Math.round((fh-h)/2);
+  for(let i=0;i<cols*rows;i++){
+    const x=(i%cols)*fw,y=Math.floor(i/cols)*fh;
+    ctx.drawImage(source,dx+x,dy+y,w,h);
+    sheet.add(i,0,x,y,fw,fh);
   }
-  function drawSleepingFrame(index,step){
-    const ox=(index%cols)*fw,oy=Math.floor(index/cols)*fh;
-    ctx.save();ctx.translate(ox,oy);
-    const breath=Math.sin(step*Math.PI/2)*1.3;
-    ctx.translate(0,breath);
-    // Sombra de contacto: el cuerpo descansa realmente sobre el suelo.
-    ctx.fillStyle='rgba(55,38,25,.18)';ctx.beginPath();ctx.ellipse(82,130,56,7,0,0,Math.PI*2);ctx.fill();
-    // Cola recogida alrededor de las patas, apoyada en el suelo.
-    ctx.lineCap='round';ctx.lineJoin='round';
-    ctx.strokeStyle=dark;ctx.lineWidth=22;ctx.beginPath();ctx.moveTo(55,105);ctx.bezierCurveTo(35,119,17,112,20,94);ctx.quadraticCurveTo(23,78,42,83);ctx.stroke();
-    ctx.strokeStyle=base;ctx.lineWidth=16;ctx.beginPath();ctx.moveTo(55,103);ctx.bezierCurveTo(37,114,23,108,25,95);ctx.quadraticCurveTo(28,85,41,88);ctx.stroke();
-    // Tronco recostado de lado, con barriga visible y peso sobre el suelo.
-    const bodyGrad=ctx.createRadialGradient(69,83,7,81,104,53);
-    bodyGrad.addColorStop(0,light);bodyGrad.addColorStop(.58,base);bodyGrad.addColorStop(1,dark);
-    blob(78,103,48,25,bodyGrad,dark,3);
-    const bellyGrad=ctx.createLinearGradient(71,92,91,130);
-    bellyGrad.addColorStop(0,'#fff5d5');bellyGrad.addColorStop(.7,belly);bellyGrad.addColorStop(1,bellyShade);
-    blob(83,112,32,16,bellyGrad,'#bd8b5c',1.5);
-    // Patas plegadas bajo el vientre, con pies descansando en el suelo.
-    blob(65,118,17,9,dark,dark,1);blob(65,115,15,7,base,null);blob(54,125,13,5,light,dark,1.2);
-    blob(96,118,17,9,dark,dark,1);blob(96,115,15,7,base,null);blob(108,125,13,5,light,dark,1.2);
-    // Placas dorsales tumbadas siguiendo la curva de la espalda.
-    for(const [x,y,sz] of [[48,85,7],[64,78,8],[82,76,8],[100,80,7]]){
-      ctx.fillStyle=dark;ctx.beginPath();ctx.moveTo(x-sz,y+8);ctx.quadraticCurveTo(x-sz*.6,y-sz,x,y-sz*1.25);ctx.quadraticCurveTo(x+sz,y-sz*.5,x+sz,y+8);ctx.closePath();ctx.fill();
-      ctx.fillStyle=light;ctx.beginPath();ctx.ellipse(x-2,y-sz*.2,2,sz*.35,-.3,0,Math.PI*2);ctx.fill();
-    }
-    // Manchas visibles del lomo.
-    for(const [x,y,rad] of [[53,99,5],[72,91,5],[91,94,6],[110,101,4]]){
-      ctx.fillStyle=spotColor;ctx.beginPath();ctx.arc(x,y,rad,0,Math.PI*2);ctx.fill();
-      ctx.strokeStyle='rgba(83,45,29,.28)';ctx.lineWidth=1;ctx.stroke();
-    }
-    // Cuello doblado y cabeza apoyada en las patas delanteras.
-    ctx.fillStyle=belly;ctx.beginPath();ctx.moveTo(94,103);ctx.quadraticCurveTo(103,91,104,82);ctx.lineTo(126,82);ctx.quadraticCurveTo(126,104,113,113);ctx.closePath();ctx.fill();
-    ctx.strokeStyle='#bd8b5c';ctx.lineWidth=1.4;ctx.stroke();
-    const headGrad=ctx.createRadialGradient(111,51,4,119,75,38);
-    headGrad.addColorStop(0,light);headGrad.addColorStop(.62,base);headGrad.addColorStop(1,dark);
-    blob(117,76,30,27,headGrad,dark,2.7);
-    // Hocico apoyado, mandíbula cerrada y expresión tranquila.
-    const muzzleGrad=ctx.createLinearGradient(116,76,151,99);
-    muzzleGrad.addColorStop(0,'#fff0c8');muzzleGrad.addColorStop(1,'#e5b879');
-    blob(139,91,21,12,muzzleGrad,'#a96c43',1.7);
-    ctx.strokeStyle='#75452e';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(128,99);ctx.quadraticCurveTo(139,102,148,96);ctx.stroke();
-    // Ojo completamente cerrado con párpado curvo y ceja relajada.
-    ctx.strokeStyle=dark;ctx.lineWidth=3.2;ctx.beginPath();ctx.moveTo(103,74);ctx.quadraticCurveTo(115,84,126,73);ctx.stroke();
-    ctx.strokeStyle=light;ctx.lineWidth=1.3;ctx.beginPath();ctx.moveTo(106,73);ctx.quadraticCurveTo(115,79,123,72);ctx.stroke();
-    ctx.fillStyle='#78452f';ctx.beginPath();ctx.ellipse(151,86,2.1,1.5,-.2,0,Math.PI*2);ctx.fill();
-    // Brazo delantero bajo la mejilla.
-    ctx.strokeStyle=dark;ctx.lineWidth=11;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(104,105);ctx.quadraticCurveTo(121,112,133,104);ctx.stroke();
-    ctx.strokeStyle=base;ctx.lineWidth=7;ctx.beginPath();ctx.moveTo(104,104);ctx.quadraticCurveTo(121,109,132,102);ctx.stroke();
-    for(let n=0;n<2;n++){ctx.strokeStyle='#fff0d6';ctx.lineWidth=1.7;ctx.beginPath();ctx.moveTo(130+n*3,103);ctx.lineTo(134+n*3,106);ctx.stroke();}
-    // Pequeña respiración visible y Z discretas.
-    ctx.fillStyle='rgba(255,255,255,.92)';ctx.font='bold 13px sans-serif';ctx.fillText('z',145,43+step%2*2);
-    ctx.restore();
-  }
-  function drawFrame(index,pose,step,blink){
-    const ox=(index%cols)*fw,oy=Math.floor(index/cols)*fh;
-    ctx.save();ctx.translate(ox,oy);
-    ctx.imageSmoothingEnabled=false;
-    const run=pose==='run',jump=pose==='jump',happy=pose==='happy',sleep=pose==='sleep';
-    const bob=sleep?0:run?Math.sin(step*Math.PI/3)*2.5:jump?-4:happy?Math.abs(Math.sin(step*Math.PI/2))*2:Math.sin(step*Math.PI/2)*.8;
-    ctx.translate(0,bob);
-    const stride=run?Math.sin(step*Math.PI/3)*4:jump?-3:pose==='dance'?Math.sin(step*Math.PI/2)*3:0;
-    const tailSwing=run?Math.sin(step*Math.PI/3)*4:pose==='dance'?Math.sin(step*Math.PI/2)*3:0;
-    const outline='#174b1d',shadow='#286d24',bellyPixel='#d7e94a',bellyLight='#efff83',mouth='#18321b',tooth='#f7f5d9';
-    function poly(points,fill,stroke=null,width=1){
-      ctx.beginPath();ctx.moveTo(points[0][0],points[0][1]);
-      for(let i=1;i<points.length;i++)ctx.lineTo(points[i][0],points[i][1]);
-      ctx.closePath();ctx.fillStyle=fill;ctx.fill();
-      if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=width;ctx.stroke();}
-    }
-    function block(x,y,w,h,fill){ctx.fillStyle=fill;ctx.fillRect(Math.round(x/3)*3,Math.round(y/3)*3,Math.round(w/3)*3,Math.round(h/3)*3);}
-    // Sombra y cola: silueta larga, descendente y escalonada como el sticker vertical.
-    ctx.fillStyle='rgba(20,50,18,.18)';ctx.fillRect(42,135,86,4);
-    poly([[91,83],[112,86],[127,98],[139,111],[145+tailSwing,120],[139+tailSwing,128],[127,119],[115,110],[99,104],[86,100]],outline);
-    poly([[94,85],[112,89],[125,101],[137,113],[141+tailSwing,120],[136+tailSwing,123],[124,115],[112,106],[96,101]],base);
-    poly([[115,101],[126,107],[137,117],[132,119],[121,111]],light);
-    // Patas traseras robustas, con pies cuadrados y movimiento individual.
-    poly([[58,103],[79,104],[78,126+stride],[72,132+stride],[54,132+stride],[51,126+stride],[60,121+stride]],outline);
-    poly([[62,105],[75,106],[73,125+stride],[68,129+stride],[57,129+stride],[57,124+stride]],base);
-    poly([[91,103],[113,101],[112,124-stride],[118,131-stride],[115,135-stride],[91,135-stride],[88,129-stride],[96,122-stride]],outline);
-    poly([[96,105],[108,104],[107,124-stride],[112,130-stride],[96,130-stride],[94,125-stride]],base);
-    block(54,130+stride,22,5,dark);block(94,130-stride,23,5,dark);
-    // Tronco vertical y ancho, con vientre amarillo claramente separado.
-    poly([[62,57],[76,52],[96,57],[111,70],[116,91],[108,111],[91,119],[66,113],[53,99],[52,76]],outline);
-    poly([[66,59],[78,56],[96,61],[108,73],[111,91],[104,106],[89,113],[69,108],[58,96],[57,77]],base);
-    poly([[72,73],[88,72],[99,80],[103,96],[96,109],[81,111],[70,103],[66,89]],bellyPixel);
-    poly([[78,78],[89,77],[96,85],[97,99],[90,105],[80,103],[74,94]],bellyLight);
-    // Cuello y cabeza sobredimensionada, mirando a la izquierda.
-    poly([[66,66],[55,58],[53,48],[61,40],[80,42],[91,55],[88,73],[78,82]],outline);
-    poly([[66,63],[58,56],[58,49],[64,44],[78,45],[86,57],[83,70],[76,77]],base);
-    // Cabeza con frente cuadrada, nuca alta y hocico abierto.
-    poly([[43,17],[66,14],[82,21],[88,34],[81,46],[67,51],[49,45],[37,36],[34,27]],outline);
-    poly([[46,20],[65,18],[78,24],[82,34],[75,43],[64,47],[49,41],[40,34],[39,27]],base);
-    // Boca abierta: cavidad oscura y mandíbula inferior separada.
-    poly([[38,32],[56,33],[73,38],[77,44],[69,49],[51,47],[39,42],[32,38]],mouth);
-    poly([[39,40],[51,44],[67,45],[76,42],[73,50],[62,56],[47,53],[37,47]],outline);
-    poly([[43,42],[54,46],[68,47],[73,44],[69,50],[57,51],[46,48]],bellyPixel);
-    // Dientes visibles en ambas mandíbulas.
-    poly([[44,34],[50,35],[48,41]],tooth);poly([[58,36],[64,38],[61,43]],tooth);
-    poly([[69,41],[74,42],[70,46]],tooth);poly([[49,48],[55,47],[54,52]],tooth);
-    // Ojo grande y expresivo; el parpadeo cubre todo el ojo.
-    if(blink||sleep){
-      poly([[57,24],[64,23],[70,26],[65,29],[58,28]],outline);
-      block(57,26,12,2,light);
-    }else{
-      block(55,22,15,12,outline);block(58,23,10,9,'#fffdf0');
-      block(61+(step%3===0?1:0),25,5,7,'#162b1c');block(62,24,2,3,'#ffffff');
-    }
-    // Pequeña fosa nasal y ceja pixelada.
-    block(42,29,4,3,shadow);block(53,16,15,3,dark);
-    // Brazos cortos delante del pecho, con pequeñas garras.
-    poly([[76,72],[86,76],[91,87],[86,92],[78,87],[73,80]],outline);
-    poly([[78,73],[85,78],[87,86],[82,87],[77,81]],base);
-    block(85,85,5,3,tooth);block(88,87,4,2,tooth);
-    poly([[56,72],[66,70],[71,79],[66,84],[58,80]],outline);
-    poly([[58,73],[65,73],[68,79],[64,81],[59,78]],base);
-    block(65,80,4,3,tooth);
-    // Cresta dorsal de pequeños escalones triangulares.
-    poly([[75,20],[80,12],[84,20],[89,16],[92,26],[86,29],[80,25]],shadow);
-    poly([[89,53],[95,47],[99,55],[105,51],[108,62],[101,65],[95,60]],shadow);
-    // La mandíbula se abre un poco más al comer o celebrar; sin adornos ajenos al GIF.
-    if(happy||pose==='eat'){
-      poly([[34,37],[45,41],[59,43],[73,42],[70,49],[58,53],[44,49],[35,44]],mouth);
-      poly([[43,45],[50,47],[48,51]],tooth);poly([[62,47],[69,45],[66,50]],tooth);
-    }
-    // En tristeza baja la cabeza; en baile el cuerpo rebota, sin cambiar la identidad del sprite.
-    if(pose==='sad'){block(57,30,12,2,outline);}
-    ctx.restore();
-  }
-  for(let i=0;i<4;i++)drawFrame(i,'idle',i,false);
-  for(let i=0;i<6;i++)drawFrame(6+i,'run',i,false);
-  drawFrame(12,'jump',0,false);drawFrame(13,'jump',1,false);
-  for(let i=0;i<4;i++)drawFrame(18+i,'idle',i,i>=2);
-  for(let i=0;i<4;i++){drawFrame(24+i,'happy',i,false);drawFrame(28+i,'sad',i,false);drawFrame(32+i,'sleep',i,true);drawFrame(36+i,'eat',i,false);drawFrame(40+i,'drink',i,false);drawFrame(44+i,'dance',i,false);}
-  for(let i=0;i<cols*rows;i++)sheet.add(i,0,(i%cols)*fw,Math.floor(i/cols)*fh,fw,fh);
   sheet.refresh();
   ['dino-idle','dino-run','dino-jump','dino-blink','dino-happy','dino-sad','dino-sleep','dino-eat','dino-drink','dino-dance'].forEach(key=>{if(scene.anims.exists(key))scene.anims.remove(key);});
   scene.anims.create({key:'dino-idle',frames:scene.anims.generateFrameNumbers('dino',{start:0,end:3}),frameRate:4,repeat:-1});
@@ -466,6 +331,7 @@ class ValleyScene extends Phaser.Scene {
    }
   }
  }
+ preload(){this.load.image('tio-original','/tio-dino.gif');}
  create(){
   if(this._dinomundoCreated)return;this._dinomundoCreated=true;
   sceneRef=this; this.physics.world.setBounds(0,0,WORLD_W,GROUND_Y+180);
@@ -557,7 +423,7 @@ for(let i=0;i<9;i++){const x=400+i*1470,y=220+(i%4)*35,wing=this.add.container(x
   for(let i=0;i<12;i++){const ripple=this.add.ellipse(3940+i*30,GROUND_Y+15+(i%3)*5,34,7,0xd7ffff,.75).setDepth(1);this.tweens.add({targets:ripple,scaleX:1.8,alpha:0,duration:1800+(i%4)*250,repeat:-1,delay:i*120});}for(const x of [3932,4300]){const reeds=this.add.graphics().setDepth(1.05);reeds.lineStyle(3,0x3c7b4d,.9);for(let i=0;i<5;i++){reeds.beginPath();reeds.moveTo(x+i*5,GROUND_Y+7);reeds.lineTo(x-4+i*8,GROUND_Y-18-(i%3)*7);reeds.strokePath();}}this.river=this.add.zone(4115,GROUND_Y-22,390,90);this.physics.world.enable(this.river);this.river.body.setAllowGravity(false);this.river.body.setImmovable(true);
   makeDinoTexture(this); makeAppleTexture(this);makeGemTexture(this);
   lastAgeStage=ageInfo().stage;player=this.physics.add.sprite(homeInside?1600:savedWorldX,GROUND_Y-42,'dino',0).setDepth(4).setScale(1.05*ageInfo().scale);player.anims.play('dino-idle');if(homeInside){player.setPosition(1600,GROUND_Y-62);player.body?.setAllowGravity(false);player.body?.setVelocity(0,0);this.homeExterior?.setVisible(false);this.homeInterior?.setVisible(true);document.querySelector('#game')?.classList.add('home-mode');this.cameras.main.setBounds(1260,0,680,GROUND_Y+180);player.anims.play('dino-sleep',true);player.setTint(0xb7c9bd);player.setAngle(7);const rest=$('#rest');if(rest)rest.textContent='☀️ Despertar';}
-  player.setCollideWorldBounds(true);player.setBounce(0);player.setDragX(1050);player.setMaxVelocity(310,900);player.body.setSize(55,58).setOffset(17,12);this.playerShadow=this.add.ellipse(player.x,GROUND_Y+4,62,14,0x1e392c,.25).setDepth(2.8);this.wasGrounded=true;this.lastFootstep=0;moodIcon=this.add.text(player.x,player.y-72,'😊',{fontFamily:'system-ui',fontSize:'24px'}).setOrigin(.5).setDepth(12);
+  player.setCollideWorldBounds(true);player.setBounce(0);player.setDragX(1050);player.setMaxVelocity(310,900);player.body.setSize(72,112).setOffset(44,18);this.playerShadow=this.add.ellipse(player.x,GROUND_Y+4,62,14,0x1e392c,.25).setDepth(2.8);this.wasGrounded=true;this.lastFootstep=0;moodIcon=this.add.text(player.x,player.y-72,'😊',{fontFamily:'system-ui',fontSize:'24px'}).setOrigin(.5).setDepth(12);
   this.physics.add.collider(player,ground);
   this.cameras.main.startFollow(player,true,0.12,0.12);this.cameras.main.setDeadzone(100,50);
   apples=this.physics.add.staticGroup();
