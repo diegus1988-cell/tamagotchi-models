@@ -117,19 +117,30 @@ function makeDinoTexture(scene) {
     const bob=run?Math.sin(step*Math.PI/3)*3:happy?Math.abs(Math.sin(step*Math.PI/2))*4:sleep?Math.sin(step*Math.PI/2):Math.sin(step*Math.PI/2)*1.2;
     ctx.translate(0,bob);
     // Al dormir se acuesta de lado: cabeza apoyada, cuerpo horizontal y patas recogidas.
-    if(sleep){ctx.translate(82,82);ctx.rotate(.82);ctx.scale(.76,.76);ctx.translate(-82,-82);}
+    if(sleep){ctx.translate(82,88);ctx.rotate(.34);ctx.scale(.91,.78);ctx.translate(-82,-82);}
     const stride=run?Math.sin(step*Math.PI/3)*10:pose==='jump'?-7:pose==='dance'?Math.sin(step*Math.PI/2)*7:0;
     // sombra suave
     ctx.fillStyle='rgba(55,38,25,.16)';ctx.beginPath();ctx.ellipse(82,132,52,7,0,0,Math.PI*2);ctx.fill();
-    // cola curvada hacia arriba, con punta redonda
+    // Cola recogida alrededor de la parte trasera al dormir.
     ctx.lineCap='round';ctx.lineJoin='round';
-    ctx.strokeStyle=dark;ctx.lineWidth=25;ctx.beginPath();ctx.moveTo(91,94);ctx.bezierCurveTo(55,106,35,100,23,76);ctx.quadraticCurveTo(15,61,23+(run?Math.sin(step)*5:0),48);ctx.stroke();
-    ctx.strokeStyle=base;ctx.lineWidth=19;ctx.beginPath();ctx.moveTo(91,92);ctx.bezierCurveTo(57,101,39,96,28,75);ctx.quadraticCurveTo(20,60,28+(run?Math.sin(step)*5:0),49);ctx.stroke();
-    // patas traseras y pies
-    for(const [x,dy] of [[62,stride],[106,-stride]]){
-      blob(x,111+dy,13,22,dark,dark,1);blob(x+1,108+dy,10,19,base,null);
-      blob(x+5,128+dy,16,7,light,dark,1.5);
-      for(let n=0;n<3;n++){ctx.strokeStyle='#fff0d6';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x-3+n*7,129+dy);ctx.lineTo(x-1+n*7,133+dy);ctx.stroke();}
+    if(sleep){
+      ctx.strokeStyle=dark;ctx.lineWidth=24;ctx.beginPath();ctx.moveTo(91,96);ctx.bezierCurveTo(53,119,29,111,39,87);ctx.bezierCurveTo(45,72,61,77,69,91);ctx.stroke();
+      ctx.strokeStyle=base;ctx.lineWidth=18;ctx.beginPath();ctx.moveTo(91,94);ctx.bezierCurveTo(56,112,37,106,46,88);ctx.bezierCurveTo(51,78,61,82,69,93);ctx.stroke();
+    }else{
+      ctx.strokeStyle=dark;ctx.lineWidth=25;ctx.beginPath();ctx.moveTo(91,94);ctx.bezierCurveTo(55,106,35,100,23,76);ctx.quadraticCurveTo(15,61,23+(run?Math.sin(step)*5:0),48);ctx.stroke();
+      ctx.strokeStyle=base;ctx.lineWidth=19;ctx.beginPath();ctx.moveTo(91,92);ctx.bezierCurveTo(57,101,39,96,28,75);ctx.quadraticCurveTo(20,60,28+(run?Math.sin(step)*5:0),49);ctx.stroke();
+    }
+    // Patitas recogidas debajo del vientre, en vez de quedar estiradas.
+    if(sleep){
+      blob(61,111,17,10,dark,dark,1);blob(61,109,14,7,base,null);
+      blob(91,115,17,10,dark,dark,1);blob(91,113,14,7,base,null);
+      blob(54,118,17,6,light,dark,1);blob(84,122,17,6,light,dark,1);
+    }else{
+      for(const [x,dy] of [[62,stride],[106,-stride]]){
+        blob(x,111+dy,13,22,dark,dark,1);blob(x+1,108+dy,10,19,base,null);
+        blob(x+5,128+dy,16,7,light,dark,1.5);
+        for(let n=0;n<3;n++){ctx.strokeStyle='#fff0d6';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x-3+n*7,129+dy);ctx.lineTo(x-1+n*7,133+dy);ctx.stroke();}
+      }
     }
     // cuerpo voluminoso y cuello
     const bodyGrad=ctx.createRadialGradient(73,65,8,83,91,58);
@@ -154,7 +165,8 @@ function makeDinoTexture(scene) {
       ctx.strokeStyle=base;ctx.lineWidth=9;ctx.beginPath();ctx.moveTo(x,y);ctx.quadraticCurveTo(x+flip*9,y+8,x+flip*6,y+18);ctx.stroke();
       for(let n=0;n<2;n++){ctx.strokeStyle='#fff0d6';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x+flip*6+n*3,y+17);ctx.lineTo(x+flip*8+n*3,y+21);ctx.stroke();}
     }
-    // cabeza grande y redondeada
+    // La cabeza baja hacia el pecho al acurrucarse.
+    ctx.save();if(sleep){ctx.translate(0,10);ctx.translate(108,43);ctx.rotate(.16);ctx.translate(-108,-43);}
     const headGrad=ctx.createRadialGradient(105,28,4,112,48,42);
     headGrad.addColorStop(0,light);headGrad.addColorStop(.62,base);headGrad.addColorStop(1,dark);
     blob(108,43,37*headScale,34*headScale,headGrad,dark,3);
@@ -192,6 +204,7 @@ function makeDinoTexture(scene) {
     ctx.beginPath();ctx.moveTo(111,20);ctx.quadraticCurveTo(123,12,132,24);ctx.stroke();
     ctx.fillStyle='#78452f';ctx.beginPath();ctx.ellipse(145,60,2.5,1.8,-.2,0,Math.PI*2);ctx.fill();
     ctx.fillStyle='rgba(255,153,139,.55)';ctx.beginPath();ctx.ellipse(91,57,7,4,0,0,Math.PI*2);ctx.fill();
+    ctx.restore();
     // sexo: macho con cresta más puntiaguda; hembra con copete redondeado y pequeñas marcas claras
     if(sex==='macho'){
       ctx.fillStyle=dark;ctx.beginPath();ctx.moveTo(79,20);ctx.lineTo(85,3);ctx.lineTo(94,18);ctx.lineTo(104,0);ctx.lineTo(112,19);ctx.closePath();ctx.fill();
