@@ -1,0 +1,16 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const s=fs.readFileSync('src/game.js','utf8');
+const range=(a,b)=>s.slice(s.indexOf(a),s.indexOf(b,s.indexOf(a)+1));
+const {step,rinse,end}=vm.runInNewContext(range('const DINO_WASH_DURATION=','function beginDinoWash')+'\n({step:dinoWashStep,rinse:DINO_WASH_RINSE,end:DINO_WASH_DURATION})');
+assert.equal(step(0).clean,0);
+assert.equal(step(0).foam,0);
+assert.equal(step(rinse-1).clean,0);
+assert.ok(step(rinse).foam>.9);
+assert.ok(step(1100).clean>0&&step(1100).clean<.5);
+assert.ok(step(1100).foam<step(rinse).foam);
+assert.ok(step(1700).clean>step(1500).clean);
+assert.equal(step(end).done,true);
+assert.equal(step(end).clean,1);
+assert.equal(step(end+500).clean,1);
+assert.ok(s.includes("if(sceneRef.washRitual&&kind==='wash')return"));
+console.log('✓ La espuma crece primero, la suciedad sale al aclarar y el lavado solo termina una vez.');
