@@ -437,6 +437,16 @@ for(let i=0;i<9;i++){const x=400+i*1470,y=220+(i%4)*35,wing=this.add.container(x
   // Hierba, flores y piedras pequeñas distribuidas por el camino.
   for(let i=0;i<230;i++){const x=45+(i*137)%WORLD_W;if((x>3900&&x<4320)||(x>8200&&x<9500)||(x>11800&&x<12900))continue;const y=GROUND_Y-5-(i%3)*2;const tuft=this.add.graphics().setDepth(1.2);tuft.lineStyle(2,i%5===0?0xc6d66b:0x3e8748,.85);tuft.beginPath();tuft.moveTo(x,y);tuft.lineTo(x-3,y-9-(i%4));tuft.moveTo(x,y);tuft.lineTo(x+4,y-8);tuft.strokePath();if(i%13===0)this.add.circle(x+7,y-10,3,0xffdf8d).setDepth(1.3);}
 
+  // Lago de los Juncos: una orilla amplia y accesible para bañarse.
+  const lakeX=1900,lakeY=GROUND_Y+2;
+  this.add.ellipse(lakeX,lakeY+5,690,142,0x927c4f,.9).setStrokeStyle(8,0x6e8c52,.95).setDepth(1.05);
+  this.add.ellipse(lakeX,lakeY,632,112,0x48a9b5,1).setStrokeStyle(5,0xb2d9a0,.95).setDepth(1.15);
+  this.add.ellipse(lakeX,lakeY-5,570,78,0x68c8cf,.88).setDepth(1.2);
+  this.add.ellipse(lakeX-75,lakeY-23,190,13,0xc9f7ec,.36).setDepth(1.3);
+  for(let i=0;i<13;i++){const rx=lakeX-250+(i*43)%500,ry=lakeY-26+(i%4)*13;const ripple=this.add.ellipse(rx,ry,25+(i%3)*8,4,0xd9ffff,.58).setDepth(1.35);this.tweens.add({targets:ripple,scaleX:1.9,alpha:0,duration:1900+(i%4)*260,repeat:-1,delay:i*105});}
+  for(const side of [-1,1])for(let i=0;i<9;i++){const rx=lakeX+side*(285+i%3*13),ry=GROUND_Y-5-(i%3)*5;const reeds=this.add.graphics().setDepth(1.7);reeds.lineStyle(3,0x3c7547,.95);reeds.beginPath();reeds.moveTo(rx,ry+18);reeds.lineTo(rx+side*(i%2?7:-5),ry-13-(i%4)*5);reeds.strokePath();reeds.fillStyle(i%2?0xb7a65a:0x8eaa55,1);reeds.fillEllipse(rx+side*2,ry-14,7,12);}
+  this.add.text(lakeX,lakeY-76,'💧 LAGO DE LOS JUNCOS',{fontFamily:'system-ui,sans-serif',fontSize:'17px',fontStyle:'bold',color:'#245c57',stroke:'#e9fff0',strokeThickness:5}).setOrigin(.5).setDepth(2.2);
+  this.lake=this.add.zone(lakeX,GROUND_Y-20,610,100);this.physics.world.enable(this.lake);this.lake.body.setAllowGravity(false);this.lake.body.setImmovable(true);
   // River: visible water with a shallow bank and a trigger zone.
   for(let i=0;i<12;i++){const ripple=this.add.ellipse(3940+i*30,GROUND_Y+15+(i%3)*5,34,7,0xd7ffff,.75).setDepth(1);this.tweens.add({targets:ripple,scaleX:1.8,alpha:0,duration:1800+(i%4)*250,repeat:-1,delay:i*120});}for(const x of [3932,4300]){const reeds=this.add.graphics().setDepth(1.05);reeds.lineStyle(3,0x3c7b4d,.9);for(let i=0;i<5;i++){reeds.beginPath();reeds.moveTo(x+i*5,GROUND_Y+7);reeds.lineTo(x-4+i*8,GROUND_Y-18-(i%3)*7);reeds.strokePath();}}this.river=this.add.zone(4115,GROUND_Y-22,390,90);this.physics.world.enable(this.river);this.river.body.setAllowGravity(false);this.river.body.setImmovable(true);
   makeDinoTexture(this); makeAppleTexture(this);makeGemTexture(this);
@@ -538,7 +548,7 @@ for(let i=0;i<9;i++){const x=400+i*1470,y=220+(i%4)*35,wing=this.add.container(x
   if(liveSocket?.readyState===1&&time-lastNetSend>100){const nx=Math.round(player.x/WORLD_W*1000)/10,ny=Math.round(player.y),state=!player.body.blocked.down?'jump':isSleeping?'sleep':specialAnim&&Date.now()<specialAnimUntil?specialAnim.replace('dino-',''):Math.abs(player.body.velocity.x)>10?'run':currentMood==='Feliz'?'happy':['Triste','Agotado','Sediento','Hambriento','Incómodo'].includes(currentMood)?'sad':'idle',facing=!!player.flipX;if(Math.abs(nx-lastNetX)>.12||Math.abs(ny-lastNetY)>3||state!==lastNetState||facing!==lastNetFacing||!!crouching!==lastNetCrouching){liveSocket.send(JSON.stringify({type:'move',x:nx,y:ny,facing,state,crouching:!!crouching}));lastNetX=nx;lastNetY=ny;lastNetState=state;lastNetFacing=facing;lastNetCrouching=!!crouching;}lastNetSend=time;}
   Object.values(peerSprites).forEach(p=>{const moving=Math.abs(p.targetX-p.sprite.x)>3||Math.abs(p.targetY-p.sprite.y)>3;p.sprite.x=Phaser.Math.Linear(p.sprite.x,p.targetX,.22);p.sprite.y=Phaser.Math.Linear(p.sprite.y,p.targetY,.28);p.sprite.setFlipX(!!p.facing);const animMap={idle:'dino-idle',run:'dino-run',jump:'dino-jump',sleep:'dino-sleep',happy:'dino-happy',sad:'dino-sad',eat:'dino-eat',drink:'dino-drink',dance:'dino-dance',blink:'dino-blink'};const anim=animMap[p.state]||(moving?(p.key==='dino'?'dino-run':p.key+'-walk'):(p.key==='dino'?'dino-idle':p.key+'-idle'));if(p.sprite.anims.currentAnim?.key!==anim)p.sprite.anims.play(anim,true);p.sprite.setScale(1.05,p.crouching?.88:1.05);if(p.state==='sleep')p.sprite.setTint(0x9eb7d5);else if(p.state==='happy')p.sprite.setTint(0xffe39a);else if(p.state==='sad')p.sprite.setTint(0xb7c5d8);else p.sprite.clearTint();p.label.setPosition(p.sprite.x,p.sprite.y-66).setDepth(6+p.sprite.y/1000);if(p.bubble)p.bubble.setPosition(p.sprite.x,p.sprite.y-104);});
 
-  const zone=player.x>11800?'💎 Grutas Cristalinas':player.x>8500?'🪨 Cañón Rojo':player.x>4300?'🌲 Bosque Antiguo':player.x>3900&&player.x<4320?'💧 Riachuelo':player.x>2500?'🌄 Colinas Doradas':'🌳 Valle Verde';$('#zone').textContent=zone;if(dailyQuest?.kind==='explore'&&!dailyQuest.visited.includes(zone)){dailyQuest.visited.push(zone);progressDaily('explore');}
+  const zone=player.x>11800?'💎 Grutas Cristalinas':player.x>8500?'🪨 Cañón Rojo':player.x>4300?'🌲 Bosque Antiguo':player.x>3900&&player.x<4320?'💧 Riachuelo':player.x>1580&&player.x<2220?'🏞️ Lago de los Juncos':player.x>2500?'🌄 Colinas Doradas':'🌳 Valle Verde';$('#zone').textContent=zone;if(dailyQuest?.kind==='explore'&&!dailyQuest.visited.includes(zone)){dailyQuest.visited.push(zone);progressDaily('explore');}
   this.nearNpc=near;
  }
 }
@@ -579,7 +589,7 @@ function performAction(kind){
  if(!player||!sceneRef)return;
  if(isSleeping){if(kind==='sleep'){wakeUp();return;}wakeUp();}
  if(actionLock)return;actionLock=true;setTimeout(()=>actionLock=false,450);
- const x=player.x,nearRiver=x>3930&&x<4300,nearNpc=npcs.find(n=>Math.abs(n.x-x)<115);
+ const x=player.x,nearRiver=x>3930&&x<4300,nearLake=x>1580&&x<2220,nearNpc=npcs.find(n=>Math.abs(n.x-x)<115);
  if(kind==='eat'){
    if(inventory<1){toast('🎒 No tienes comida. Recoge manzanas por el valle.');return;}
    inventory--;meters.hunger=Math.min(100,meters.hunger+32);meters.happiness=Math.min(100,meters.happiness+5);animateAction('eat');player.setTint(0xffe6a3);
@@ -588,9 +598,10 @@ function performAction(kind){
    if(!nearRiver&&!homeInside){toast('💧 Busca el riachuelo o vuelve a casa para beber.');return;}
    meters.thirst=Math.min(100,meters.thirst+(homeInside?30:42));meters.energy=Math.min(100,meters.energy+4);animateAction('drink');toast(homeInside?'🥣 '+petName+' bebe de su cuenco en casa.':'💧 '+petName+' bebe agua fresca.');
  }else if(kind==='wash'){
-   if(!nearRiver&&!homeInside){toast('🫧 Para bañarte, entra en el riachuelo o vuelve a casa.');return;}
-   meters.clean=Math.min(100,meters.clean+(homeInside?35:55));meters.happiness=Math.min(100,meters.happiness+12);animateAction('wash');player.setTint(0xb9f2ff);
-   sceneRef.time.delayedCall(600,()=>player?.clearTint());toast('🫧 ¡Baño completo! Aseo recuperado.');
+   if(!nearRiver&&!nearLake&&!homeInside){toast('🫧 Acércate al Lago de los Juncos, al riachuelo o vuelve a casa para bañarte.');return;}
+   meters.clean=Math.min(100,meters.clean+(homeInside?35:nearLake?70:55));meters.happiness=Math.min(100,meters.happiness+(nearLake?16:12));animateAction('wash');player.setTint(0xb9f2ff);
+   if(nearLake){for(let i=0;i<7;i++){const splash=sceneRef.add.circle(player.x+(Math.random()-.5)*48,GROUND_Y-5-Math.random()*22,3+Math.random()*4,0xd9ffff,.9).setDepth(7);sceneRef.tweens.add({targets:splash,y:splash.y-24-Math.random()*20,alpha:0,scale:1.7,duration:450+Math.random()*250,onComplete:()=>splash.destroy()});}}
+   sceneRef.time.delayedCall(600,()=>player?.clearTint());toast(nearLake?'🏞️ ¡Chapuzón en el lago! Dino se ha bañado y está limpio.':'🫧 ¡Baño completo! Aseo recuperado.');
  }else if(kind==='play'){
    if(!nearNpc&&!homeInside){toast('🎾 Acércate a Pipo, Luna o Tito para jugar.');return;}
    meters.happiness=Math.min(100,meters.happiness+(homeInside?22:30));meters.energy=Math.max(0,meters.energy-(homeInside?5:8));if(liveSocket?.readyState===1)liveSocket.send(JSON.stringify({type:'emote',action:'dance'}));
