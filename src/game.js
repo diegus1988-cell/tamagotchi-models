@@ -376,7 +376,7 @@ class ValleyScene extends Phaser.Scene {
   for(const [group,count] of Object.entries(groups))for(let n=1;n<=count;n++){
     const key='dino-src-'+group.toLowerCase()+'-'+n;
     const file=encodeURIComponent(group+' ('+n+').png');
-    this.load.image(key,'/sprites-extracted/png/'+file);
+    this.load.image(key,'/assets/dino/'+encodeURIComponent(group+' ('+n+').png'));
   }
 }
  create(){
