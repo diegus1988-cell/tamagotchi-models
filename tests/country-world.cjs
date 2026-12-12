@@ -20,6 +20,6 @@ assert.equal(w.dinomundoRouteSignedRoom('plot:mine',es),null);
 assert.equal(w.dinomundoRouteSignedRoom('world:country:$$$$',es),null);
 const ui=vm.runInNewContext(client.slice(client.indexOf('function countryWorldName('),client.indexOf('function activePublicWorldName('))+'\n(countryWorldName)');
 assert.equal(ui('ES'),'España');assert.equal(ui('MX'),'México');assert.equal(ui(null),'Internacional');
-assert.match(client,/if\(sceneRef\)connectLive\(\)/);
+assert.match(client,/if\(sceneRef\)connectLive\(liveRoom\)/);
 assert.match(client,/attempt===liveAttempt&&liveSocket===socket&&!hiddenAt/);
 console.log('✓ País decidido por el servidor, mundos separados, Internacional y parcelas privadas conservados.');

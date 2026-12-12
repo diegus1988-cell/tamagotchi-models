@@ -444,3 +444,8 @@ header>div:first-child{min-width:0;flex:1 1 125px}
 #game #plotGuestText{width:100%;min-height:74px;padding:8px;margin:6px 0;border:1px solid #c9cea9;border-radius:9px;color:#294a36;background:#fffdf5;user-select:text;-webkit-user-select:text}
 #game .plot-notes-details{margin:5px 0;padding:7px;border-radius:9px;background:#eff4df}
 #game #plotMyNotes{padding-left:18px;font-size:12px;overflow-wrap:anywhere}
+
+#game .plot-tools [hidden],#game #home[hidden]{display:none!important}
+#game .plot-activity{margin:5px 0 0;padding-left:1.2em;line-height:1.4;overflow-wrap:anywhere}
+#game .plot-activity li{padding:3px 0}
+#game .plot-activity small{color:#5e715c}

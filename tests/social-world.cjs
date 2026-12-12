@@ -3,10 +3,10 @@ const {DatabaseSync}=require('node:sqlite');
 const native=new DatabaseSync(':memory:');
 const db={prepare(sql){const stmt=()=>native.prepare(sql);const out={bind(...a){const named=[];let max=0;for(const m of sql.matchAll(/\?(\d+)/g)){max=Math.max(max,Number(m[1]));named.push(m[1]);}out.args=max?[Object.fromEntries([...new Set(named)].map(n=>['?'+n,a[Number(n)-1]])),...a.slice(max)]:a;return out;},run(){return Promise.resolve({meta:{changes:Number(stmt().run(...(out.args||[])).changes)}});},first(){return Promise.resolve(stmt().get(...(out.args||[])));},all(){return Promise.resolve({results:stmt().all(...(out.args||[]))});}};return out;},async batch(stmts){native.exec('BEGIN');try{const result=[];for(const x of stmts)result.push(await x.run());native.exec('COMMIT');return result;}catch(e){native.exec('ROLLBACK');throw e;}}};
 native.exec("CREATE TABLE pets(telegram_id TEXT PRIMARY KEY,name TEXT,sex TEXT,birth_at TEXT,hunger INTEGER DEFAULT 80,hygiene INTEGER DEFAULT 80,happiness INTEGER DEFAULT 80,poop_count INTEGER DEFAULT 0); CREATE TABLE pet_social_events(id INTEGER PRIMARY KEY AUTOINCREMENT,owner_id TEXT,actor_id TEXT,action TEXT,message TEXT,created_at TEXT DEFAULT CURRENT_TIMESTAMP); CREATE TABLE pet_social_settings(owner_id TEXT PRIMARY KEY,allow_visits INTEGER DEFAULT 1,allow_invites INTEGER DEFAULT 1,allow_match INTEGER DEFAULT 1); INSERT INTO pets(telegram_id,name,sex,birth_at) VALUES('11','Pipo','male',CURRENT_TIMESTAMP),('22','Luna','female',CURRENT_TIMESTAMP);");
-const js=['social-bonds.js','plot-economy.js','pet-family.js','private-chat.js','live-games.js','game-meals.js','game-launch-and-care.js','plot-notices.js'].map(x=>fs.readFileSync('worker-addons/'+x,'utf8')).join('\n');
+const js=['social-bonds.js','plot-economy.js','pet-family.js','private-chat.js','live-games.js','game-meals.js','game-launch-and-care.js','plot-notices.js','plot-activity.js'].map(x=>fs.readFileSync('worker-addons/'+x,'utf8')).join('\n');
 const env={DB:db},crypto=require('node:crypto').webcrypto;
-const sent=[];const context=vm.createContext({Response,Request,AbortSignal,crypto,console,socialSchema:async()=>{},fetch:async(url,options)=>{sent.push(JSON.parse(options.body));return {ok:true};}});
-const m=vm.runInContext(js+'\n({dinoRecordPublicId,dinoAreFriends,dinoSocialRoute,dinoAwardGame,dinoPlotSpend,dinoPlotPassValid,dinoPlotSetPranks,dinoPlotSetScope,dinoPlotCanVisit,dinoGameOutcome,publicDinoPeer,dinoHandleGame,dinoHandleWhisper,dinoEatFromBag,ensureDinoCareSettlement,plotRecordArrival,plotNoticesSet,plotNoticesEnabled,plotSendOwnerNotice,plotGuestNoteRoute})',context);
+const sent=[];const context=vm.createContext({Response,Request,AbortSignal,crypto,console,socialSchema:async()=>{},fetch:async(url,options)=>{sent.push(JSON.parse(options.body));return Response.json({ok:true});}});
+const m=vm.runInContext(js+'\n({dinoRecordPublicId,dinoAreFriends,dinoSocialRoute,dinoAwardGame,dinoPlotSpend,dinoPlotPassValid,dinoPlotSetPranks,dinoPlotSetScope,dinoPlotCanVisit,dinoGameOutcome,publicDinoPeer,dinoHandleGame,dinoHandleWhisper,dinoEatFromBag,ensureDinoCareSettlement,plotRecordArrival,plotNoticesSet,plotNoticesEnabled,plotSendOwnerNotice,plotGuestNoteRoute,plotActivityRoute})',context);
 const route=(path,a,b)=>m.dinoSocialRoute(new Request('https://fixture.test'+path,b?{method:'POST',body:JSON.stringify(b)}:{}),env,a,path);
 (async()=>{
  const A='a'.repeat(20),B='b'.repeat(20);
@@ -61,6 +61,12 @@ const route=(path,a,b)=>m.dinoSocialRoute(new Request('https://fixture.test'+pat
  const guestRead=id=>m.plotGuestNoteRoute(new Request('https://fixture.test/api/plot/notes'),bot,id,'/api/plot/notes');
  assert.equal((await (await guestRead('11')).json()).notes.length,0);
  assert.equal((await (await guestRead('22')).json()).notes.length,1);
+ const log=id=>m.plotActivityRoute(new Request('https://fixture.test/api/plot/activity'),bot,id);
+ assert.equal((await (await log('11')).json()).events.length,0);
+ const ownerLog=(await (await log('22')).json()).events;
+ assert.deepEqual(ownerLog.map(e=>e.kind).sort(),['compliment','entry','mess']);
+ assert(ownerLog.every(e=>e.from==='Pipo'&&!Object.hasOwn(e,'actor_id')));
+
  console.log('✓ Avisos de llegada y notas con permiso, sin avisos duplicados ni un envío real.');
  await m.dinoPlotSetScope(db,'22','none');assert.equal(await m.dinoPlotPassValid(db,'11','22',pass),false);
  assert.equal(m.dinoGameOutcome('rock','scissors'),1);

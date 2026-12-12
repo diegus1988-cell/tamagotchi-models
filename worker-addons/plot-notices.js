@@ -9,11 +9,15 @@ async function plotNoticeSchema(db){
  db.prepare('CREATE INDEX IF NOT EXISTS pet_plot_guest_notes_owner ON pet_plot_guest_notes(owner_id,id DESC)'),
  db.prepare('CREATE INDEX IF NOT EXISTS pet_plot_guest_notes_actor ON pet_plot_guest_notes(actor_id,created_ms)'),
  db.prepare('CREATE TABLE IF NOT EXISTS pet_plot_notice_claims(owner_id TEXT NOT NULL,actor_id TEXT NOT NULL,kind TEXT NOT NULL,event_key TEXT NOT NULL,created_ms INTEGER NOT NULL,PRIMARY KEY(owner_id,actor_id,kind,event_key))'),
- db.prepare('CREATE INDEX IF NOT EXISTS pet_plot_notice_claims_hour ON pet_plot_notice_claims(owner_id,created_ms)')
+ db.prepare('CREATE INDEX IF NOT EXISTS pet_plot_notice_claims_hour ON pet_plot_notice_claims(owner_id,created_ms)'),
+ db.prepare("CREATE TABLE IF NOT EXISTS pet_plot_notice_outbox(id TEXT PRIMARY KEY,owner_id TEXT NOT NULL,actor_id TEXT NOT NULL,entry_id TEXT NOT NULL,kind TEXT NOT NULL,event_key TEXT NOT NULL,created_ms INTEGER NOT NULL,due_ms INTEGER NOT NULL,attempt INTEGER NOT NULL DEFAULT 0,state TEXT NOT NULL DEFAULT 'queued',body TEXT NOT NULL)"),
+ db.prepare("CREATE INDEX IF NOT EXISTS pet_plot_notice_due ON pet_plot_notice_outbox(state,due_ms)"),
+ db.prepare("CREATE TABLE IF NOT EXISTS pet_plot_notice_pause(id INTEGER PRIMARY KEY CHECK(id=1),until_ms INTEGER NOT NULL)"),
+ db.prepare("CREATE TRIGGER IF NOT EXISTS pet_plot_notice_mirror AFTER INSERT ON pet_plot_notice_outbox BEGIN INSERT INTO pet_plot_notice_claims(owner_id,actor_id,kind,event_key,created_ms) VALUES(NEW.owner_id,NEW.actor_id,NEW.kind,NEW.event_key,NEW.created_ms); END"),
  ]);})().catch(err=>{plotNoticeInit.delete(db);throw err;});plotNoticeInit.set(db,p);}return plotNoticeInit.get(db);
 }
 async function plotNoticesEnabled(db,id){await plotNoticeSchema(db);return (await db.prepare('SELECT enabled FROM pet_plot_notice_settings WHERE owner_id=?').bind(id).first())?.enabled===1;}
-async function plotNoticesSet(db,id,on){if(typeof on!=='boolean')return;await plotNoticeSchema(db);await db.prepare('INSERT INTO pet_plot_notice_settings(owner_id,enabled) VALUES(?,?) ON CONFLICT(owner_id) DO UPDATE SET enabled=excluded.enabled').bind(id,on?1:0).run();}
+async function plotNoticesSet(db,id,on){if(typeof on!=='boolean')return;await plotNoticeSchema(db);await db.prepare('INSERT INTO pet_plot_notice_settings(owner_id,enabled) VALUES(?,?) ON CONFLICT(owner_id) DO UPDATE SET enabled=excluded.enabled').bind(id,on?1:0).run();if(!on)await db.prepare("DELETE FROM pet_plot_notice_outbox WHERE owner_id=? AND state='queued'").bind(id).run();}
 async function plotRecordArrival(db,actor,owner,entry,now=Date.now()){
  await plotNoticeSchema(db);
  if(!await dinoPlotPassValid(db,actor,owner,entry,now))return false;
@@ -21,16 +25,52 @@ async function plotRecordArrival(db,actor,owner,entry,now=Date.now()){
  return !!row.meta?.changes;
 }
 function plotDisplayText(value){return typeof value==='string'?value.normalize('NFC').replace(/[\p{Cc}\p{Cf}]/gu,' ').replace(/\s+/gu,' ').trim():'';}
+const PLOT_NOTICE_TTL=2*3600000,PLOT_NOTICE_ATTEMPTS=4;
+async function plotNoticeResult(env,row,send=fetch){
+ let response,data;
+ try{response=await send('https://api.telegram.org/bot'+env.BOT_TOKEN+'/sendMessage',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({chat_id:row.owner_id,text:row.body,link_preview_options:{is_disabled:true}}),signal:AbortSignal.timeout(4200),redirect:'error'});data=await response.json();}catch(_){return {kind:'uncertain'};}
+ if(response.ok&&data?.ok===true)return {kind:'sent'};
+ const code=data?.error_code;
+ if(data?.ok!==false||!Number.isInteger(code)||code!==response.status)return {kind:'uncertain'};
+ if(code===429){const seconds=data?.parameters?.retry_after;return {kind:'limited',delay:Number.isSafeInteger(seconds)&&seconds>0?Math.min(seconds,86400)*1000:60000};}
+ if(code>=500&&code<=599)return {kind:'temporary',delay:Math.min(15*60000,60000*2**row.attempt)};
+ return {kind:'rejected'};
+}
+async function plotTryOwnerNotice(env,row,send=fetch,now=Date.now()){
+ const db=env.DB;
+ if(now-row.created_ms>=PLOT_NOTICE_TTL||!await plotNoticesEnabled(db,row.owner_id)||!await dinoPlotPassValid(db,row.actor_id,row.owner_id,row.entry_id,now)){
+  await db.prepare("DELETE FROM pet_plot_notice_outbox WHERE id=? AND state='queued'").bind(row.id).run();return 'stopped';
+ }
+ const take=await db.prepare("UPDATE pet_plot_notice_outbox SET state='uncertain',body='',attempt=attempt+1 WHERE id=?1 AND state='queued' AND attempt=?2 AND due_ms<=?3 AND NOT EXISTS(SELECT 1 FROM pet_plot_notice_pause WHERE id=1 AND until_ms>?3) AND EXISTS(SELECT 1 FROM pet_plot_notice_settings WHERE owner_id=?4 AND enabled=1)").bind(row.id,row.attempt,now,row.owner_id).run();
+ if(!take.meta?.changes)return 'skipped';
+ const outcome=await plotNoticeResult(env,row,send);
+ const ready=Math.max(now,Date.now())+(outcome.delay||0);
+ if(outcome.kind==='limited')await db.prepare("INSERT INTO pet_plot_notice_pause(id,until_ms) VALUES(1,?) ON CONFLICT(id) DO UPDATE SET until_ms=MAX(until_ms,excluded.until_ms)").bind(ready).run();
+ if((outcome.kind==='temporary'||outcome.kind==='limited')&&row.attempt+1<PLOT_NOTICE_ATTEMPTS&&ready<row.created_ms+PLOT_NOTICE_TTL){
+  await db.prepare("UPDATE pet_plot_notice_outbox SET state='queued',body=?1,due_ms=?2 WHERE id=?3 AND state='uncertain' AND EXISTS(SELECT 1 FROM pet_plot_notice_settings WHERE owner_id=?4 AND enabled=1)").bind(row.body,ready,row.id,row.owner_id).run();
+ }else await db.prepare("DELETE FROM pet_plot_notice_outbox WHERE id=? AND state='uncertain'").bind(row.id).run();
+ return outcome.kind;
+}
 async function plotSendOwnerNotice(env,actor,owner,entry,kind,key,note=''){
  const db=env.DB,now=Date.now();
  if(!env.BOT_TOKEN||!Object.hasOwn(PLOT_ACTION_TEXT,kind)||!await plotNoticesEnabled(db,owner)||!await dinoPlotPassValid(db,actor,owner,entry,now))return;
  const pet=await db.prepare('SELECT name FROM pets WHERE telegram_id=? AND birth_at IS NOT NULL').bind(actor).first();
  if(!pet)return;
- const claim=await db.prepare('INSERT INTO pet_plot_notice_claims(owner_id,actor_id,kind,event_key,created_ms) SELECT ?1,?2,?3,?4,?5 WHERE EXISTS(SELECT 1 FROM pet_plot_arrivals WHERE owner_id=?1 AND actor_id=?2 AND entry_id=?6) AND EXISTS(SELECT 1 FROM pet_plot_notice_settings WHERE owner_id=?1 AND enabled=1) AND (SELECT COUNT(*) FROM pet_plot_notice_claims WHERE owner_id=?1 AND created_ms>?5-3600000)<12 ON CONFLICT DO NOTHING').bind(owner,actor,kind,key,now,entry).run();
- if(!claim.meta?.changes||!await plotNoticesEnabled(db,owner)||!await dinoPlotPassValid(db,actor,owner,entry))return;
  const name=Array.from(plotDisplayText(pet.name).replace(/[^\p{L}\p{M}\p{N} _'-]/gu,'')).slice(0,24).join('')||'Una mascota';
- const text='🏡 '+name+' '+PLOT_ACTION_TEXT[kind]+'.'+(note?'\n\n'+note:'');
- try{await fetch('https://api.telegram.org/bot'+env.BOT_TOKEN+'/sendMessage',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({chat_id:owner,text,link_preview_options:{is_disabled:true}}),signal:AbortSignal.timeout(4200)});}catch(_){}
+ const body='🏡 '+name+' '+PLOT_ACTION_TEXT[kind]+'.'+(note?'\n\n'+note:'');
+ const row={id:crypto.randomUUID(),owner_id:owner,actor_id:actor,entry_id:entry,created_ms:now,attempt:0,body};
+ const claim=await db.prepare("INSERT INTO pet_plot_notice_outbox(id,owner_id,actor_id,entry_id,kind,event_key,created_ms,due_ms,body) SELECT ?1,?2,?3,?4,?5,?6,?7,?7,?8 WHERE EXISTS(SELECT 1 FROM pet_plot_arrivals WHERE owner_id=?2 AND actor_id=?3 AND entry_id=?4) AND EXISTS(SELECT 1 FROM pet_plot_notice_settings WHERE owner_id=?2 AND enabled=1) AND NOT EXISTS(SELECT 1 FROM pet_plot_notice_claims WHERE owner_id=?2 AND actor_id=?3 AND kind=?5 AND event_key=?6) AND (SELECT COUNT(*) FROM pet_plot_notice_claims WHERE owner_id=?2 AND created_ms>?7-3600000)<12").bind(row.id,owner,actor,entry,kind,key,now,body).run();
+ if(claim.meta?.changes)await plotTryOwnerNotice(env,row);
+}
+async function plotDrainOwnerNotices(env,send=fetch){
+ if(!env.DB||!env.BOT_TOKEN)return;
+ const db=env.DB;await plotNoticeSchema(db);const now=Date.now();
+ await db.prepare("DELETE FROM pet_plot_notice_outbox WHERE id IN (SELECT id FROM pet_plot_notice_outbox WHERE created_ms<=? LIMIT 100)").bind(now-PLOT_NOTICE_TTL).run();
+ if(await db.prepare("SELECT 1 FROM pet_plot_notice_pause WHERE id=1 AND until_ms>?").bind(now).first())return;
+ const results=(await db.prepare("SELECT id,owner_id,actor_id,entry_id,created_ms,attempt,body FROM pet_plot_notice_outbox WHERE state='queued' AND due_ms<=? ORDER BY due_ms LIMIT 5").bind(now).all()).results||[];
+ for(const row of results){
+  try{if(await plotTryOwnerNotice(env,row,send)==='limited')break;}catch(_){/* Keep cron independent of care, never log note bodies. */}
+ }
 }
 async function plotMaybeAwait(ctx,job){const p=Promise.resolve(job).catch(()=>{});if(ctx?.waitUntil)ctx.waitUntil(p);else await p;}
 async function plotGuestNoteRoute(req,env,id,path,ctx){
