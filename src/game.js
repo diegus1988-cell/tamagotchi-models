@@ -644,7 +644,7 @@ function updateShelterButton(x=player?.x){
 function stopToChangeRoom(){
  cancelNeighborGame();stopDinoReunion();
  touchDirection=0;resetEdgeSteering();autoWalkDirection=0;autoWalkUntil=0;specialAnim='';specialAnimUntil=0;
- if(sceneRef){sceneRef.litterVisit?.remove(false);sceneRef.litterVisit=null;sceneRef.careBeatUntil=0;sceneRef.petTouch=null;sceneRef.jumpBufferedUntil=-Infinity;}
+ if(sceneRef){sceneRef.litterVisit?.remove(false);sceneRef.litterVisit=null;sceneRef.careBeatUntil=0;sceneRef.petComfortAt=null;sceneRef.petTouch=null;sceneRef.jumpBufferedUntil=-Infinity;}
 }
 function placeAtHomeDoor(){
  if(!player?.active||!sceneRef)return;
@@ -1107,7 +1107,7 @@ function makeDinoTexture(scene,previewCtx=null,previewFront=false) {
  }else applyRexBodyPoses(ctx,w,h,6,rexAgeIds[age.stage],sex);
  recolorRex(ctx,w*6,h*13,color,elder,{age:rexAgeIds[age.stage],variant:sex,painted:!!rexPoses});
  registerDinoFrames(scene,sheet,w,h,6,13);
- if(typeof sheet.getSourceImage==='function')makeDinoCoat(scene,sheet,w,h,6,13,age.stage);
+ if(typeof sheet.getSourceImage==='function'){makeDinoCoat(scene,sheet,w,h,6,13,age.stage);makeDinoBodyPoses(scene,sheet);}
  scene.rexPosesApplied=!!rexPoses;scene.rexVisualKey=rexArtKey();
 }
 function makeLegacyDinoTexture(scene,previewCtx=null) {
@@ -1267,7 +1267,7 @@ function makeLegacyDinoTexture(scene,previewCtx=null) {
   for(let i=0;i<4;i++){drawFrame(66+i,'happy',i,false);drawFrame(70+i,'sad',i,false);drawFrame(74+i,'sad',i,false);}
   if(typeof sheet.getSourceImage==='function')recolorRex(ctx,fw*cols,fh*rows,'#f28a27',elder,{age:rexAgeIds[stage],variant:sex});
   registerDinoFrames(scene,sheet,fw,fh,cols,rows);
-  if(typeof sheet.getSourceImage==='function')makeDinoCoat(scene,sheet,fw,fh,cols,rows,stage);
+  if(typeof sheet.getSourceImage==='function'){makeDinoCoat(scene,sheet,fw,fh,cols,rows,stage);makeDinoBodyPoses(scene,sheet);}
 }
 function makeDinoCoat(scene,sheet,w,h,cols,rows,stage){
  if(typeof sheet.getSourceImage!=='function')return;
@@ -1284,6 +1284,44 @@ function makeDinoCoat(scene,sheet,w,h,cols,rows,stage){
   tex.add(n,0,x,y,w,h);
  }
  c.globalCompositeOperation='destination-in';c.drawImage(sheet.getSourceImage(),0,0);c.globalCompositeOperation='source-over';tex.refresh();
+}
+// Extra visual frames in a small separate texture. Their size and sole anchor
+// match the base atlas, so body language never scales the Arcade collider.
+const DINO_BODY_FRAMES=Object.freeze({
+ cold:[[70,.91,-.030],[70,.94,.017],[70,.92,.032],[70,.94,-.014]],
+ pant:[[0,1.016,-.027],[0,1.052,-.038],[1,1.003,-.045],[0,1.041,-.028]],
+ sorrow:[[60,.97,.009],[60,.945,.020],[60,.938,.023],[60,.956,.012]],
+ lean:[[66,.995,0],[66,.965,-.023],[66,.937,-.033]],
+ soften:[[34,.980,0],[34,.998,0],[34,1.014,.003]]
+});
+const DINO_BODY_TEMPOS={cold:10,pant:8,sorrow:2,lean:6,soften:2.5};
+function paintDinoBodyFrame(ctx,source,index,desc,w=160,h=144){
+ const [frame,squash,lean]=desc,x=index%6*w,y=Math.floor(index/6)*h,sole=132;
+ ctx.save();ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip();
+ ctx.translate(x+w/2,y+sole);ctx.transform(1,0,lean,squash,0,0);
+ ctx.drawImage(source,frame%6*w,Math.floor(frame/6)*h,w,h,-w/2,-sole,w,h);
+ ctx.restore();
+}
+function makeDinoBodyPoses(scene,sheet){
+ const w=160,h=144,cols=6,rows=3,base=sheet.getSourceImage();
+ const coatSource=scene.textures.get('dino-coat')?.getSourceImage?.();
+ for(const tex of ['dino-body','dino-body-coat'])if(scene.textures.exists(tex))scene.textures.remove(tex);
+ const body=scene.textures.createCanvas('dino-body',w*cols,h*rows),coat=coatSource?scene.textures.createCanvas('dino-body-coat',w*cols,h*rows):null;
+ if(!body)return;
+ const bc=body.getContext(),cc=coat?.getContext();
+ let index=0;
+ for(const [name,frames] of Object.entries(DINO_BODY_FRAMES)){
+  const start=index;
+  for(const desc of frames){
+   paintDinoBodyFrame(bc,base,index,desc);
+   if(cc)paintDinoBodyFrame(cc,coatSource,index,desc);
+   for(const tex of [body,coat])tex?.add(index,0,(index%cols)*w,Math.floor(index/cols)*h,w,h);
+   index++;
+  }
+  const key='dino-'+name;if(scene.anims.exists(key))scene.anims.remove(key);
+  scene.anims.create({key,frames:scene.anims.generateFrameNumbers('dino-body',{start,end:index-1}),frameRate:DINO_BODY_TEMPOS[name],repeat:name==='lean'?0:-1});
+ }
+ body.refresh();coat?.refresh();
 }
 function registerDinoFrames(scene,sheet,fw,fh,cols,rows){
   for(let i=0;i<cols*rows;i++)sheet.add(i,0,(i%cols)*fw,Math.floor(i/cols)*fh,fw,fh);
@@ -1753,7 +1791,7 @@ const DINO_FESTIVE_PALETTES={
  love:['#6d415b','#a75f80','#f6bc89','#d75c83','#ffe7e7'],memorial:['#423b5d','#765987','#ffbd55','#d8844d','#fff3c9'],
  summer:['#365b6b','#55a09a','#ffca66','#d9796d','#fff4c4'],festive:['#254c5c','#467b89','#ffcb71','#a65f90','#fff0d3']
 };
-const FEST_HIDE_POSES=new Set(['dino-eat','dino-drink','dino-wash','dino-cry','dino-sick','dino-affection']);
+const FEST_HIDE_POSES=new Set(['dino-eat','dino-drink','dino-wash','dino-cry','dino-sick','dino-affection','dino-soften','dino-sorrow','dino-cold','dino-lean']);
 function festiveTexture(scene,theme,scope){
  const key='dm-season-'+theme+'-'+scope;if(scene.textures.exists(key))return key;
  const prop=scope==='prop',tex=scene.textures.createCanvas(key,prop?116:48,prop?112:36),c=tex.getContext(),[shade,mid,gold,pop,milk]=DINO_FESTIVE_PALETTES[theme];
@@ -1938,16 +1976,18 @@ function updatePetExpression(scene,time,pose){
  if(!player?.active)return;
  const tone=petTone();if((scene.petTone!==tone||tone!==0xffffff&&!player.isTinted)&&(!specialAnim||petLife.sick||isSleeping)){scene.petTone=tone;player.setTint(tone);}
  const dirt=Math.max(0,Math.min(1,(67-meters.clean)/39));
- if(scene.textures.exists('dino-coat')&&player.texture?.key==='dino'){
-  if(!scene.lifeCoat)scene.lifeCoat=scene.add.image(player.x,player.y,'dino-coat',0).setDepth(DINO_FRONT_DEPTH+.07);
+ const coatKey=player.texture?.key==='dino-body'?'dino-body-coat':'dino-coat';
+ if(scene.textures.exists(coatKey)){
+  if(!scene.lifeCoat)scene.lifeCoat=scene.add.image(player.x,player.y,coatKey,0).setDepth(DINO_FRONT_DEPTH+.07);
   const coat=scene.lifeCoat;
-  if(coat.texture!==scene.textures.get('dino-coat'))coat.setTexture('dino-coat',0);
+  if(coat.texture!==scene.textures.get(coatKey))coat.setTexture(coatKey,0);
   coat.setVisible(dirt>.025);
   if(dirt>.025){
    if(coat.frame.name!==player.frame.name)coat.setFrame(player.frame.name);
    coat.setPosition(player.x,player.y).setRotation(player.rotation).setScale(player.scaleX,player.scaleY).setFlipX(player.flipX).setAlpha(dirt);
   }
- }
+ }else scene.lifeCoat?.setVisible(false);
+ renderDinoBodyBreath(scene,time,pose);
  if(isSleeping||time<(scene.nextFeelingFx??0))return;
  const [ex,ey]=rexPoses?[-15,0]:[[10,-12],[44,-20],[46,-17],[39,-15]][rexAgeIds[ageInfo().stage]??0];
  if(pose==='dino-cry'){
@@ -1960,6 +2000,31 @@ function updatePetExpression(scene,time,pose){
   for(let i=0;i<3;i++){const puff=scene.add.circle(mouth.x+i*4*mouth.face,mouth.y-i*2,2+i,0xe0ded0,.5).setName('dino-cough').setDepth(DINO_FRONT_DEPTH+.22);
    scene.tweens.add({targets:puff,x:puff.x+mouth.face*(13+i*5),y:puff.y-6,scale:2,alpha:0,duration:470+i*55,onComplete:()=>puff.destroy()});}
  }
+}
+function renderDinoBodyBreath(scene,time,pose){
+ if(!['dino-cold','dino-pant'].includes(pose))return;
+ const cold=pose==='dino-cold';
+ if(cold&&homeInside||time<(scene.nextBodyBreath??0))return;
+ scene.nextBodyBreath=time+(cold?1900:2700)+Math.random()*800;
+ const age=rexAgeIds[ageInfo().stage]??0;
+ if(cold){
+  const muzzle=petFaceWorld(age===0?37:30,age===0?-8:-10);
+  for(let i=0;i<2;i++){
+   const puff=scene.add.ellipse(muzzle.x+muzzle.face*(3+i*5),muzzle.y,4+i*2,3+i,0xe5f1eb,i?.22:.32).setDepth(DINO_FRONT_DEPTH+.22);
+   scene.tweens.add({targets:puff,x:puff.x+muzzle.face*14,y:puff.y-6,scale:2.15,alpha:0,duration:620+i*130,onComplete:()=>puff.destroy()});
+  }
+ }else{
+  const face=petFaceWorld([29,43,48,46][age],[-21,-34,-43,-40][age]);
+  const drop=scene.add.ellipse(face.x,face.y,2.4,4.2,0xaedfe5,.65).setDepth(DINO_FRONT_DEPTH+.15);
+  scene.tweens.add({targets:drop,y:drop.y+10,alpha:0,duration:510,onComplete:()=>drop.destroy()});
+ }
+}
+function dinoBodyCue({pose='dino-idle',available,sick,mood,thermal,comfortMs=-1}={}){
+ if(!available||sick||pose==='dino-cry'||pose==='dino-sick')return null;
+ if(comfortMs>=0&&comfortMs<2350)return comfortMs<430?'dino-lean':'dino-soften';
+ if(thermal==='cold')return 'dino-cold';
+ if(thermal==='hot')return 'dino-pant';
+ return mood==='Triste'?'dino-sorrow':null;
 }
 const dinoCareAnimations={eat:'dino-eat',drink:'dino-drink',wash:'dino-wash',play:'dino-play'};
 function dinoMotionPose({sleep,bed,grounded,vy,vx,landing,action,mood,lookUp=false,hunting=false,seated=false}){
@@ -3246,7 +3311,7 @@ class ValleyScene extends Phaser.Scene {
    setMapRoute(null,route.finish);autoWalkDirection=0;autoWalkUntil=0;
    if(route.finish)player.setVelocityX(0);
   }
-  if(manual){notePetInteraction();stopDinoReunion(this);}
+  if(manual){notePetInteraction();stopDinoReunion(this);this.petComfortAt=null;}
   if(manual||route.direction){this.lastPlayerContact=time;this.greetingUntil=0;this.greetingPending=false;autoWalkDirection=0;autoWalkUntil=0;nextAutoBehavior=time+20000;if(specialAnim)specialAnim='';}
   updatePetIdle(performance.now());
   confinePrivatePlotPlayer(this,player);
@@ -3304,17 +3369,21 @@ class ValleyScene extends Phaser.Scene {
   if(this.scooter&&grounded&&!specialAnim&&!isSleeping)pose=Math.abs(player.body.velocity.x)>20?'dino-happy':'dino-idle';
   if(!isSleeping&&!acting&&grounded&&!manual&&!route.direction&&time<(this.greetingUntil??0)&&['Contento','Feliz'].includes(currentMood))pose='dino-hello';
   if(this.reunionActive?.pose)pose=this.reunionActive.pose;
+  const cue=dinoBodyCue({pose,available:grounded&&!landing&&!bed&&!acting&&!isSleeping&&!manual&&!route.direction&&!this.scooter&&!waterContact&&!specialAnim&&!this.reunionActive&&time>=(this.greetingUntil??0)&&Math.abs(player.body.velocity.x)<13,
+   sick:petLife.sick,mood:currentMood,thermal:lastThermalStatus,comfortMs:this.petComfortAt==null?-1:readTime-this.petComfortAt});
+  if(cue&&this.anims.exists(cue))pose=cue;
   const currentPose=player.anims.currentAnim?.key;
-  if((pose==='dino-seated'||pose==='dino-cry')&&currentPose!=='dino-seated'&&currentPose!=='dino-cry'){
+  const seatedMood=['dino-seated','dino-cry','dino-sorrow','dino-cold'];
+  if(seatedMood.includes(pose)&&!seatedMood.includes(currentPose)){
    if(currentPose!=='dino-sit-down'||player.anims.isPlaying)pose='dino-sit-down';
   }
   if(!player.anims.currentAnim||player.anims.currentAnim.key!==pose)player.anims.play(pose,true);
-  if(['dino-hello','dino-affection','dino-cry','dino-sick'].includes(pose))player.setFlipX(false);
+  if(['dino-hello','dino-affection','dino-cry','dino-sick','dino-lean','dino-soften','dino-sorrow'].includes(pose))player.setFlipX(false);
   updatePetExpression(this,time,pose);paintLitterOdor(this,time);updateFestiveDecor(this,pose);
   if(time>=(this.nextFestivalBadge??0)){this.nextFestivalBadge=time+60000;syncFestivalBadge();loadFestivalCalendar();}
   updateScooter(this,delta);
   
-  if(!acting&&!bed&&!this.scooter&&!route.direction&&!isSleeping&&!petBored&&grounded&&!manualLeft&&!manualRight&&Math.abs(player.body.velocity.x)<8&&!specialAnim&&time>=nextAutoBehavior){
+  if(!acting&&!bed&&!this.scooter&&!route.direction&&!isSleeping&&!petBored&&grounded&&!manualLeft&&!manualRight&&Math.abs(player.body.velocity.x)<8&&!specialAnim&&cue!=='dino-lean'&&cue!=='dino-soften'&&time>=nextAutoBehavior){
    const age=ageInfo(),seed=(Math.floor(bornAt/1000)%101)/100,x=player.x;
    const friend=npcs.find(n=>!homeInside&&Math.abs(n.x-x)<155),water=homeInside||(x>560&&x<1120)||(x>3930&&x<4300);
    const roll=Math.random(),intent=choosePetIntent(meters,petLife,{indoors:homeInside,water,friend:!!friend,curious:age.stage==='Bebé'||seed>.51,roll});
@@ -3544,9 +3613,10 @@ function performAction(kind){
  careUnlockTimer=setTimeout(()=>{actionLock=false;lastCareCommand='';},420);
  const x=player.x,nearRiver=x>3930&&x<4300,nearLake=x>530&&x<1170;
  if(kind==='pet'){
-   beginCareBeat(1050);const recent=Date.now()<comfortUntil;comfortUntil=Date.now()+5200;
+   const now=Date.now(),recent=now<comfortUntil;comfortUntil=now+5200;
    if(!recent)meters.happiness=Math.min(100,meters.happiness+9);
-   specialAnim=petLife.sick?'dino-sick':'dino-affection';specialAnimUntil=Date.now()+1050;showPetThought('💚');
+   if(!petLife.sick&&!specialAnim){sceneRef.petComfortAt=now;sceneRef.greetingUntil=0;sceneRef.greetingPending=false;}
+   showPetThought('💚');
  }else if(kind==='medicine'){
    if(!petLife.sick||petLife.treated)return;
    beginCareBeat(900);petLife.treated=true;petLife.remedy=34;petLife.strain=Math.min(62,petLife.strain);
