@@ -8,6 +8,7 @@ const SAVE_KEY='dinomundo-save-v5';
 let localProgressLoaded=false,localSave=null,cloudRestorePending=false,cloudWriteAllowed=false,hiddenAt=0,resumeClock=false;
 const CLOUD_SAVE_KEY='dinomundo-save-v6', CLOUD_TIMEOUT=8000, BED_SLEEP_X=1780;
 let verifiedCloudSave=null, cloudSaveInFlight=false, queuedCloudSave=null, cloudSaveUnverified=false;
+// Stable order: the album stores two bits per neighbor. Append only.
 const DINO_NEIGHBOR_NAMES=['Pipo','Luna','Tito','Nube','Roco','Brisa','Menta'];
 let dinoNeighborMemory={};
 function readDinoNeighborMemory(raw){
@@ -436,6 +437,7 @@ const DINO_ALBUM=Object.freeze({
 const DINO_ALBUM_STAGES=['Bebé','Joven','Adulto','Anciano'];
 const DINO_ALBUM_MILESTONE_TEXT=['Dino pasó a su etapa juvenil.','Dino llegó a la edad adulta.','Dino entró en su etapa anciana.'];
 const DINO_ALBUM_KEEP=24;
+const DINO_ALBUM_NEIGHBOR_KEEP=16;
 function readDinoAlbum(raw,today,habits=[]){
  const validDay=day=>Number.isSafeInteger(day)&&day>0&&day<=today;
  const found=new Map(),rows=Array.isArray(raw?.albumDays)?raw.albumDays:habits;
@@ -444,9 +446,15 @@ function readDinoAlbum(raw,today,habits=[]){
   found.set(entry[0],(found.get(entry[0])??0)|entry[1]);
  }
  const albumDays=[...found].sort((a,b)=>a[0]-b[0]).slice(-DINO_ALBUM_KEEP);
+ const guests=new Map();
+ for(const entry of (Array.isArray(raw?.albumNeighbors)?raw.albumNeighbors:[]).slice(0,48)){
+  if(!Array.isArray(entry)||!validDay(entry[0])||!Number.isInteger(entry[1])||entry[1]<1||entry[1]>=(1<<(DINO_NEIGHBOR_NAMES.length*2)))continue;
+  guests.set(entry[0],(guests.get(entry[0])??0)|entry[1]);
+ }
+ const albumNeighbors=[...guests].sort((a,b)=>a[0]-b[0]).slice(-DINO_ALBUM_NEIGHBOR_KEEP);
  const stage=raw?.albumAge,marks=raw?.albumMilestones;
  const albumMilestones=Array.from({length:3},(_,i)=>validDay(marks?.[i])?marks[i]:null);
- return {albumDays,albumMilestones,albumAge:Number.isInteger(stage)&&stage>=0&&stage<=3?stage:null};
+ return {albumDays,albumMilestones,...(albumNeighbors.length?{albumNeighbors}:{}),albumAge:Number.isInteger(stage)&&stage>=0&&stage<=3?stage:null};
 }
 function writeDinoAlbumMoment(memory,kind,today){
  if(!Object.hasOwn(DINO_ALBUM,kind))return memory;
@@ -455,6 +463,14 @@ function writeDinoAlbumMoment(memory,kind,today){
  album.albumDays=album.albumDays.slice(-DINO_ALBUM_KEEP);
  return {...memory,...album};
 }
+function writeNeighborAlbumMoment(memory,kind,neighbor,today){
+ const index=DINO_NEIGHBOR_NAMES.indexOf(neighbor);
+ if(index<0||!['ball','play'].includes(kind))return memory;
+ const album=readDinoAlbum(memory,today,memory.habitDays),days=album.albumNeighbors??[];
+ const flag=1<<(index*2+(kind==='play'?1:0)),last=days.at(-1);
+ if(last?.[0]===today)last[1]|=flag;else days.push([today,flag]);
+ return {...memory,...album,albumNeighbors:days.slice(-DINO_ALBUM_NEIGHBOR_KEEP)};
+}
 function writeDinoAlbumStage(memory,stage,today){
  const id=DINO_ALBUM_STAGES.indexOf(stage);if(id<0)return memory;
  const album=readDinoAlbum(memory,today,memory.habitDays),prior=album.albumAge;
@@ -462,10 +478,22 @@ function writeDinoAlbumStage(memory,stage,today){
  album.albumAge=prior===null?id:Math.max(prior,id);
  return {...memory,...album};
 }
-function dinoAlbumRows(memory,today){
+function dinoAlbumRows(memory,today,{neighborDetail=true}={}){
  const a=readDinoAlbum(memory,today,memory.habitDays);
  const rows=new Map();
  for(const [day,bits] of a.albumDays)rows.set(day,Object.entries(DINO_ALBUM).filter(([,v])=>bits&v.bit).map(([id,v])=>({id,icon:v.icon,line:v.line})));
+ for(const [day,bits] of a.albumNeighbors??[]){
+  const list=rows.get(day)??[];
+  DINO_NEIGHBOR_NAMES.forEach((name,index)=>{
+   for(const [mode,offset,verb] of [['ball',0,'Pelota'],['play',1,'Saltos']]){
+    if(!(bits&(1<<(index*2+offset))))continue;
+    const type=DINO_ALBUM[mode];
+    if(neighborDetail)list.push({id:'vecino-'+name.toLowerCase()+'-'+mode,icon:type.icon,line:verb+' con '+name+'.'});
+    else if(!list.some(row=>row.id===mode))list.push({id:mode,icon:type.icon,line:type.line});
+   }
+  });
+  rows.set(day,list);
+ }
  a.albumMilestones.forEach((day,i)=>{if(!day)return;const list=rows.get(day)??[];list.push({id:'age-'+(i+1),icon:'🎂',line:DINO_ALBUM_MILESTONE_TEXT[i]});rows.set(day,list);});
  return [...rows].sort((a,b)=>b[0]-a[0]);
 }
@@ -534,13 +562,14 @@ function reunionPlan(raw,{now=Date.now(),away=0,meters={},sick=false,thermal='co
  return {...result,memory:{...(old?.memory??mem),lastReunionAt:now}};
 }
 let careMemory={days:[],greeted:null,moment:null,lastReunionAt:0};
-function rememberPetCare(kind,now=Date.now()){
+function rememberPetCare(kind,now=Date.now(),neighbor=null){
  const canonical=['ball','butterfly'].includes(kind)?'play':kind==='rain'?'pet':kind;
  if(now-petLife.lastCare>=9500){petLife.bond=Math.min(100,petLife.bond+(canonical==='pet'?3:2));petLife.lastCare=now;if(['pet','play','wash'].includes(canonical))petLife.favorite=canonical;}
  if(Object.hasOwn(REUNION_MOMENTS,kind)){
   careMemory=careMemoryWithAction(careMemory,canonical,careCalendarDay(now));
   careMemory=rememberDinoHabit(careMemory,kind,careCalendarDay(now));
-  careMemory=writeDinoAlbumMoment(careMemory,kind,careCalendarDay(now));
+  careMemory=neighbor?writeNeighborAlbumMoment(careMemory,kind,neighbor,careCalendarDay(now)):
+   writeDinoAlbumMoment(careMemory,kind,careCalendarDay(now));
   careMemory.moment={kind,at:now};
   const habit=careMemory.habitChoice;
   const ritual=habit?(habit==='pet'?'pet':'play'):careRitual(careMemory);if(ritual)petLife.favorite=ritual;
@@ -933,7 +962,7 @@ function dinoConversationMemory(now=Date.now()){
  const today=careCalendarDay(now),memory=readCareMemory(careMemory,today,now);
  return {offset:-new Date(now).getTimezoneOffset(),favorite:memory.habitChoice,
   latest:memory.moment?{kind:memory.moment.kind,day:careCalendarDay(memory.moment.at)}:null,
-  rows:dinoAlbumRows(memory,today).filter(([date])=>date>=today-6).slice(0,3).map(([date,event])=>[date,event.slice(0,6).map(x=>x.id)])};
+  rows:dinoAlbumRows(memory,today,{neighborDetail:false}).filter(([date])=>date>=today-6).slice(0,3).map(([date,event])=>[date,event.slice(0,6).map(x=>x.id)])};
 }
 function reportPetSnapshot(force=false){
  if(!onlineRegistered||!window.Telegram?.WebApp?.initData||thermalSending)return;
@@ -4151,7 +4180,7 @@ function finishNeighborGame(scene,completed){
   dinoNeighborMemory=recordDinoNeighborRound(dinoNeighborMemory,n.name,kind);
   n.sharedGame=dinoNeighborMemory[n.name];n.sharedGreetingShown=false;
   speakNeighbor(n,'gameWin');toast(kind==='ball'?'⚽ '+petName+' y '+n.name+' han jugado a pasarse la pelota.':'🎾 '+petName+' y '+n.name+' se divierten imitando sus saltos.');
-  rememberPetCare(kind==='ball'?'ball':'play');n.arrived=true;n.intent='idle';n.target=n.obj.x;n.replanAt=scene.time.now+4300;
+  rememberPetCare(kind,Date.now(),n.name);n.arrived=true;n.intent='idle';n.target=n.obj.x;n.replanAt=scene.time.now+4300;
  }else{
   n.fun=Math.max(.12,(n.fun??.55)-(kind==='tomato'?.19:.12));n.noPrankUntil=scene.time.now+26000;
   speakNeighbor(n,kind);showNeighborFeeling(scene,n,'😒');

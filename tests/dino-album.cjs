@@ -1,7 +1,8 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const s=fs.readFileSync('src/game.js','utf8');
 const range=(a,b)=>s.slice(s.indexOf(a),s.indexOf(b,s.indexOf(a)+1));
-const {read,moment,stage,rows,care}=vm.runInNewContext(range('const CARE_DAY_MS=','function stopDinoReunion')+'\n({read:readDinoAlbum,moment:writeDinoAlbumMoment,stage:writeDinoAlbumStage,rows:dinoAlbumRows,care:readCareMemory})');
+const names=s.split('\n').find(line=>line.startsWith('const DINO_NEIGHBOR_NAMES='));
+const {read,moment,guest,stage,rows,care}=vm.runInNewContext(names+'\n'+range('const CARE_DAY_MS=','function stopDinoReunion')+'\n({read:readDinoAlbum,moment:writeDinoAlbumMoment,guest:writeNeighborAlbumMoment,stage:writeDinoAlbumStage,rows:dinoAlbumRows,care:readCareMemory})');
 const list=x=>JSON.parse(JSON.stringify(x));
 let m=stage({},'Bebé',100);
 m=moment(m,'ball',100);m=moment(m,'ball',100);m=moment(m,'pet',100);m=moment(m,'rain',101);
@@ -19,3 +20,21 @@ const scoped=read({albumDays:[[10,1],[10,4],[12,64],['11',2],[30,4],[-3,1]],albu
 assert.deepEqual(list(scoped.albumDays),[[10,5]]);
 assert.deepEqual(list(scoped.albumMilestones),[1,null,null]);
 console.log('✓ Álbum ordenado, recuerdos sin duplicados, etapas conservadas y partidas antiguas compatibles.');
+
+let shared=guest({},'ball','Pipo',200);
+shared=guest(shared,'ball','Pipo',200);
+shared=guest(shared,'play','Pipo',200);
+shared=guest(shared,'ball','Luna',200);
+assert.equal(guest(shared,'ball','No existe',200),shared);
+assert.equal(guest(shared,'tomato','Pipo',200),shared);
+const ids=x=>list(x.map(([d,events])=>[d,events.map(e=>e.id)]));
+assert.deepEqual(ids(rows(shared,200)),[[200,['vecino-pipo-ball','vecino-pipo-play','vecino-luna-ball']]]);
+assert.deepEqual(ids(rows(shared,200,{neighborDetail:false})),[[200,['ball','play']]]);
+assert.match(rows(shared,200)[0][1][0].line,/Pelota con Pipo/);
+assert.match(rows(shared,200)[0][1][1].line,/Saltos con Pipo/);
+shared=guest(shared,'ball','Pipo',201);
+assert.equal(rows(care(shared,201,201*86400000+10),201).length,2);
+assert.deepEqual(list(read({albumNeighbors:[[100,1],[100,4],[101,0],[103,16384],[201,4]]},200).albumNeighbors),[[100,5]]);
+for(let d=202;d<231;d++)shared=guest(shared,'play','Brisa',d);
+assert.equal(shared.albumNeighbors.length,16);
+console.log('✓ Recuerdos separados por vecino y juego, sin duplicados al repetir; el chat conserva solo hechos generales.');
