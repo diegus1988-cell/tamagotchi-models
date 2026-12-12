@@ -340,6 +340,37 @@ async function connectLive(roomName='world:dinomundo'){const tg=window.Telegram?
 class ValleyScene extends Phaser.Scene {
  constructor(){super('valley');}
  createPickupSpark(x,y,tint){for(let i=0;i<10;i++){const dot=this.add.circle(x,y,3+Math.random()*3,tint,.95).setDepth(14);const angle=Math.PI*2*i/10,dist=24+Math.random()*26;this.tweens.add({targets:dot,x:x+Math.cos(angle)*dist,y:y+Math.sin(angle)*dist,alpha:0,scale:.1,duration:420+Math.random()*180,onComplete:()=>dot.destroy()});}}
+ createButterflies(){
+  this.butterflies=[];
+  const palette=[0xff8acb,0x8bd8ff,0xffd66e,0xc5a0ff,0xffa77b];
+  for(let i=0;i<12;i++){
+   const x=420+i*1080+(i%3)*130,y=GROUND_Y-125-(i%4)*48,tint=palette[i%palette.length];
+   const wingL=this.add.ellipse(-8,0,15,20,tint,.94).setStrokeStyle(1,0xffffff,.7);
+   const wingR=this.add.ellipse(8,0,15,20,tint,.94).setStrokeStyle(1,0xffffff,.7);
+   const body=this.add.ellipse(0,1,4,19,0x493b36,1);
+   const dot=this.add.circle(0,-8,3,0x493b36);
+   const bug=this.add.container(x,y,[wingL,wingR,body,dot]).setDepth(4.5);
+   bug.setScale(.85+(i%3)*.12);
+   this.tweens.add({targets:[wingL,wingR],scaleY:.48,duration:115,yoyo:true,repeat:-1,ease:'Sine.easeInOut'});
+   this.butterflies.push({obj:bug,baseX:x,baseY:y,phase:i*1.7,active:true,wingL,wingR});
+  }
+ }
+ updateButterflies(time){
+  if(!this.butterflies)return;
+  for(const b of this.butterflies){
+   if(!b.active)continue;
+   const x=b.baseX+Math.sin(time/1050+b.phase)*42,y=b.baseY+Math.sin(time/510+b.phase)*18;
+   b.obj.setPosition(x,y);
+   if(!homeInside&&player?.active&&Math.abs(player.x-x)<48&&Math.abs(player.y-y)<74){
+    b.active=false;b.obj.setVisible(false);
+    meters.hunger=Math.min(100,meters.hunger+18);meters.happiness=Math.min(100,meters.happiness+7);
+    animateAction('eat');this.createPickupSpark(x,y,0xffa6d9);
+    toast('🦋 ¡'+petName+' ha cazado y se ha comido una mariposa! +18 hambre');
+    updateHud();saveProgress();
+    this.time.delayedCall(9500,()=>{if(!b.obj?.active)return;b.baseX=Phaser.Math.Clamp(player?.x||b.baseX,350,WORLD_W-350)+(Math.random()-.5)*850;b.baseY=GROUND_Y-105-Math.random()*100;b.phase=Math.random()*6.28;b.active=true;b.obj.setPosition(b.baseX,b.baseY).setVisible(true);});
+   }
+  }
+ }
  create(){
   if(this._dinomundoCreated)return;this._dinomundoCreated=true;
   sceneRef=this; this.physics.world.setBounds(0,0,WORLD_W,GROUND_Y+180);
@@ -386,7 +417,7 @@ for(let i=0;i<9;i++){const x=400+i*1470,y=220+(i%4)*35,wing=this.add.container(x
   this.add.text(13650,GROUND_Y-184,'DULCE HOGAR',{fontFamily:'system-ui',fontSize:'16px',fontStyle:'bold',color:'#76513b'}).setOrigin(.5).setDepth(2);
   this.renderHomeDecor();
 
-  makeWorldTextures(this);
+  makeWorldTextures(this);this.createButterflies();
   const ground=this.physics.add.staticGroup();
   const segments=[[0,3920],[4310,WORLD_W]];
   segments.forEach(([a,b])=>{const w=b-a,cx=(a+b)/2;
@@ -478,7 +509,7 @@ for(let i=0;i<9;i++){const x=400+i*1470,y=220+(i%4)*35,wing=this.add.container(x
 
  update(time,delta){
   if(!player)return;
-  this.updateWeatherEffects(time,delta);
+  this.updateWeatherEffects(time,delta);this.updateButterflies(time);
   if(homeInside){player.setX(Phaser.Math.Clamp(player.x,13400,13900));player.setY(GROUND_Y-62);player.body?.setAllowGravity(false);player.body?.setVelocityY(0);player.body?.setAccelerationY(0);}else if(player.body&&!player.body.allowGravity){player.body.setAllowGravity(true);}
   player.setDepth(3+player.y/1000+0.001);if(this.playerShadow){this.playerShadow.setPosition(player.x,GROUND_Y+4).setScale(1,Phaser.Math.Clamp(1-(GROUND_Y-42-player.y)/360,.35,1)).setAlpha(Phaser.Math.Clamp(.25-(GROUND_Y-42-player.y)/1500,.07,.25));}if(moodIcon)moodIcon.setPosition(player.x,player.y-76).setDepth(12);
   npcs.forEach(n=>{n.obj.setDepth(3+n.obj.y/1000);n.label.setPosition(n.obj.x,n.obj.y-65).setDepth(5+n.obj.y/1000);});
