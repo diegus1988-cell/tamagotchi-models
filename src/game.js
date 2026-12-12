@@ -1188,6 +1188,7 @@ function pickFossilTile(index){
  }
  paintFossilDig(step.kind?FOSSIL_SHAPES[step.kind].name+' al descubierto. Lleváis '+step.found+' de 3.':step.brushed===1?'Se desprende el polvo. Cepilla otra vez.':'No había fósil en esa piedra.');
 }
+const CAVE_MEMORY_X=12800;
 const CAVE_COLORS={azul:'Azul',verde:'Verde',violeta:'Violeta'};
 function makeCaveSequence(length=3,rng=Math.random){
  const keys=Object.keys(CAVE_COLORS),seq=[];
@@ -1205,6 +1206,34 @@ function canPlayCaveMemory(scene){
  return !!scene&&!!player?.active&&player?.body?.blocked.down&&player.x>=12570&&player.x<=13010&&
   !scene.scooter&&!scene.neighborGame&&scene.mapRoute==null&&!homeInside&&!plotReturn&&!isSleeping&&!petLife.sick&&
   meters.energy>=30&&meters.hunger>=30&&meters.thirst>=30;
+}
+function mountCaveMemoryCrystals(scene){
+ const x=CAVE_MEMORY_X,y=GROUND_Y-5;
+ const g=scene.add.graphics({x,y}).setDepth(1.63).setName('memory-crystal-outcrop').setVisible(false);
+ const glow=scene.add.ellipse(x,y-16,135,52,0x8dbbf7,.16).setDepth(1.59).setVisible(false);
+ g.fillStyle(0x302b4d,.4);g.fillEllipse(0,0,131,19);
+ for(const [a,w,h,body,shade,light] of [
+  [-43,15,27,0x5782af,0x365374,0x8fcbef],[-26,16,42,0x4c94bc,0x3e608b,0xadecf5],
+  [-2,22,55,0x5ca7a1,0x396f7b,0xc0f7df],[26,18,42,0x8968b8,0x5f4b89,0xe1b4ff],
+  [43,15,26,0x605e9b,0x464471,0xa5a4ec]]){
+  const half=w*.53,k=a+w*.13;
+  g.fillStyle(body);g.fillPoints([{x:a-half,y:0},{x:a-half,y:-h*.69},{x:k,y:-h},{x:a+half,y:-h*.62},{x:a+half,y:0}],true);
+  g.fillStyle(shade);g.fillPoints([{x:k,y:-h},{x:a+half,y:-h*.62},{x:a+half,y:0},{x:k,y:-3}],true);
+  g.lineStyle(1.3,light,.92);g.beginPath();g.moveTo(a-half,-h*.69);g.lineTo(k,-h);g.lineTo(k,-6);g.strokePath();
+ }
+ const hit=scene.add.zone(x,y-26,115,62).setDepth(2.6).setInteractive({useHandCursor:true});
+ hit.input.enabled=false;
+ hit.on('pointerdown',(_ptr,_x,_y,event)=>{
+  if(nearbyInteractionTarget(scene)?.key!=='crystals')return;
+  event?.stopPropagation?.();openCaveMemory(scene,true);
+ });
+ scene.caveMemoryCrystals={g,glow,hit};
+}
+function syncCaveMemoryCrystals(scene,time){
+ const view=scene.caveMemoryCrystals;if(!view)return;
+ const visible=!homeInside&&!plotReturn&&Math.abs(player.x-CAVE_MEMORY_X)<570;
+ if(view.g.visible!==visible){view.g.setVisible(visible);view.glow.setVisible(visible);}
+ if(visible)view.glow.setAlpha(reduceWindMotion(scene)?.21:.18+.07*(1+Math.sin(time/535)));
 }
 function caveTiles(){return document.querySelectorAll('[data-cave-crystal]');}
 function renderCaveMemory(line,key=null){
@@ -1235,13 +1264,13 @@ function showCaveSequence(){
  };
  renderCaveMemory('Observa la secuencia…');run.timer=setTimeout(()=>next(0),450);
 }
-function openCaveMemory(scene){
+function openCaveMemory(scene,worldEntry=false){
  if(!canPlayCaveMemory(scene)){toast('💎 Acércate a los cristales a pie para jugar.');return;}
- const panel=$('#caveMemoryPanel');if(!panel)return;
+ const panel=$('#caveMemoryPanel');if(!panel?.hidden)return;
  stopDinoReunion(scene);touchDirection=0;resetEdgeSteering();autoWalkDirection=0;scene.petTouch=null;
  player.setVelocityX(0).setAccelerationX(0);
- caveMemory={sequence:makeCaveSequence(3),index:0,phase:'watch',timer:null};
- panel.hidden=false;$('#closeCaveMemory')?.focus();syncTelegramBackButton();
+ caveMemory={sequence:makeCaveSequence(3),index:0,phase:'watch',timer:null,worldEntry};
+ panel.hidden=false;updateNearbyInteractionHint(scene,scene.time.now);$('#closeCaveMemory')?.focus();syncTelegramBackButton();
  showCaveSequence();
 }
 function chooseCaveCrystal(key){
@@ -1265,8 +1294,8 @@ function repeatCaveMemory(){
 }
 function closeCaveMemory(restore=true){
  const panel=$('#caveMemoryPanel');if(!panel||panel.hidden)return;
- clearTimeout(caveMemory?.timer);caveMemory=null;panel.hidden=true;
- if(restore)$('#openDinoPlan')?.focus();syncTelegramBackButton();
+ const worldEntry=caveMemory?.worldEntry;clearTimeout(caveMemory?.timer);caveMemory=null;panel.hidden=true;
+ if(restore)$(worldEntry?'#zone':'#openDinoPlan')?.focus();syncTelegramBackButton();
 }
 const HILL_RACE_COUNT_MS=3000,HILL_RACE_MAX_MS=18500;
 function hillRaceCourse(x,neighborX,adultSpeed){
@@ -3750,6 +3779,9 @@ function nearbyInteractionTarget(scene){
  if(Math.abs(x-FOSSIL_DIG_X)<=112&&Math.abs(player.body.velocity.x)<48&&
   !specialAnim&&Date.now()>=(scene.careBeatUntil??0)&&canSearchFossils(scene))
   return {key:'fossils',x:FOSSIL_DIG_X,y:GROUND_Y-123};
+ if(Math.abs(x-CAVE_MEMORY_X)<=114&&Math.abs(player.body.velocity.x)<48&&
+  !specialAnim&&Date.now()>=(scene.careBeatUntil??0)&&canPlayCaveMemory(scene))
+  return {key:'crystals',x:CAVE_MEMORY_X,y:GROUND_Y-125};
  if(bird?.visible&&bird.input?.enabled&&pteroNearLookout(x)&&!pteroWeatherBlock(localWeather))
   return {key:'pterosaur',x:bird.x,y:bird.y-43};
  if(trail&&!scene.scooter&&!dinoRainNow(localWeather)){
@@ -3778,6 +3810,7 @@ function mountNearbyInteractionHint(scene){
   else if(t.key==='seat')joinGardenNook(scene);
   else if(t.key==='herd')startLakeHerdWatch(scene);
   else if(t.key==='fossils')openFossils(scene);
+  else if(t.key==='crystals')openCaveMemory(scene,true);
   else if(t.key==='pterosaur')startPteroTrail(scene);
   else if(t.key==='mud')inspectMudTrack(scene,t.i);
   updateNearbyInteractionHint(scene,scene.time.now);
@@ -3787,6 +3820,7 @@ function updateNearbyInteractionHint(scene,time){
  const hint=scene.nearbyInteraction;if(!hint)return;
  const t=nearbyInteractionTarget(scene),arrow=hint.arrow;hint.target=t;
  if(scene.fossilGround?.hit?.input)scene.fossilGround.hit.input.enabled=t?.key==='fossils';
+ if(scene.caveMemoryCrystals?.hit?.input)scene.caveMemoryCrystals.hit.input.enabled=t?.key==='crystals';
  arrow.setVisible(!!t);if(arrow.input)arrow.input.enabled=!!t;
  if(!t)return;
  const z=scene.cameras.main.zoom||1;
@@ -5594,6 +5628,7 @@ class ValleyScene extends Phaser.Scene {
   mountMudTrail(this);
   mountGardenNook(this);
   mountFossilGround(this);
+  mountCaveMemoryCrystals(this);
   mountNearbyInteractionHint(this);
 
 
@@ -5817,7 +5852,7 @@ class ValleyScene extends Phaser.Scene {
   const acting=careBeat||Object.values(dinoCareAnimations).includes(specialAnim);
   const garden=gardenNookMotion(this,time,interactionNow,textEntry||manual||acting||bed||rainCalm||fireflyPose||stonePose||!!specialAnim||
    ['#needsPanel','#festivalPanel','#dinoPlanPanel','#socialHub','#plazaChatOverlay','#privateChatOverlay'].some(id=>$(id)?.hidden===false));
-  syncFossilGround(this);updateNearbyInteractionHint(this,time);
+  syncFossilGround(this);syncCaveMemoryCrystals(this,time);updateNearbyInteractionHint(this,time);
   const canTravel=!isSleeping&&!bed&&!acting;
   const left=canTravel&&(manualLeft||(!manualRight&&(route.direction<0||garden.direction<0||!garden.direction&&!garden.pose&&autoWalkDirection<0))),right=canTravel&&(manualRight||(!manualLeft&&(route.direction>0||garden.direction>0||!garden.direction&&!garden.pose&&autoWalkDirection>0)));
   const topSpeed=this.scooter?345:({Bebé:260,Joven:310,Adulto:290,Anciano:205})[lifeStage];
@@ -6484,7 +6519,7 @@ const DINO_DESTINATIONS=[
  {key:'forest',x:6420,title:'Bosque Antiguo'},{key:'canyon',x:FOSSIL_DIG_X,title:'Cañón Rojo'},
  {key:'lookout',x:VOLCANO_LOOKOUT_X,title:'Mirador del Volcán'},
  {key:'lava',x:LAVA_OBSIDIAN_X,title:'Cueva de Lava'},
- {key:'caves',x:12800,title:'Grutas Cristalinas'}
+ {key:'caves',x:CAVE_MEMORY_X-58,title:'Grutas Cristalinas'}
 ];
 // Routes to activities target dry, playable spots, not the general map markers.
 const DINO_MAP_GUIDE=[
@@ -6495,7 +6530,7 @@ const DINO_MAP_GUIDE=[
  {key:'mudtracks',memory:'albumMudTrail',x:MUD_TRACK_X[0],reach:23,area:'Bosque Antiguo',title:'Huellas en el barro',hint:'Sigue las huellas cuando pase la lluvia',near:nearMudTrailStart,min:[28,28,28],ready:canStartMudTrail,start:startMudTrail},
  {key:'fossils',memory:'albumFossils',x:FOSSIL_DIG_X,reach:24,area:'Cañón Rojo',title:'Buscar fósiles',hint:'Cepilla las piedras junto a Dino',near:x=>insideFossilSite(x),min:[30,30,30],ready:s=>canSearchFossils(s),start:s=>openFossils(s)},
  {key:'pterosaur',memory:'albumPteroTrail',x:PTERO_PERCH_X,reach:23,area:'Mirador del Volcán',title:'Seguir al pterosaurio',hint:'Busca al pterosaurio posado en la roca',near:x=>pteroNearLookout(x),min:[28,28,30],ready:canStartPteroTrail,start:startPteroTrail},
- {key:'crystals',memory:'albumCrystal',x:12800,reach:24,area:'Grutas Cristalinas',title:'Memoria de cristales',hint:'Repite el orden de las luces',near:x=>x>=12570&&x<=13010,min:[30,30,30],ready:s=>canPlayCaveMemory(s),start:s=>openCaveMemory(s)}
+ {key:'crystals',memory:'albumCrystal',x:CAVE_MEMORY_X-58,reach:24,area:'Grutas Cristalinas',title:'Memoria de cristales',hint:'Repite el orden de las luces',near:x=>Math.abs(x-CAVE_MEMORY_X)<=114,min:[30,30,30],ready:s=>canPlayCaveMemory(s),start:s=>openCaveMemory(s,true)}
 ];
 function dinoDestination(key){return DINO_DESTINATIONS.find(point=>point.key===key)??null;}
 function mapAdventureDone(guide,memory){
