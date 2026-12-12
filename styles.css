@@ -237,26 +237,32 @@ header>div:first-child{min-width:0;flex:1 1 125px}
 #shelterTerms summary{font-weight:800;cursor:pointer}
 #shelterTermsText{margin:6px 0;line-height:1.4}
 
-/* Phone-first controls: one thumb row, an overlay only when needed. */
-.action-quick,.action-drawer,.action-group{display:contents}
-#game #moreActions,#game .action-tabs{display:none}
+/* Keep all three categories visible and open the chosen actions below
+   them, never on top of the playfield. */
+#game .toolbar{position:relative;display:block;padding:5px;margin:3px 5px 0;max-height:none;z-index:15}
+#game .toolbar .verbs{display:grid;grid-template-columns:minmax(0,1fr);gap:7px;max-height:none;overflow:visible;padding:0}
+#game .action-quick,#game .action-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+#game .action-quick button,#game .action-tabs button,#game .action-group button{min-height:44px;width:100%;margin:0;padding:5px 3px;font-size:clamp(11px,2.9vw,13px);line-height:1.15}
+#game .toolbar #home{justify-content:center;align-items:center}
+#game .action-tabs{border-top:1px solid #d5cfaa;padding-top:5px}
+#game .action-tabs button{background:linear-gradient(#f5fbef,#dfead5);border-color:#cddbbf}
+#game .action-tabs button[aria-expanded=true]{background:#356e52;color:#fff;border-color:#356e52;box-shadow:0 2px 0 #274d3f}
+#game .action-drawer{padding:5px;max-height:min(165px,calc(var(--dino-viewport,100svh) * .195));overflow:auto;overscroll-behavior:contain;touch-action:pan-y;background:#fdf8e8;border:1px solid #d5c9a4;border-radius:12px}
+#game .action-group{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+#game .action-drawer[hidden],#game .action-group[hidden],#game .action-quick button[hidden],#game .action-group button[hidden]{display:none!important}
+#game.dino-short .toolbar .verbs{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4px}
+#game.dino-short .action-tabs{padding:0 0 0 4px;border-top:0;border-left:1px solid #d5cfaa}
+#game.dino-short .action-tabs button,#game.dino-short .action-quick button{font-size:9px;padding-inline:0;gap:1px}
+#game.dino-short .action-tabs button span{display:block;font-size:12px}
+#game.dino-short .action-drawer{grid-column:1/-1}
+#game.dino-short .apples,#game.dino-short .online-pill{padding-inline:4px;font-size:10px}
+#game.dino-short #petAge{letter-spacing:0;font-size:8px}
+#game.dino-short .action-drawer{max-height:54px;padding:3px;touch-action:pan-x}
+#game.dino-short .action-group{grid-auto-flow:column;grid-auto-columns:minmax(86px,1fr);grid-template-columns:none;min-width:max-content}
+@media(min-width:601px){
+ #game .action-group{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
 @media(max-width:600px){
- #game .toolbar{position:relative;display:block;padding:5px;margin:3px 5px 0;max-height:none;z-index:15}
- #game .toolbar .verbs{display:block;max-height:none;overflow:visible;padding:0}
- #game .action-quick{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
- #game #moreActions{display:block}
- #game .action-quick button{min-height:44px;width:100%;margin:0;padding:4px 2px;font-size:clamp(10px,2.7vw,12px);line-height:1.12}
- #game .action-quick button[hidden],#game .action-group button[hidden]{display:none!important}
- #game.home-mode .action-quick{grid-template-columns:repeat(4,minmax(0,1fr))}
- #game .action-drawer{display:none;position:absolute;bottom:calc(100% + 6px);left:0;right:0;padding:8px;max-height:min(260px,48svh);overflow:auto;overscroll-behavior:contain;touch-action:pan-y;background:#fdf8e8;border:1px solid #d5c9a4;border-radius:14px;box-shadow:0 6px 24px #263a3155}
- #game .actions-open .action-drawer{display:block}
- #game .action-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin-bottom:7px}
- #game .action-tabs button,#game .action-group button{min-height:44px;font-size:12px;padding:5px 3px}
- #game .action-tabs button[aria-pressed=true],#game #moreActions[aria-expanded=true]{background:#356e52;color:#fff}
- #game .action-group{display:none}
- #game .toolbar[data-group=care] [data-action-group=care],
- #game .toolbar[data-group=shelter] [data-action-group=shelter],
- #game .toolbar[data-group=social] [data-action-group=social]{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
  #game #scene canvas{filter:none}
 }
 
@@ -313,3 +319,6 @@ header>div:first-child{min-width:0;flex:1 1 125px}
 #game.home-mode .world .edge-move{display:none}
 #game.home-mode .room-arrow{display:grid;place-items:center;min-height:44px;font-size:25px;padding:0;line-height:1;touch-action:none}
 #game.home-mode .room-arrow:active{background:#356e52;color:#fff4d8}
+
+/* The location badge cannot share the steering hit area in a short sheet. */
+#game.dino-short:not(.home-mode) .world .zone{top:5px;bottom:auto}

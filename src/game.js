@@ -2461,22 +2461,27 @@ function bindShelterEditor(){
   setShelterStatus('');renderShelterEditor();
  });
 }
-function toggleMobileActions(open,focus=false){
- const toolbar=$('#actionToolbar'),toggle=$('#moreActions');if(!toolbar||!toggle)return;
- if(open&&!window.matchMedia?.('(max-width: 600px)')?.matches)open=false;
- if(open){touchDirection=0;resetEdgeSteering();if(sceneRef)sceneRef.petTouch=null;}
- toolbar.classList.toggle('actions-open',open);toggle.setAttribute('aria-expanded',String(open));
- if(focus&&!open)toggle.focus();
+function toggleMobileActions(group=false,focus=false){
+ const toolbar=$('#actionToolbar'),drawer=$('#actionDrawer'),tabs=$('#actionTabs');
+ if(!toolbar||!drawer||!tabs)return;
+ const candidates=Array.from(tabs.querySelectorAll('button[data-action-tab]'));
+ const previous=candidates.find(b=>b.getAttribute('aria-expanded')==='true');
+ const selected=candidates.find(b=>b.dataset.actionTab===group);
+ if(selected){touchDirection=0;resetEdgeSteering();if(sceneRef)sceneRef.petTouch=null;}
+ toolbar.classList.toggle('actions-open',Boolean(selected));
+ drawer.hidden=!selected;
+ for(const button of candidates){
+  const active=button===selected,section=document.getElementById(button.getAttribute('aria-controls'));
+  button.setAttribute('aria-expanded',String(active));if(section)section.hidden=!active;
+ }
+ if(selected)drawer.scrollTop=0;
+ if(focus&&!selected)previous?.focus();
  syncTelegramBackButton();
 }
 function mobileActionsOpen(){return $('#actionToolbar')?.classList.contains('actions-open')??false;}
-const mobileUi=window.matchMedia?.('(max-width: 600px)');
-mobileUi?.addEventListener?.('change',()=>toggleMobileActions(false));
-$('#moreActions')?.addEventListener('click',()=>toggleMobileActions(!mobileActionsOpen()));
 $('#actionTabs')?.addEventListener('click',event=>{
  const tab=event.target.closest('button[data-action-tab]');if(!tab)return;
- $('#actionToolbar').dataset.group=tab.dataset.actionTab;
- for(const b of $('#actionTabs').querySelectorAll('button'))b.setAttribute('aria-pressed',String(b===tab));
+ toggleMobileActions(tab.getAttribute('aria-expanded')==='true'?false:tab.dataset.actionTab);
 });
 $('#actionDrawer')?.addEventListener('click',event=>{
  if(event.target.closest('button[id]')&&mobileActionsOpen())toggleMobileActions(false);
