@@ -113,7 +113,8 @@ function makeDinoTexture(scene) {
   function drawFrame(index,pose,step,blink){
     const ox=(index%cols)*fw,oy=Math.floor(index/cols)*fh;
     ctx.save();ctx.translate(ox,oy);
-    const run=pose==='run',happy=pose==='happy',sleep=pose==='sleep';
+    const run=pose==='run',happy=pose==='happy',sleep=pose==='sleep',eat=pose==='eat',drink=pose==='drink',sad=pose==='sad',dance=pose==='dance';
+    const wave=Math.sin(step*Math.PI/2), chew=Math.abs(wave), tailSwing=run?Math.sin(step*Math.PI/3)*7:dance?wave*10:wave*2.5;
     const bob=run?Math.sin(step*Math.PI/3)*3:happy?Math.abs(Math.sin(step*Math.PI/2))*4:sleep?Math.sin(step*Math.PI/2):Math.sin(step*Math.PI/2)*1.2;
     ctx.translate(0,bob);
     if(sleep){
@@ -179,8 +180,8 @@ function makeDinoTexture(scene) {
       ctx.strokeStyle=dark;ctx.lineWidth=24;ctx.beginPath();ctx.moveTo(91,96);ctx.bezierCurveTo(53,119,29,111,39,87);ctx.bezierCurveTo(45,72,61,77,69,91);ctx.stroke();
       ctx.strokeStyle=base;ctx.lineWidth=18;ctx.beginPath();ctx.moveTo(91,94);ctx.bezierCurveTo(56,112,37,106,46,88);ctx.bezierCurveTo(51,78,61,82,69,93);ctx.stroke();
     }else{
-      ctx.strokeStyle=dark;ctx.lineWidth=25;ctx.beginPath();ctx.moveTo(91,94);ctx.bezierCurveTo(55,106,35,100,23,76);ctx.quadraticCurveTo(15,61,23+(run?Math.sin(step)*5:0),48);ctx.stroke();
-      ctx.strokeStyle=base;ctx.lineWidth=19;ctx.beginPath();ctx.moveTo(91,92);ctx.bezierCurveTo(57,101,39,96,28,75);ctx.quadraticCurveTo(20,60,28+(run?Math.sin(step)*5:0),49);ctx.stroke();
+      ctx.strokeStyle=dark;ctx.lineWidth=25;ctx.beginPath();ctx.moveTo(91,94);ctx.bezierCurveTo(55,106,35,100,23,76);ctx.quadraticCurveTo(15,61,23+tailSwing,48);ctx.stroke();
+      ctx.strokeStyle=base;ctx.lineWidth=19;ctx.beginPath();ctx.moveTo(91,92);ctx.bezierCurveTo(57,101,39,96,28,75);ctx.quadraticCurveTo(20,60,28+tailSwing,49);ctx.stroke();
     }
     // Patitas recogidas debajo del vientre, en vez de quedar estiradas.
     if(sleep){
@@ -218,7 +219,7 @@ function makeDinoTexture(scene) {
       for(let n=0;n<2;n++){ctx.strokeStyle='#fff0d6';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x+flip*6+n*3,y+17);ctx.lineTo(x+flip*8+n*3,y+21);ctx.stroke();}
     }
     // La cabeza baja hacia el pecho al acurrucarse.
-    ctx.save();if(sleep){ctx.translate(0,10);ctx.translate(108,43);ctx.rotate(.16);ctx.translate(-108,-43);}
+    ctx.save();ctx.translate(108,43);ctx.translate(0,drink?8+chew*6:eat?chew*3:sad?4:0);ctx.rotate(drink?.14+chew*.07:eat?wave*.035:sad?.07:dance?wave*.055:0);ctx.translate(-108,-43);
     const headGrad=ctx.createRadialGradient(105,28,4,112,48,42);
     headGrad.addColorStop(0,light);headGrad.addColorStop(.62,base);headGrad.addColorStop(1,dark);
     blob(108,43,37*headScale,34*headScale,headGrad,dark,3);
@@ -227,8 +228,8 @@ function makeDinoTexture(scene) {
     muzzleGrad.addColorStop(0,'#fff0c8');muzzleGrad.addColorStop(1,'#e5b879');
     blob(132,67,27,17,muzzleGrad,'#a96c43',2);
     // mandíbula inferior y boca sonriente
-    if(sleep){
-      ctx.strokeStyle='#75452e';ctx.lineWidth=2.4;ctx.beginPath();ctx.moveTo(119,78);ctx.quadraticCurveTo(130,82,140,76);ctx.stroke();
+    if(sleep||sad||(eat&&step%2===0)||(drink&&step%2===0)){
+      ctx.strokeStyle='#75452e';ctx.lineWidth=2.4;ctx.beginPath();ctx.moveTo(119,78);ctx.quadraticCurveTo(130,sad?73:82,140,sad?81:76);ctx.stroke();
     }else{
       ctx.fillStyle='#653b32';ctx.beginPath();ctx.moveTo(109,68);ctx.quadraticCurveTo(128,87,148,69);ctx.quadraticCurveTo(143,91,121,88);ctx.quadraticCurveTo(108,83,109,68);ctx.fill();
       ctx.fillStyle='#e98786';ctx.beginPath();ctx.ellipse(130,82,10,4,0,0,Math.PI);ctx.fill();
@@ -242,7 +243,7 @@ function makeDinoTexture(scene) {
       blob(x+2,y+2,3.8*scale,6*scale,'#102d30',null);
       blob(x-2,y-4,2.8*scale,3.2*scale,'#fff',null);
       blob(x+5,y+5,1.3,1.5,'rgba(255,255,255,.8)',null);
-      if(blink||sleep){
+      if(blink||sleep||(drink&&step===2)||(happy&&step===2)){
         // Párpado completo: tapa iris, pupila y blanco, sin dejar el ojo entreabierto.
         ctx.fillStyle=base;ctx.beginPath();ctx.ellipse(x,y,12.5*scale,15.5*scale,0,0,Math.PI*2);ctx.fill();
         ctx.strokeStyle=dark;ctx.lineWidth=2.8;ctx.beginPath();
@@ -256,7 +257,7 @@ function makeDinoTexture(scene) {
     ctx.beginPath();ctx.moveTo(111,20);ctx.quadraticCurveTo(123,12,132,24);ctx.stroke();
     ctx.fillStyle='#78452f';ctx.beginPath();ctx.ellipse(145,60,2.5,1.8,-.2,0,Math.PI*2);ctx.fill();
     ctx.fillStyle='rgba(255,153,139,.55)';ctx.beginPath();ctx.ellipse(91,57,7,4,0,0,Math.PI*2);ctx.fill();
-    ctx.restore();
+    // La cresta acompaña el movimiento de la cabeza.
     // sexo: macho con cresta más puntiaguda; hembra con copete redondeado y pequeñas marcas claras
     if(sex==='macho'){
       ctx.fillStyle=dark;ctx.beginPath();ctx.moveTo(79,20);ctx.lineTo(85,3);ctx.lineTo(94,18);ctx.lineTo(104,0);ctx.lineTo(112,19);ctx.closePath();ctx.fill();
@@ -265,6 +266,7 @@ function makeDinoTexture(scene) {
       blob(96,10,15,7,light,dark,1.5);
       ctx.fillStyle='rgba(255,245,219,.8)';for(let n=0;n<3;n++){ctx.beginPath();ctx.arc(57+n*11,83+(n%2)*5,3,0,Math.PI*2);ctx.fill();}
     }
+    ctx.restore();
     // brillo de piel y pequeñas escamas
     ctx.save();ctx.globalAlpha=.23;ctx.strokeStyle='#fff7dc';ctx.lineWidth=1.5;
     for(let n=0;n<9;n++){const x=52+(n%3)*13,y=76+Math.floor(n/3)*10;ctx.beginPath();ctx.arc(x,y,3,.2,Math.PI-.2);ctx.stroke();}
@@ -277,7 +279,7 @@ function makeDinoTexture(scene) {
   for(let i=0;i<4;i++)drawFrame(i,'idle',i,false);
   for(let i=0;i<6;i++)drawFrame(6+i,'run',i,false);
   drawFrame(12,'jump',0,false);drawFrame(13,'jump',1,false);
-  for(let i=0;i<4;i++)drawFrame(18+i,'idle',i,i>=2);
+  for(let i=0;i<4;i++)drawFrame(18+i,'idle',i,i===1||i===2);
   for(let i=0;i<4;i++){drawFrame(24+i,'happy',i,false);drawFrame(28+i,'sad',i,false);drawFrame(32+i,'sleep',i,true);drawFrame(36+i,'eat',i,false);drawFrame(40+i,'drink',i,false);drawFrame(44+i,'dance',i,false);}
   for(let i=0;i<cols*rows;i++)sheet.add(i,0,(i%cols)*fw,Math.floor(i/cols)*fh,fw,fh);
   sheet.refresh();
@@ -285,7 +287,7 @@ function makeDinoTexture(scene) {
   scene.anims.create({key:'dino-idle',frames:scene.anims.generateFrameNumbers('dino',{start:0,end:3}),frameRate:4,repeat:-1});
   scene.anims.create({key:'dino-run',frames:scene.anims.generateFrameNumbers('dino',{start:6,end:11}),frameRate:12,repeat:-1});
   scene.anims.create({key:'dino-jump',frames:scene.anims.generateFrameNumbers('dino',{start:12,end:13}),frameRate:5,repeat:0});
-  scene.anims.create({key:'dino-blink',frames:scene.anims.generateFrameNumbers('dino',{start:18,end:21}),frameRate:5,repeat:0});
+  scene.anims.create({key:'dino-blink',frames:scene.anims.generateFrameNumbers('dino',{start:18,end:21}),frameRate:12,repeat:0});
   scene.anims.create({key:'dino-happy',frames:scene.anims.generateFrameNumbers('dino',{start:24,end:27}),frameRate:6,repeat:-1});
   scene.anims.create({key:'dino-sad',frames:scene.anims.generateFrameNumbers('dino',{start:28,end:31}),frameRate:4,repeat:-1});
   scene.anims.create({key:'dino-sleep',frames:scene.anims.generateFrameNumbers('dino',{start:32,end:35}),frameRate:3,repeat:-1});
