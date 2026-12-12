@@ -1472,6 +1472,7 @@ function syncShelterControls(inside){
   toolbar.dataset.layout=layout;
   toggleMobileActions();
   const drawer=$('#actionDrawer');if(drawer)drawer.scrollTop=0;
+  const controls=$('#gameControls');if(controls)controls.scrollTop=0;
  }
 }
 function updateShelterButton(x=player?.x){
@@ -5895,6 +5896,7 @@ function toggleMobileActions(group=false,focus=false){
   button.setAttribute('aria-expanded',String(active));if(section)section.hidden=!room&&!active;
  }
  if(selected){drawer.scrollTop=0;drawer.scrollLeft=0;}
+ const controls=$('#gameControls');if(controls&&selected!==previous)controls.scrollTop=0;
  if(focus&&!group)previous?.focus();
  syncTelegramBackButton();
 }

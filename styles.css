@@ -407,7 +407,6 @@ header>div:first-child{min-width:0;flex:1 1 125px}
 /* Give the original rectangular room the whole scene, not a cut-out shell. */
 #game.home-mode .world{flex:0 0 auto;min-height:0;max-height:none;aspect-ratio:660/310;background:#8e795b;border-width:1px}
 #game.home-mode .action-drawer{max-height:min(335px,max(54px,calc(var(--dino-viewport,100svh) - 445px)))}
-#game.home-mode{overflow-y:auto;overscroll-behavior:contain}
 #game.dino-short.home-mode .toolbar{flex:none}
 #game.home-mode .action-quick:has(.quick-wake:not([hidden])){grid-template-columns:repeat(4,minmax(0,1fr))}
 #game .quick-wake[hidden]{display:none!important}
@@ -415,7 +414,6 @@ header>div:first-child{min-width:0;flex:1 1 125px}
 #game .online-shortcuts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin:0 6px;flex:none}
 #game .online-shortcuts button{min-height:44px;background:#dcebd4;color:#244a3a;border:1px solid #bfceaa;border-radius:10px;font-weight:850;font-size:clamp(10px,2.8vw,13px);padding:4px 2px}
 #game .online-shortcuts button:active{background:#c2dcb7}
-#game.dino-short:not(.home-mode){overflow-y:auto;overscroll-behavior:contain}
 #game.dino-short:not(.home-mode) .world{flex:1 0 94px}
 #game.dino-short:not(.home-mode) .toolbar{flex:none}
 
@@ -551,17 +549,30 @@ header>div:first-child{min-width:0;flex:1 1 125px}
 #game .hill-race-hud{display:flex;align-items:center;gap:7px;max-width:100%;padding:3px 4px 3px 10px;border:1px solid #fff3ceaf;border-radius:12px;background:#233e34f4;color:#fff4d8;font-size:12px;font-weight:850}
 #game .hill-race-hud button{pointer-events:auto;min-width:44px;min-height:44px;padding:4px 7px;border-radius:8px;background:#ffedc5;color:#2c483a;font-size:11px;font-weight:850}
 
-/* Each outdoor tab uses the same slot. Extra actions scroll inside the
-   slot instead of changing the dimensions of the live camera. */
-#game:not(.home-mode){overflow-y:auto;overscroll-behavior:contain}
-#game:not(.home-mode) .action-drawer{
- height:clamp(56px,calc(var(--dino-viewport,100svh) - 570px),106px);
- max-height:none
+/* Keep the scene anchored to the viewport. Only the controls below it scroll. */
+#game{overflow:hidden;overflow:clip;overscroll-behavior:contain}
+#game #gameControls{
+ display:flex;flex-direction:column;gap:6px;flex:1 0 174px;min-height:0;
+ overflow:auto;overscroll-behavior:contain;padding-bottom:5px
 }
-#game.dino-short:not(.home-mode) .action-drawer{height:54px}
-#game.dino-short:not(.home-mode) .world{flex-basis:150px;min-height:150px}
+#game #gameControls .toolbar{flex:none}
+#game #gameControls .action-drawer{
+ min-height:0;max-height:none;overflow:visible;overscroll-behavior:auto;touch-action:auto
+}
+#game.dino-short:not(.home-mode) #gameControls .action-drawer{
+ height:54px;overflow-x:auto;overflow-y:hidden;overscroll-behavior-inline:contain
+}
+#game.home-mode #gameControls{flex-basis:108px}
+#game.home-mode .world{flex-shrink:1;min-height:110px}
+#game.dino-short #gameControls{flex-basis:clamp(72px,calc(var(--dino-viewport,100svh) - 330px),112px)}
+#game.dino-short:not(.home-mode) .world{flex:1 1 150px;min-height:120px}
+#game>header #petThermal{height:13px;line-height:13px;margin-top:1px}
+#game>header #petThermal[hidden]{display:block;visibility:hidden}
+@media(min-width:601px){
+ #game:not(.home-mode):not(.dino-short) #gameControls{flex-grow:0;flex-basis:190px}
+}
 @media(max-width:600px){
- #game:not(.home-mode) .world{min-height:150px}
+ #game:not(.home-mode):not(.dino-short) .world{min-height:145px}
  #game>header{gap:4px;padding-inline:6px}
  #game>header>.apples{padding-inline:4px;font-size:10px;white-space:nowrap}
  #game>header>.online-pill{min-width:0;max-width:84px;padding-inline:4px;font-size:10px}
