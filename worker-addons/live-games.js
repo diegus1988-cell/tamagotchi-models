@@ -21,7 +21,7 @@ function dinoGameView(room,game,notice=''){
  for(const [index,uid] of game.players.entries()){
   const action=DINO_LIVE_GAMES[game.mode].actions;const other=dinoSocketPeer(room,game.players[1-index])?.p.name||'tu amigo';
   const enabled=game.mode==='rps'?!game.picks.has(uid):index===game.turn;
-  dinoGameSend(dinoSocketPeer(room,uid)?.ws,{type:'pet_game_state',id:game.id,mode:game.mode,other,stage:game.stage,actions:enabled?action:[],cue:game.mode==='rhythm'?game.cues[game.stage]:null,
+  dinoGameSend(dinoSocketPeer(room,uid)?.ws,{type:'pet_game_state',id:game.id,mode:game.mode,other,stage:game.stage,remainingMs:Math.max(0,game.expires-Date.now()),actions:enabled?action:[],cue:game.mode==='rhythm'?game.cues[game.stage]:null,
     notice:notice||(enabled?'Te toca':'Turno de '+other),score:game.mode==='rps'?[game.scores[index],game.scores[1-index]]:null});
  }
 }
@@ -58,7 +58,9 @@ async function dinoHandleGame(room,ws,me,packet){
   dinoGameSend(ws,{type:'pet_game_notice',notice:'Invitación enviada a '+target.p.name+'.'});
   return;
  }
- const g=list.get(packet.id),index=g?.players.indexOf(me.uid)??-1;if(!g||index<0)return;
+ const g=list.get(packet.id),index=g?.players.indexOf(me.uid)??-1;
+ if(!g){if(dinoSocialCallId(packet.id))dinoGameSend(ws,{type:'pet_game_end',id:packet.id,notice:'Esa partida ya ha terminado. Puedes enviar otra invitación.'});return;}
+ if(index<0)return;
  if(packet.type==='pet_game_cancel'){list.delete(g.id);dinoGameMessage(room,g,{type:'pet_game_end',notice:'La invitación o el juego se ha cerrado.'});return;}
  if(packet.type==='pet_game_answer'&&!g.active&&index===1){
   if(packet.accept!==true){list.delete(g.id);dinoGameMessage(room,g,{type:'pet_game_end',notice:'La invitación no se aceptó.'});return;}

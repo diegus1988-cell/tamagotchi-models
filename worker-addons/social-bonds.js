@@ -56,7 +56,7 @@ async function dinoSocialRoute(req,env,id,path){
   return dinoSocialJson({bonds:(rows.results||[]).map(r=>({target:r.public_id,name:r.name,sex:r.sex,...dinoRelationshipState(r,id)})),tomatoes:tomatoes?.amount||0});
  }
  if(req.method==='GET'&&path==='/api/social/effects'){
-  const rows=await db.prepare("SELECT e.id,e.action,p.name FROM pet_social_events e LEFT JOIN pets p ON p.telegram_id=e.actor_id WHERE e.owner_id=? AND e.created_at>=datetime('now','-7 days') AND e.action IN ('social_food','social_water','social_wash','social_clean','social_comfort','social_tomato_gift','social_mess','social_scare','social_tomato') ORDER BY e.id DESC LIMIT 50").bind(id).all();
+  const rows=await db.prepare("SELECT e.id,e.action,p.name FROM pet_social_events e LEFT JOIN pets p ON p.telegram_id=e.actor_id WHERE e.owner_id=? AND e.created_at>=datetime('now','-7 days') AND e.action IN ('social_food','social_water','social_play','social_wash','social_clean','social_comfort','social_tomato_gift','social_mess','social_scare','social_tomato') ORDER BY e.id DESC LIMIT 50").bind(id).all();
   return dinoSocialJson({effects:(rows.results||[]).reverse()});
  }
  if(req.method!=='POST')return dinoSocialError('Método no permitido.',405);

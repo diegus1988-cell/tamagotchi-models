@@ -284,7 +284,6 @@ header>div:first-child{min-width:0;flex:1 1 125px}
 #game.home-mode .zone{top:6px;bottom:auto}
 #game.home-mode .edge-move{top:auto;bottom:4px;transform:none}
 @media(max-width:600px){
- #game.home-mode .world{aspect-ratio:1.37;max-height:min(420px,56svh)}
 }
 #game.dino-short{gap:4px}
 #game.dino-short header{min-height:44px;padding:4px 8px;margin-block:0}
@@ -343,8 +342,6 @@ header>div:first-child{min-width:0;flex:1 1 125px}
 @media(max-width:370px){
  #game.home-mode .action-group{grid-template-columns:repeat(4,minmax(0,1fr))}
 }
-#game.dino-short.home-mode .world{min-height:72px}
-#game.home-mode:not(.dino-short) .world{flex-shrink:4}
 
 /* Outdoor care keeps the five most useful actions in sight. */
 #game #careActions .action-icon{margin-inline-end:.28em}
@@ -397,3 +394,18 @@ header>div:first-child{min-width:0;flex:1 1 125px}
 #game .social-chat-buttons button,#game .dino-friend-card summary{min-height:44px}
 #game .dino-friend-card summary{line-height:1.2;padding:12px 0;cursor:pointer}
 #game #privateChatOverlay .chat-log:empty:after{content:'Solo las dos mascotas pueden leer esta conversación.'}
+
+/* Give the original rectangular room the whole scene, not a cut-out shell. */
+#game.home-mode .world{flex:0 0 auto;min-height:0;max-height:none;aspect-ratio:660/310;background:#8e795b;border-width:1px}
+#game.home-mode .action-drawer{max-height:min(335px,max(54px,calc(var(--dino-viewport,100svh) - 445px)))}
+#game.home-mode{overflow-y:auto;overscroll-behavior:contain}
+#game.dino-short.home-mode .toolbar{flex:none}
+#game.home-mode .action-quick:has(.quick-wake:not([hidden])){grid-template-columns:repeat(4,minmax(0,1fr))}
+#game .quick-wake[hidden]{display:none!important}
+#game .quick-wake{background:#ffefd2!important}
+#game .online-shortcuts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:0 6px;flex:none}
+#game .online-shortcuts button{min-height:44px;background:#dcebd4;color:#244a3a;border:1px solid #bfceaa;border-radius:10px;font-weight:850;font-size:clamp(10px,2.8vw,13px);padding:4px 2px}
+#game .online-shortcuts button:active{background:#c2dcb7}
+#game.dino-short:not(.home-mode){overflow-y:auto;overscroll-behavior:contain}
+#game.dino-short:not(.home-mode) .world{flex:1 0 94px}
+#game.dino-short:not(.home-mode) .toolbar{flex:none}
