@@ -116,7 +116,59 @@ function makeDinoTexture(scene) {
     const run=pose==='run',happy=pose==='happy',sleep=pose==='sleep';
     const bob=run?Math.sin(step*Math.PI/3)*3:happy?Math.abs(Math.sin(step*Math.PI/2))*4:sleep?Math.sin(step*Math.PI/2):Math.sin(step*Math.PI/2)*1.2;
     ctx.translate(0,bob);
-    // Al dormir se acuesta de lado: cabeza apoyada, cuerpo horizontal y patas recogidas.
+    if(sleep){
+      // Postura de sueño propia: Dino se tumba de lado y se hace una bolita.
+      ctx.fillStyle='rgba(55,38,25,.18)';ctx.beginPath();ctx.ellipse(84,140,51,7,0,0,Math.PI*2);ctx.fill();
+      // Cola rodeando la espalda y acercándose al vientre.
+      ctx.lineCap='round';ctx.lineJoin='round';
+      ctx.strokeStyle=dark;ctx.lineWidth=23;ctx.beginPath();ctx.moveTo(53,111);ctx.bezierCurveTo(25,123,20,99,34,83);ctx.bezierCurveTo(46,68,62,79,63,94);ctx.stroke();
+      ctx.strokeStyle=base;ctx.lineWidth=16;ctx.beginPath();ctx.moveTo(53,109);ctx.bezierCurveTo(31,117,28,99,39,86);ctx.bezierCurveTo(48,77,57,84,59,96);ctx.stroke();
+      // Cuerpo tumbado en horizontal.
+      const restGrad=ctx.createRadialGradient(73,83,7,83,105,58);
+      restGrad.addColorStop(0,light);restGrad.addColorStop(.58,base);restGrad.addColorStop(1,dark);
+      blob(82,105,49*bodyScale,29*bodyScale,restGrad,dark,3);
+      // Barriguita visible, recogida hacia las patas.
+      const restBelly=ctx.createLinearGradient(76,99,103,133);
+      restBelly.addColorStop(0,'#fff5d5');restBelly.addColorStop(.7,belly);restBelly.addColorStop(1,bellyShade);
+      blob(91,119,30,15,restBelly,'#bd8b5c',1.5);
+      // Placas dorsales siguiendo la curva del lomo.
+      [[49,88,7],[64,78,8],[80,74,8],[96,77,7]].forEach(([x,y,z])=>{
+        ctx.fillStyle=dark;ctx.beginPath();ctx.moveTo(x-z,y+8);ctx.quadraticCurveTo(x-z*.6,y-z,x,y-z*1.35);ctx.quadraticCurveTo(x+z,y-z*.55,x+z,y+8);ctx.closePath();ctx.fill();
+        ctx.fillStyle=light;ctx.beginPath();ctx.ellipse(x-2,y-z*.35,2,z*.3,-.3,0,Math.PI*2);ctx.fill();
+      });
+      // Manchas de la piel en el costado.
+      [[57,101,5],[74,91,6],[91,99,5],[109,111,4],[67,117,4]].forEach(([x,y,z])=>{
+        ctx.fillStyle=spotColor;ctx.beginPath();ctx.arc(x,y,z,0,Math.PI*2);ctx.fill();
+        ctx.fillStyle='rgba(255,222,169,.42)';ctx.beginPath();ctx.arc(x-1,y-1,z*.28,0,Math.PI*2);ctx.fill();
+      });
+      // Patas dobladas y metidas debajo del cuerpo.
+      blob(62,126,17,10,dark,dark,1);blob(62,124,14,7,base,null);
+      blob(91,130,17,9,dark,dark,1);blob(91,128,14,6,base,null);
+      blob(54,130,12,5,light,dark,1);blob(84,134,12,5,light,dark,1);
+      // Cuello recogido y cabeza descansando sobre el vientre.
+      ctx.fillStyle=belly;ctx.beginPath();ctx.moveTo(96,103);ctx.quadraticCurveTo(100,88,111,86);ctx.quadraticCurveTo(123,91,125,108);ctx.lineTo(108,119);ctx.closePath();ctx.fill();
+      ctx.strokeStyle='#bd8b5c';ctx.lineWidth=1.5;ctx.stroke();
+      const restHead=ctx.createRadialGradient(105,71,3,116,91,36);
+      restHead.addColorStop(0,light);restHead.addColorStop(.62,base);restHead.addColorStop(1,dark);
+      blob(115,89,29*headScale,25*headScale,restHead,dark,3);
+      const restMuzzle=ctx.createLinearGradient(119,91,148,111);
+      restMuzzle.addColorStop(0,'#fff0c8');restMuzzle.addColorStop(1,'#e5b879');
+      blob(137,105,17,10,restMuzzle,'#a96c43',1.5);
+      // Brazos abrazando la barriga.
+      ctx.lineCap='round';ctx.strokeStyle=dark;ctx.lineWidth=11;ctx.beginPath();ctx.moveTo(105,108);ctx.quadraticCurveTo(93,119,83,114);ctx.stroke();
+      ctx.strokeStyle=base;ctx.lineWidth=7;ctx.beginPath();ctx.moveTo(105,108);ctx.quadraticCurveTo(94,116,84,112);ctx.stroke();
+      // Ojos cerrados del todo y sonrisa tranquila.
+      ctx.strokeStyle=dark;ctx.lineWidth=3;ctx.lineCap='round';
+      ctx.beginPath();ctx.moveTo(105,86);ctx.quadraticCurveTo(112,92,119,86);ctx.stroke();
+      ctx.beginPath();ctx.moveTo(122,88);ctx.quadraticCurveTo(128,93,134,88);ctx.stroke();
+      ctx.strokeStyle='#75452e';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(131,112);ctx.quadraticCurveTo(138,115,144,110);ctx.stroke();
+      ctx.fillStyle='#78452f';ctx.beginPath();ctx.ellipse(146,100,2,1.5,-.2,0,Math.PI*2);ctx.fill();
+      ctx.fillStyle='rgba(255,153,139,.55)';ctx.beginPath();ctx.ellipse(121,101,6,3,0,0,Math.PI*2);ctx.fill();
+      // Respiración muy suave y zzz.
+      ctx.fillStyle='#547d69';ctx.font='bold 12px sans-serif';ctx.fillText('z',145,76);ctx.font='bold 9px sans-serif';ctx.fillText('z',153,66);
+      ctx.restore();return;
+    }
+    // El resto de posturas conserva el dibujo habitual.
     if(sleep){ctx.translate(82,88);ctx.rotate(.34);ctx.scale(.91,.78);ctx.translate(-82,-82);}
     const stride=run?Math.sin(step*Math.PI/3)*10:pose==='jump'?-7:pose==='dance'?Math.sin(step*Math.PI/2)*7:0;
     // sombra suave
