@@ -457,7 +457,22 @@ header>div:first-child{min-width:0;flex:1 1 125px}
 #game .plot-activity li{padding:3px 0}
 #game .plot-activity small{color:#5e715c}
 
-#game .dino-need-strip{grid-template-columns:auto minmax(0,1fr) auto auto auto}
+/* Keep these slots fixed when a calendar date or need changes the text. */
+#game .dino-need-strip{grid-template-columns:90px minmax(0,1fr) 108px 75px 96px}
+#game .dino-need-strip>button{
+ width:100%;min-width:0;height:44px;padding-inline:4px;line-height:1.1;
+ white-space:nowrap;overflow:hidden;text-overflow:ellipsis
+}
+#game .dino-need-strip>#openDinoFestivals{max-width:none}
+@media(max-width:600px){
+ #game .dino-need-strip{grid-template-columns:minmax(0,.96fr) minmax(0,.81fr) minmax(0,1.22fr) minmax(0,.77fr) minmax(0,1.14fr)}
+ #game .dino-need-strip>button{padding-inline:3px;font-size:clamp(10px,2.77vw,12px)}
+}
+#game #festivalPanel .dino-detail-card{min-width:0}
+#game #festivalPanel .dino-festival-theme{display:grid;grid-template-columns:max-content minmax(0,1fr)}
+#game #festivalTheme{width:100%;min-width:0;text-overflow:ellipsis}
+#game #festivalPanel .dino-social-buttons{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+#game #festivalPanel .dino-social-buttons button{min-width:0;white-space:normal;overflow-wrap:anywhere}
 #game #openDinoPlan.has-idea{background:#ffedb5;border-color:#c9953c;color:#624719}
 #game .dino-plan-actions{display:flex;gap:8px;flex-wrap:wrap}
 #game .dino-plan-actions [hidden]{display:none!important}
