@@ -405,7 +405,8 @@ header>div:first-child{min-width:0;flex:1 1 125px}
 #game #privateChatOverlay .chat-log:empty:after{content:'Solo las dos mascotas pueden leer esta conversación.'}
 
 /* Give the original rectangular room the whole scene, not a cut-out shell. */
-#game.home-mode .world{flex:0 0 auto;min-height:0;max-height:none;aspect-ratio:660/310;background:#8e795b;border-width:1px}
+/* The room changes the scenery, not the frame used by the valley. */
+#game.home-mode .world{background:#8e795b}
 #game.home-mode .action-drawer{max-height:min(335px,max(54px,calc(var(--dino-viewport,100svh) - 445px)))}
 #game.dino-short.home-mode .toolbar{flex:none}
 #game.home-mode .action-quick:has(.quick-wake:not([hidden])){grid-template-columns:repeat(4,minmax(0,1fr))}
@@ -414,7 +415,6 @@ header>div:first-child{min-width:0;flex:1 1 125px}
 #game .online-shortcuts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin:0 6px;flex:none}
 #game .online-shortcuts button{min-height:44px;background:#dcebd4;color:#244a3a;border:1px solid #bfceaa;border-radius:10px;font-weight:850;font-size:clamp(10px,2.8vw,13px);padding:4px 2px}
 #game .online-shortcuts button:active{background:#c2dcb7}
-#game.dino-short:not(.home-mode) .world{flex:1 0 94px}
 #game.dino-short:not(.home-mode) .toolbar{flex:none}
 
 #game .invite-methods button{flex:1 1 98px}
@@ -562,17 +562,16 @@ header>div:first-child{min-width:0;flex:1 1 125px}
 #game.dino-short:not(.home-mode) #gameControls .action-drawer{
  height:54px;overflow-x:auto;overflow-y:hidden;overscroll-behavior-inline:contain
 }
-#game.home-mode #gameControls{flex-basis:108px}
-#game.home-mode .world{flex-shrink:1;min-height:110px}
 #game.dino-short #gameControls{flex-basis:clamp(72px,calc(var(--dino-viewport,100svh) - 330px),112px)}
-#game.dino-short:not(.home-mode) .world{flex:1 1 150px;min-height:120px}
+#game.dino-short .world{flex:1 1 150px;min-height:120px}
+#game>header #gameBrand{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.2}
 #game>header #petThermal{height:13px;line-height:13px;margin-top:1px}
 #game>header #petThermal[hidden]{display:block;visibility:hidden}
 @media(min-width:601px){
- #game:not(.home-mode):not(.dino-short) #gameControls{flex-grow:0;flex-basis:190px}
+ #game:not(.dino-short) #gameControls{flex-grow:0;flex-basis:190px}
 }
 @media(max-width:600px){
- #game:not(.home-mode):not(.dino-short) .world{min-height:145px}
+ #game:not(.dino-short) .world{min-height:145px}
  #game>header{gap:4px;padding-inline:6px}
  #game>header>.apples{padding-inline:4px;font-size:10px;white-space:nowrap}
  #game>header>.online-pill{min-width:0;max-width:84px;padding-inline:4px;font-size:10px}
