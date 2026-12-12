@@ -16,17 +16,18 @@
   <button id="openPlazaChat" class="social-action">💬 Abrir chat de la plaza</button>
  </div>
  <div id="landSocialPanel" class="social-view" hidden>
-  <div class="social-note">Diseña el rincón de tu dinosaurio. Tus elecciones se guardan en este dispositivo y quedan asociadas a tu cuenta de Telegram.</div>
+  <div class="social-note">Diseña tu parcela privada. El refugio y la decoración se guardan en tu cuenta y puedes abrir una sala online para recibir visitas.</div>
   <div class="land-preview" id="landPreview" aria-label="Vista previa de tu terreno">
    <div class="land-sun">☀️</div><div class="land-home" id="landHome">🏡</div><div class="land-tree" id="landTree">🌳</div><div class="land-water" id="landWater">💧</div><div class="land-pet" id="landPet">🦖</div><div class="land-name" id="landName">Mi rincón</div>
   </div>
   <div class="land-section"><b>🏠 Tu refugio</b><div class="land-choices" id="landHomes"><button data-land-home="🏡">Cabaña</button><button data-land-home="⛺">Campamento</button><button data-land-home="🏰">Castillo</button></div></div>
   <div class="land-section"><b>🌳 Decoración</b><div class="land-choices" id="landDecor"><button data-land-decor="🌳">Árbol</button><button data-land-decor="🌸">Flores</button><button data-land-decor="🍄">Setas</button><button data-land-decor="🪨">Rocas</button></div></div>
   <div class="land-section"><b>💦 Zona especial</b><div class="land-choices" id="landWaterChoices"><button data-land-water="💧">Estanque</button><button data-land-water="🛁">Baño</button><button data-land-water="🥚">Nido</button></div></div>
-  <div class="land-status" id="landStatus">Tu diseño se guardará automáticamente.</div>
-  <p class="land-note">La parcela privada con visitas de amigos y construcción sincronizada entre jugadores es la siguiente fase online; esta vista previa no simula que ya esté activa.</p>
+  <button id="enterMyPlot" class="social-action">🏡 Entrar en mi parcela online</button>
+  <div class="land-status" id="landStatus">Tu parcela se guardará en el servidor.</div>
+  <p class="land-note">Las visitas usan una sala separada y respetan tu ajuste de privacidad. Pulsa «Plaza» para regresar al mundo público.</p>
  </div>
- <div id="privacySocialPanel" class="social-view" hidden><div class="social-note">Tú decides si otros jugadores pueden enviar visitas e interacciones a tu mascota. El mundo actual es compartido; el terreno privado individual llegará en una fase posterior.</div><label class="privacy-row"><span><b>Permitir visitas e interacciones</b><small>Desactívalo para bloquear saludos, abrazos y juegos enviados desde la comunidad.</small></span><input id="allowVisits" type="checkbox" checked></label><div id="privacyFeedback" class="privacy-feedback">Cargando ajustes…</div></div>
+ <div id="privacySocialPanel" class="social-view" hidden><div class="social-note">Tú decides si otros jugadores pueden entrar en tu parcela privada. Si desactivas las visitas, el servidor rechazará nuevas conexiones a tu sala.</div><label class="privacy-row"><span><b>Permitir visitas e interacciones</b><small>Desactívalo para bloquear saludos, abrazos y juegos enviados desde la comunidad.</small></span><input id="allowVisits" type="checkbox" checked></label><div id="privacyFeedback" class="privacy-feedback">Cargando ajustes…</div></div>
  <div id="inviteSocialPanel" class="social-view" hidden>
   <div class="invite-art">🦕💚🦖</div><h3>¡Que se una tu gente!</h3><p>Comparte Dinomundo con amigos para que creen su dinosaurio y podáis encontraros en el mundo.</p>
   <button id="shareInvite" class="social-action">📨 Compartir invitación</button>
