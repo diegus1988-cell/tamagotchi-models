@@ -1,7 +1,7 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const s=fs.readFileSync('src/game.js','utf8');
 const range=s.slice(s.indexOf('function normalizePetLife('),s.indexOf('const LITTER_X='));
-const api=vm.runInNewContext(range+'\n({normalizePetLife,advancePetLife,petFeeling,choosePetIntent,shouldPetBeBored})');
+const api=vm.runInNewContext(range+'\n({normalizePetLife,advancePetLife,petFeeling,choosePetIntent,shouldPetBeBored,readCareMemory,careMemoryWithAction,careMemoryGreeting,careRitual})');
 const normal={hunger:80,thirst:80,energy:80,clean:80,happiness:80};
 const {normalizePetLife:make,advancePetLife:advance,petFeeling:feel,choosePetIntent:intent}=api;
 const healthy=make();
@@ -32,3 +32,19 @@ const persisted=make(JSON.parse(JSON.stringify(life)));assert.equal(persisted.tr
 events=[];for(let i=0;i<40;i++)events.push(advance(persisted,normal,1,{resting:true,sheltered:true}));
 assert.ok(events.includes('recovered'));assert.equal(persisted.sick,false);assert.equal(persisted.treated,false);
 console.log('✓ Emociones visibles, necesidades, preferencias, enfermedad y recuperación guardada.');
+
+let memory=api.readCareMemory(null,100);
+for(let i=0;i<50;i++)memory=api.careMemoryWithAction(memory,'play',100);
+assert.equal(memory.days.length,1);assert.equal(api.careRitual(memory),null);
+assert.equal(api.careMemoryGreeting(memory,100),null);
+const last=api.careMemoryGreeting(memory,101);
+assert.match(last.words,/ayer jugamos juntos/);
+assert.equal(api.careMemoryGreeting(last.memory,101),null);
+memory=api.careMemoryWithAction(last.memory,'play',101);
+memory=api.careMemoryWithAction(memory,'pet',101);
+assert.equal(api.careRitual(memory),'play');
+assert.match(api.careMemoryGreeting(memory,103).words,/el otro día jugamos juntos/);
+assert.equal(api.careMemoryGreeting(memory,108),null);
+assert.equal(api.readCareMemory({days:[[101,-1],[101,256],[105,1],[101,1],[101,2],['101',1]]},101).days[0][1],3);
+assert.equal(api.readCareMemory({days:[[101,'2'],[101,1]]},101).days[0][1],1);
+console.log('✓ Recuerdos acotados, sin duplicados al repetir y saludo de reencuentro una vez por día.');
