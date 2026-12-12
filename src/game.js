@@ -11,6 +11,7 @@ let verifiedCloudSave=null, cloudSaveInFlight=false, queuedCloudSave=null, cloud
 // Stable order: the album stores two bits per neighbor. Append only.
 const DINO_NEIGHBOR_NAMES=['Pipo','Luna','Tito','Nube','Roco','Brisa','Menta'];
 let dinoNeighborMemory={};
+const DINO_TRAVEL_BOOK={valley:['🌳','Valle Verde'],lake:['🏞️','Lago de los Juncos'],hills:['🌄','Colinas Doradas'],river:['💧','Riachuelo'],forest:['🌲','Bosque Antiguo'],canyon:['🪨','Cañón Rojo'],caves:['💎','Grutas Cristalinas']};
 function readDinoNeighborMemory(raw){
  const clean={};
  for(const name of DINO_NEIGHBOR_NAMES){
@@ -438,6 +439,19 @@ const DINO_ALBUM_STAGES=['Bebé','Joven','Adulto','Anciano'];
 const DINO_ALBUM_MILESTONE_TEXT=['Dino pasó a su etapa juvenil.','Dino llegó a la edad adulta.','Dino entró en su etapa anciana.'];
 const DINO_ALBUM_KEEP=24;
 const DINO_ALBUM_NEIGHBOR_KEEP=16;
+function readDinoPlaceVisits(raw,today){
+ const valid={};
+ for(const key of Object.keys(DINO_TRAVEL_BOOK)){
+  const day=raw?.[key];if(Number.isSafeInteger(day)&&day>0&&day<=today)valid[key]=day;
+ }
+ return valid;
+}
+function writeDinoPlaceVisit(memory,key,today){
+ if(!Object.hasOwn(DINO_TRAVEL_BOOK,key)||!Number.isSafeInteger(today)||today<=0)return memory;
+ const checked=readDinoPlaceVisits(memory.albumPlaces,today);
+ if(checked[key])return memory;
+ return {...memory,albumPlaces:{...checked,[key]:today}};
+}
 function readDinoAlbum(raw,today,habits=[]){
  const validDay=day=>Number.isSafeInteger(day)&&day>0&&day<=today;
  const found=new Map(),rows=Array.isArray(raw?.albumDays)?raw.albumDays:habits;
@@ -452,9 +466,10 @@ function readDinoAlbum(raw,today,habits=[]){
   guests.set(entry[0],(guests.get(entry[0])??0)|entry[1]);
  }
  const albumNeighbors=[...guests].sort((a,b)=>a[0]-b[0]).slice(-DINO_ALBUM_NEIGHBOR_KEEP);
+ const albumPlaces=raw?.albumPlaces?readDinoPlaceVisits(raw.albumPlaces,today):null;
  const stage=raw?.albumAge,marks=raw?.albumMilestones;
  const albumMilestones=Array.from({length:3},(_,i)=>validDay(marks?.[i])?marks[i]:null);
- return {albumDays,albumMilestones,...(albumNeighbors.length?{albumNeighbors}:{}),albumAge:Number.isInteger(stage)&&stage>=0&&stage<=3?stage:null};
+ return {albumDays,albumMilestones,...(albumNeighbors.length?{albumNeighbors}:{}),...(albumPlaces&&Object.keys(albumPlaces).length?{albumPlaces}:{}),albumAge:Number.isInteger(stage)&&stage>=0&&stage<=3?stage:null};
 }
 function writeDinoAlbumMoment(memory,kind,today){
  if(!Object.hasOwn(DINO_ALBUM,kind))return memory;
@@ -478,7 +493,7 @@ function writeDinoAlbumStage(memory,stage,today){
  album.albumAge=prior===null?id:Math.max(prior,id);
  return {...memory,...album};
 }
-function dinoAlbumRows(memory,today,{neighborDetail=true}={}){
+function dinoAlbumRows(memory,today,{neighborDetail=true,showPlaces=true}={}){
  const a=readDinoAlbum(memory,today,memory.habitDays);
  const rows=new Map();
  for(const [day,bits] of a.albumDays)rows.set(day,Object.entries(DINO_ALBUM).filter(([,v])=>bits&v.bit).map(([id,v])=>({id,icon:v.icon,line:v.line})));
@@ -493,6 +508,10 @@ function dinoAlbumRows(memory,today,{neighborDetail=true}={}){
    }
   });
   rows.set(day,list);
+ }
+ if(showPlaces)for(const [key,day] of Object.entries(a.albumPlaces??{})){
+  const list=rows.get(day)??[],[icon,name]=DINO_TRAVEL_BOOK[key];
+  list.push({id:'viaje-'+key,icon,line:'Primera visita: '+name+'.'});rows.set(day,list);
  }
  a.albumMilestones.forEach((day,i)=>{if(!day)return;const list=rows.get(day)??[];list.push({id:'age-'+(i+1),icon:'🎂',line:DINO_ALBUM_MILESTONE_TEXT[i]});rows.set(day,list);});
  return [...rows].sort((a,b)=>b[0]-a[0]);
@@ -963,7 +982,7 @@ function dinoConversationMemory(now=Date.now()){
  const today=careCalendarDay(now),memory=readCareMemory(careMemory,today,now);
  return {offset:-new Date(now).getTimezoneOffset(),favorite:memory.habitChoice,
   latest:memory.moment?{kind:memory.moment.kind,day:careCalendarDay(memory.moment.at)}:null,
-  rows:dinoAlbumRows(memory,today,{neighborDetail:false}).filter(([date])=>date>=today-6).slice(0,3).map(([date,event])=>[date,event.slice(0,6).map(x=>x.id)])};
+  rows:dinoAlbumRows(memory,today,{neighborDetail:false,showPlaces:false}).filter(([date])=>date>=today-6).slice(0,3).map(([date,event])=>[date,event.slice(0,6).map(x=>x.id)])};
 }
 function reportPetSnapshot(force=false){
  if(!onlineRegistered||!window.Telegram?.WebApp?.initData||thermalSending)return;
@@ -4327,7 +4346,10 @@ class ValleyScene extends Phaser.Scene {
   if(zoneChip.dataset.mapZone!==zone){zoneChip.dataset.mapZone=zone;zoneChip.setAttribute('aria-label',plotReturn?zone:'Abrir mapa · '+zone);}
   if($('#dinoDestinations')?.hidden===false){if(plotReturn)closeDinoDestinations(false);else renderDinoDestinations(zone);}
   syncWhisperTargets();
-  if(time>=(this.nextMapPosition??0)){this.nextMapPosition=time+180;updateShelterButton(player.x);zoneChip.dataset.position=String(Math.round(player.x));if(!plotReturn&&!homeInside)discoverShelterMaterial(player.x);}
+  if(time>=(this.nextMapPosition??0)){this.nextMapPosition=time+180;updateShelterButton(player.x);zoneChip.dataset.position=String(Math.round(player.x));
+   if(!plotReturn&&!homeInside)discoverShelterMaterial(player.x);
+   observeDinoPlace(this,zone,time,!plotReturn&&!homeInside);
+  }
   updateExplorerQuest(zone);
   this.nearNpc=near;
  }
@@ -4726,6 +4748,16 @@ const DINO_DESTINATIONS=[
  {key:'caves',x:12800,title:'Grutas Cristalinas'}
 ];
 function dinoDestination(key){return DINO_DESTINATIONS.find(point=>point.key===key)??null;}
+const DINO_ZONE_KEYS=new Map(DINO_DESTINATIONS.map(p=>[activeMapZone(p.x),p.key]));
+function observeDinoPlace(scene,zone,time,outdoors){
+ const key=outdoors?DINO_ZONE_KEYS.get(zone):null;
+ if(!key||careMemory.albumPlaces?.[key]){scene.placeVisitCandidate=null;return;}
+ if(scene.placeVisitCandidate?.key!==key){scene.placeVisitCandidate={key,since:time};return;}
+ if(time-scene.placeVisitCandidate.since<440)return;
+ const next=writeDinoPlaceVisit(careMemory,key,careCalendarDay());
+ scene.placeVisitCandidate=null;
+ if(next!==careMemory){careMemory=next;renderDinoAlbum();saveProgress();}
+}
 function closeDinoDestinations(restoreFocus=true){
  const panel=$('#dinoDestinations');if(!panel||panel.hidden)return;
  panel.hidden=true;$('#zone')?.setAttribute('aria-expanded','false');
@@ -4737,18 +4769,23 @@ function renderDinoDestinations(zone){
   const position=Math.round(Math.max(0,Math.min(1,player.x/WORLD_W))*1000)/10;
   if(trail.dataset.position!==String(position)){trail.dataset.position=position;trail.style.setProperty('--map-progress',position+'%');}
  }
- if(!list||list.dataset.zone===zone)return;
- list.dataset.zone=zone;if(where)where.textContent='Ahora: '+zone;
+ if(!list)return;
+ const visits=readDinoPlaceVisits(careMemory.albumPlaces,careCalendarDay()),count=Object.keys(visits).length;
+ if(list.dataset.zone===zone&&list.dataset.visits===String(count))return;
+ list.dataset.zone=zone;list.dataset.visits=count;if(where)where.textContent='Ahora: '+zone+' · '+count+' de 7 visitados';
  if(!list.children.length)for(const place of DINO_DESTINATIONS){
-  if(trail){const dot=document.createElement('span');dot.style.left=place.x/WORLD_W*100+'%';trail.append(dot);}
+  if(trail){const dot=document.createElement('span');dot.style.left=place.x/WORLD_W*100+'%';dot.dataset.visitDot=place.key;trail.append(dot);}
   const button=document.createElement('button');
   button.type='button';button.dataset.destination=place.key;button.textContent=activeMapZone(place.x);
   list.append(button);
  }
  for(const button of list.children){
+  const seen=!!visits[button.dataset.destination];button.dataset.visited=String(seen);
+  button.setAttribute('aria-label',button.textContent+(seen?', visitado':', por explorar'));
   if(button.textContent===zone)button.setAttribute('aria-current','location');
   else button.removeAttribute('aria-current');
  }
+ for(const dot of trail?.querySelectorAll('[data-visit-dot]')??[])dot.dataset.visited=String(!!visits[dot.dataset.visitDot]);
 }
 function openDinoDestinations(){
  if(!sceneRef||!player?.active||plotReturn)return;

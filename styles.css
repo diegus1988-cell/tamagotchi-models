@@ -479,3 +479,7 @@ header>div:first-child{min-width:0;flex:1 1 125px}
 #game .dino-destination-trail{position:relative;margin:14px 10px 15px;height:7px;border-radius:20px;background:linear-gradient(90deg,#78a867,#78a867 var(--map-progress,0%),#d3d9b8 var(--map-progress,0%))}
 #game .dino-destination-trail span,#game .dino-destination-trail i{position:absolute;top:50%;border:1px solid #fff9e6;transform:translate(-50%,-50%);border-radius:50%;background:#59735c;width:8px;height:8px}
 #game .dino-destination-trail i{left:var(--map-progress,0%);width:14px;height:14px;z-index:1;background:#e3a051;box-shadow:0 0 0 1px #8f633f}
+
+#game .dino-destination-list button[data-visited=true]::after{content:'✓';float:right;margin-left:4px;color:#285d45;font-weight:900}
+#game .dino-destination-trail span[data-visited=false]{background:#e2e4c9;border-color:#536b54}
+#game .dino-destination-trail span[data-visited=true]{background:#4b815b}

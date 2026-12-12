@@ -2,7 +2,8 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('nod
 const s=fs.readFileSync('src/game.js','utf8');
 const range=(a,b)=>s.slice(s.indexOf(a),s.indexOf(b,s.indexOf(a)+1));
 const names=s.split('\n').find(line=>line.startsWith('const DINO_NEIGHBOR_NAMES='));
-const {read,moment,guest,stage,rows,care}=vm.runInNewContext(names+'\n'+range('const CARE_DAY_MS=','function stopDinoReunion')+'\n({read:readDinoAlbum,moment:writeDinoAlbumMoment,guest:writeNeighborAlbumMoment,stage:writeDinoAlbumStage,rows:dinoAlbumRows,care:readCareMemory})');
+const places=s.split('\n').find(line=>line.startsWith('const DINO_TRAVEL_BOOK='));
+const {read,moment,guest,stage,rows,care,visit}=vm.runInNewContext(names+'\n'+places+'\n'+range('const CARE_DAY_MS=','function stopDinoReunion')+'\n({read:readDinoAlbum,moment:writeDinoAlbumMoment,guest:writeNeighborAlbumMoment,stage:writeDinoAlbumStage,rows:dinoAlbumRows,care:readCareMemory,visit:writeDinoPlaceVisit})');
 const list=x=>JSON.parse(JSON.stringify(x));
 let m=stage({},'Bebé',100);
 m=moment(m,'ball',100);m=moment(m,'ball',100);m=moment(m,'pet',100);m=moment(m,'rain',101);
@@ -38,3 +39,13 @@ assert.deepEqual(list(read({albumNeighbors:[[100,1],[100,4],[101,0],[103,16384],
 for(let d=202;d<231;d++)shared=guest(shared,'play','Brisa',d);
 assert.equal(shared.albumNeighbors.length,16);
 console.log('✓ Recuerdos separados por vecino y juego, sin duplicados al repetir; el chat conserva solo hechos generales.');
+
+let travel=visit({},'valley',100);travel=visit(travel,'lake',100);
+assert.equal(visit(travel,'lake',101),travel);
+assert.equal(visit(travel,'__proto__',101),travel);
+assert.equal(visit(travel,'river',-1),travel);
+assert.equal(care(travel,103,103*86400000).albumPlaces.lake,100);
+assert.deepEqual(ids(rows(travel,103)),[[100,['viaje-valley','viaje-lake']]]);
+assert.deepEqual(ids(rows(travel,103,{showPlaces:false})),[]);
+assert.deepEqual(list(read({albumPlaces:{lake:100,river:900,forest:0,wrong:100}},103).albumPlaces),{lake:100});
+console.log('✓ Una primera visita por lugar y partida; fechas inválidas descartadas y el historial privado no cambia.');
