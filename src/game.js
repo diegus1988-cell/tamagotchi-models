@@ -258,6 +258,7 @@ function updateShelterButton(x=player?.x){
  if(b.dataset.homeMode!==mode){b.dataset.homeMode=mode;b.classList.toggle('home-active',homeInside);}
 }
 function stopToChangeRoom(){
+ cancelNeighborGame();
  touchDirection=0;resetEdgeSteering();autoWalkDirection=0;autoWalkUntil=0;specialAnim='';specialAnimUntil=0;
  if(sceneRef){sceneRef.careBeatUntil=0;sceneRef.petTouch=null;sceneRef.jumpBufferedUntil=-Infinity;}
 }
@@ -934,6 +935,7 @@ function chooseNeighborPlan(n,world,rng=Math.random){
 }
 function updateNeighbor(n,world){
  const now=world.now;
+ if(n.joinedGame){n.x=n.obj.x;return;}
  if(now>=n.nextThink){
   const elapsed=Math.min(1.4,Math.max(0,(now-n.lastThink)/1000));
   n.nextThink=now+350;n.lastThink=now;n.x=n.obj.x;
@@ -944,6 +946,7 @@ function updateNeighbor(n,world){
   }else n.energy=Math.max(.16,n.energy-elapsed*(.007+n.curious*.004));
   n.thirst=Math.min(1,n.thirst+elapsed*.004);
   n.hunger=Math.min(1,n.hunger+elapsed*.0034);
+  n.fun=(n.fun??.55)+(.55-(n.fun??.55))*Math.min(.03,elapsed*.025);
   if(now>=n.replanAt||world.wet&&n.intent!=='shelter'){
    const next=chooseNeighborPlan(n,world);
    n.intent=next.kind;n.target=next.target;n.arrived=false;n.replanAt=now+31000;
@@ -964,11 +967,16 @@ function updateNeighbor(n,world){
 }
 function neighborSpeech(n,kind,wet,dark){
  if(kind==='play')return n.play;
+ if(kind==='gameWin')return '¡Qué bien lo he pasado contigo!';
+ if(kind==='tomato')return '¡Eh, un tomate! Prefiero que juguemos a la pelota.';
+ if(kind==='tease')return 'Eso no me hace gracia. ¿Jugamos a otra cosa?';
+ if(kind==='boundary')return 'Dame un momento, por favor.';
  if(kind==='first')return n.first;
  if(wet)return 'Me quedo un rato a cubierto. Con tanta lluvia no hay prisa.';
  if(n.intent==='drink')return n.name==='Pipo'?'El agua del lago está fresquita. ¿Te quedas un rato?':'Me hacía falta una pausa para beber.';
  if(n.intent==='rest'||dark)return n.name==='Brisa'?'De noche se ven mejor los cristales. Si vas, camina despacio.':'Cuando baja la luz, me gusta parar un rato y escuchar.';
  if(n.intent==='graze')return n.name==='Nube'?'Las hojas tiernas están arriba. Te aparto una rama si quieres.':'Estoy merendando. Luego podemos dar una vuelta.';
+ if((n.fun??.55)>.72)return '¡Me he quedado con ganas de otra ronda!';
  if(n.intent==='social'||n.intent==='hello')return '¡Qué bien encontrarte! ¿Andamos juntos un trecho?';
  return [n.first,'¡Otra vez por aquí! '+(n.name==='Roco'?'Yo me quedo un poco más al sol.':'Me hacía ilusión volver a verte.'),n.play][n.encounters%3];
 }
@@ -1945,7 +1953,9 @@ class ValleyScene extends Phaser.Scene {
   if(homeInside){player.setX(Phaser.Math.Clamp(player.x,1300,1900));player.setY(GROUND_Y-62);player.body?.setAllowGravity(false);player.body?.setVelocityY(0);player.body?.setAccelerationY(0);}else if(player.body&&!player.body.allowGravity){player.body.setAllowGravity(true);}
   for(const n of npcs)changeDepth(n.obj,3+Math.round(n.obj.y/8)*.008);
   const lifeStage=ageInfo().stage,readTime=Date.now();
-  const steering=steeringDirection(),careBeat=readTime<(this.careBeatUntil??0);
+  const steering=steeringDirection();
+  updateNeighborGame(this,time,steering||cursors.left.isDown||cursors.right.isDown||keys.A.isDown||keys.D.isDown);
+  const careBeat=readTime<(this.careBeatUntil??0);
   const manualLeft=!careBeat&&(cursors.left.isDown||keys.A.isDown||steering<0),manualRight=!careBeat&&(cursors.right.isDown||keys.D.isDown||steering>0);
   const manual=manualLeft||manualRight;
   const route=routeDecision(player.x,this.mapRoute,manual);
@@ -1981,7 +1991,7 @@ class ValleyScene extends Phaser.Scene {
   if(onFloor)this.lastOnGround=time;
   const justDown=Phaser.Input.Keyboard.JustDown;
   if(justDown(cursors.up)||justDown(cursors.space))queueDinoJump();
-  const buffered=time<=this.jumpBufferedUntil;
+  const buffered=!this.neighborGame&&time<=this.jumpBufferedUntil;
   const riverJump=onFloor&&(left||right)&&player.x>3860&&player.x<4370&&time>=nextAutoJump;
   const jump=!homeInside&&!isSleeping&&!bed&&((buffered&&time-this.lastOnGround<95)||riverJump||(onFloor&&butterflyJump));
   if(jump){
@@ -2017,7 +2027,7 @@ class ValleyScene extends Phaser.Scene {
   updatePetExpression(this,time,pose);
   updateScooter(this,delta);
   
-  if(!bed&&!this.scooter&&!route.direction&&!isSleeping&&!petBored&&grounded&&!manualLeft&&!manualRight&&Math.abs(player.body.velocity.x)<8&&!specialAnim&&time>=nextAutoBehavior){
+  if(!acting&&!bed&&!this.scooter&&!route.direction&&!isSleeping&&!petBored&&grounded&&!manualLeft&&!manualRight&&Math.abs(player.body.velocity.x)<8&&!specialAnim&&time>=nextAutoBehavior){
    const age=ageInfo(),seed=(Math.floor(bornAt/1000)%101)/100,x=player.x;
    const friend=npcs.find(n=>!homeInside&&Math.abs(n.x-x)<155),water=homeInside||(x>560&&x<1120)||(x>3930&&x<4300);
    const roll=Math.random(),intent=choosePetIntent(meters,petLife,{indoors:homeInside,water,friend:!!friend,curious:age.stage==='Bebé'||seed>.51,roll});
@@ -2060,7 +2070,7 @@ class ValleyScene extends Phaser.Scene {
   const npcWorld={now:time,wet:(localWeather?.precipitation??0)>1,dark:localWeather?Number(localWeather.is_day)===0:hour<7||hour>=20,playerX:homeInside||isSleeping?null:player.x,neighbors:npcs};
   npcs.forEach(n=>{updateNeighbor(n,npcWorld);n.shadow?.setPosition(n.obj.x,GROUND_Y+1).setVisible(!homeInside);});
   const near=homeInside||isSleeping?null:npcs.filter(n=>Math.abs(n.x-player.x)<110).sort((a,b)=>Math.abs(a.x-player.x)-Math.abs(b.x-player.x))[0];
-  if(near&&lastNearbyNpc!==near.name){if(speakNeighbor(near,'near',time))lastNearbyNpc=near.name;}
+  if(near&&!near.joinedGame&&lastNearbyNpc!==near.name){if(speakNeighbor(near,'near',time))lastNearbyNpc=near.name;}
   else if(!near)lastNearbyNpc='';
   if(liveSocket?.readyState===1&&time-lastNetSend>100){const nx=Math.round(player.x/WORLD_W*1000)/10,ny=Math.round(player.y),state=!player.body.blocked.down?'jump':isSleeping?'sleep':specialAnim&&Date.now()<specialAnimUntil?specialAnim.replace('dino-',''):Math.abs(player.body.velocity.x)>10?'run':currentMood==='Feliz'?'happy':['Triste','Agotado','Sediento','Hambriento','Incómodo'].includes(currentMood)?'sad':'idle',facing=!!player.flipX;if(Math.abs(nx-lastNetX)>.12||Math.abs(ny-lastNetY)>3||state!==lastNetState||facing!==lastNetFacing||!!crouching!==lastNetCrouching){liveSocket.send(JSON.stringify({type:'move',x:nx,y:ny,facing,state,crouching:!!crouching}));lastNetX=nx;lastNetY=ny;lastNetState=state;lastNetFacing=facing;lastNetCrouching=!!crouching;}lastNetSend=time;}
   Object.values(peerSprites).forEach(p=>{const moving=Math.abs(p.targetX-p.sprite.x)>3||Math.abs(p.targetY-p.sprite.y)>3;p.sprite.x=Phaser.Math.Linear(p.sprite.x,p.targetX,.22);p.sprite.y=Phaser.Math.Linear(p.sprite.y,p.targetY,.28);p.sprite.setFlipX(!!p.facing);const animMap={idle:'dino-idle',run:'dino-run',jump:'dino-jump',sleep:'dino-sleep',happy:'dino-happy',sad:'dino-sad',eat:'dino-eat',drink:'dino-drink',dance:'dino-dance',blink:'dino-blink'};const anim=animMap[p.state]||(moving?(p.key==='dino'?'dino-run':p.key+'-walk'):(p.key==='dino'?'dino-idle':p.key+'-idle'));if(p.sprite.anims.currentAnim?.key!==anim)p.sprite.anims.play(anim,true);p.sprite.setScale(1.05,p.crouching?.88:1.05);if(p.state==='sleep')p.sprite.setTint(0x9eb7d5);else if(p.state==='happy')p.sprite.setTint(0xffe39a);else if(p.state==='sad')p.sprite.setTint(0xb7c5d8);else p.sprite.clearTint();if(p.bubble)p.bubble.setPosition(p.sprite.x,p.sprite.y-104);});
@@ -2130,12 +2140,14 @@ function wakeUp(){isSleeping=false;if(homeInside)markDinoPlacement();lastActivit
 
 function performAction(kind){
  if(!player||!sceneRef||sceneRef.bedWalk)return;
+ if(kind==='play'&&!homeInside){startNeighborGame('play');return;}
+ cancelNeighborGame();
  lastActivity=kind;
  if(isSleeping){if(kind==='sleep'){wakeUp();return;}wakeUp();}
  if(actionLock&&lastCareCommand===kind)return;
  actionLock=true;lastCareCommand=kind;clearTimeout(careUnlockTimer);
  careUnlockTimer=setTimeout(()=>{actionLock=false;lastCareCommand='';},420);
- const x=player.x,nearRiver=x>3930&&x<4300,nearLake=x>530&&x<1170,nearNpc=npcs.find(n=>Math.abs(n.x-x)<115);
+ const x=player.x,nearRiver=x>3930&&x<4300,nearLake=x>530&&x<1170;
  if(kind==='pet'){
    beginCareBeat(1050);const recent=Date.now()<comfortUntil;comfortUntil=Date.now()+5200;
    if(!recent)meters.happiness=Math.min(100,meters.happiness+9);
@@ -2160,9 +2172,8 @@ function performAction(kind){
    if(nearLake){for(let i=0;i<7;i++){const splash=sceneRef.add.circle(player.x+(Math.random()-.5)*48,GROUND_Y-5-Math.random()*22,3+Math.random()*4,0xd9ffff,.9).setDepth(7);sceneRef.tweens.add({targets:splash,y:splash.y-24-Math.random()*20,alpha:0,scale:1.7,duration:450+Math.random()*250,onComplete:()=>splash.destroy()});}}
    sceneRef.time.delayedCall(600,()=>player?.clearTint());toast(nearLake?'🏞️ ¡Chapuzón en el lago! Dino se ha bañado y está limpio.':'🫧 ¡Baño completo! Aseo recuperado.');
  }else if(kind==='play'){
-   if(!nearNpc&&!homeInside){toast('🎾 Acércate a Pipo, Luna o Tito para jugar.');return;}
    meters.happiness=Math.min(100,meters.happiness+(homeInside?22:30));meters.energy=Math.max(0,meters.energy-(homeInside?5:8));if(liveSocket?.readyState===1)liveSocket.send(JSON.stringify({type:'emote',action:'dance'}));
-   animateAction('play');player.setTint(0xffd5ec);sceneRef.time.delayedCall(500,()=>player?.clearTint());if(homeInside)toast('🧸 ¡'+petName+' juega con su juguete en casa!');else speakNeighbor(nearNpc,'play');
+   animateAction('play');player.setTint(0xffd5ec);sceneRef.time.delayedCall(500,()=>player?.clearTint());toast('🧸 ¡'+petName+' juega con su juguete en casa!');
  }else if(kind==='sleep'){
    if(isSleeping){wakeUp();return;}if(!homeInside){toast('🏡 Para descansar bien, entra primero en tu casa.');return;}touchDirection=0;autoWalkDirection=0;specialAnim='';player.setVelocity(0,0);player.setFlipX(player.x>BED_SLEEP_X);player.anims.play('dino-walk',true);const room=sceneRef;room.bedWalk=room.tweens.add({targets:player,x:BED_SLEEP_X,duration:520,ease:'Sine.easeInOut',onComplete:()=>{room.bedWalk=null;if(!player?.active||!homeInside)return;player.body?.reset(BED_SLEEP_X,player.y);isSleeping=true;markDinoPlacement();if(player.anims?.exists('dino-sleep'))player.anims.play('dino-sleep',true);$('#rest').textContent='☀️ Despertar';player.setVelocity(0,0);player.setTint(0xb7c9bd);player.setAngle(0);toast('🌙 '+petName+' se acomoda en su cama y se duerme.');saveProgress();}});return;
  }
@@ -2188,6 +2199,118 @@ function ensureSoccerBallTexture(scene){
 function createVisibleBall(x,y){
  ensureSoccerBallTexture(sceneRef);
  return sceneRef.add.image(x,y,'soccer-ball').setDisplaySize(58,58).setDepth(10000).setScrollFactor(1).setVisible(true).setAlpha(1);
+}
+const NEIGHBOR_GAMES={
+ play:{duration:2750,pulses:[160,800,1440,2080]},
+ ball:{duration:3100,pulses:[180,850,1520,2190]},
+ tomato:{duration:1150,pulses:[610]},
+ tease:{duration:1050,pulses:[470]}
+};
+function closestGameNeighbor(roster,x,reach){
+ return roster.filter(n=>n.obj?.active&&Math.abs(n.obj.x-x)<=reach)
+  .sort((a,b)=>Math.abs(a.obj.x-x)-Math.abs(b.obj.x-x))[0]??null;
+}
+function neighborGameArc(start,end,t,lift){const f=Math.max(0,Math.min(1,t));return {x:start.x+(end.x-start.x)*f,y:start.y+(end.y-start.y)*f-Math.sin(Math.PI*f)*lift};}
+function npcGameAnimation(n,pose){
+ const key=n.key+'-'+pose,fallback=n.key+'-idle';
+ n.obj.anims.play(n.obj.anims.exists(key)?key:fallback,true);
+}
+function showNeighborFeeling(scene,n,icon){
+ const chip=scene.add.text(n.obj.x,n.obj.y-87,icon,{fontSize:'25px',stroke:'#fff8e6',strokeThickness:3}).setOrigin(.5).setDepth(16);
+ scene.tweens.add({targets:chip,y:chip.y-28,alpha:0,duration:1080,ease:'Sine.easeOut',onComplete:()=>chip.destroy()});
+}
+function tomatoProp(scene,x,y){
+ const g=scene.add.graphics().setPosition(x,y).setDepth(13);
+ g.fillStyle(0xa04338);g.fillEllipse(0,1,25,20);
+ g.fillStyle(0xea624b);g.fillEllipse(0,-1,22,17);
+ g.fillStyle(0xff9f6b);g.fillEllipse(-5,-4,8,4);
+ g.fillStyle(0x5c8b4e);g.fillTriangle(-7,-8,7,-8,1,-2);g.fillRect(0,-12,2,6);
+ return g;
+}
+function cancelNeighborGame(scene=sceneRef){if(scene)scene.pendingNeighborGame=null;finishNeighborGame(scene,false);}
+function finishNeighborGame(scene,completed){
+ const game=scene?.neighborGame;if(!game)return;
+ scene.neighborGame=null;
+ const {n,kind}=game;game.prop?.destroy();n.joinedGame=false;
+ if(n.obj?.active){n.obj.setY(game.ny);n.obj.setAngle(0);n.obj.setVelocityX(0);n.obj.clearTint();n.x=n.obj.x;}
+ scene.careBeatUntil=0;specialAnim='';specialAnimUntil=0;
+ n.nextThink=0;
+ if(!completed)return;
+ if(kind==='ball'||kind==='play'){
+  n.fun=Math.min(1,(n.fun??.55)+.23);n.energy=Math.max(.16,n.energy-.06);
+  meters.happiness=Math.min(100,meters.happiness+(kind==='ball'?21:24));meters.energy=Math.max(0,meters.energy-(kind==='ball'?5:7));
+  specialAnim='dino-happy';specialAnimUntil=Date.now()+1050;showPetThought('💚');showNeighborFeeling(scene,n,'💚');
+  speakNeighbor(n,'gameWin');toast(kind==='ball'?'⚽ '+petName+' y '+n.name+' han jugado a pasarse la pelota.':'🎾 '+petName+' y '+n.name+' se divierten imitando sus saltos.');
+  rememberPetCare('play');n.arrived=true;n.intent='idle';n.target=n.obj.x;n.replanAt=scene.time.now+4300;
+ }else{
+  n.fun=Math.max(.12,(n.fun??.55)-(kind==='tomato'?.19:.12));n.noPrankUntil=scene.time.now+26000;
+  speakNeighbor(n,kind);showNeighborFeeling(scene,n,'😒');
+  const retreat=Math.sign(n.obj.x-player.x)||1;
+  n.target=Math.max(n.range[0],Math.min(n.range[1],n.obj.x+retreat*125));n.intent='explore';n.arrived=false;n.replanAt=scene.time.now+5300;
+ }
+ refreshMood();updateHud();saveProgress();
+}
+function startNeighborGame(kind,n=null){
+ if(!player?.active||!sceneRef||homeInside||isSleeping||sceneRef.bedWalk)return false;
+ const scene=sceneRef;
+ if(scene.neighborGame)return true;
+ const prank=kind==='tomato'||kind==='tease';
+ n=n??closestGameNeighbor(npcs,player.x,kind==='ball'?245:185);
+ if(!n){toast('🦕 Acércate a un vecino para '+(kind==='tomato'?'tirarle un tomate':kind==='tease'?'gastarle una broma':'jugar')+'.');return false;}
+ if(prank&&scene.time.now<(n.noPrankUntil??0)){speakNeighbor(n,'boundary');return false;}
+ if(!player.body?.blocked.down){scene.pendingNeighborGame={kind,n,until:scene.time.now+1600};return true;}
+ scene.pendingNeighborGame=null;
+ const spec=NEIGHBOR_GAMES[kind],dir=Math.sign(n.obj.x-player.x)||1;
+ const start={x:player.x+dir*25,y:GROUND_Y-24},end={x:n.obj.x-dir*25,y:GROUND_Y-24};
+ let prop=null;if(kind==='ball')prop=createVisibleBall(start.x,start.y).setDisplaySize(29,29);else if(kind==='tomato')prop=tomatoProp(scene,start.x,player.y-28);
+ removeScooter(scene);beginCareBeat(spec.duration+220);scene.jumpBufferedUntil=-Infinity;
+ player.setFlipX(dir<0);n.obj.setFlipX(dir>0);n.obj.setVelocityX(0);n.joinedGame=true;
+ npcGameAnimation(n,'idle');
+ scene.neighborGame={kind,n,spec,dir,start,end,ny:n.obj.y,at:scene.time.now,pulse:0,lastPulse:-Infinity,prop};
+ if(!prank)speakNeighbor(n,'play');
+ return true;
+}
+function updateNeighborGame(scene,time,steer){
+ const pending=scene.pendingNeighborGame;
+ if(pending){
+  if(steer||homeInside||time>pending.until||!pending.n.obj?.active||Math.abs(pending.n.obj.x-player.x)>248)scene.pendingNeighborGame=null;
+  else if(player.body?.blocked.down){scene.pendingNeighborGame=null;startNeighborGame(pending.kind,pending.n);}
+ }
+ const game=scene.neighborGame;if(!game)return;
+ const {kind,n,spec,dir,start,end,ny,prop}=game;
+ if(steer||homeInside||!n.obj?.active){cancelNeighborGame(scene);return;}
+ const elapsed=Math.max(0,time-game.at);
+ if(elapsed>=spec.duration){finishNeighborGame(scene,true);return;}
+ while(game.pulse<spec.pulses.length&&elapsed>=spec.pulses[game.pulse]){
+  const index=game.pulse++;
+  game.lastPulse=spec.pulses[index];
+  if(kind==='play'){
+   if(index%2===0&&player.body?.blocked.down)player.setVelocityY(-302);
+   if(index%2===1)npcGameAnimation(n,'talk');
+  }else if(kind==='ball'){
+   if(index%2===0){specialAnim='dino-play';specialAnimUntil=Date.now()+540;}
+   else npcGameAnimation(n,'graze');
+  }else{
+   npcGameAnimation(n,'talk');
+   if(kind==='tomato'){prop?.setVisible(false);scene.createPickupSpark(n.obj.x,n.obj.y-20,0xef7453);n.obj.setTint(0xffc7ac);}
+  }
+ }
+ if(kind==='play'&&game.pulse>0&&game.pulse%2===0){
+  const u=Math.min(1,(elapsed-game.lastPulse)/440);
+  n.obj.setY(ny-Math.sin(Math.PI*u)*33);
+ }else if(kind==='ball'){
+  const i=Math.max(0,game.pulse-1),u=Math.max(0,Math.min(1,(elapsed-spec.pulses[i])/670));
+  const point=neighborGameArc(i%2===0?start:end,i%2===0?end:start,u,18+(i%2)*8);
+  prop.setPosition(point.x,point.y).setAngle((i%2===0?1:-1)*dir*u*305);
+  if(i%2===1)n.obj.setAngle(-dir*Math.sin(Math.PI*Math.min(1,u*2))*7);
+ }else if(kind==='tomato'&&elapsed<610){
+  const point=neighborGameArc({x:start.x,y:player.y-28},{x:n.obj.x,y:ny-17},(elapsed-80)/530,58);
+  prop.setPosition(point.x,point.y);
+ }else if((kind==='tease'||kind==='tomato')&&game.pulse){
+  const u=Math.min(1,(elapsed-game.lastPulse)/410);
+  n.obj.setAngle(dir*Math.sin(Math.PI*u)*10);n.obj.setY(ny-Math.sin(Math.PI*u)*12);
+ }
+ if((kind==='tomato'||kind==='tease')&&elapsed<430){specialAnim=kind==='tomato'?'dino-play':'dino-dance';specialAnimUntil=Date.now()+100;}
 }
 function startCoopPlay(friendName){
  if(!player||!sceneRef)return;
@@ -2222,6 +2345,7 @@ function setMapRoute(target=null,announce=false){
 }
 function toggleMapRoute(){
  if(!sceneRef||!player)return;
+ cancelNeighborGame();
  if(sceneRef.mapRoute!=null){setMapRoute(null);player.setVelocityX(0);return;}
  if(homeInside)leaveHome();
  if(isSleeping)wakeUp();
@@ -2235,6 +2359,7 @@ function removeScooter(scene=sceneRef){
 }
 function toggleScooter(){
  if(!sceneRef||!player)return;
+ cancelNeighborGame();
  if(sceneRef.scooter){removeScooter();toast('🛴 Patinete guardado.');return;}
  if(homeInside){toast('🛴 Sal al valle para usar el patinete.');return;}
  if(isSleeping)wakeUp();
@@ -2274,36 +2399,17 @@ function riverRescueX(x,lastSafe,direction=0){
 function socialTrick(kind){
  if(!player||!sceneRef)return;
  if(kind==='skate'){toggleScooter();return;}
+ if(kind==='ball'&&!homeInside){const n=closestGameNeighbor(npcs,player.x,245);if(n){startNeighborGame('ball',n);return;}}
+ cancelNeighborGame();
  if(isSleeping)wakeUp();
  if(actionLock)return;actionLock=true;setTimeout(()=>actionLock=false,700);
  const x=player.x,y=player.y-55,flip=player.flipX?-1:1;
  if(kind==='ball'){
-  const nearbyNpc=npcs.find(n=>Math.abs(n.obj.x-player.x)<245);
-  if(nearbyNpc){
-   const npc=nearbyNpc.obj,nx=npc.x,ny=npc.y-48,npcDir=nx>player.x?1:-1,startX=player.x+npcDir*34,startY=player.y-56;
-   player.setFlipX(npcDir<0);npc.setFlipX(npcDir>0);
-   const ball=createVisibleBall(startX,startY);
-   const reaction=sceneRef.add.text(nx,ny-34,'👀',{fontSize:'30px',stroke:'#ffffff',strokeThickness:4}).setOrigin(.5).setDepth(10002).setScrollFactor(1);sceneRef.tweens.add({targets:reaction,y:ny-72,alpha:0,duration:1150,ease:'Sine.easeOut',onComplete:()=>reaction.destroy()});sceneRef.tweens.add({targets:npc,y:npc.y-34,scaleX:npc.scaleX*1.16,scaleY:npc.scaleY*1.16,angle:npcDir*12,duration:260,yoyo:true,repeat:1,ease:'Back.Out',onComplete:()=>{if(npc?.active)npc.setAngle(0);}});
-   sceneRef.tweens.add({targets:ball,x:nx-npcDir*34,y:ny-12,duration:560,ease:'Sine.easeInOut',onComplete:()=>{
-    ball.setTint(0xffd45c);npc.setFlipX(player.x<npc.x);showPetThought('⚽');
-    sceneRef.tweens.add({targets:ball,x:player.x+npcDir*38,y:player.y-68,duration:590,ease:'Sine.easeInOut',onComplete:()=>{
-     ball.destroy();showPetThought('⚽');showPetThought('💚');
-     toast('⚽ ¡'+nearbyNpc.name+' y '+petName+' se pasan la pelota!');
-    }});
-   }});
-   specialAnim='dino-dance';specialAnimUntil=Date.now()+1500;player.anims.play('dino-dance',true);
-   sceneRef.tweens.add({targets:player,angle:flip*9,duration:130,yoyo:true,repeat:3,onComplete:()=>player?.setAngle(0)});
-   meters.happiness=Math.min(100,meters.happiness+14);meters.energy=Math.max(0,meters.energy-3);
-   toast('⚽ ¡'+petName+' juega a pasarse la pelota con '+nearbyNpc.name+'!');
-  }else{
-   const ball=createVisibleBall(x+flip*35,y);
-   sceneRef.tweens.add({targets:ball,x:x+flip*205,y:y-12,duration:620,ease:'Sine.easeOut',yoyo:true,onYoyo:()=>{ball.setTint(0xffd45c);},onComplete:()=>ball.destroy()});
-   sceneRef.tweens.add({targets:player,angle:flip*10,duration:120,yoyo:true,repeat:2,onComplete:()=>player?.setAngle(0)});
-   specialAnim='dino-dance';specialAnimUntil=Date.now()+950;player.anims.play('dino-dance',true);
-   toast('⚽ '+petName+' lanza la pelota. ¡A jugar!');
-  }
+  const ball=createVisibleBall(x+flip*35,y).setDisplaySize(32,32);
+  sceneRef.tweens.add({targets:ball,x:x+flip*(homeInside?110:175),y:y-12,duration:620,ease:'Sine.easeOut',yoyo:true,onYoyo:()=>{ball.setTint(0xffd45c);},onComplete:()=>ball.destroy()});
+  specialAnim='dino-play';specialAnimUntil=Date.now()+950;player.anims.play('dino-play',true);
   meters.happiness=Math.min(100,meters.happiness+9);meters.energy=Math.max(0,meters.energy-2);
-  broadcastTrick('ball','¡Vamos a jugar a la pelota!');
+  toast('⚽ '+petName+' juega con la pelota.');
  }else if(kind==='joke'){
   showPetThought('😜');player.setFlipX(!player.flipX);player.setAngle(13);
   sceneRef.tweens.add({targets:player,angle:-13,duration:110,yoyo:true,repeat:4,onComplete:()=>player?.setAngle(0)});
@@ -2329,6 +2435,9 @@ $('#petMedicine')?.addEventListener('click',()=>performAction('medicine'));
 const cleanHomeButton=document.createElement('button');cleanHomeButton.id='cleanHome';cleanHomeButton.type='button';cleanHomeButton.textContent='🧹 Limpiar casa';cleanHomeButton.hidden=true;cleanHomeButton.style.display='none';$('#wash').insertAdjacentElement('afterend',cleanHomeButton);cleanHomeButton.addEventListener('click',cleanHouse);
 $('#play').addEventListener('click',()=>performAction('play'));
 $('#ball').addEventListener('click',()=>socialTrick('ball'));
+$('#npcPlay')?.addEventListener('click',()=>startNeighborGame('play'));
+$('#npcTomato')?.addEventListener('click',()=>startNeighborGame('tomato'));
+$('#npcTease')?.addEventListener('click',()=>startNeighborGame('tease'));
 $('#skate').addEventListener('click',()=>socialTrick('skate'));
 $('#joke').addEventListener('click',()=>socialTrick('joke'));
 $('#prank').addEventListener('click',()=>socialTrick('prank'));
@@ -2474,17 +2583,17 @@ function toggleMobileActions(group=false,focus=false){
  const candidates=Array.from(tabs.querySelectorAll('button[data-action-tab]'));
  const previous=candidates.find(b=>b.getAttribute('aria-expanded')==='true');
  const room=toolbar.dataset.layout==='room';
- const selected=room?null:candidates.find(b=>b.dataset.actionTab===group);
+ const selected=room?null:candidates.find(b=>b.dataset.actionTab===(group||'care'));
  tabs.hidden=room;
- if(selected){touchDirection=0;resetEdgeSteering();if(sceneRef)sceneRef.petTouch=null;}
- toolbar.classList.toggle('actions-open',Boolean(selected));
+ if(group&&selected){touchDirection=0;resetEdgeSteering();if(sceneRef)sceneRef.petTouch=null;}
+ toolbar.classList.toggle('actions-open',Boolean(selected&&selected.dataset.actionTab!=='care'));
  drawer.hidden=!room&&!selected;
  for(const button of candidates){
   const active=button===selected,section=document.getElementById(button.getAttribute('aria-controls'));
   button.setAttribute('aria-expanded',String(active));if(section)section.hidden=!room&&!active;
  }
  if(selected)drawer.scrollTop=0;
- if(focus&&!selected)previous?.focus();
+ if(focus&&!group)previous?.focus();
  syncTelegramBackButton();
 }
 function mobileActionsOpen(){return $('#actionToolbar')?.classList.contains('actions-open')??false;}
@@ -2601,6 +2710,7 @@ function restoreCloudProgress(){
  });
 }
 function suspendProgress(){
+ cancelNeighborGame();
  if(hiddenAt)return;
  saveProgress();hiddenAt=Date.now();if(sceneRef)sceneRef.jumpBufferedUntil=-Infinity;touchDirection=0;resetEdgeSteering();autoWalkDirection=0;autoWalkUntil=0;
 }

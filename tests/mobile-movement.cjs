@@ -11,7 +11,7 @@ assert.equal(n,1,'unchanged layers must not reorder the scene');
 const update=game.slice(game.indexOf(' update(time,delta){'),game.indexOf('const config='));
 assert.ok(!update.includes('player.setScale('),'physics must not resize Dino on every frame');
 const toolbar=html.slice(html.indexOf('id="actionToolbar"'),html.indexOf('</main>'));
-for(const id of ['skate','map','home','eat','drink','rest','wash','play','ball','chooseShelter','homeDecorToggle','weather','visit','joke','prank','challenge','acceptChallenge','chat','petChat','social'])assert.equal((toolbar.match(new RegExp('id="'+id+'"','g'))||[]).length,1,id+' retained');
+for(const id of ['skate','map','home','eat','drink','rest','wash','play','ball','chooseShelter','homeDecorToggle','weather','visit','joke','prank','challenge','acceptChallenge','chat','petChat','social','npcPlay','npcTomato','npcTease'])assert.equal((toolbar.match(new RegExp('id="'+id+'"','g'))||[]).length,1,id+' retained');
 assert.ok(!toolbar.includes('id="jumpMotion"'),'automatic jumping has no dedicated button');
 console.log('✓ Apoyo seguro, profundidad sin reordenar y todos los botones conservados.');
 
@@ -23,3 +23,5 @@ for(const [group,id] of [['care','careActions'],['shelter','refugeActions'],['so
 
 for(const title of ['Cuidado','Refugio','Social'])assert.ok(toolbar.includes('class="action-heading" aria-hidden="true">'+title));
 assert.match(game,/drawer\.hidden=!room&&!selected/,'the room lists all categories without opening a tab');
+
+assert.match(game,/group\|\|'care'/,'care shortcuts open by default outdoors');

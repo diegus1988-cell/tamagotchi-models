@@ -25,3 +25,14 @@ const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
 assert(html.indexOf('id="hudNotices"')<html.indexOf('id="neighborLine"')&&html.indexOf('id="neighborLine"')<html.indexOf('<section class="world">'));
 assert(s.includes('n.obj.setVelocityX(dir*n.speed'));
 console.log('✓ Seis especies; rutinas por comida, sed, noche y lluvia; saludo por nombre y memoria local.');
+
+const interaction=vm.runInNewContext(s.slice(s.indexOf('const NEIGHBOR_GAMES='),s.indexOf('function npcGameAnimation('))+'\n({NEIGHBOR_GAMES,closestGameNeighbor,neighborGameArc})');
+const pipo={obj:{x:190,active:true}},luna={obj:{x:121,active:true}},inactive={obj:{x:102,active:false}};
+assert.equal(interaction.closestGameNeighbor([pipo,luna,inactive],100,200),luna);
+assert.equal(interaction.closestGameNeighbor([pipo],100,65),null);
+const sample=interaction.neighborGameArc({x:100,y:416},{x:200,y:416},.5,26);
+assert.equal(sample.x,150);assert.equal(sample.y,390);
+assert.equal(interaction.NEIGHBOR_GAMES.ball.pulses.length,4,'four alternating passes');
+assert.match(s,/n\.noPrankUntil=scene\.time\.now\+26000/);
+assert.match(s,/if\(steer\|\|homeInside\|\|!n\.obj\?\.active\)\{cancelNeighborGame/);
+console.log('✓ Vecino válido más cercano, trayectoria de la pelota y respeto al terminar la broma.');
