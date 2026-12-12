@@ -203,11 +203,12 @@ function confineRoomFurniture(key,x,y){
  return {x:Math.min(ROOM_LIMITS.right-halfW-7,Math.max(ROOM_LIMITS.left+halfW+7,Number.isFinite(x)?x:1600)),
   y:Math.min(ROOM_LIMITS.bottom-bottom-3,Math.max(ROOM_LIMITS.top+top+7,Number.isFinite(y)?y:390))};
 }
-const ROOM_PICTURE={width:708,height:360,cx:1600,cy:282};
+const ROOM_ROOF_HEIGHT=136;
+const ROOM_PICTURE={width:708,height:360+ROOM_ROOF_HEIGHT,cx:1600,cy:282-ROOM_ROOF_HEIGHT/2};
 function shelterViewport(width,height){
  // The interior furniture and frame live inside one authored picture.
  // The arrow buttons now live in the toolbar, so no large side gutters.
- return Math.max(.035,Math.min(1.35,(width-14)/ROOM_PICTURE.width,(height-12)/ROOM_PICTURE.height));
+ return Math.max(.035,Math.min(1.35,(width-8)/ROOM_PICTURE.width,(height-12)/ROOM_PICTURE.height));
 }
 function fitShelterCamera(scene=sceneRef){
  const c=scene?.cameras?.main;if(!c||!scene.scale)return;
@@ -219,7 +220,7 @@ function fitShelterCamera(scene=sceneRef){
  c.setZoom(shelterViewport(w,h));c.centerOn(ROOM_PICTURE.cx,ROOM_PICTURE.cy);
 }
 function outdoorCameraZoom(width){return Math.max(.38,Math.min(1,width/760));}
-function outdoorCameraCenterY(height,zoom){return GROUND_Y-(height/zoom)*.075;}
+function outdoorCameraCenterY(height,zoom){return GROUND_Y-(height/zoom)*.17;}
 function followDinoOutdoors(scene=sceneRef){
  const c=scene?.cameras?.main;if(!c||!player)return;
  scene.shelterCameraSize=null;scene.outdoorCameraSize=scene.scale.width+'x'+scene.scale.height;
@@ -1090,6 +1091,8 @@ function paintShelterOutside(c,look,preview=false){
  }else{
   const cabin=look.type==='cabin';
   const w=cabin?211:202,x=(340-w)/2;
+  poly([[61,148],[166,78],[285,148]],fade(p.panel,p.shade,180));
+  for(let y=105;y<=135;y+=10){const half=(y-81)*1.48;line([[166-half,y],[166+half,y]],'#69574535',1.2);}
   curve(x,125,w,108,10,fade(p.panel,p.shade,246));
   if(cabin){
    for(let y=136;y<228;y+=12){curve(x-4,y,w+8,9,4,p.wall);line([[x+2,y+7],[x+w-6,y+7]],'#72544071',2);}
@@ -1162,8 +1165,32 @@ function paintShelterInside(c,look){
 }
 function paintRoomCutaway(c,look){
  const p=shelterTones[look.palette]||shelterTones.forest,{curve,poly,oval,line,fade}=shelterCanvasTools(c);
- c.clearRect(0,0,708,360);
+ c.clearRect(0,0,ROOM_PICTURE.width,ROOM_PICTURE.height);
  const cave=look.type==='cave',tent=look.type==='tent';
+ // Paint the actual roof profile above the living space. Do not move the
+ // floor, hit areas, or saved furniture: their world coordinates stay put.
+ const e=ROOM_ROOF_HEIGHT;
+ if(cave){
+  const arch=[[11,e+42],[21,e-17],[58,e-62],[136,e-94],[244,e-109],[351,e-129],[464,e-110],[566,e-94],[642,e-66],[682,e-23],[698,e+46]];
+  poly(arch,fade('#8f9b85','#455652',e+55));
+  line(arch.map(([x,y])=>[x,y+5]),'#dbd8ab65',4);
+  line([[62,e-19],[124,e-61],[248,e-81],[351,e-107],[455,e-84],[573,e-64],[641,e-24]],'#56655d9e',15);
+ }else{
+  const roof=[[4,e+31],[351,8],[704,e+31],[683,e+43],[351,33],[25,e+43]];
+  poly([[24,e+33],[351,22],[683,e+33],[683,e+53],[24,e+53]],fade(tent?'#ead9af':p.panel,tent?'#b89468':p.shade,e+55));
+  if(tent){
+   for(const x of [136,249,351,459,569])line([[351,29],[x,e+33]],'#684a4140',2);
+  }else{
+   for(let y=53;y<e+33;y+=15){const half=(y-28)*2.22;line([[351-half,y],[351+half,y]],'#57453a42',2);}
+   line([[351,40],[351,e+31]],'#654b3f85',7);
+   line([[25,e+31],[351,e+31],[681,e+31]],'#6c524688',7);
+   curve(322,79,58,42,10,p.line);curve(329,86,44,28,8,'#b4ceaf');
+   line([[351,87],[351,113]],'#eee2be',2);
+  }
+  poly(roof,fade(tent?'#eecfa6':p.roof,p.line,e+47));
+  line([[12,e+28],[351,13],[696,e+28]],'#fbe5be88',3);
+ }
+ c.save();c.translate(0,e);
  // One continuous outline makes it clear where the roof, sidewalls and floor end.
  oval(353,349,337,9,'#292d2350');
  if(cave){
@@ -1182,6 +1209,7 @@ function paintRoomCutaway(c,look){
  line([[689,34],[689,337]],cave?'#263830a0':'#2f423f92',4);
  curve(14,337,680,13,4,fade('#a3825d','#453b38',351));
  line([[25,341],[684,341]],'#edc79b75',2);
+ c.restore();
 }
 function refreshSceneShelter(scene=sceneRef){
  updateShelterButton();
@@ -1283,7 +1311,8 @@ function paintDinoWorld(scene){
   }
  });
  paint('dm-room-mask',512,384,c=>{
-  c.fillStyle=grad(c,0,0,0,384,[[0,'#2c322f'],[.56,'#52514a'],[1,'#2c3636']]);c.fillRect(0,0,512,384);
+  const glow=c.createRadialGradient(256,165,36,256,166,265);
+  glow.addColorStop(0,'#bdbea0');glow.addColorStop(.46,'#9b9e84');glow.addColorStop(1,'#595f53');c.fillStyle=glow;c.fillRect(0,0,512,384);
  });
  paint('dm-overlook',680,300,c=>{
   const rng=R(7115);
@@ -1755,7 +1784,7 @@ class ValleyScene extends Phaser.Scene {
 
   // Casa permanente del jugador y habitación interior transitable.
   const home=this.add.container(1600,GROUND_Y-4).setDepth(2);this.homeExterior=home;
-   const room=this.add.container(1600,GROUND_Y-155).setDepth(2.35);room.add(this.add.image(0,0,'dm-room-mask').setDisplaySize(1900,900));room.add(this.add.image(0,-3,'dm-active-interior'));room.setVisible(false);this.homeInterior=room;
+   const room=this.add.container(1600,GROUND_Y-155).setDepth(2.35);room.add(this.add.image(0,0,'dm-room-mask').setDisplaySize(1900,900));room.add(this.add.image(0,ROOM_PICTURE.cy-room.y,'dm-active-interior'));room.setVisible(false);this.homeInterior=room;
    const bed=this.add.container(180,105);bed.add(this.add.image(0,-6,'dm-bed'));bed.setDepth(1.5);room.add(bed);
    const bowl=this.add.container(-110,119);bowl.add([this.add.ellipse(0,5,72,30,0x35687c).setStrokeStyle(3,0x244d62),this.add.ellipse(0,-2,67,22,0x83d8ed).setStrokeStyle(3,0xc0eaf4),this.add.ellipse(-10,-5,24,4,0xe2fcff,.85)]);bowl.setSize(76,48).setInteractive({useHandCursor:true}).on('pointerdown',()=>{if(homeInside)performAction('drink');});room.add(bowl);
    const litter=this.add.container(LITTER_X-1600,116);litter.add([this.add.rectangle(0,0,96,39,0x956b50).setStrokeStyle(4,0x67452e),this.add.rectangle(0,-4,86,25,0xe9c999).setStrokeStyle(2,0xc29d6b)]);this.litterWaste=[];for(let i=0;i<5;i++){const w=this.add.text(-28+(i%3)*26,-7+Math.floor(i/3)*12,'💩',{fontSize:'15px'}).setOrigin(.5).setVisible(i<poopCount);litter.add(w);this.litterWaste.push(w);}litter.setSize(100,56).setInteractive({useHandCursor:true}).on('pointerdown',()=>{if(homeInside)cleanHouse();});room.add(litter);
