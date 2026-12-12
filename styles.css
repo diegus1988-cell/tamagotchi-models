@@ -403,9 +403,17 @@ header>div:first-child{min-width:0;flex:1 1 125px}
 #game.home-mode .action-quick:has(.quick-wake:not([hidden])){grid-template-columns:repeat(4,minmax(0,1fr))}
 #game .quick-wake[hidden]{display:none!important}
 #game .quick-wake{background:#ffefd2!important}
-#game .online-shortcuts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:0 6px;flex:none}
+#game .online-shortcuts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin:0 6px;flex:none}
 #game .online-shortcuts button{min-height:44px;background:#dcebd4;color:#244a3a;border:1px solid #bfceaa;border-radius:10px;font-weight:850;font-size:clamp(10px,2.8vw,13px);padding:4px 2px}
 #game .online-shortcuts button:active{background:#c2dcb7}
 #game.dino-short:not(.home-mode){overflow-y:auto;overscroll-behavior:contain}
 #game.dino-short:not(.home-mode) .world{flex:1 0 94px}
 #game.dino-short:not(.home-mode) .toolbar{flex:none}
+
+#game .invite-methods button{flex:1 1 98px}
+#game .invite-methods button:disabled{opacity:.55}
+#game .invite-link-label{color:#315d3d;font-size:12px}
+#game #inviteLink{font-size:12px;padding:8px;user-select:text;-webkit-user-select:text}
+#game .invite-fallback{display:flex;gap:12px;font-size:13px;font-weight:800}
+#game .invite-fallback[hidden],#game #inviteRetry[hidden]{display:none!important}
+#game .invite-fallback a{padding:9px;color:#245942}
