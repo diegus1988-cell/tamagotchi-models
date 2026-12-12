@@ -1101,9 +1101,9 @@ function openFossils(s){
  touchDirection=0;autoWalkDirection=0;s.petTouch=null;player.setVelocityX(0).setAccelerationX(0);
  startFossilDig();panel.hidden=false;$('#closeFossils')?.focus();syncTelegramBackButton();
 }
-function closeFossilDig(){
+function closeFossilDig(restoreFocus=true){
  const panel=$('#fossilPanel');if(!panel||panel.hidden)return;
- fossilDig=null;panel.hidden=true;$('#zone')?.focus();syncTelegramBackButton();
+ fossilDig=null;panel.hidden=true;if(restoreFocus)$('#zone')?.focus();syncTelegramBackButton();
 }
 function giveFossilHint(){
  const run=fossilDig;if(!run||run.done)return;
@@ -4208,7 +4208,10 @@ function addRemotePeer(peer){
  const symbol=peer.sex==='female'||peer.sex==='hembra'?'♀':peer.sex==='male'||peer.sex==='macho'?'♂':'';
  const badge=symbol?sceneRef.add.text(targetX,targetY-68,symbol,{fontFamily:'system-ui,sans-serif',fontSize:'14px',fontStyle:'bold',color:'#f9fff3',stroke:'#21443b',strokeThickness:3}).setOrigin(.5).setDepth(5.1):null;
  const p={uid,sprite,badge,targetX,targetY,look,facing:!!peer.facing,state:String(peer.state||'idle'),crouching:!!peer.crouching,bubble:null,key:'dino'};
- peerSprites[uid]=p;sprite.anims.play('dino-idle');warmPeerRex(sceneRef,p);onlineCount();
+ peerSprites[uid]=p;
+ const show=!homeInside&&(liveRoom!==WORLD_LIVE_REQUEST||!hasPublicWorld||publicPeerOnTrail(peer,liveMapSeen.get(uid),performance.now()));
+ sprite.setVisible(show);badge?.setVisible(show);sprite.anims.play('dino-idle');if(show)warmPeerRex(sceneRef,p);else sprite.anims.pause();
+ onlineCount();
 }
 function removeRemotePeer(uid){
  uid=String(uid);const p=peerSprites[uid];
@@ -4740,8 +4743,14 @@ class ValleyScene extends Phaser.Scene {
    if(homeInside||plotReturn){const line=$('#neighborLine');if(line&&!line.hidden)line.hidden=true;}
   }
   if(liveSocket?.readyState===1&&time-lastNetSend>100){const nx=Math.round(player.x/WORLD_W*1000)/10,ny=Math.round(player.y),state=!player.body.blocked.down?'jump':isSleeping?'sleep':specialAnim&&Date.now()<specialAnimUntil?specialAnim.replace('dino-',''):Math.abs(player.body.velocity.x)>10?'run':currentMood==='Feliz'?'happy':['Triste','Agotado','Sediento','Hambriento','Incómodo'].includes(currentMood)?'sad':'idle',facing=!!player.flipX;if(this.sendHomeAnchor||lastWhisperHome!==homeInside||Date.now()-lastWhisperMove>4000||Math.abs(nx-lastNetX)>.12||Math.abs(ny-lastNetY)>3||state!==lastNetState||facing!==lastNetFacing||!!crouching!==lastNetCrouching){liveSocket.send(JSON.stringify({type:'move',x:nx,y:ny,facing,state,crouching:!!crouching,homeInside:!!homeInside,homeAnchor:this.sendHomeAnchor===true}));this.sendHomeAnchor=false;lastWhisperMove=Date.now();lastWhisperHome=homeInside;lastNetX=nx;lastNetY=ny;lastNetState=state;lastNetFacing=facing;lastNetCrouching=!!crouching;}lastNetSend=time;}
+  const publicTrail=liveRoom===WORLD_LIVE_REQUEST&&hasPublicWorld,peerNow=performance.now();
   Object.values(peerSprites).forEach(p=>{
-   p.sprite.setVisible(!homeInside);p.bubble?.setVisible(!homeInside);p.badge?.setVisible(!homeInside);
+   const show=!homeInside&&(!publicTrail||publicPeerOnTrail(livePeers[p.uid],liveMapSeen.get(p.uid),peerNow));
+   const wasVisible=p.sprite.visible;
+   if(wasVisible!==show)p.sprite.setVisible(show);
+   p.bubble?.setVisible(show);p.badge?.setVisible(show);
+   if(!show){if(wasVisible)p.sprite.anims.pause();return;}
+   if(!wasVisible){p.sprite.setPosition(p.targetX,p.targetY);p.sprite.anims.resume();warmPeerRex(this,p);}
    const moving=Math.abs(p.targetX-p.sprite.x)>3||Math.abs(p.targetY-p.sprite.y)>3;
    p.sprite.x=Phaser.Math.Linear(p.sprite.x,p.targetX,.22);p.sprite.y=Phaser.Math.Linear(p.sprite.y,p.targetY,.28);
    p.sprite.setFlipX(!!p.facing);p.sprite.setScale(p.look.scale,p.look.scale*(p.crouching?.84:1));
@@ -5285,12 +5294,14 @@ function stopDinoMapTrip(){
  renderDinoMapTrip($('#dinoDestinationTrail'));renderDinoMapGuide();$('#closeDinoDestinations')?.focus();
  toast('⏹ Viaje detenido.');
 }
+function publicPeerOnTrail(peer,observed,now){
+ return peer?.canWhisper===true&&Number.isFinite(observed)&&now-observed<=12000&&
+  Number.isFinite(peer.x)&&peer.x>=0&&peer.x<=100;
+}
 function countMapOnlinePets(peers,seen,self,now,width){
  const counts={};
  for(const [uid,p] of Object.entries(peers)){
-  const observed=seen.get(uid);
-  if(uid===self||p?.canWhisper!==true||!Number.isFinite(observed)||now-observed>12000||
-     !Number.isFinite(p.x)||p.x<0||p.x>100)continue;
+  if(uid===self||!publicPeerOnTrail(p,seen.get(uid),now))continue;
   const key=DINO_ZONE_KEYS.get(activeMapZone(p.x/100*width));
   if(key)counts[key]=(counts[key]??0)+1;
  }
@@ -5829,7 +5840,7 @@ function restoreCloudProgress(){
  });
 }
 function suspendProgress(){
- stopHillRace();closeCaveMemory(false);closeDinoDestinations(false);stopLakeStone();stopFireflyWatch();stopDinoMealVisual();stopDinoBowl();stopLitterCleaning();stopDinoWash();cancelNeighborGame();stopDinoReunion();stopRainTogether();if(sceneRef?.dinoPlanMotion)setMapRoute(null);clearDinoOffer();closeDinoPlanPanel();
+ stopHillRace();closeCaveMemory(false);closeFossilDig(false);closeDinoDestinations(false);stopLakeStone();stopFireflyWatch();stopDinoMealVisual();stopDinoBowl();stopLitterCleaning();stopDinoWash();cancelNeighborGame();stopDinoReunion();stopRainTogether();if(sceneRef?.dinoPlanMotion)setMapRoute(null);clearDinoOffer();closeDinoPlanPanel();
  if(hiddenAt)return;
  saveProgress();hiddenAt=Date.now();clearRegistrationRetry();if(sceneRef){sceneRef.jumpBufferedUntil=-Infinity;sceneRef.petTouch=null;}touchDirection=0;resetEdgeSteering();autoWalkDirection=0;autoWalkUntil=0;
 }

@@ -19,6 +19,10 @@ assert.equal(run(`JSON.stringify(countMapOnlinePets({
  bad:{x:222,canWhisper:true}
  },new Map(Object.keys({self:1,a:1,b:1,c:1,inside:1,bad:1}).map(id=>[id,15000]).concat([['stale',1000]])),
  'self',15001,14000))`),'{"lake":2,"forest":1}');
+assert.equal(run("publicPeerOnTrail({canWhisper:true,x:36},1000,13000)"),true);
+assert.equal(run("publicPeerOnTrail({canWhisper:true,x:36},1000,13001)"),false);
+assert.equal(run("publicPeerOnTrail({canWhisper:false,x:36},1000,1500)"),false);
+assert.equal(run("publicPeerOnTrail({canWhisper:true,x:NaN},1000,1500)"),false);
 assert.equal(run("routeDecision(1000,13920,false).direction"),1);
 assert.equal(run("routeDecision(13600,105,false).direction"),-1);
 assert.equal(run("routeDecision(13901,13920,false).finish"),true);
@@ -92,3 +96,8 @@ assert.match(run("activitySkyBlock('stones',null,null)"),/Hora.*sin confirmar/);
 assert.match(run("activitySkyBlock('stones',true,null)"),/Clima.*sin confirmar/);
 assert.equal(run("activitySkyBlock('crystals',null,null)"),'');
 console.log('✓ Los estados de hora, lluvia, viento y niebla coinciden con la lógica que habilita los juegos.');
+
+const part=range('function suspendProgress','function resumeProgress');
+assert.match(part,/closeCaveMemory\(false\);closeFossilDig\(false\);/);
+assert.match(range('function closeFossilDig','function giveFossilHint'),/if\(restoreFocus\).*focus/);
+console.log('✓ La excursión de fósiles libera los controles al suspender el juego sin robar el foco.');
