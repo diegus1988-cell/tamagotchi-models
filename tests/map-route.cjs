@@ -13,6 +13,12 @@ assert.equal(run("activeDinoMapTrip({mapRoute:900})"),null);
 assert.equal(run("mapPassagePercent(225,1000)"),22.5);
 assert.equal(run("mapPassagePercent(1125,1000)"),100);
 assert.equal(run("mapPassagePercent(-125,1000)"),0);
+assert.equal(run(`JSON.stringify(countMapOnlinePets({
+ self:{x:1,canWhisper:true},a:{x:6,canWhisper:true},b:{x:6.1,canWhisper:true},
+ c:{x:46,canWhisper:true},stale:{x:91,canWhisper:true},inside:{x:1,canWhisper:false},
+ bad:{x:222,canWhisper:true}
+ },new Map(Object.keys({self:1,a:1,b:1,c:1,inside:1,bad:1}).map(id=>[id,15000]).concat([['stale',1000]])),
+ 'self',15001,14000))`),'{"lake":2,"forest":1}');
 assert.equal(run("routeDecision(1000,13920,false).direction"),1);
 assert.equal(run("routeDecision(13600,105,false).direction"),-1);
 assert.equal(run("routeDecision(13901,13920,false).finish"),true);
