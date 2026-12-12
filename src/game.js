@@ -658,14 +658,14 @@ function socialTrick(kind){
  if(kind==='ball'){
   const nearbyNpc=npcs.find(n=>Math.abs(n.obj.x-player.x)<245);
   if(nearbyNpc){
-   const npc=nearbyNpc.obj,nx=npc.x,ny=npc.y-48,startX=player.x+flip*34,startY=player.y-56;
-   player.setFlipX(nx<player.x);npc.setFlipX(nx>player.x);
-   const ball=sceneRef.add.circle(startX,startY,11,0xfff8e9,1).setStrokeStyle(3,0x3177bf).setDepth(16);
-   sceneRef.add.circle(startX,startY,3.5,0x3177bf,1).setDepth(17);
+   const npc=nearbyNpc.obj,nx=npc.x,ny=npc.y-48,npcDir=nx>player.x?1:-1,startX=player.x+npcDir*34,startY=player.y-56;
+   player.setFlipX(npcDir<0);npc.setFlipX(npcDir>0);
+   const ball=sceneRef.add.container(startX,startY).setDepth(16);
+   ball.add([sceneRef.add.circle(0,0,11,0xfff8e9,1).setStrokeStyle(3,0x3177bf),sceneRef.add.circle(0,0,3.5,0x3177bf,1)]);
    sceneRef.tweens.add({targets:npc,y:npc.y-18,duration:220,yoyo:true,repeat:1,ease:'Sine.easeOut'});
-   sceneRef.tweens.add({targets:ball,x:nx-player.flipX*34,y:ny-12,duration:560,ease:'Sine.easeInOut',onComplete:()=>{
+   sceneRef.tweens.add({targets:ball,x:nx-npcDir*34,y:ny-12,duration:560,ease:'Sine.easeInOut',onComplete:()=>{
     ball.setFillStyle(0xffd45c);npc.setFlipX(player.x<npc.x);
-    sceneRef.tweens.add({targets:ball,x:player.x+(player.flipX?-1:1)*38,y:player.y-68,duration:590,ease:'Sine.easeInOut',onComplete:()=>{
+    sceneRef.tweens.add({targets:ball,x:player.x+npcDir*38,y:player.y-68,duration:590,ease:'Sine.easeInOut',onComplete:()=>{
      ball.destroy();showPetThought('⚽');showPetThought('💚');
      toast('⚽ ¡'+nearbyNpc.name+' y '+petName+' se pasan la pelota!');
     }});
