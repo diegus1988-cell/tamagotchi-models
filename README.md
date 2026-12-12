@@ -59,3 +59,12 @@ Servir la carpeta como sitio estático. Entrada: `index.html`.
 - La casa del jugador tiene exterior e interior, cama, ventana e iluminación cálida. Se accede desde el botón **Mi casa** al acercarse a la cabaña del valle. Dormir en la cama recupera energía más rápido y ralentiza el desgaste de hambre y sed.
 - Dino incorpora inercia de movimiento, sombra dinámica, partículas de polvo al correr, compresión al aterrizar y movimiento de cola en reposo.
 - Verificación estática: sintaxis JS correcta, IDs HTML sin duplicados y controles/funciones de clima y refugio presentes. La prueba visual y la concesión real de geolocalización deben completarse en un dispositivo Telegram/Android.
+
+
+## Casa interactiva y refugio autónomo (12-12-2026)
+
+- La casa incluye editor de decoración para alfombra, planta, lámpara, juguete y estantería; cada elemento se puede activar/guardar.
+- Los muebles se pueden arrastrar dentro de la habitación. La posición y selección se guardan en localStorage y Telegram CloudStorage, con compatibilidad con el formato anterior de preferencias.
+- Dino camina hasta la cama antes de acostarse y reproduce la animación de sueño.
+- Con meteorología local activa, ante tormenta, lluvia muy intensa o viento de 55 km/h o más, Dino intenta volver a casa automáticamente si está a menos de 2.200 unidades del refugio. Si está más lejos, avisa al jugador.
+- Verificación estática adicional: sintaxis JS correcta, IDs HTML únicos, controles de decoración presentes, eventos de arrastre y persistencia presentes, animación `dino-sleep` existente y lógica de refugio integrada. No se ha realizado una prueba visual real en Telegram.
