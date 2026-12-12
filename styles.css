@@ -191,3 +191,20 @@ header>div:first-child{min-width:0;flex:1 1 125px}
 #game .map-feedback .bubble:empty,#game .map-feedback .live-feed:empty,#game .map-readouts{display:none!important}
 #game .verbs #homeDecorToggle{position:static!important;inset:auto!important;transform:none;z-index:auto!important;min-height:36px;padding:5px 3px!important;box-shadow:0 2px 0 #cbdcc5!important}
 #game #homeDecorToggle[hidden]{display:none!important}
+
+#game .neighbor-line{margin:0 10px 2px;padding:8px 11px;flex-shrink:0;border-left:3px solid #6c9e74;border-radius:8px;background:#f4faed;color:#284f3d;font-size:clamp(12px,3vw,15px);line-height:1.28;box-shadow:0 2px 6px #27474218}
+#game .neighbor-line[hidden]{display:none}
+#neighborSpeaker{font-weight:900;color:#205b45}
+/* Cohesive mobile play surface, including its HUD and controls. */
+#game{background:radial-gradient(ellipse at 42% 0%,#dce8c9 0,#eaf0dc 49%,#d7e4c9 100%)}
+#game>header{border:1px solid #fcf6dc;background:linear-gradient(145deg,#fff9e1,#e5edcf);box-shadow:0 6px 19px #354a3821}
+#game .stats label{border-color:#e4debf;background:linear-gradient(#fffbee,#f2f1e0);color:#354b33}
+#game .world{border-color:#f8efd2;background:#749688;box-shadow:0 0 0 1px #476f6066,0 8px 26px #2c493a2d}
+#game .zone{background:#1b3c39ed;border:1px solid #e8ddb788;color:#fff4d2}
+#game .toolbar{background:linear-gradient(145deg,#f9f4dce8,#e6ecd5);border-color:#fff8df}
+#game .verbs button{border-color:#dedcbb;background:linear-gradient(#fffbea,#e9ead3);color:#344d38;box-shadow:0 2px 0 #c6c9a5}
+#game .verbs button.primary{background:linear-gradient(145deg,#387b65,#265953);border-color:#285c57;color:#fff3ce;box-shadow:0 2px 0 #20493f}
+#game .neighbor-line{background:linear-gradient(120deg,#fff9e7,#eff0d6);border-color:#478578;color:#324e42}
+#neighborSpeaker{color:#17665b}
+#game .neighbor-line strong{margin-right:.16em}
+@media(max-width:480px){#game .neighbor-line{margin:0 6px 1px;padding:6px 8px;font-size:12px}#game .world{border-radius:15px}#game .verbs button{min-height:36px;border-radius:10px}}
