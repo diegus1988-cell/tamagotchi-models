@@ -450,6 +450,7 @@ $('#socialClose').addEventListener('click',()=>$('#socialHub').hidden=true);
 document.querySelectorAll('[data-land-home]').forEach(b=>b.addEventListener('click',()=>chooseLandPart('home',b.dataset.landHome)));
 document.querySelectorAll('[data-land-decor]').forEach(b=>b.addEventListener('click',()=>chooseLandPart('decor',b.dataset.landDecor)));
 document.querySelectorAll('[data-land-water]').forEach(b=>b.addEventListener('click',()=>chooseLandPart('water',b.dataset.landWater)));
+$('#enterMyPlot').addEventListener('click',()=>{connectLive('plot:mine');toast('🏡 Entrando en tu parcela privada…');});
 
 document.querySelectorAll('[data-social-tab]').forEach(b=>b.addEventListener('click',()=>{switchSocialTab(b.dataset.socialTab);if(b.dataset.socialTab==='players')loadFriends();if(b.dataset.socialTab==='pet')loadPetChat();}));
 $('#petChatSend').addEventListener('click',sendPetChat);
