@@ -115,3 +115,14 @@ assert.equal(JSON.parse(presence('plot:mine',false,1)).closes,0);
 assert.equal(JSON.parse(presence('world:dinomundo',true,1)).closes,0);
 assert.equal(JSON.parse(presence('world:dinomundo',false,0)).closes,0);
 console.log('✓ Al volver del segundo plano solo se renueva la presencia de una sala pública ya abierta.');
+
+const nearbyRecipients=vm.runInNewContext(`
+const WORLD_W=14000,WORLD_LIVE_REQUEST='world:dinomundo',liveRoom=WORLD_LIVE_REQUEST;
+const homeInside=false,plotReturn=null,liveSelf='me',player={x:250},liveSocket={readyState:1},performance={now:()=>14000};
+const livePeers={me:{uid:'me',x:2,canWhisper:true},fresh:{uid:'fresh',x:2,canWhisper:true},stale:{uid:'stale',x:2,canWhisper:true},
+ indoors:{uid:'indoors',x:2,canWhisper:false},far:{uid:'far',x:45,canWhisper:true}};
+const liveMapSeen=new Map([['me',14000],['fresh',14000],['stale',1000],['indoors',14000],['far',14000]]);
+`+range('function dinoWhisperTargets','function renderWhisperChat')+range('function publicPeerOnTrail','function countMapOnlinePets')+
+ range('function activeMapZone','function setMapRoute')+'\ndinoWhisperTargets().map(p=>p.uid).join()');
+assert.equal(nearbyRecipients,'fresh');
+console.log('✓ El privado solo deja elegir mascotas cercanas con presencia reciente.');

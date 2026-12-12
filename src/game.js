@@ -3568,8 +3568,9 @@ function dinoWhisperTargets(){
  if(!player||homeInside||liveSocket?.readyState!==1)return [];
  const inPlot=!!plotReturn&&liveRoom.startsWith('plot:');
  if(!inPlot&&liveRoom!==WORLD_LIVE_REQUEST)return [];
- const myZone=activeMapZone(player.x);
- return Object.values(livePeers).filter(p=>p.canWhisper===true&&(inPlot||activeMapZone((Number(p.x)||0)*140)===myZone));
+ const myZone=activeMapZone(player.x),now=performance.now();
+ return Object.values(livePeers).filter(p=>String(p.uid)!==String(liveSelf)&&publicPeerOnTrail(p,liveMapSeen.get(String(p.uid)),now)&&
+  (inPlot||activeMapZone(p.x/100*WORLD_W)===myZone));
 }
 function renderWhisperChat(){
  const log=$('#privateChatLog');if(!log)return;
