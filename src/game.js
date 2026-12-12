@@ -3238,13 +3238,14 @@ function discoverObsidian(scene){
 
 const BRACHIOSAUR_LOOP_MS=56000,LAKE_HERD_WATCH_X=1280;
 const BRACHIOSAURS=Object.freeze([
- {pasture:1360,bank:1153,cover:1340,y:GROUND_Y-22,scale:1.04,tint:0xffffff,lag:0},
- {pasture:1464,bank:1211,cover:1440,y:GROUND_Y-40,scale:.88,tint:0xc9dcc7,lag:1120},
- {pasture:1412,bank:1183,cover:1395,y:GROUND_Y-8,scale:.64,tint:0xffffff,lag:2050,calf:true}
+ {pasture:1360,bank:1153,cover:1340,y:GROUND_Y-22,scale:1.04,tint:0xffffff,lag:0,form:'banded'},
+ {pasture:1464,bank:1211,cover:1440,y:GROUND_Y-40,scale:.91,tint:0xffffff,lag:1120,form:'spotted'},
+ {pasture:1412,bank:1183,cover:1395,y:GROUND_Y-8,scale:.64,tint:0xffffff,lag:2050,form:'calf',calf:true}
 ]);
-function makeBrachiosaurAtlas(scene,calf){
- const W=216,H=192,cols=4,baseY=179,count=calf?25:16;
- const key=calf?'dm-brachiosaur-calf':'dm-brachiosaur-herd';
+function makeBrachiosaurAtlas(scene,form){
+ const calf=form==='calf',round=form==='spotted';
+ const W=216,H=192,cols=4,baseY=179,count=calf?25:17;
+ const key='dm-brachiosaur-'+form;
  const atlas=scene.textures.createCanvas(key,W*cols,H*Math.ceil(count/cols)),c=atlas.getContext();
  const shape=(draw,fill,outline=null)=>{
   c.beginPath();draw();
@@ -3254,15 +3255,16 @@ function makeBrachiosaurAtlas(scene,calf){
  for(let i=0;i<count;i++){
   const ox=i%cols*W,oy=Math.floor(i/cols)*H;
   c.save();c.translate(ox,oy);
-  const trotting=i>=16&&i<24,blinking=i===24;
+  const trotting=calf&&i>=16&&i<24,blinking=i===(calf?24:16);
   const walking=i<8||trotting,grazing=i>=13&&i<16||blinking,step=walking?(i%8)*Math.PI/4:0;
   const bend=walking||grazing?0:[0,.27,.54,.79,1][i-8],chew=grazing&&!blinking?i-14:0;
   const bob=walking?Math.cos(step*2)*(trotting?4:2):chew*.7,sway=walking?Math.sin(step)*(trotting?8:5):chew;
-  const hx=153+18*bend+(grazing?3+chew*1.6:0)+(calf&&!bend?2:0),hy=44+114*bend+(grazing?-10+chew*4:0)+bob+(calf?8*(1-bend):0);
+  const hx=153+18*bend+(grazing?3+chew*1.6:0)+(calf&&!bend?2:round?-6*(1-bend):0);
+  const hy=44+114*bend+(grazing?-10+chew*4:0)+bob+(calf?8*(1-bend):round?-8*(1-bend):3*(1-bend));
   const hide=c.createLinearGradient(64,95,111,164);
-  hide.addColorStop(0,calf?'#c4b585':'#a9b182');hide.addColorStop(.45,calf?'#9b9d71':'#6e9171');hide.addColorStop(1,calf?'#5c7767':'#476b60');
+  hide.addColorStop(0,calf?'#c4b585':round?'#b8c395':'#8fae8a');hide.addColorStop(.45,calf?'#9b9d71':round?'#889d7b':'#58877b');hide.addColorStop(1,calf?'#5c7767':round?'#506b59':'#36584f');
   const neck=c.createLinearGradient(106,0,152,162);
-  neck.addColorStop(0,calf?'#d8c99a':'#a8b287');neck.addColorStop(.58,calf?'#aab583':'#73987e');neck.addColorStop(1,calf?'#6c8b73':'#5a7d67');
+  neck.addColorStop(0,calf?'#d8c99a':round?'#cbd09c':'#a4bf9e');neck.addColorStop(.58,calf?'#aab583':round?'#9ba87d':'#6e9a87');neck.addColorStop(1,calf?'#6c8b73':round?'#657e62':'#426d60');
   const leg=(x,phase,far)=>{
    const stride=walking?Math.sin(phase)*(trotting?15:calf?10:14):0,lift=walking?Math.max(0,Math.cos(phase))*(trotting?13:8):0,foot=baseY-lift-(far?3:0);
    shape(()=>{c.moveTo(x-7,124+bob);c.quadraticCurveTo(x+7,117+bob,x+12,129+bob);c.lineTo(x+8+stride*.6,152-lift*.45);
@@ -3278,8 +3280,21 @@ function makeBrachiosaurAtlas(scene,calf){
   shape(()=>{c.moveTo(100,111+bob);c.bezierCurveTo(114+bend*13,91+bend*15+bob,hx-16,hy+28,hx-5,hy+1);
    c.quadraticCurveTo(hx+5,hy-2,hx+4,hy+9);c.bezierCurveTo(hx,hy+23,127+bend*18,126+bend*8+bob,120,128+bob);c.quadraticCurveTo(108,132+bob,100,111+bob);},neck,'#39574e');
   shape(()=>{c.moveTo(114,117+bob);c.bezierCurveTo(126+bend*8,104+bob,hx-4,hy+19,hx+3,hy+7);c.bezierCurveTo(hx-1,hy+24,130+bend*16,126+bend*4+bob,120,128+bob);},'#b5bc9395');
-  for(let j=0;j<7;j++){
-   c.fillStyle=j%3?'#466b5e66':'#e0c99979';c.beginPath();c.ellipse(62+j*8,119+bob-Math.sin(j*.47)*8,2.3+(j%3)*1.3,1.8+(j%2),-.35,0,Math.PI*2);c.fill();
+  if(!calf&&!round){
+   for(let j=0;j<4;j++){
+    const a=67+j*11,b=121+bob-Math.sin(j*.55)*9;
+    shape(()=>{c.moveTo(a-4,b-3);c.quadraticCurveTo(a+3,b-4,a+4,b+1);
+     c.quadraticCurveTo(a+6,b+7,a+2,b+14);c.quadraticCurveTo(a-1,b+3,a-4,b-3);},'#2d5a5088');
+   }
+  }else{
+   for(let j=0;j<7;j++){
+    c.fillStyle=round?(j%2?'#f3d9a1bf':'#dfcf9ccb'):(j%3?'#466b5e66':'#e0c99979');
+    c.beginPath();c.ellipse(62+j*8,119+bob-Math.sin(j*.47)*8,round?2.8+j%3:2.3+(j%3)*1.3,1.9+(j%2),-.35,0,Math.PI*2);c.fill();
+   }
+   if(round)for(let j=1;j<=4;j++){
+    const a=120+(hx-119)*j/6,b=103+(hy-97)*j/6;
+    c.fillStyle='#efe0ab90';c.beginPath();c.ellipse(a,b,1.9+(.32*j),2.3,-.25,0,Math.PI*2);c.fill();
+   }
   }
   leg(63,step,false);leg(108,step+Math.PI,false);
   if(calf){
@@ -3301,21 +3316,34 @@ function makeBrachiosaurAtlas(scene,calf){
    }
    shape(()=>{c.moveTo(hx+1,hy-12);c.quadraticCurveTo(hx+5,hy-15,hx+12,hy-12);},null,'#777e56');
   }else{
-  shape(()=>{c.moveTo(hx-6,hy+5);c.quadraticCurveTo(hx-10,hy-4,hx-2,hy-9);c.quadraticCurveTo(hx+8,hy-13,hx+11,hy-5);c.lineTo(hx+19,hy-1);
-   c.quadraticCurveTo(hx+23,hy+6,hx+17,hy+9);c.quadraticCurveTo(hx+5,hy+12,hx-6,hy+5);},'#a3ad85','#39574e');
-  shape(()=>{c.moveTo(hx+3,hy+7);c.quadraticCurveTo(hx+11,hy+7,hx+18,hy+4+chew);},null,'#516950');
-  c.fillStyle='#efe3b8';c.beginPath();c.ellipse(hx+6,hy-4,3.8,3,0,0,Math.PI*2);c.fill();
-  c.fillStyle='#31453e';c.beginPath();c.arc(hx+7,hy-4,1.8,0,Math.PI*2);c.fill();
-  c.fillRect(hx+16,hy-1,2.1,1.8);
+   if(round){
+    shape(()=>{c.moveTo(hx-9,hy+6);c.bezierCurveTo(hx-16,hy-4,hx-7,hy-15,hx+4,hy-15);
+     c.quadraticCurveTo(hx+11,hy-16,hx+14,hy-8);c.quadraticCurveTo(hx+24,hy-7,hx+24,hy+1);
+     c.bezierCurveTo(hx+24,hy+12,hx+1,hy+14,hx-9,hy+6);},'#b9c597','#465e4d');
+   }else{
+    shape(()=>{c.moveTo(hx-10,hy+4);c.quadraticCurveTo(hx-13,hy-7,hx-4,hy-11);
+     c.quadraticCurveTo(hx+6,hy-16,hx+10,hy-15);c.quadraticCurveTo(hx+16,hy-14,hx+16,hy-7);
+     c.lineTo(hx+25,hy-5);c.quadraticCurveTo(hx+30,hy-2,hx+27,hy+7);
+     c.quadraticCurveTo(hx+10,hy+14,hx-10,hy+4);},'#9cb79a','#31574c');
+   }
+   shape(()=>{c.moveTo(hx-1,hy+7);c.quadraticCurveTo(hx+10,hy+2,hx+(round?21:25),hy+3);
+    c.quadraticCurveTo(hx+17,hy+12,hx-1,hy+7);},round?'#e1d4a3':'#acc59d');
+   shape(()=>{c.moveTo(hx+3,hy+7);c.quadraticCurveTo(hx+12,hy+8+chew,hx+(round?21:25),hy+3+chew);},null,'#496256');
+   if(blinking)shape(()=>{c.moveTo(hx+1,hy-5);c.quadraticCurveTo(hx+6,hy-1,hx+12,hy-5);},null,'#365648');
+   else{
+    c.fillStyle='#f6e8bc';c.beginPath();c.ellipse(hx+6,hy-5,round?5.7:5.1,round?4.7:3.4,0,0,Math.PI*2);c.fill();
+    c.fillStyle='#31453e';c.beginPath();c.arc(hx+7.5,hy-5,round?2.9:2.55,0,Math.PI*2);c.fill();
+    c.fillStyle='#fff4db';c.beginPath();c.arc(hx+7,hy-6,1,0,Math.PI*2);c.fill();
+   }
+   c.fillStyle='#39574e';c.fillRect(hx+(round?18:22),hy-2,2.4,1.8);
   }
   c.restore();atlas.add(i,0,ox,oy,W,H);
  }
  atlas.refresh();return {key,originY:baseY/H};
 }
 function mountBrachiosaurHerd(scene){
- const adult=makeBrachiosaurAtlas(scene,false),calf=makeBrachiosaurAtlas(scene,true);
  const members=BRACHIOSAURS.map((spec,i)=>{
-  const art=spec.calf?calf:adult;
+  const art=makeBrachiosaurAtlas(scene,spec.form);
   const sprite=scene.add.image(spec.pasture,spec.y,art.key,13).setOrigin(.5,art.originY).setScale(spec.scale).setDepth(2.84+spec.y*.001).setName('brachiosaur-'+(i+1)).setVisible(false);
   const shade=scene.add.ellipse(spec.pasture,spec.y+1,111*spec.scale,13*spec.scale,0x263e39,.22).setDepth(1.33+i*.006).setVisible(false);
   const rgb=spec.tint,nightTint=(((rgb>>16&255)*.78)|0)<<16|((((rgb>>8&255)*.83)|0)<<8)|(((rgb&255)*.88)|0);
@@ -3336,8 +3364,9 @@ function brachiosaurHabit(clock,spec,shelter=0,quiet=false){
  const sip=water?Math.min(1,(t-22300)/1600,(39900-t)/1450):0;
  const moving=outgoing||returning;
  const trot=spec.calf&&moving&&progress>.48&&progress<.87&&shelter<.18;
- const blink=spec.calf&&!moving&&!water&&t%3850>3690;
- let frame=moving?(quiet?1:trot?16+Math.floor(t/77)%8:Math.floor(t/(spec.calf?110:135))%8):water?8+Math.round(sip*4):quiet?14:blink?24:13+Math.floor(t/580)%3;
+ const blinkCycle=spec.calf?3850:spec.form==='spotted'?4870:5230;
+ const blink=!moving&&!water&&t%blinkCycle>blinkCycle-160;
+ let frame=moving?(quiet?1:trot?16+Math.floor(t/77)%8:Math.floor(t/(spec.calf?110:spec.form==='spotted'?128:147))%8):water?8+Math.round(sip*4):quiet?14:blink?(spec.calf?24:16):13+Math.floor(t/580)%3;
  if(shelter>.28&&Math.abs(spec.cover-x)>16)frame=shelter<.96?(quiet?1:Math.floor(t/136)%8):14;
  return {x:x+(spec.cover-x)*shelter,frame,faceLeft:shelter>.28?false:!returning,drinking:sip>.94&&shelter<.14};
 }
@@ -3360,7 +3389,7 @@ function updateBrachiosaurHerd(scene,time,delta){
   if(sprite.frame.name!==b.frame)sprite.setFrame(b.frame);
   if(!b.drinking)continue;
   h.drinking=true;
-  const mouthX=Math.min(LAKE_WATER_RIGHT-9,b.x-(spec.calf?86:73)*spec.scale);
+  const mouthX=Math.min(LAKE_WATER_RIGHT-9,b.x-(spec.calf?86:spec.form==='spotted'?83:88)*spec.scale);
   for(let ring=0;ring<2;ring++){
    const k=quiet?.38+ring*.24:((clock+ring*510+spec.lag)%1150)/1150;
    h.water.lineStyle(1.4,0xc0e8dd,(1-k)*.52);h.water.strokeEllipse(mouthX,LAKE_SURFACE_Y-2,6+k*40,2+k*8);
