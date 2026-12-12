@@ -4174,25 +4174,34 @@ function syncDinoInviteUI(){
  }
  if(note&&ready)note.textContent='Elige cómo compartir el enlace.';
 }
-let dinoShortcutApp=null,dinoShortcutState='outside',dinoShortcutEpoch=0;
+let dinoShortcutApp=null,dinoShortcutState='outside',dinoShortcutEpoch=0,dinoShortcutTimer=null;
+const DINO_SHORTCUT_TIMEOUT=4800;
 function canAddDinoHomeShortcut(tg){
  return !!tg?.initData&&typeof tg.addToHomeScreen==='function'&&
   (typeof tg.isVersionAtLeast!=='function'||tg.isVersionAtLeast('8.0'));
 }
 function displayDinoHomeShortcut(state){
  dinoShortcutState=state;
- const added=state==='added',enabled=['ready','prompt'].includes(state),welcome=$('#welcomeShortcut');
- if(welcome)welcome.hidden=!enabled&&!added;
+ if(state!=='prompt'){clearTimeout(dinoShortcutTimer);dinoShortcutTimer=null;}
+ const added=state==='added',enabled=['ready','unconfirmed'].includes(state),welcome=$('#welcomeShortcut');
+ if(welcome)welcome.hidden=false;
+ for(const id of ['#welcomeShortcutGuide','#dinoShortcutGuide']){
+  const guide=$(id);if(guide)guide.hidden=added;
+ }
  const line=({
-  outside:'Abre Dinomundo desde Telegram para crear el acceso directo.',
-  unsupported:'Este Telegram no permite añadir el icono en este dispositivo. Comprueba que la app esté actualizada.',
+  outside:'Para instalar el icono desde Chrome o Safari, abre la alternativa. El juego online seguirá en Telegram.',
+  unsupported:'Telegram no pudo añadir el icono en este dispositivo. Puedes añadir un acceso desde Chrome o Safari.',
+  unconfirmed:'Telegram no confirmó la instalación. Si no ves el icono, usa la alternativa de Chrome o Safari.',
   ready:'El icono abrirá el juego dentro de Telegram.',
   prompt:'Confirma la instalación si el móvil te lo pide.',
   added:'Ya puedes abrir Dinomundo desde tu pantalla de inicio.'
  })[state]??'';
  for(const [buttonId,noteId] of [['#dinoHomeShortcut','#dinoHomeShortcutStatus'],['#welcomeHomeShortcut','#welcomeHomeShortcutStatus']]){
   const button=$(buttonId),note=$(noteId);
-  if(button){button.disabled=!enabled;button.textContent=added?'✓ Acceso directo añadido':'Añadir a pantalla de inicio';}
+  if(button){
+   button.hidden=state==='outside'||state==='unsupported';
+   button.disabled=!enabled;button.textContent=added?'✓ Acceso directo añadido':'Añadir a pantalla de inicio';
+  }
   if(note&&note.textContent!==line)note.textContent=line;
  }
 }
@@ -4203,6 +4212,12 @@ function syncDinoHomeShortcut(){
  if(tg!==dinoShortcutApp){
   dinoShortcutApp=tg;displayDinoHomeShortcut('ready');
   tg.onEvent?.('homeScreenAdded',()=>{if(dinoShortcutApp===tg){dinoShortcutEpoch++;displayDinoHomeShortcut('added');}});
+  const failed=()=>{
+   if(dinoShortcutApp===tg&&dinoShortcutState!=='added'){dinoShortcutEpoch++;displayDinoHomeShortcut('unsupported');}
+  };
+  tg.onEvent?.('homeScreenFailed',failed);
+  // Telegram's Android client can emit this event even when its SDK omits the public alias.
+  window.Telegram?.WebView?.onEvent?.('home_screen_failed',failed);
  }
  if(typeof tg.checkHomeScreenStatus!=='function')return;
  const epoch=++dinoShortcutEpoch;
@@ -4210,15 +4225,24 @@ function syncDinoHomeShortcut(){
   if(dinoShortcutApp!==tg||epoch!==dinoShortcutEpoch)return;
   if(status==='added')displayDinoHomeShortcut('added');
   else if(status==='unsupported')displayDinoHomeShortcut('unsupported');
-  else if(dinoShortcutState!=='prompt')displayDinoHomeShortcut('ready');
+  else if(!['prompt','unconfirmed','unsupported'].includes(dinoShortcutState))displayDinoHomeShortcut('ready');
+  else if(status==='missed'&&dinoShortcutState==='unsupported')displayDinoHomeShortcut('unconfirmed');
  });}catch(_){if(dinoShortcutState!=='added')displayDinoHomeShortcut('ready');}
 }
 function addDinoHomeShortcut(){
  const tg=window.Telegram?.WebApp;
- if(!canAddDinoHomeShortcut(tg)||!['ready','prompt'].includes(dinoShortcutState))return;
+ if(!canAddDinoHomeShortcut(tg)||!['ready','unconfirmed'].includes(dinoShortcutState))return;
  dinoShortcutEpoch++;
  displayDinoHomeShortcut('prompt');
- try{tg.addToHomeScreen();}catch(_){displayDinoHomeShortcut('unsupported');}
+ try{tg.addToHomeScreen();}catch(_){displayDinoHomeShortcut('unsupported');return;}
+ if(dinoShortcutState==='prompt')dinoShortcutTimer=setTimeout(()=>{
+  if(dinoShortcutState==='prompt'){displayDinoHomeShortcut('unconfirmed');syncDinoHomeShortcut();}
+ },DINO_SHORTCUT_TIMEOUT);
+}
+function openDinoShortcutGuide(event){
+ const tg=window.Telegram?.WebApp;
+ if(!tg?.initData||typeof tg.openLink!=='function')return;
+ try{tg.openLink(new URL('/acceso',location.origin).href);event.preventDefault();}catch(_){}
 }
 function prepareDinoInvite(){
  syncDinoHomeShortcut();
@@ -5959,6 +5983,7 @@ $('#copyInvite')?.addEventListener('click',copyDinoInvite);
 $('#inviteRetry')?.addEventListener('click',prepareDinoInvite);
 $('#dinoHomeShortcut')?.addEventListener('click',addDinoHomeShortcut);
 $('#welcomeHomeShortcut')?.addEventListener('click',addDinoHomeShortcut);
+for(const id of ['#welcomeShortcutGuide','#dinoShortcutGuide'])$(id)?.addEventListener('click',openDinoShortcutGuide);
 window.addEventListener('focus',()=>{if($('#inviteSocialPanel')?.hidden===false||$('#creation')?.hidden===false)syncDinoHomeShortcut();});
 privacyControls.forEach(id=>$('#'+id)?.addEventListener('change',saveSocialSettings));$('#retryPrivacy')?.addEventListener('click',loadSocialSettings);
 $('#choosePlotPermissions')?.addEventListener('click',()=>switchSocialTab('privacy'));$('#laterPlotPermissions')?.addEventListener('click',hideFirstPlotOffer);

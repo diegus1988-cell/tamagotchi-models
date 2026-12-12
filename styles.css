@@ -111,6 +111,7 @@ header>div:first-child{min-width:0;flex:1 1 125px}
 .start-home-shortcut button{width:100%;min-height:44px;padding:8px 10px;border:1px solid #b2cba8;border-radius:12px;background:#eff8e9;color:#284f38;font-size:13px;font-weight:850}
 .start-home-shortcut button:focus-visible{outline:2px solid #2c6e49;outline-offset:2px}
 .start-home-shortcut small{font-size:10px;line-height:1.3;color:#4a6650}
+.start-home-shortcut a,#dinoShortcutGuide{color:#275a3e;text-decoration:underline;font-size:12px;font-weight:800}
 .start-foot{margin:12px auto 0;color:#6b8c70;font-size:9px;font-weight:800;letter-spacing:.5px;text-align:center}
 @media(max-height:700px){#creation{padding-top:8px;padding-bottom:8px}.start-brand{margin-bottom:5px}.start-hero{height:115px;margin-bottom:6px}.hero-pet{font-size:78px}.start-copy{margin-bottom:7px}.start-form{padding:10px 13px}.start-form .pick{margin-top:7px}.start-form .preview{height:38px;font-size:38px}.start-foot{margin-top:7px}}
 

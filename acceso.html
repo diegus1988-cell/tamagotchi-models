@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#e9f4dc">
+<meta name="apple-mobile-web-app-title" content="Dinomundo">
+<title>Dinomundo</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%233b7353'/%3E%3Ctext x='32' y='46' text-anchor='middle' font-size='41'%3E%F0%9F%A6%95%3C/text%3E%3C/svg%3E">
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100svh;display:grid;place-items:center;padding:22px;background:#e9f4dc;color:#274431;font:16px/1.5 system-ui,sans-serif}
+main{width:min(100%,430px);padding:24px;border:1px solid #c5d6bc;border-radius:20px;background:#fff9e6;box-shadow:0 12px 32px #33574122}h1{margin:0 0 8px;line-height:1.15}p{margin:0 0 14px}a.play{display:block;padding:12px 14px;border-radius:12px;background:#305d43;color:#fff;text-align:center;font-weight:750;text-decoration:none}
+section{margin-top:20px;padding-top:16px;border-top:1px solid #d6dcc8}h2{font-size:17px;margin:0 0 6px}dl{margin:0}dt{font-weight:750}dd{margin:0 0 10px}a:focus-visible{outline:2px solid #806445;outline-offset:3px}
+</style>
+</head>
+<body><main>
+<h1>🦕 Dinomundo</h1>
+<p>Este acceso te lleva al juego en Telegram. No crea una partida aparte en el navegador.</p>
+<a class="play" id="play" href="https://t.me/Tamagotchi3D_bot?start=dinomundo">Abrir en Telegram</a>
+<section aria-labelledby="add">
+<h2 id="add">Guarda esta página en tu pantalla de inicio</h2>
+<dl>
+<dt>Android · Chrome</dt><dd>Menú ⋮ → Añadir a pantalla de inicio → Crear acceso directo.</dd>
+<dt>iPhone · Safari</dt><dd>Compartir → Añadir a pantalla de inicio → Añadir.</dd>
+</dl>
+<p>Cuando toques el icono, pulsa <b>Abrir en Telegram</b> para jugar online.</p>
+</section>
+</main>
+<script>
+fetch('/api/game/bot-launch',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(d=>{
+ if(d&&/^https:\/\/t\.me\/[a-zA-Z0-9_]{5,32}\?start=dinomundo$/.test(d.url))document.querySelector('#play').href=d.url;
+}).catch(()=>{});
+</script>
+</body></html>
