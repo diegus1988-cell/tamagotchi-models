@@ -4,7 +4,7 @@
 <section class="world"><div id="scene"></div><div class="quest" id="quest">🍎 ¡Consigue manzanas para tu dinosaurio!</div><div class="bubble" id="bubble"></div><div class="zone" id="zone">🌳 Valle Verde</div><div class="live-feed" id="liveFeed">🌐 Entrando en Dinomundo…</div><div class="chat-log" id="chatLog" aria-live="polite"></div><div class="daily" id="daily">🎯 Misión diaria</div><div class="live-chat-panel" id="liveChatPanel" hidden><input id="liveText" maxlength="180" placeholder="Habla con los jugadores…"><button id="liveSend">Enviar</button></div></section>
 <section id="socialHub" class="social-hub" hidden aria-label="Vínculo y comunidad">
  <div class="social-head"><div><b>🐾 Tu mundo social</b><small id="socialStatus">Conecta con tu mascota y la comunidad</small></div><button id="socialClose" aria-label="Cerrar">✕</button></div>
- <nav class="social-tabs"><button data-social-tab="pet" class="active">🦖 Mi mascota</button><button data-social-tab="players">🌐 Jugadores</button><button data-social-tab="invite">🎁 Invitar</button></nav>
+ <nav class="social-tabs"><button data-social-tab="pet" class="active">🦖 Mi mascota</button><button data-social-tab="players">🌐 Jugadores</button><button data-social-tab="invite">🎁 Invitar</button><button data-social-tab="privacy">🔒 Privacidad</button></nav>
  <div id="petSocialPanel" class="social-view">
   <div class="pet-chat-intro">Habla con <b id="petChatName">tu dinosaurio</b>. Recuerda lo que le cuentas y responde según cómo se siente.</div>
   <div id="petChatLog" class="pet-chat-log" aria-live="polite"><div class="pet-chat-empty">💚 Aquí empieza vuestra conversación.</div></div>
@@ -15,6 +15,7 @@
   <div id="friendsList" class="friends-list"><div class="pet-chat-empty">Cargando comunidad…</div></div>
   <button id="openPlazaChat" class="social-action">💬 Abrir chat de la plaza</button>
  </div>
+ <div id="privacySocialPanel" class="social-view" hidden><div class="social-note">Tú decides quién puede acercarse a tu mascota. Los cambios se guardan en el servidor.</div><label class="privacy-row"><span><b>Permitir visitas</b><small>Otros jugadores podrán enviar interacciones a tu mascota.</small></span><input id="allowVisits" type="checkbox" checked></label><label class="privacy-row"><span><b>Permitir invitaciones</b><small>Otros jugadores podrán invitarte a actividades.</small></span><input id="allowInvites" type="checkbox" checked></label><label class="privacy-row"><span><b>Permitir propuestas de match</b><small>Podrás recibir propuestas de compatibilidad para tu dinosaurio.</small></span><input id="allowMatch" type="checkbox" checked></label><div id="privacyFeedback" class="privacy-feedback">Cargando ajustes…</div></div>
  <div id="inviteSocialPanel" class="social-view" hidden>
   <div class="invite-art">🦕💚🦖</div><h3>¡Que se una tu gente!</h3><p>Comparte Dinomundo con amigos para que creen su dinosaurio y podáis encontraros en el mundo.</p>
   <button id="shareInvite" class="social-action">📨 Compartir invitación</button>
