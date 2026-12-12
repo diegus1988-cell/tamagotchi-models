@@ -468,10 +468,10 @@ function readDinoAlbum(raw,today,habits=[]){
  const albumNeighbors=[...guests].sort((a,b)=>a[0]-b[0]).slice(-DINO_ALBUM_NEIGHBOR_KEEP);
  const albumPlaces=raw?.albumPlaces?readDinoPlaceVisits(raw.albumPlaces,today):null;
  const albumFirefly=validDay(raw?.albumFirefly)?raw.albumFirefly:null,albumLakeStone=validDay(raw?.albumLakeStone)?raw.albumLakeStone:null,albumCrystal=validDay(raw?.albumCrystal)?raw.albumCrystal:null,albumLunaRace=validDay(raw?.albumLunaRace)?raw.albumLunaRace:null,albumFossils=validDay(raw?.albumFossils)?raw.albumFossils:null,albumCoopFossils=validDay(raw?.albumCoopFossils)?raw.albumCoopFossils:null;
- const albumObsidian=validDay(raw?.albumObsidian)?raw.albumObsidian:null,albumHerd=validDay(raw?.albumHerd)?raw.albumHerd:null;
+ const albumObsidian=validDay(raw?.albumObsidian)?raw.albumObsidian:null,albumHerd=validDay(raw?.albumHerd)?raw.albumHerd:null,albumPteroTrail=validDay(raw?.albumPteroTrail)?raw.albumPteroTrail:null;
  const stage=raw?.albumAge,marks=raw?.albumMilestones;
  const albumMilestones=Array.from({length:3},(_,i)=>validDay(marks?.[i])?marks[i]:null);
- return {albumDays,albumMilestones,...(albumNeighbors.length?{albumNeighbors}:{}),...(albumPlaces&&Object.keys(albumPlaces).length?{albumPlaces}:{}),...(albumFirefly?{albumFirefly}:{}),...(albumLakeStone?{albumLakeStone}:{}),...(albumCrystal?{albumCrystal}:{}),...(albumLunaRace?{albumLunaRace}:{}),...(albumFossils?{albumFossils}:{}),...(albumCoopFossils?{albumCoopFossils}:{}),...(albumObsidian?{albumObsidian}:{}),...(albumHerd?{albumHerd}:{}),albumAge:Number.isInteger(stage)&&stage>=0&&stage<=3?stage:null};
+ return {albumDays,albumMilestones,...(albumNeighbors.length?{albumNeighbors}:{}),...(albumPlaces&&Object.keys(albumPlaces).length?{albumPlaces}:{}),...(albumFirefly?{albumFirefly}:{}),...(albumLakeStone?{albumLakeStone}:{}),...(albumCrystal?{albumCrystal}:{}),...(albumLunaRace?{albumLunaRace}:{}),...(albumFossils?{albumFossils}:{}),...(albumCoopFossils?{albumCoopFossils}:{}),...(albumObsidian?{albumObsidian}:{}),...(albumHerd?{albumHerd}:{}),...(albumPteroTrail?{albumPteroTrail}:{}),albumAge:Number.isInteger(stage)&&stage>=0&&stage<=3?stage:null};
 }
 function writeDinoAlbumMoment(memory,kind,today){
  if(!Object.hasOwn(DINO_ALBUM,kind))return memory;
@@ -546,6 +546,10 @@ function dinoAlbumRows(memory,today,{neighborDetail=true,showPlaces=true}={}){
  if(showPlaces&&a.albumHerd){
   const day=a.albumHerd,list=rows.get(day)??[];
   list.push({id:'lake-brachiosaurs',icon:'🦕',line:'Visteis a los braquiosaurios beber en el Lago de los Juncos.'});rows.set(day,list);
+ }
+ if(showPlaces&&a.albumPteroTrail){
+  const day=a.albumPteroTrail,list=rows.get(day)??[];
+  list.push({id:'pterosaur-hidden-pool',icon:'🌿',line:'Un pterosaurio os guio hasta la Poza Escondida.'});rows.set(day,list);
  }
  a.albumMilestones.forEach((day,i)=>{if(!day)return;const list=rows.get(day)??[];list.push({id:'age-'+(i+1),icon:'🎂',line:DINO_ALBUM_MILESTONE_TEXT[i]});rows.set(day,list);});
  return [...rows].sort((a,b)=>b[0]-a[0]);
@@ -674,7 +678,8 @@ const DINO_PLAN_LABELS={
  stones:{icon:'💧',button:'Lanzar una piedrita',line:'Mira qué lisa es esta piedra. ¿La hacemos rebotar en el lago?'},
  crystals:{icon:'💎',button:'Jugar con los cristales',line:'¡Los cristales se encienden por turnos! ¿Puedes repetir el orden?'},
  hillrace:{icon:'🏁',button:'Correr con Luna',line:'¿Una carrera hasta la bandera? Sin prisas hasta que diga «¡Ya!».'},
- fossils:{icon:'🐚',button:'Buscar fósiles',line:'Hay dibujos raros en estas piedras. ¿Les quitamos el polvo?'}
+ fossils:{icon:'🐚',button:'Buscar fósiles',line:'Hay dibujos raros en estas piedras. ¿Les quitamos el polvo?'},
+ pterosaur:{icon:'🪽',button:'Seguir al pterosaurio',line:'Mira hacia dónde vuela. ¿Lo seguimos?'}
 };
 const DINO_BEDTIME_COOLDOWN=18*3600000;
 const DINO_PLAN_COOLDOWN=12*60000,DINO_PLAN_PAUSE=90*1000,DINO_PLAN_LIFE=65000;
@@ -923,6 +928,7 @@ function updateRainTogether(scene,time,manual){
 const DINO_FIREFLY_CLUSTERS=[6040,6460,6920,7380,7935];
 const FIREFLY_MOMENT_MS=6500,FIREFLY_MEMORY_MS=2300;
 function activitySkyBlock(kind,isDay,weather){
+ if(kind==='pterosaur')return pteroWeatherBlock(weather);
  if(!['stones','hillrace','fireflies'].includes(kind))return '';
  if(isDay!==true&&isDay!==false)return 'Hora del valle sin confirmar';
  if(kind==='fireflies'&&isDay)return 'Vuelve de noche';
@@ -1504,7 +1510,7 @@ function updateShelterButton(x=player?.x){
  if(b.dataset.homeMode!==mode){b.dataset.homeMode=mode;b.classList.toggle('home-active',homeInside);}
 }
 function stopToChangeRoom(){
- stopDinoThermalProp();
+ stopPteroTrail();stopDinoThermalProp();
  stopHillRace();closeCaveMemory(false);stopLakeStone();stopFireflyWatch();stopDinoMealVisual();stopDinoBowl();stopLitterCleaning();stopDinoWash();cancelNeighborGame();stopDinoReunion();stopRainTogether();clearDinoOffer();closeDinoPlanPanel();
  touchDirection=0;resetEdgeSteering();autoWalkDirection=0;autoWalkUntil=0;specialAnim='';specialAnimUntil=0;
  if(sceneRef){sceneRef.litterVisit?.remove(false);sceneRef.litterVisit=null;sceneRef.careBeatUntil=0;sceneRef.petComfortAt=null;sceneRef.petTouch=null;sceneRef.jumpBufferedUntil=-Infinity;}
@@ -3143,6 +3149,146 @@ function updateBrachiosaurHerd(scene,time,delta){
  if(time-h.watchSince>1050){
   careMemory={...careMemory,albumHerd:careCalendarDay()};renderDinoAlbum();saveProgress();
   toast('🦕 Visteis a la manada beber en el lago. Queda en el álbum.');
+ }
+}
+
+const PTERO_PERCH_X=VOLCANO_LOOKOUT_X-50,PTERO_SECRET_X=10153;
+const PTERO_WAYPOINTS=[10726,10541,10352,10193];
+function pteroWeatherBlock(w){
+ if(!w)return 'Clima del valle sin confirmar';
+ if(dinoRainNow(w))return 'Espera a que pare la lluvia';
+ if([71,73,75,77,85,86,95,96,99].includes(Number(w.weather_code)))return 'Espera a que se calme el tiempo';
+ if((w.wind_speed_10m??0)>=55)return 'Espera a que baje el viento';
+ return '';
+}
+function mountPteroTrail(scene){
+ const paint=(name,w,h,draw)=>{const t=scene.textures.createCanvas(name,w,h);draw(t.getContext());t.refresh();};
+ const poly=(c,p,color)=>{c.fillStyle=color;c.beginPath();p.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.closePath();c.fill();};
+ const oval=(c,x,y,w,h,color)=>{c.fillStyle=color;c.beginPath();c.ellipse(x,y,w,h,0,0,Math.PI*2);c.fill();};
+ const line=(c,p,col,w)=>{c.strokeStyle=col;c.lineWidth=w;c.lineCap='round';c.lineJoin='round';c.beginPath();p.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.stroke();};
+ paint('dm-ptero-perched',124,70,c=>{
+  poly(c,[[19,52],[35,43],[46,38],[69,31],[81,33],[94,48],[78,57],[63,53],[51,51],[42,56]],'#4e4b58');
+  poly(c,[[49,44],[63,38],[74,42],[84,53],[68,51],[41,56]],'#ad8f79');
+  poly(c,[[74,37],[81,24],[75,13],[89,22],[96,28],[118,35],[96,36],[92,44],[84,48]],'#625867');
+  poly(c,[[85,33],[96,31],[116,35],[94,36],[88,40]],'#c5ad8f');oval(c,92,29,2.4,1.9,'#f3d9a8');
+  line(c,[[70,51],[67,61],[60,63]],'#554751',2.4);line(c,[[78,51],[78,60],[84,63]],'#554751',2.4);
+ });
+ paint('dm-ptero-cove',448,300,c=>{
+  const rock=c.createLinearGradient(0,20,0,283);rock.addColorStop(0,'#a77a78');rock.addColorStop(.4,'#7e626b');rock.addColorStop(1,'#615862');
+  poly(c,[[0,298],[23,229],[39,155],[67,74],[127,31],[177,18],[247,35],[313,28],[372,67],[411,146],[429,232],[448,298]],rock);
+  poly(c,[[91,282],[95,216],[129,156],[168,118],[204,104],[252,118],[283,135],[319,195],[319,288]],'#4a645f');
+  poly(c,[[132,288],[146,230],[169,192],[209,170],[244,177],[278,201],[289,275]],'#49756b');
+  poly(c,[[44,279],[54,185],[82,147],[108,132],[134,132],[123,152],[103,197],[91,229],[91,287]],'#897076');
+  poly(c,[[324,289],[312,232],[307,192],[282,141],[270,121],[292,127],[322,152],[342,182],[354,230],[369,299]],'#aa8882');
+  for(let i=0;i<36;i++){const x=18+(i*83)%409,y=52+(i*47)%224,k=9+(i*23)%32;
+   line(c,[[x,y],[x+k*.47,y-4],[x+k,y-7]],i%4?'#d8aaa044':'#463d5066',1.8);
+  }
+  for(const [x,y,a,b] of [[48,174,42,38],[83,127,45,46],[121,101,44,32],[353,122,56,38],[387,172,46,46],[67,235,42,29],[363,234,50,36]]){
+   const g=c.createRadialGradient(x-a*.25,y-b*.4,2,x,y,a);g.addColorStop(0,'#9cc88a');g.addColorStop(.55,'#548a70');g.addColorStop(1,'#3b5f5f');
+   oval(c,x,y,a,b,g);
+  }
+  // Narrow cascade behind the already-walkable trail.
+  line(c,[[204,171],[211,199],[211,229],[221,258],[214,276]],'#8ac2b6',18);
+  line(c,[[208,166],[207,198],[218,231],[219,255],[215,278]],'#c4e6d5aa',4);
+  line(c,[[212,183],[218,219],[212,235],[217,253]],'#57938b',3);
+  oval(c,222,279,88,18,'#3c6c6d');oval(c,224,275,68,12,'#72bfb2');
+  oval(c,228,274,44,7,'#a6d9c6a9');
+  for(let i=0;i<15;i++){
+   const x=28+(i*73)%380,y=267+(i*23)%22;
+   oval(c,x,y,10,5,'#4e7a6a');oval(c,x+3,y-3,3,2,i%3?'#dac98c':'#d99d8d');
+  }
+ });
+ const perch=scene.add.graphics({x:PTERO_PERCH_X,y:GROUND_Y-5}).setDepth(1.47).setName('guide-pterosaur-perch');
+ perch.fillStyle(0x514b55,1);perch.fillPoints([{x:-35,y:6},{x:-32,y:-13},{x:-19,y:-25},{x:13,y:-25},{x:30,y:-11},{x:33,y:6}],true);
+ perch.fillStyle(0x9e8580,1);perch.fillPoints([{x:-28,y:-13},{x:-18,y:-25},{x:13,y:-25},{x:27,y:-15},{x:10,y:-9}],true);
+ const ring=scene.add.ellipse(PTERO_PERCH_X,GROUND_Y-51,72,48,0xffd691,.13).setDepth(1.5).setName('guide-pterosaur-hint');
+ const bird=scene.add.image(PTERO_PERCH_X,GROUND_Y-55,'dm-ptero-perched').setScale(.95).setDepth(4.62).setName('guide-pterosaur').setFlipX(true);
+ const cove=scene.add.image(PTERO_SECRET_X,GROUND_Y+10,'dm-ptero-cove').setOrigin(.5,1).setDepth(.83).setVisible(false).setAlpha(0).setName('pterosaur-secret-cove');
+ const water=scene.add.graphics().setDepth(1.28).setName('pterosaur-cove-ripples');
+ const trail=scene.add.graphics().setDepth(1.24).setName('pterosaur-secret-trail');
+ scene.pteroTrail={perch,ring,bird,cove,water,trail,run:null,reveal:0};
+ for(const o of [perch,ring,bird,water,trail])o.setVisible(false);
+ bird.setInteractive({useHandCursor:true});
+ bird.on('pointerdown',(_ptr,_x,_y,event)=>event?.stopPropagation?.());
+ bird.on('pointerup',(_ptr,_x,_y,event)=>{event?.stopPropagation?.();startPteroTrail(scene);});
+}
+function pteroNearLookout(x){return Math.abs(x-PTERO_PERCH_X)<=135;}
+function canStartPteroTrail(scene){
+ return !!(scene?.pteroTrail&&!scene.pteroTrail.run&&player?.active&&player.body?.blocked.down&&
+  !homeInside&&!plotReturn&&!isSleeping&&!petLife.sick&&!scene.scooter&&scene.mapRoute==null&&
+  !scene.neighborGame&&!scene.hillRace&&!scene.bedWalk&&pteroNearLookout(player.x)&&!pteroWeatherBlock(localWeather));
+}
+function startPteroTrail(scene=sceneRef){
+ if(!canStartPteroTrail(scene))return false;
+ scene.pteroTrail.run={x:PTERO_PERCH_X,y:GROUND_Y-55,index:0,revealed:false};
+ touchDirection=0;resetEdgeSteering();notePetInteraction();
+ toast('🪽 El pterosaurio vuela hacia la izquierda. Síguelo a pie; te esperará.');
+ return true;
+}
+function stopPteroTrail(scene=sceneRef,line=''){
+ if(!scene?.pteroTrail?.run)return;
+ scene.pteroTrail.run=null;
+ if(line)toast(line);
+}
+function advancePteroGuide(run,x,delta){
+ const pace=x<run.x-70?.258:.153,maxStep=Math.min(48,Math.max(0,delta))*pace,target=PTERO_WAYPOINTS[run.index];
+ if(run.revealed||!Number.isFinite(target))return;
+ const stayClose=run.x<x-153;
+ if(!stayClose&&run.x>target)run.x=Math.max(target,run.x-maxStep);
+ if(run.x<=target+.01&&x<=target+102){
+  if(run.index===PTERO_WAYPOINTS.length-1)run.revealed=true;
+  else run.index++;
+ }
+}
+function updatePteroTrail(scene,time,delta){
+ const s=scene.pteroTrail;if(!s||!player?.active)return;
+ const x=player.x,open=!homeInside&&!plotReturn;
+ const weather=pteroWeatherBlock(localWeather);
+ if(s.run&&(!open||scene.scooter||scene.mapRoute!=null||isSleeping||x>VOLCANO_LOOKOUT_X+290||x<PTERO_SECRET_X-220))stopPteroTrail(scene);
+ if(s.run&&weather)stopPteroTrail(scene,'🪽 El pterosaurio se ha resguardado. Vuelve al mirador cuando se calme el tiempo.');
+ const run=s.run,quiet=reduceWindMotion(scene);
+ const nearPerch=open&&Math.abs(x-PTERO_PERCH_X)<630;
+ s.perch.setVisible(nearPerch);
+ const ready=!run&&nearPerch&&!weather;
+ s.ring.setVisible(ready&&pteroNearLookout(x)).setAlpha(quiet?.68:.47+(Math.sin(time/274)+1)*.21);
+ s.bird.setVisible(!!run||ready);
+ if(s.bird.input)s.bird.input.enabled=ready&&pteroNearLookout(x);
+ if(run){
+  const revealed=run.revealed;
+  advancePteroGuide(run,x,delta);
+  const perch=run.revealed,low=run.x<x-150;
+  const targetY=perch?GROUND_Y-48:low?GROUND_Y-111:GROUND_Y-138;
+  run.y+=(targetY-run.y)*Math.min(.2,Math.max(0,delta)/153);
+  const flap=quiet?2:Math.floor(time/108)%6;
+  const texture=perch?'dm-ptero-perched':'dm-pterosaur-'+flap;
+  if(s.bird.texture.key!==texture)s.bird.setTexture(texture);
+  s.bird.setPosition(run.x,run.y);
+  if(!revealed&&run.revealed)toast('🌿 Ahí está el paso oculto. Acércate a la poza.');
+ }else if(ready){
+  if(s.bird.texture.key!=='dm-ptero-perched')s.bird.setTexture('dm-ptero-perched');
+  s.bird.setPosition(PTERO_PERCH_X,GROUND_Y-55);
+ }
+ const discovered=!!(s.run?.revealed||careMemory.albumPteroTrail);
+ const visible=open&&discovered&&Math.abs(x-PTERO_SECRET_X)<700;
+ s.reveal+=((visible?1:0)-s.reveal)*Math.min(.25,Math.max(0,delta)/180);
+ s.cove.setVisible(open&&s.reveal>.025).setAlpha(s.reveal);
+ s.trail.setVisible(s.cove.visible);s.water.setVisible(s.cove.visible);
+ if(s.cove.visible&&time>=(s.nextPaint??0)){
+  s.nextPaint=time+66;s.water.clear();s.trail.clear();
+  s.water.setAlpha(s.reveal);s.trail.setAlpha(s.reveal);
+  for(let i=0;i<4;i++){const k=quiet?.38:(time/830+i*.25)%1;s.water.lineStyle(1.2,0xd3f6db,(1-k)*.6);s.water.strokeEllipse(PTERO_SECRET_X+13,GROUND_Y-10,15+k*61,2+k*8);}
+  for(let i=0;i<9;i++){
+   const px=PTERO_SECRET_X+168-i*21,py=GROUND_Y+7-Math.sin(i*.32)*18;
+   s.trail.fillStyle(i%2?0xa2938c:0xc2ad91,.9);s.trail.fillEllipse(px,py,22-i*.7,6);
+  }
+ }
+ if(run?.revealed&&Math.abs(x-PTERO_SECRET_X)<=115&&Math.abs(player.body.velocity.y)<190){
+  if(!careMemory.albumPteroTrail){
+   careMemory={...careMemory,albumPteroTrail:careCalendarDay()};renderDinoAlbum();saveProgress();
+   scene.createPickupSpark(PTERO_SECRET_X,GROUND_Y-27,0xd3f0aa);
+   toast('🌿 Encontrasteis la Poza Escondida. El recuerdo queda en el álbum.');
+  }else toast('🌿 Habéis vuelto a la Poza Escondida.');
+  stopPteroTrail(scene);
  }
 }
 
@@ -4918,6 +5064,7 @@ class ValleyScene extends Phaser.Scene {
   mountVolcanicWildlife(this);
   mountLavaTrail(this);
   mountBrachiosaurHerd(this);
+  mountPteroTrail(this);
 
 
   // Casa permanente del jugador y habitación interior transitable.
@@ -5101,7 +5248,7 @@ class ValleyScene extends Phaser.Scene {
   const hidePublicLake=homeInside||!!plotReturn;
   if(this.lakeFront&&this.lakeFront.visible===hidePublicLake)this.lakeFront.setVisible(!hidePublicLake);
   if(!homeInside&&this.riverSurface&&Math.abs(player.x-4115)<850)this.riverSurface.tilePositionX=time*.021;
-  this.updateWeatherEffects(time,delta);updateLavaTrail(this,time);updateVolcanicWildlife(this,time,delta);updateBrachiosaurHerd(this,time,delta);updateWindScenery(this,time);drawTrailPuddles(this,time);paintForestFireflies(this,time);syncShelterWindow(this,time);updateLitterCleaning(this,time);
+  this.updateWeatherEffects(time,delta);updateLavaTrail(this,time);updateVolcanicWildlife(this,time,delta);updateBrachiosaurHerd(this,time,delta);updatePteroTrail(this,time,delta);updateWindScenery(this,time);drawTrailPuddles(this,time);paintForestFireflies(this,time);syncShelterWindow(this,time);updateLitterCleaning(this,time);
   if(this.bowlTouch?.input)this.bowlTouch.input.enabled=homeInside;
   const dimBedroom=homeInside&&isSleeping&&worldSceneLight?.isDay===false;
   if(this.bedtimeShade?.visible!==dimBedroom)this.bedtimeShade?.setVisible(dimBedroom);
@@ -5810,6 +5957,7 @@ const DINO_MAP_GUIDE=[
  {key:'hillrace',memory:'albumLunaRace',x:2800,reach:22,area:'Colinas Doradas',title:'Carrera con Luna',hint:'Acércate a Luna de día, sin lluvia',near:x=>x>=2580&&x<=3080,min:[38,32,34],ready:s=>hillRaceNeighbor(s),start:s=>startHillRace(s)},
  {key:'fireflies',memory:'albumFirefly',x:6460,reach:22,area:'Bosque Antiguo',title:'Mirar luciérnagas',hint:'En noches tranquilas y secas',near:x=>nearForestLights(x),min:[32,30,32],ready:s=>canWatchFireflies(s),start:s=>startFireflyWatch(s)},
  {key:'fossils',memory:'albumFossils',x:9540,reach:24,area:'Cañón Rojo',title:'Buscar fósiles',hint:'Cepilla las piedras junto a Dino',near:x=>insideFossilSite(x),min:[30,30,30],ready:s=>canSearchFossils(s),start:s=>openFossils(s)},
+ {key:'pterosaur',memory:'albumPteroTrail',x:PTERO_PERCH_X,reach:23,area:'Mirador del Volcán',title:'Seguir al pterosaurio',hint:'Busca al pterosaurio posado en la roca',near:x=>pteroNearLookout(x),min:[28,28,30],ready:canStartPteroTrail,start:startPteroTrail},
  {key:'crystals',memory:'albumCrystal',x:12800,reach:24,area:'Grutas Cristalinas',title:'Memoria de cristales',hint:'Repite el orden de las luces',near:x=>x>=12570&&x<=13010,min:[30,30,30],ready:s=>canPlayCaveMemory(s),start:s=>openCaveMemory(s)}
 ];
 function dinoDestination(key){return DINO_DESTINATIONS.find(point=>point.key===key)??null;}
@@ -5826,6 +5974,7 @@ function mapGuideState(guide,scene){
  }[guide.key]??guide.hint)};
  if(sky)return {key:'wait',label:'Aún no',hint:sky};
  if(scene.scooter)return {key:'wait',label:'A pie',hint:'Baja del patinete para empezar'};
+ if(guide.key==='pterosaur'&&scene.pteroTrail?.run)return {key:'wait',label:'En marcha',hint:'Sigue al pterosaurio hacia la izquierda'};
  if(scene.mapRoute!=null||scene.neighborGame||scene.pendingNeighborGame||scene.hillRace||caveMemory||fossilDig||scene.fireflyWatch||scene.lakeStone||scene.bedWalk||!player.body?.blocked.down)
   return {key:'wait',label:'En pausa',hint:'Termina lo que está haciendo Dino'};
  const [energy,hunger,thirst]=guide.min;
@@ -6485,7 +6634,7 @@ function restoreCloudProgress(){
  });
 }
 function suspendProgress(){
- stopDinoThermalProp();
+ stopPteroTrail();stopDinoThermalProp();
  stopHillRace();closeCoopFossilGame();closeFossilPartners();closeCaveMemory(false);closeFossilDig(false);closeDinoDestinations(false);stopLakeStone();stopFireflyWatch();stopDinoMealVisual();stopDinoBowl();stopLitterCleaning();stopDinoWash();cancelNeighborGame();stopDinoReunion();stopRainTogether();if(sceneRef?.dinoPlanMotion)setMapRoute(null);clearDinoOffer();closeDinoPlanPanel();
  if(hiddenAt)return;
  saveProgress();hiddenAt=Date.now();clearRegistrationRetry();if(sceneRef){sceneRef.jumpBufferedUntil=-Infinity;sceneRef.petTouch=null;}touchDirection=0;resetEdgeSteering();autoWalkDirection=0;autoWalkUntil=0;
