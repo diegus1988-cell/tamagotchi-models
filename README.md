@@ -68,3 +68,13 @@ Servir la carpeta como sitio estático. Entrada: `index.html`.
 - Dino camina hasta la cama antes de acostarse y reproduce la animación de sueño.
 - Con meteorología local activa, ante tormenta, lluvia muy intensa o viento de 55 km/h o más, Dino intenta volver a casa automáticamente si está a menos de 2.200 unidades del refugio. Si está más lejos, avisa al jugador.
 - Verificación estática adicional: sintaxis JS correcta, IDs HTML únicos, controles de decoración presentes, eventos de arrastre y persistencia presentes, animación `dino-sleep` existente y lógica de refugio integrada. No se ha realizado una prueba visual real en Telegram.
+
+
+## Correcciones de interfaz y sesiones duplicadas (12-12-2026)
+
+- El editor de muebles de la casa queda reducido a un botón; sus opciones aparecen solo al expandirlo y se pueden cerrar.
+- El indicador meteorológico pasa al encabezado del juego y deja libre el área del mundo.
+- El chat de la plaza se presenta como una capa independiente dentro del mundo, con su propio encabezado, lista de mensajes y campo de envío; ya no se mezcla con la botonera de acciones.
+- Cierre del chat con su botón, Escape, botón Atrás de Telegram y navegación atrás del navegador; el botón Atrás de Telegram se muestra mientras hay un panel abierto.
+- El cliente conserva una sola instancia Phaser por página. El Durable Object cierra una conexión anterior del mismo jugador y no anuncia su salida si otra sesión del mismo UID sigue conectada.
+- Validación estática: JavaScript compila, HTML sin IDs duplicados. Despliegue Worker actualizado; no se ha podido probar la interfaz visual en un dispositivo Telegram real ni dos cuentas/sesiones simultáneas desde aquí.
