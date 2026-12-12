@@ -37,3 +37,6 @@
 .care-requests{display:flex;flex-direction:column;gap:6px;max-height:150px;overflow:auto}.care-card{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:7px;padding:9px;border-radius:12px;background:#fff;border:1px solid #e6d9bb}.care-card b{display:block;font-size:11px}.care-card small{display:block;font-size:10px;color:#6b806b}.care-card-actions{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end}.care-card button,.gift-button{padding:7px 8px;border-radius:9px;background:#327a4a;color:#fff;font-size:10px;font-weight:900}.care-card button:disabled,.gift-button:disabled{opacity:.5}
 .gift-row{display:flex;flex-basis:100%;gap:4px;flex-wrap:wrap;margin-top:6px}.gift-row button{padding:6px 7px;border-radius:8px;background:#f0e5c8;color:#65471b;font-size:10px;font-weight:900}
 @media(max-width:430px){.care-requests{max-height:120px}.care-card{align-items:flex-start}.care-card-actions{max-width:48%}}
+
+.weather-hud{position:absolute;z-index:8;top:10px;right:10px;padding:7px 10px;border:1px solid #ffffff9c;border-radius:13px;background:#163b35c9;color:#fff;font-size:11px;font-weight:900;box-shadow:0 3px 12px #1a3b2a35;backdrop-filter:blur(7px);pointer-events:none;max-width:65%;text-align:right}
+#weather{background:linear-gradient(135deg,#d9efff,#a6d9ef)}#home{background:linear-gradient(135deg,#f6e3b2,#d8b77c)}
