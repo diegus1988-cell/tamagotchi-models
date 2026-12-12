@@ -1,36 +1,40 @@
 # Dinomundo
 
-Videojuego móvil 2D de aventura y cuidado, construido con Phaser 3.
+Videojuego de aventura y cuidado 2D para móvil, construido con **Phaser 4.3.0**. El objetivo es que la mascota, el mundo y la comunidad estén vivos incluso cuando el jugador no está realizando una acción.
 
-## Estado de la Fase 5 — motor gráfico y experiencia móvil
+## Estado actual — mundo vivo y multijugador
 
-- Corrección del arranque: el estado de necesidades se inicializa antes de recuperar el guardado.
-- Guardado persistente de nombre, aspecto, edad, necesidades, manzanas y progreso.
-- Inventario de manzanas: recogerlas no alimenta automáticamente; el jugador debe ejecutar **Comer**.
-- Acciones con efecto en el estado: **Comer**, **Beber**, **Bañar**, **Jugar** y **Dormir/Despertar**.
-- Beber y bañarse requieren estar en la zona del riachuelo.
-- Jugar y hablar requieren acercarse a los dinosaurios NPC.
-- Motor actualizado a Phaser 4.3.0.\n- Mundo ampliado a 9.200 unidades con montañas, colinas y bosque con paralaje.\n- Árboles y copas quedan detrás del personaje para no ocultarlo.\n- Mandos y acciones reorganizados en una barra compacta visible en pantalla.\n- Estados emocionales dinámicos según hambre, sed, aseo, energía y diversión; animaciones al comer, beber, bañarse y jugar.\n- El río interrumpe físicamente el terreno y se cruza mediante piedras transitables.
-- Terreno con capas de hierba y tierra, y árboles retirados del cauce.
-- Controles táctiles de dirección, salto y navegación hacia objetivos.
+- **Motor:** Phaser 4.3.0, renderizado WebGL/Canvas y físicas Arcade.
+- **Mundo:** 14.000 unidades explorables, con valle, colinas, río transitable mediante piedras, bosque antiguo, cañón y grutas cristalinas.
+- **Arte procedural mejorado:** texturas pintadas de terreno, árboles y arbustos reutilizables; capas de profundidad y paralaje; nubes y mariposas animadas; ciclo de día/noche y estrellas.
+- **Mascota:** macho/hembra, color y nombre; crecimiento por edad; respiración, parpadeo, carrera, salto, sueño, felicidad y tristeza; animaciones específicas de comer, beber y bailar.
+- **Necesidades y emociones:** hambre, sed, aseo, energía y felicidad modifican el estado emocional y la expresión visible.
+- **Mundo con vida:** seis NPC con movimiento y animación de paseo, además de manzanas y cristales coleccionables.
+- **Progresión:** misiones diarias rotativas, puntos, gemas y recompensa por completar objetivos.
+- **Multijugador en tiempo real:** WebSocket con Durable Objects; presencia, avatares de otros jugadores, sincronización de posición, saludos, bailes y chat de plaza. El identificador de presencia se deriva mediante HMAC para no publicar el ID numérico de Telegram.
+- **Guardado:** aspecto, necesidades, edad, inventario, gemas y posición del mundo en almacenamiento local y Telegram CloudStorage, con recuperación de versiones anteriores.
+- **Interfaz móvil:** cruceta, salto independiente, acciones visibles, contador de jugadores, misión y chat dentro del área de juego.
 
-## Controles
+## Acciones
 
-- ◀ / ▶: moverse.
-- Saltar: saltar obstáculos y cruzar el río.
-- Comer: consumir una manzana del inventario.
-- Beber / Bañar: recuperar sed o aseo junto al río.
-- Jugar / Hablar / Saludar: interactuar cerca de los NPC.
-- Dormir / Despertar: recuperar energía.
-- Ruta: caminar hacia el río o volver al valle.
+- **Mover / Saltar:** explorar el mundo y cruzar el río.
+- **Comer:** consumir una manzana recogida.
+- **Beber / Bañar:** recuperar sed y aseo junto al riachuelo.
+- **Jugar:** divertirse con un NPC cercano.
+- **Dormir / Despertar:** recuperar energía.
+- **Ruta:** caminar hacia el siguiente punto de interés.
+- **Saludar:** interactuar con NPC y enviar un gesto a jugadores conectados.
+- **Hablar:** abrir el chat compartido de la plaza.
 
-## Pendiente antes de considerar el juego profesional terminado
+## Pendiente antes de considerarlo terminado
 
-- Sustituir el dinosaurio procedural por sprites originales de calidad y animaciones completas.
-- Crear arte de escenarios y objetos con acabado consistente.
-- Añadir niveles, misiones y obstáculos con diseño de juego.
-- Completar y probar el multijugador sincronizado con varias cuentas.
-- Pruebas visuales y funcionales en navegador móvil y Telegram WebView.
+- Sustituir parte del arte procedural por sprites y escenarios originales de nivel comercial, manteniendo una dirección artística coherente.
+- Añadir más actividades, retos cooperativos, eventos temporales y personalización desbloqueable.
+- Probar la conexión con varias cuentas reales de Telegram, incluida reconexión, concurrencia y pérdida de cobertura.
+- Probar visualmente controles, rendimiento, guardado y WebView en distintos móviles.
+- Añadir herramientas de moderación y límites de frecuencia al chat antes de abrirlo a una comunidad grande.
+
+**Estado de pruebas:** el código se ha validado sintácticamente y Cloudflare ha aceptado la publicación. La sincronización multijugador y el aspecto final todavía requieren una prueba real con varias cuentas y dispositivos.
 
 ## Ejecutar
 
