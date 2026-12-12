@@ -3485,9 +3485,10 @@ function updatePteroTrail(scene,time,delta){
  const nearPerch=open&&Math.abs(x-PTERO_PERCH_X)<630;
  s.perch.setVisible(nearPerch);
  const ready=!run&&nearPerch&&!weather;
- s.ring.setVisible(ready&&pteroNearLookout(x)).setAlpha(quiet?.68:.47+(Math.sin(time/274)+1)*.21);
+ const usable=ready&&canStartPteroTrail(scene);
+ s.ring.setVisible(usable).setAlpha(quiet?.68:.47+(Math.sin(time/274)+1)*.21);
  s.bird.setVisible(!!run||ready);
- if(s.bird.input)s.bird.input.enabled=ready&&pteroNearLookout(x);
+ if(s.bird.input)s.bird.input.enabled=usable;
  if(run){
   const revealed=run.revealed;
   advancePteroGuide(run,x,delta);
@@ -3729,10 +3730,11 @@ function updateMudTrail(scene,time){
  const active=s.step!==null;
  const near=open&&x>MUD_TRACK_X[0]-770&&x<MUD_BERRIES_X+650;
  const ready=near&&(active||!mudTrailBlock(localWeather)),q=reduceWindMotion(scene);
+ const usable=active||near&&canStartMudTrail(scene);
  const show=(spot,visible,select)=>{
   spot.object.setVisible(visible).setAlpha(select?1:.73);
-  spot.hint.setVisible(visible&&select&&Math.abs(x-spot.x)<200).setAlpha(q?.22:.14+(Math.sin(time/246)+1)*.075);
-  if(spot.hit.input)spot.hit.input.enabled=visible&&select&&!scene.scooter&&Math.abs(x-spot.x)<=132;
+  spot.hint.setVisible(visible&&select&&usable&&Math.abs(x-spot.x)<200).setAlpha(q?.22:.14+(Math.sin(time/246)+1)*.075);
+  if(spot.hit.input)spot.hit.input.enabled=visible&&select&&usable&&!scene.scooter&&Math.abs(x-spot.x)<=132;
  };
  for(let i=0;i<s.spots.length;i++)show(s.spots[i],ready&&i<=(s.step??0),i===(s.step??0));
  const ending=ready&&s.step===s.spots.length;
@@ -3875,11 +3877,11 @@ function nearbyInteractionTarget(scene){
  if(Math.abs(x-CAVE_MEMORY_X)<=114&&Math.abs(player.body.velocity.x)<48&&
   !specialAnim&&Date.now()>=(scene.careBeatUntil??0)&&canPlayCaveMemory(scene))
   return {key:'crystals',x:CAVE_MEMORY_X,y:GROUND_Y-125};
- if(bird?.visible&&bird.input?.enabled&&pteroNearLookout(x)&&!pteroWeatherBlock(localWeather))
+ if(bird?.visible&&bird.input?.enabled&&canStartPteroTrail(scene))
   return {key:'pterosaur',x:bird.x,y:bird.y-43};
  if(trail&&!scene.scooter&&!dinoRainNow(localWeather)){
   const i=trail.step??0,node=i===trail.spots.length?trail.berries:trail.spots[i];
-  if(node?.object.visible&&node.hit.input?.enabled&&Math.abs(x-node.x)<=132)
+  if(node?.object.visible&&node.hit.input?.enabled&&Math.abs(x-node.x)<=132&&(trail.step!=null||canStartMudTrail(scene)))
    return {key:'mud',i,x:node.x,y:GROUND_Y-(i===trail.spots.length?76:49)};
  }
  return x>=5850&&x<=8120?fireflyNearbyTarget(scene):null;
@@ -6659,7 +6661,7 @@ function mapGuideState(guide,scene){
  if(scene.mapRoute!=null||scene.neighborGame||scene.pendingNeighborGame||scene.hillRace||caveMemory||fossilDig||scene.fireflyWatch||scene.lakeStone||scene.bedWalk||!player.body?.blocked.down)
   return {key:'wait',label:'En pausa',hint:'Termina lo que está haciendo Dino'};
  const [energy,hunger,thirst]=guide.min;
- if(isSleeping||petLife.sick||meters.energy<energy||meters.hunger<hunger||meters.thirst<thirst)
+ if(isSleeping||(petLife.sick&&guide.key!=='obsidian')||meters.energy<energy||meters.hunger<hunger||meters.thirst<thirst)
   return {key:'wait',label:'En pausa',hint:'Dino necesita cuidados antes de jugar'};
  return guide.ready(scene)?{key:'play',label:'Empezar',hint:'Ya puedes empezar'}:
   {key:'wait',label:'Aún no',hint:guide.key==='hillrace'?'Acércate a Luna cuando esté libre':guide.hint};
