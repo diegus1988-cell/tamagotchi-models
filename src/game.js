@@ -1084,6 +1084,7 @@ function updateLakeStone(scene,time,move){
  }
  return elapsed<510?'dino-play':'dino-idle';
 }
+const FOSSIL_DIG_X=9540;
 const FOSSIL_SHAPES={
  concha:{name:'Concha',path:'M32 29C28 36 17 36 10 29S7 13 14 9s17-2 19 6-4 13-9 12-6-5-3-7 6 0 4 2'},
  helecho:{name:'Helecho',path:'M10 34Q18 19 32 7M14 28Q5 25 8 20Q16 20 17 24M20 21Q12 17 14 13Q21 12 23 17M25 15Q19 11 22 7Q28 8 28 11M16 25Q25 23 28 27Q25 31 16 28M23 18Q31 15 34 19Q32 24 24 21'},
@@ -1107,6 +1108,31 @@ function canSearchFossils(s){
  return !!s&&!!player?.active&&player.body?.blocked.down&&insideFossilSite(player.x)&&!s.scooter&&
   !s.bedWalk&&!s.neighborGame&&!s.pendingNeighborGame&&!s.hillRace&&s.mapRoute==null&&
   !homeInside&&!plotReturn&&!isSleeping&&!petLife.sick&&meters.energy>=30&&meters.hunger>=30&&meters.thirst>=30;
+}
+function mountFossilGround(scene){
+ const g=scene.add.graphics({x:FOSSIL_DIG_X,y:GROUND_Y-5}).setDepth(1.48).setName('fossil-ground').setVisible(false);
+ g.fillStyle(0x56372b,.32);g.fillEllipse(0,0,124,27);
+ g.fillStyle(0x9d613f,.72);g.fillEllipse(-1,-3,112,22);
+ for(const [x,y,w,tone] of [[-41,-1,22,0xc88956],[-12,-5,30,0xd19a62],[22,-3,25,0xbb794d],[42,0,13,0xa56848]]){
+  g.fillStyle(0x603e34,.52);g.fillEllipse(x+2,y+2,w,11);
+  g.fillStyle(tone);g.fillEllipse(x,y,w,12);
+  g.lineStyle(1.25,0xe6b77e,.82);g.beginPath();g.moveTo(x-w*.28,y+1);g.lineTo(x-w*.09,y-2);g.lineTo(x+w*.16,y-3);g.strokePath();
+ }
+ // A half-buried shell is a physical landmark, not an on-screen label.
+ g.lineStyle(1.4,0xf6d8a4,.94);g.beginPath();
+ g.arc(-13,-5,4.2,-2.8,.85,false);g.arc(-13,-5,2.4,.85,-2.7,true);g.strokePath();
+ const hit=scene.add.zone(FOSSIL_DIG_X,GROUND_Y-10,116,29).setDepth(2.6).setInteractive({useHandCursor:true});
+ hit.input.enabled=false;
+ hit.on('pointerdown',(_ptr,_x,_y,event)=>{
+  if(nearbyInteractionTarget(scene)?.key!=='fossils')return;
+  event?.stopPropagation?.();openFossils(scene);
+ });
+ scene.fossilGround={g,hit};
+}
+function syncFossilGround(scene){
+ const view=scene.fossilGround;if(!view)return;
+ const visible=!homeInside&&!plotReturn&&Math.abs(player.x-FOSSIL_DIG_X)<540;
+ if(view.g.visible!==visible)view.g.setVisible(visible);
 }
 function fossilTileArt(kind){
  const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg'),path=document.createElementNS(ns,'path');
@@ -1140,7 +1166,7 @@ function openFossils(s){
  const panel=$('#fossilPanel');if(!panel||!panel.hidden||!canSearchFossils(s))return;
  stopDinoReunion(s);stopDinoWash(s);stopDinoMealVisual(s);resetEdgeSteering();
  touchDirection=0;autoWalkDirection=0;s.petTouch=null;player.setVelocityX(0).setAccelerationX(0);
- startFossilDig();panel.hidden=false;$('#closeFossils')?.focus();syncTelegramBackButton();
+ startFossilDig();panel.hidden=false;updateNearbyInteractionHint(s,s.time.now);$('#closeFossils')?.focus();syncTelegramBackButton();
 }
 function closeFossilDig(restoreFocus=true){
  const panel=$('#fossilPanel');if(!panel||panel.hidden)return;
@@ -3712,9 +3738,8 @@ function gardenNookMotion(scene,time,now,blocked){
 }
 
 function nearbyInteractionTarget(scene){
- if(!player?.active||homeInside||plotReturn||isSleeping||hiddenAt||
-  ['#needsPanel','#festivalPanel','#dinoPlanPanel','#socialHub','#plazaChatOverlay','#privateChatOverlay','#dinoDestinations']
-   .some(id=>$(id)?.hidden===false))return null;
+ if(!player?.active||homeInside||plotReturn||isSleeping||hiddenAt||hasDinoDetailPanel()||
+  ['#socialHub','#shelterHub','#plazaChatOverlay','#privateChatOverlay'].some(id=>$(id)?.hidden===false))return null;
  const x=player.x,tree=scene.homeTreeView,garden=scene.gardenNook,bird=scene.pteroTrail?.bird,trail=scene.mudTrail;
  if(tree?.stage==='soil'&&!careMemory.homeTreeAt&&tree.hit?.input?.enabled&&Math.abs(x-HOME_TREE_X)<=112)
   return {key:'plant',x:HOME_TREE_X,y:GROUND_Y-129};
@@ -3722,6 +3747,9 @@ function nearbyInteractionTarget(scene){
   return {key:'seat',x:garden.hit.x,y:GROUND_Y-47};
  if(!scene.lakeHerdWatch&&scene.time.now>=(scene.nextLakeHerdWatch??0)&&Math.abs(player.body.velocity.x)<48&&canWatchLakeHerd(scene))
   return {key:'herd',x:LAKE_HERD_WATCH_X,y:GROUND_Y-127};
+ if(Math.abs(x-FOSSIL_DIG_X)<=112&&Math.abs(player.body.velocity.x)<48&&
+  !specialAnim&&Date.now()>=(scene.careBeatUntil??0)&&canSearchFossils(scene))
+  return {key:'fossils',x:FOSSIL_DIG_X,y:GROUND_Y-123};
  if(bird?.visible&&bird.input?.enabled&&pteroNearLookout(x)&&!pteroWeatherBlock(localWeather))
   return {key:'pterosaur',x:bird.x,y:bird.y-43};
  if(trail&&!scene.scooter&&!dinoRainNow(localWeather)){
@@ -3749,6 +3777,7 @@ function mountNearbyInteractionHint(scene){
   if(t.key==='plant')useHomeTree(scene);
   else if(t.key==='seat')joinGardenNook(scene);
   else if(t.key==='herd')startLakeHerdWatch(scene);
+  else if(t.key==='fossils')openFossils(scene);
   else if(t.key==='pterosaur')startPteroTrail(scene);
   else if(t.key==='mud')inspectMudTrack(scene,t.i);
   updateNearbyInteractionHint(scene,scene.time.now);
@@ -3757,6 +3786,7 @@ function mountNearbyInteractionHint(scene){
 function updateNearbyInteractionHint(scene,time){
  const hint=scene.nearbyInteraction;if(!hint)return;
  const t=nearbyInteractionTarget(scene),arrow=hint.arrow;hint.target=t;
+ if(scene.fossilGround?.hit?.input)scene.fossilGround.hit.input.enabled=t?.key==='fossils';
  arrow.setVisible(!!t);if(arrow.input)arrow.input.enabled=!!t;
  if(!t)return;
  const z=scene.cameras.main.zoom||1;
@@ -5563,6 +5593,7 @@ class ValleyScene extends Phaser.Scene {
   mountHomeTree(this);
   mountMudTrail(this);
   mountGardenNook(this);
+  mountFossilGround(this);
   mountNearbyInteractionHint(this);
 
 
@@ -5786,7 +5817,7 @@ class ValleyScene extends Phaser.Scene {
   const acting=careBeat||Object.values(dinoCareAnimations).includes(specialAnim);
   const garden=gardenNookMotion(this,time,interactionNow,textEntry||manual||acting||bed||rainCalm||fireflyPose||stonePose||!!specialAnim||
    ['#needsPanel','#festivalPanel','#dinoPlanPanel','#socialHub','#plazaChatOverlay','#privateChatOverlay'].some(id=>$(id)?.hidden===false));
-  updateNearbyInteractionHint(this,time);
+  syncFossilGround(this);updateNearbyInteractionHint(this,time);
   const canTravel=!isSleeping&&!bed&&!acting;
   const left=canTravel&&(manualLeft||(!manualRight&&(route.direction<0||garden.direction<0||!garden.direction&&!garden.pose&&autoWalkDirection<0))),right=canTravel&&(manualRight||(!manualLeft&&(route.direction>0||garden.direction>0||!garden.direction&&!garden.pose&&autoWalkDirection>0)));
   const topSpeed=this.scooter?345:({Bebé:260,Joven:310,Adulto:290,Anciano:205})[lifeStage];
@@ -6450,7 +6481,7 @@ const MAP_ROUTE_LEFT=105,MAP_ROUTE_RIGHT=13920;
 const DINO_DESTINATIONS=[
  {key:'valley',x:265,title:'Valle Verde'},{key:'lake',x:850,title:'Lago de los Juncos'},
  {key:'hills',x:2850,title:'Colinas Doradas'},{key:'river',x:3910,reach:7,title:'Riachuelo'},
- {key:'forest',x:6420,title:'Bosque Antiguo'},{key:'canyon',x:9540,title:'Cañón Rojo'},
+ {key:'forest',x:6420,title:'Bosque Antiguo'},{key:'canyon',x:FOSSIL_DIG_X,title:'Cañón Rojo'},
  {key:'lookout',x:VOLCANO_LOOKOUT_X,title:'Mirador del Volcán'},
  {key:'lava',x:LAVA_OBSIDIAN_X,title:'Cueva de Lava'},
  {key:'caves',x:12800,title:'Grutas Cristalinas'}
@@ -6462,7 +6493,7 @@ const DINO_MAP_GUIDE=[
  {key:'hillrace',memory:'albumLunaRace',x:2800,reach:22,area:'Colinas Doradas',title:'Carrera con Luna',hint:'Acércate a Luna de día, sin lluvia',near:x=>x>=2580&&x<=3080,min:[38,32,34],ready:s=>hillRaceNeighbor(s),start:s=>startHillRace(s)},
  {key:'fireflies',memory:'albumFirefly',x:6460,reach:22,area:'Bosque Antiguo',title:'Mirar luciérnagas',hint:'En noches tranquilas y secas',near:x=>nearForestLights(x),min:[32,30,32],ready:s=>canWatchFireflies(s),start:s=>startFireflyWatch(s)},
  {key:'mudtracks',memory:'albumMudTrail',x:MUD_TRACK_X[0],reach:23,area:'Bosque Antiguo',title:'Huellas en el barro',hint:'Sigue las huellas cuando pase la lluvia',near:nearMudTrailStart,min:[28,28,28],ready:canStartMudTrail,start:startMudTrail},
- {key:'fossils',memory:'albumFossils',x:9540,reach:24,area:'Cañón Rojo',title:'Buscar fósiles',hint:'Cepilla las piedras junto a Dino',near:x=>insideFossilSite(x),min:[30,30,30],ready:s=>canSearchFossils(s),start:s=>openFossils(s)},
+ {key:'fossils',memory:'albumFossils',x:FOSSIL_DIG_X,reach:24,area:'Cañón Rojo',title:'Buscar fósiles',hint:'Cepilla las piedras junto a Dino',near:x=>insideFossilSite(x),min:[30,30,30],ready:s=>canSearchFossils(s),start:s=>openFossils(s)},
  {key:'pterosaur',memory:'albumPteroTrail',x:PTERO_PERCH_X,reach:23,area:'Mirador del Volcán',title:'Seguir al pterosaurio',hint:'Busca al pterosaurio posado en la roca',near:x=>pteroNearLookout(x),min:[28,28,30],ready:canStartPteroTrail,start:startPteroTrail},
  {key:'crystals',memory:'albumCrystal',x:12800,reach:24,area:'Grutas Cristalinas',title:'Memoria de cristales',hint:'Repite el orden de las luces',near:x=>x>=12570&&x<=13010,min:[30,30,30],ready:s=>canPlayCaveMemory(s),start:s=>openCaveMemory(s)}
 ];
