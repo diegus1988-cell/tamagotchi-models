@@ -194,7 +194,7 @@ async function loadWallet(){
  }catch(e){el.textContent='🎒 Inventario online no disponible';}
 }
 async function earnWallet(item,key){
- try{const r=await fetch('/api/wallet/earn',{method:'POST',headers:apiHeaders(),body:JSON.stringify({item,key})});if(r.ok){const d=await r.json();if(d.wallet)walletBalance=d.wallet;if(item==='apples')inventory=Math.max(0,inventory-1);if(item==='diamonds')gems=Math.max(0,gems-1);saveProgress();updateHud();const el=$('#walletSummary');if(el)el.textContent='🎒 🍎 '+walletBalance.apples+'  💎 '+walletBalance.diamonds+'  ⭐ '+walletBalance.stars;}}
+ try{await fetch('/api/wallet/claim-legacy',{method:'POST',headers:apiHeaders(),body:JSON.stringify({apples:Math.max(0,inventory-(item==='apples'?1:0)),diamonds:Math.max(0,gems-(item==='diamonds'?1:0))})});const r=await fetch('/api/wallet/earn',{method:'POST',headers:apiHeaders(),body:JSON.stringify({item,key})});if(r.ok){const d=await r.json();if(d.wallet)walletBalance=d.wallet;if(item==='apples')inventory=Math.max(0,inventory-1);if(item==='diamonds')gems=Math.max(0,gems-1);saveProgress();updateHud();const el=$('#walletSummary');if(el)el.textContent='🎒 🍎 '+walletBalance.apples+'  💎 '+walletBalance.diamonds+'  ⭐ '+walletBalance.stars;}}
  catch(_){}
 }
 async function loadCareRequests(){
