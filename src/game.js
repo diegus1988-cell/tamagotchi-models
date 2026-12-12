@@ -670,7 +670,7 @@ for(let i=0;i<9;i++){const x=400+i*1470,y=220+(i%4)*35,wing=this.add.container(x
   npcs.forEach(n=>{n.obj.setDepth(3+n.obj.y/1000);n.label.setPosition(n.obj.x,n.obj.y-65).setDepth(5+n.obj.y/1000);});
   const breathe=1+Math.sin(time/460)*.012;player.setScale(1.05*ageInfo().scale*(crouching ? .84 : 1)*breathe);
   const manualLeft=cursors.left.isDown||keys.A.isDown||touchDirection<0,manualRight=cursors.right.isDown||keys.D.isDown||touchDirection>0;
-  if(manualLeft||manualRight){autoWalkDirection=0;autoWalkUntil=0;}
+  if(manualLeft||manualRight){autoWalkDirection=0;autoWalkUntil=0;nextAutoBehavior=time+5000;}
   if(autoWalkDirection&&time>=autoWalkUntil)autoWalkDirection=0;
   const left=!isSleeping&&(manualLeft||(!manualRight&&autoWalkDirection<0)),right=!isSleeping&&(manualRight||(!manualLeft&&autoWalkDirection>0));
   if(isSleeping){lastActivity='sleep';player.setAccelerationX(0);player.setVelocityX(0);meters.energy=Math.min(100,meters.energy+(homeInside?1.15:.22)*delta/1000);}
@@ -694,27 +694,33 @@ for(let i=0;i<9;i++){const x=400+i*1470,y=220+(i%4)*35,wing=this.add.container(x
    if(!nextAutoBehavior)nextAutoBehavior=time+4200+Math.random()*4200;
    if(time>=nextAutoBehavior){
     const age=ageInfo();const interval=age.stage==='Bebé'?5200:age.stage==='Joven'?6800:age.stage==='Adulto'?8500:10500;nextAutoBehavior=time+interval+Math.random()*(age.stage==='Bebé'?5200:age.stage==='Joven'?6500:age.stage==='Adulto'?8000:9500);
+    // Personalidad estable derivada del nacimiento; necesidades tienen prioridad.
+    const personality=(Math.abs(Math.floor(bornAt/1000))%101)/100;
+    const needs=[['thirst','💧'],['hunger','🍖'],['energy','🥱'],['clean','🫧'],['happiness','💚']].sort((a,b)=>meters[a[0]]-meters[b[0]]);
+    const [need,icon]=needs[0];
+    const urgent=meters[need]<35;
+    const tired=meters.energy<40;
+    const curious=!urgent&&!tired&&(age.stage==='Bebé'||age.stage==='Joven'||personality>.55);
     const choice=Math.random();
-    const blinkLimit=age.stage==='Anciano'?.36:.24,lookLimit=age.stage==='Bebé'?.42:.49,walkLimit=age.stage==='Bebé'?.72:age.stage==='Joven'?.76:.70;
-    if(choice<blinkLimit){
-     player.anims.play('dino-blink',true);
-     player.once('animationcomplete-dino-blink',()=>{if(player?.active&&player.body?.blocked.down&&Math.abs(player.body.velocity.x)<10)player.anims.play('dino-idle',true);});
-    }else if(choice<lookLimit){
-     player.setFlipX(Math.random()<.5);player.setAngle(player.flipX?-4:4);
-     this.tweens.add({targets:player,angle:0,duration:520,ease:'Sine.Out'});
-     showPetThought('👀');
-    }else if(choice<walkLimit&&meters.energy>(age.stage==='Anciano'?38:24)){
-     autoWalkDirection=Math.random()<.5?-1:1;autoWalkUntil=time+650+Math.random()*650;
-     player.setFlipX(autoWalkDirection<0);showPetThought('🍃');
-    }else if(meters.energy<48||(age.stage==='Anciano'&&Math.random()<.42)){
-     specialAnim='dino-sleep';specialAnimUntil=Date.now()+1050;
-     player.anims.play('dino-sleep',true);showPetThought('🥱');
-     this.tweens.add({targets:player,angle:-3,duration:260,yoyo:true,repeat:1,onComplete:()=>player?.setAngle(0)});
+    if(urgent&&need==='energy'||tired&&choice<.65){
+     specialAnim='dino-sleep';specialAnimUntil=Date.now()+1400;showPetThought('🥱');
+    }else if(urgent){
+     showPetThought(icon);
+     if(need==='thirst'&&!homeInside&&Math.abs(player.x-850)<420&&Math.abs(player.x-850)>85&&meters.energy>25){
+      autoWalkDirection=player.x<850?1:-1;autoWalkUntil=time+Math.min(900,Math.abs(player.x-850)*4);
+     }else{
+      specialAnim='dino-sad';specialAnimUntil=Date.now()+1100;
+     }
+    }else if(choice<(curious?.48:.25)&&meters.energy>45){
+     autoWalkDirection=player.x<(homeInside?1350:180)?1:player.x>(homeInside?1850:WORLD_W-180)?-1:Math.random()<.5?-1:1;
+     autoWalkUntil=time+450+Math.random()*(curious?1000:450);
+     showPetThought('🍃');
+    }else if(choice<.72){
+     player.setFlipX(Math.random()<.5);showPetThought('👀');
+    }else if(meters.happiness>65&&meters.energy>50){
+     specialAnim=curious?'dino-dance':'dino-happy';specialAnimUntil=Date.now()+1200;showPetThought('✨');
     }else{
-     specialAnim='dino-happy';specialAnimUntil=Date.now()+950;
-     player.anims.play('dino-happy',true);
-     this.tweens.add({targets:player,angle:player.flipX?-5:5,duration:140,yoyo:true,repeat:2,onComplete:()=>player?.setAngle(0)});
-     showPetThought('✨');
+     specialAnim='dino-blink';specialAnimUntil=Date.now()+800;
     }
    }
   }
