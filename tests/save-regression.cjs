@@ -49,10 +49,12 @@ function boot({ local, cloud, delayed = false, unsupported = false, available = 
 }
 (async () => {
   const older=save(11), newer=save(58,t0-3000);
+  newer.nm={Pipo:'b1',Luna:'p3',Otro:'p9'};
   const a=boot({local:older,cloud:newer});
   assert.equal(a.run('score'),58); assert.equal(a.writes(),0);
   await a.run('startGame()');
   assert.equal(JSON.parse(a.remote.get(cloudKey)).score,58);
+  assert.deepEqual(JSON.parse(a.remote.get(cloudKey)).nm,{Pipo:'b1',Luna:'p3'});
   console.log('✓ La copia más reciente gana sin escribir en la nube al abrir');
 
   const b=boot({cloud:older,delayed:true});

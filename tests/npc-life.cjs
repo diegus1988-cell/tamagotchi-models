@@ -36,3 +36,20 @@ assert.equal(interaction.NEIGHBOR_GAMES.ball.pulses.length,4,'four alternating p
 assert.match(s,/n\.noPrankUntil=scene\.time\.now\+26000/);
 assert.match(s,/if\(steer\|\|homeInside\|\|!n\.obj\?\.active\)\{cancelNeighborGame/);
 console.log('✓ Vecino válido más cercano, trayectoria de la pelota y respeto al terminar la broma.');
+
+run("const petName='Rex';"+range('const DINO_NEIGHBOR_NAMES','function telegramCloud'));
+assert.equal(run("DINO_NEIGHBOR_NAMES.join()"),run("NEIGHBORS.map(n=>n.name).join()"));
+assert.equal(run("JSON.stringify(readDinoNeighborMemory({Pipo:'b2',Luna:'p1',Roco:'b0',Brisa:'p9x',Extra:'b1'}))"),'{"Pipo":"b2","Luna":"p1"}');
+assert.equal(run("JSON.stringify(recordDinoNeighborRound({Pipo:'b9'},'Pipo','play'))"),'{"Pipo":"p9"}');
+assert.equal(run("JSON.stringify(recordDinoNeighborRound({Pipo:'b2'},'Luna','tomato'))"),'{"Pipo":"b2"}');
+assert.equal(run("JSON.stringify(recordDinoNeighborRound({Pipo:'b2'},'Luna','ball'))"),'{"Pipo":"b2","Luna":"b1"}');
+run("homeInside=false;testNpc.sharedGame='b2'");
+assert.equal(run("speakNeighbor(testNpc,'near',40000)"),true);
+assert.match(els['#neighborWords'].textContent,/Rex.*pelota/);
+assert.equal(run("speakNeighbor(testNpc,'near',70000)"),true);
+assert.doesNotMatch(els['#neighborWords'].textContent,/pelota/);
+assert.equal(run("speakNeighbor(testNpc,'greet',70100)"),true);
+assert.match(els['#neighborWords'].textContent,/Rex.*pelota/);
+assert.equal(run("chooseNeighborPlan({...NEIGHBORS[1],sharedGame:'p3',x:2500,energy:.9,hunger:.2,thirst:.2,canApproach:0},{now:100,playerX:2580,neighbors:[]}).kind"),'hello');
+assert.equal(run("chooseNeighborPlan({...NEIGHBORS[1],sharedGame:'p3',x:2500,energy:.9,hunger:.2,thirst:.2,canApproach:0,noPrankUntil:300},{now:100,playerX:2580,neighbors:[]},()=>.1).kind"),'idle');
+console.log('✓ Solo se guardan rondas con vecinos conocidos; la familiaridad respeta las necesidades y sus límites.');
