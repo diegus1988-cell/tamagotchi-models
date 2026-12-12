@@ -427,7 +427,6 @@ header>div:first-child{min-width:0;flex:1 1 125px}
 
 #game .dino-need-strip{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px;align-items:center;margin:0 6px;flex:none}
 #game .dino-need-strip button,#game .dino-detail-card button{min-height:44px;border-radius:10px;color:#294a38;background:#e4eed0;border:1px solid #c5d6ac;font-size:12px;font-weight:850;padding:4px 7px}
-#game .dino-need-chips{display:flex;gap:4px;overflow-x:auto;scrollbar-width:thin;touch-action:pan-x;white-space:nowrap;min-width:0}
 #game .dino-need-chip{display:block;color:#364b3c;background:#f8f2d5;border:1px solid #d9d4a9;border-radius:9px;padding:4px 6px;font-size:11px;font-weight:780}
 #game .dino-need-chip[data-need=sick],#game .dino-need-chip[data-need=crying]{background:#f5dcce;color:#794534}
 #game .dino-need-alert{padding:7px 10px;border-radius:10px;background:#fff2cd;color:#3c4a34;border:1px solid #d7ce9e;box-shadow:0 2px 6px #19322545;font-size:12px;text-align:center}
@@ -458,14 +457,19 @@ header>div:first-child{min-width:0;flex:1 1 125px}
 #game .plot-activity small{color:#5e715c}
 
 /* Keep these slots fixed when a calendar date or need changes the text. */
-#game .dino-need-strip{grid-template-columns:90px minmax(0,1fr) 108px 75px 96px}
+#game .dino-need-strip{grid-template-columns:minmax(0,1fr) 44px minmax(0,1.14fr) minmax(0,.84fr) minmax(0,1.05fr)}
 #game .dino-need-strip>button{
  width:100%;min-width:0;height:44px;padding-inline:4px;line-height:1.1;
  white-space:nowrap;overflow:hidden;text-overflow:ellipsis
 }
 #game .dino-need-strip>#openDinoFestivals{max-width:none}
+#game #openDinoMood{
+ display:grid;place-items:center;width:44px;height:44px;padding:0;
+ font-size:22px;line-height:1;background:#fff2d6;border-color:#decaa1
+}
+#game #openDinoMood[data-tone=care]{background:#fae3d3;border-color:#d6ad94}
 @media(max-width:600px){
- #game .dino-need-strip{grid-template-columns:minmax(0,.96fr) minmax(0,.81fr) minmax(0,1.22fr) minmax(0,.77fr) minmax(0,1.14fr)}
+ #game .dino-need-strip{grid-template-columns:minmax(0,.96fr) 44px minmax(0,1.22fr) minmax(0,.77fr) minmax(0,1.14fr)}
  #game .dino-need-strip>button{padding-inline:3px;font-size:clamp(10px,2.77vw,12px)}
 }
 #game #festivalPanel .dino-detail-card{min-width:0}
@@ -580,8 +584,16 @@ header>div:first-child{min-width:0;flex:1 1 125px}
 #game.dino-short #gameControls{flex-basis:clamp(72px,calc(var(--dino-viewport,100svh) - 330px),112px)}
 #game.dino-short .world{flex:1 1 150px;min-height:120px}
 #game>header #gameBrand{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.2}
-#game>header #petThermal{height:13px;line-height:13px;margin-top:1px}
-#game>header #petThermal[hidden]{display:block;visibility:hidden}
+#game>header .pet-next-row{display:flex;align-items:center;gap:3px;height:13px;margin-top:1px;min-width:0}
+#game>header #petNextStage{white-space:nowrap;line-height:13px;letter-spacing:0;color:#526c4b}
+#game>header .pet-next-row [hidden]{display:none!important}
+#game>header .pet-next-short{display:none}
+#game>header #petThermal{flex:none;font-size:10px;line-height:13px;margin:0}
+@media(max-width:365px){
+ #game>header #petNextStageUnit{display:none}
+ #game>header .pet-next-short{display:inline}
+ #game>header #petAge,#game>header #petNextStage{font-size:8px;letter-spacing:0}
+}
 @media(min-width:601px){
  #game:not(.dino-short) #gameControls{flex-grow:0;flex-basis:190px}
 }
@@ -589,10 +601,10 @@ header>div:first-child{min-width:0;flex:1 1 125px}
  #game:not(.dino-short) .world{min-height:145px}
  #game>header{gap:4px;padding-inline:6px}
  #game>header>.apples{padding-inline:4px;font-size:10px;white-space:nowrap}
- #game>header>.online-pill{min-width:0;max-width:84px;padding-inline:4px;font-size:10px}
+ #game>header>.online-pill{flex:0 1 auto;min-width:23px;max-width:84px;padding-inline:4px;font-size:10px}
  #game>header>.online-pill b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
- #game>header>div:first-child{min-width:65px}
- #game>header .mood,#game>header :is(#petAge,#petThermal){max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ #game>header>div:first-child{min-width:86px}
+ #game>header .mood,#game>header #petAge{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 }
 
 /* Bringing up a keyboard shortens the dialog, not the scene behind it. */

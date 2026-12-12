@@ -157,14 +157,14 @@ function classifyDinoNeeds(m,life,ctx={},previous=[]){
 function getDinoNeeds(now=Date.now(),previous=activeDinoNeeds){
  return classifyDinoNeeds(meters,petLife,{thermal:lastThermalStatus,poop:poopCount,litterAt:firstLitterAt,now,sleeping:isSleeping,comfort:now<comfortUntil,bored:petBored,wet:petThermal.wet},previous);
 }
-function dinoNeedElements(box,keys,details=false){
+function dinoNeedElements(box,keys){
  if(!box)return;
  box.replaceChildren();
  for(const key of keys){
-  const n=DINO_NEEDS[key],el=document.createElement(details?'li':'span');
-  el.className='dino-need-chip';el.dataset.need=key;el.textContent=n.icon+' '+(details?n.line:n.label);box.append(el);
+  const n=DINO_NEEDS[key],el=document.createElement('li');
+  el.className='dino-need-chip';el.dataset.need=key;el.textContent=n.icon+' '+n.line;box.append(el);
  }
- if(!keys.length){const el=document.createElement(details?'li':'span');el.className='dino-need-chip';el.textContent='🌿 Todo bien';box.append(el);}
+ if(!keys.length){const el=document.createElement('li');el.className='dino-need-chip';el.textContent='🌿 Todo bien';box.append(el);}
 }
 function syncDinoNeeds(){
  const now=Date.now(),next=getDinoNeeds(now);
@@ -175,7 +175,7 @@ function syncDinoNeeds(){
  }
  activeDinoNeeds=next;
  const key=next.join('|');
- if(key!==lastNeedRender){lastNeedRender=key;dinoNeedElements($('#dinoNeedChips'),next);dinoNeedElements($('#dinoNeedDetails'),next,true);}
+ if(key!==lastNeedRender){lastNeedRender=key;dinoNeedElements($('#dinoNeedDetails'),next);}
  if(!gameStarted||!sceneRef||hiddenAt||now<needAlertAt||$('#bubble')?.hidden===false)return;
  const alert=$('#dinoNeedAlert'),urgent=next.find(k=>dinoNeedPending.has(k));
  if(!alert||!urgent||$('#needsPanel')?.hidden===false||$('#festivalPanel')?.hidden===false)return;
@@ -185,7 +185,7 @@ function syncDinoNeeds(){
 }
 function openNeedsPanel(){
  closeFestivalPanel();const panel=$('#needsPanel');if(!panel)return;
- dinoNeedElements($('#dinoNeedDetails'),getDinoNeeds(),true);renderDinoBond();renderDinoAlbum();updateDaily();panel.hidden=false;syncTelegramBackButton();
+ dinoNeedElements($('#dinoNeedDetails'),getDinoNeeds());renderDinoBond();renderDinoAlbum();updateDaily();panel.hidden=false;syncTelegramBackButton();
 }
 function closeNeedsPanel(){
  const panel=$('#needsPanel');if(panel)panel.hidden=true;syncTelegramBackButton();
@@ -3793,7 +3793,7 @@ function reflectPetSex(){
 function updateHud(){
  updateHomeCareUI();
  $('#appleCount').textContent=score;const gc=$('#gemCount');if(gc)gc.textContent=walletFresh?walletBalance.diamonds:gems;updateDaily();
- const age=ageInfo();const ageNode=$('#petAge');if(ageNode)ageNode.textContent=age.stage+' · '+age.days+' días'+(age.nextStageDays!==null?' · siguiente etapa en '+age.nextStageDays+' d':'');if(player&&lastAgeStage&&age.stage!==lastAgeStage){careMemory=writeDinoAlbumStage(careMemory,age.stage,careCalendarDay());renderDinoAlbum();saveProgress();refreshDinoAppearance();player.setScale(1.05*age.scale);if(!homeInside){player.body.reset(outdoorSpawnX(player.x),Math.min(player.y,OUTDOOR_SPAWN_Y));sceneRef.wasGrounded=false;}toast('🎉 ¡'+petName+' ha cambiado de etapa! Ahora es '+age.stage.toLowerCase()+'.');}lastAgeStage=age.stage;
+ const age=ageInfo();paintPetAge(age);if(player&&lastAgeStage&&age.stage!==lastAgeStage){careMemory=writeDinoAlbumStage(careMemory,age.stage,careCalendarDay());renderDinoAlbum();saveProgress();refreshDinoAppearance();player.setScale(1.05*age.scale);if(!homeInside){player.body.reset(outdoorSpawnX(player.x),Math.min(player.y,OUTDOOR_SPAWN_Y));sceneRef.wasGrounded=false;}toast('🎉 ¡'+petName+' ha cambiado de etapa! Ahora es '+age.stage.toLowerCase()+'.');}lastAgeStage=age.stage;
  for(const [k,v] of Object.entries(meters)){const el=$('#'+k);if(el)el.value=Math.round(v);}const inv=$('#inventory');if(inv)inv.textContent=walletFresh?walletBalance.apples:inventory;
  $('#quest').textContent=meters.hunger<35?'🍎 ¡Consigue manzanas!':meters.thirst<35?'💧 ¡Busca el riachuelo!':meters.clean<35?'🫧 ¡Date un baño!':homeInside&&poopCount?'💩 ¡Limpia la caja de arena!':'✨ Explora el valle y descubre sus secretos';
  const rank=$('#rank');if(rank)rank.textContent='Nivel '+(1+Math.floor(score/8))+' · '+(score>=16?'Gran explorador':'Explorador');
@@ -3806,14 +3806,37 @@ function toast(message){
  requestAnimationFrame(()=>{if(id===toast.token)b.classList.add('toast-in');});
  toast.timer=setTimeout(()=>{if(id!==toast.token)return;b.classList.remove('toast-in');b.hidden=true;b.textContent='';},2800);
 }
+function paintPetAge(age){
+ const node=$('#petAge'),next=$('#petNextStage');
+ const ageText=age.stage+' · '+age.days+(age.days===1?' día':' días');
+ if(node&&node.textContent!==ageText)node.textContent=ageText;
+ if(!next)return;
+ const name=DINO_ALBUM_STAGES[DINO_ALBUM_STAGES.indexOf(age.stage)+1],days=age.nextStageDays;
+ next.hidden=!name||days===null;if(next.hidden)return;
+ const base=name+' en '+days,unit=days===1?' día':' días',full='Próxima etapa: '+base+unit;
+ const stageLabel=$('#petNextStageName'),unitLabel=$('#petNextStageUnit');
+ if(stageLabel.textContent!==base)stageLabel.textContent=base;
+ if(unitLabel.textContent!==unit)unitLabel.textContent=unit;
+ if(next.getAttribute('aria-label')!==full){next.setAttribute('aria-label',full);next.title=full;}
+}
 function setMood(label,emoji){
- if(currentMood===label)return;currentMood=label;
- const node=$('#petMood');if(node)node.textContent=emoji+' '+label;
+ currentMood=label;
+ const node=$('#petMood'),text=emoji+' '+label;if(node&&node.textContent!==text)node.textContent=text;
+ const badge=$('#openDinoMood');if(!badge)return;
+ if(badge.textContent!==emoji)badge.textContent=emoji;
+ const summary='Estado de '+petName+': '+label;
+ if(badge.getAttribute('aria-label')!==summary){badge.setAttribute('aria-label',summary);badge.title=label;}
+ const tone=['Llorando','Enfermo','Recuperándose','Sediento','Hambriento','Agotado','Triste','Sucio'].includes(label)?'care':'calm';
+ if(badge.dataset.tone!==tone)badge.dataset.tone=tone;
 }
 function refreshMood(){
  syncDinoNeeds();
  const [label,emoji]=petFeeling(meters,petLife,{sleep:isSleeping,comfort:Date.now()<comfortUntil,bored:petBored});setMood(label,emoji);
- const sensation=$('#petThermal');if(sensation){sensation.hidden=!['cold','hot'].includes(lastThermalStatus);sensation.textContent=lastThermalStatus==='cold'?'🥶 Tiene frío':lastThermalStatus==='hot'?'🥵 Tiene calor':'';}
+ const sensation=$('#petThermal');if(sensation){
+  const cold=lastThermalStatus==='cold',hot=lastThermalStatus==='hot',icon=cold?'🥶':hot?'🥵':'',info=cold?'Tiene frío':hot?'Tiene calor':'';
+  sensation.hidden=!icon;if(sensation.textContent!==icon)sensation.textContent=icon;
+  if(sensation.getAttribute('aria-label')!==info){sensation.setAttribute('aria-label',info);sensation.title=info;}
+ }
  const btn=$('#petMedicine');if(btn)btn.hidden=!petLife.sick||petLife.treated;const quick=$('#quickWake');if(quick)quick.hidden=!homeInside||!isSleeping;
 }
 function petTone(){return isSleeping?0xb7c9bd:currentMood==='Enfermo'?0xb8c3ae:currentMood==='Llorando'?0xd5c8ca:currentMood==='Recuperándose'?0xe5e6cc:0xffffff;}
@@ -6948,7 +6971,7 @@ $('#dinoMapGuide')?.addEventListener('click',e=>{const target=e.target.closest('
 $('#dinoDestinationList')?.addEventListener('click',e=>{const target=e.target.closest('button[data-destination]');if(target)goToDinoDestination(target.dataset.destination);});
 $('#openDinoPlan')?.addEventListener('click',openDinoPlanPanel);$('#closeDinoPlan')?.addEventListener('click',closeDinoPlanPanel);
 $('#acceptDinoPlan')?.addEventListener('click',startDinoPlan);$('#skipDinoPlan')?.addEventListener('click',skipDinoPlan);
-$('#dinoAlbum')?.addEventListener('toggle',renderDinoAlbum);$('#openDinoNeeds')?.addEventListener('click',openNeedsPanel);$('#closeDinoNeeds')?.addEventListener('click',closeNeedsPanel);
+$('#dinoAlbum')?.addEventListener('toggle',renderDinoAlbum);$('#openDinoNeeds')?.addEventListener('click',openNeedsPanel);$('#openDinoMood')?.addEventListener('click',openNeedsPanel);$('#closeDinoNeeds')?.addEventListener('click',closeNeedsPanel);
 $('#openDailyMissions')?.addEventListener('click',openDailyMissions);$('#goTreeMission')?.addEventListener('click',goToTreeMission);
 $('#openDinoFestivals')?.addEventListener('click',openFestivalPanel);$('#closeDinoFestivals')?.addEventListener('click',closeFestivalPanel);
 document.querySelectorAll('[data-festival-decor]').forEach(button=>button.addEventListener('click',()=>chooseFestivalDecoration(button.dataset.festivalDecor)));
