@@ -450,12 +450,12 @@ function socialTrick(kind){
   broadcastTrick('ball','¡Vamos a jugar a la pelota!');
  }else if(kind==='skate'){
   const board=sceneRef.add.container(player.x,player.y+48).setDepth(4);
-  const deck=sceneRef.add.rectangle(0,0,76,11,0xd18a3d).setStrokeStyle(2,0x593a24);
+  const shadow=sceneRef.add.ellipse(0,18,90,12,0x1d3c30,.24);const deck=sceneRef.add.rectangle(0,0,76,11,0xd18a3d).setStrokeStyle(2,0x593a24);
   const grip=sceneRef.add.rectangle(0,-2,64,3,0x3c4748);
   const truckA=sceneRef.add.rectangle(-22,7,5,9,0xb7c4c6),truckB=sceneRef.add.rectangle(22,7,5,9,0xb7c4c6);
   const wheelA=sceneRef.add.circle(-25,11,6,0x26343b).setStrokeStyle(2,0x9caeb2),wheelB=sceneRef.add.circle(25,11,6,0x26343b).setStrokeStyle(2,0x9caeb2);
   const hubA=sceneRef.add.circle(-25,11,2,0xe7f0ed),hubB=sceneRef.add.circle(25,11,2,0xe7f0ed);
-  board.add([deck,grip,truckA,truckB,wheelA,wheelB,hubA,hubB]);
+  const bolts=[-29,29].map(bx=>sceneRef.add.circle(bx,-1,1.5,0xffe6ae));board.add([shadow,deck,grip,truckA,truckB,wheelA,wheelB,hubA,hubB,...bolts]);
   const startX=player.x,startY=player.y,duration=1150,travel=flip*285;
   let boardFollow=true;
   const followBoard=()=>{if(boardFollow&&player?.active){board.setPosition(player.x,player.y+48);board.setRotation(player.angle*.012);}};
@@ -509,7 +509,7 @@ $('#enterMyPlot').addEventListener('click',()=>{connectLive('plot:mine');toast('
 
 document.querySelectorAll('[data-social-tab]').forEach(b=>b.addEventListener('click',()=>{switchSocialTab(b.dataset.socialTab);if(b.dataset.socialTab==='players')loadFriends();if(b.dataset.socialTab==='pet')loadPetChat();}));
 document.querySelectorAll('[data-care-request]').forEach(b=>b.addEventListener('click',()=>requestCare(b.dataset.careRequest)));
-$('#petChatSend').addEventListener('click',sendPetChat);
+setInterval(()=>{if(!$('#playersSocialPanel')?.hidden)loadCareRequests();},12000);\n$('#petChatSend').addEventListener('click',sendPetChat);
 $('#petChatText').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();sendPetChat();}});
 $('#openPlazaChat').addEventListener('click',()=>{$('#socialHub').hidden=true;const p=$('#liveChatPanel');p.hidden=false;$('#liveText').focus();});
 $('#shareInvite').addEventListener('click',shareDinomundo);
