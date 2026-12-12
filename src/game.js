@@ -1376,6 +1376,11 @@ function hillRaceNeighbor(scene){
     activitySkyBlock('hillrace',worldSceneLight?.isDay,localWeather))return null;
  return npcs.find(n=>n.name==='Luna'&&n.obj?.active&&!n.joinedGame&&Math.abs(n.obj.x-player.x)<=134&&scene.time.now>=(n.noPrankUntil??0))??null;
 }
+function hillRaceNearbyTarget(scene){
+ if(specialAnim||Date.now()<(scene.careBeatUntil??0)||scene.bedWalk||Math.abs(player.body.velocity.x)>=48)return null;
+ const luna=hillRaceNeighbor(scene);
+ return luna?.obj.visible?{key:'hillrace',x:luna.obj.x,y:GROUND_Y-128}:null;
+}
 function hillRaceHud(text){
  const hud=$('#hillRaceHud'),status=$('#hillRaceStatus');if(!hud||!status)return;
  hud.hidden=!text;if(status.textContent!==text)status.textContent=text;
@@ -1383,7 +1388,7 @@ function hillRaceHud(text){
 function startHillRace(scene){
  const n=hillRaceNeighbor(scene);if(!n){toast('🏁 Acércate a Luna durante el día para correr.');return;}
  stopDinoReunion(scene);stopFireflyWatch(scene);stopLakeStone(scene);stopDinoWash(scene);stopDinoMealVisual(scene);
- touchDirection=0;resetEdgeSteering();autoWalkDirection=0;specialAnim='';specialAnimUntil=0;
+ notePetInteraction();touchDirection=0;resetEdgeSteering();autoWalkDirection=0;specialAnim='';specialAnimUntil=0;
  player.setVelocityX(0).setAccelerationX(0).setFlipX(false);
  scene.petTouch=null;scene.greetingUntil=0;scene.greetingPending=false;scene.petComfortAt=null;
  const pace={Bebé:260,Joven:310,Adulto:290,Anciano:205}[ageInfo().stage];
@@ -1397,7 +1402,7 @@ function startHillRace(scene){
  n.joinedGame=true;n.obj.setVelocityX(0).setFlipX(false);npcGameAnimation(n,'idle');
  scene.hillRace={n,startX:player.x,goAt:scene.time.now+HILL_RACE_COUNT_MS,opponentAt:null,flag,...course};
  nextAutoBehavior=Math.max(nextAutoBehavior,scene.time.now+HILL_RACE_MAX_MS+HILL_RACE_COUNT_MS);
- hillRaceHud('🏁 Con Luna · 3');syncTelegramBackButton();
+ hillRaceHud('🏁 Con Luna · 3');updateNearbyInteractionHint(scene,scene.time.now);syncTelegramBackButton();
 }
 function stopHillRace(scene=sceneRef,result=null){
  const race=scene?.hillRace;if(!race)return;
@@ -3846,6 +3851,7 @@ function nearbyInteractionTarget(scene){
  if(!scene.lakeHerdWatch&&scene.time.now>=(scene.nextLakeHerdWatch??0)&&Math.abs(player.body.velocity.x)<48&&canWatchLakeHerd(scene))
   return {key:'herd',x:LAKE_HERD_WATCH_X,y:GROUND_Y-127};
  if(stone)return stone;
+ if(x>=2580&&x<=3080)return hillRaceNearbyTarget(scene);
  if(Math.abs(x-FOSSIL_DIG_X)<=112&&Math.abs(player.body.velocity.x)<48&&
   !specialAnim&&Date.now()>=(scene.careBeatUntil??0)&&canSearchFossils(scene))
   return {key:'fossils',x:FOSSIL_DIG_X,y:GROUND_Y-123};
@@ -3885,6 +3891,7 @@ function mountNearbyInteractionHint(scene){
   else if(t.key==='pterosaur')startPteroTrail(scene);
   else if(t.key==='mud')inspectMudTrack(scene,t.i);
   else if(t.key==='firefly')startFireflyWatch(scene);
+  else if(t.key==='hillrace')startHillRace(scene);
   updateNearbyInteractionHint(scene,scene.time.now);
  });
 }
@@ -5897,7 +5904,7 @@ class ValleyScene extends Phaser.Scene {
   const dimBedroom=homeInside&&isSleeping&&worldSceneLight?.isDay===false;
   if(this.bedtimeShade?.visible!==dimBedroom)this.bedtimeShade?.setVisible(dimBedroom);
   const choosingFossilPartner=$('#fossilPartners')?.hidden===false;
-  const butterflyJump=this.updateButterflies(time,choosingFossilPartner||isCoopFossilOpen()||!!this.gardenNook?.run||!!this.lakeHerdWatch||!!this.lakeStone||!!this.fireflyWatch);
+  const butterflyJump=this.updateButterflies(time,choosingFossilPartner||isCoopFossilOpen()||!!this.gardenNook?.run||!!this.lakeHerdWatch||!!this.lakeStone||!!this.fireflyWatch||!!this.hillRace);
   if(homeInside){player.setX(Phaser.Math.Clamp(player.x,1300,1900));player.setY(GROUND_Y-62);player.body?.setAllowGravity(false);player.body?.setVelocityY(0);player.body?.setAccelerationY(0);}else if(player.body&&!player.body.allowGravity){player.body.setAllowGravity(true);}
   for(const n of npcs){n.obj.setVisible(!homeInside&&!plotReturn);changeDepth(n.obj,3+Math.round(n.obj.y/8)*.008);}
   const lifeStage=ageInfo().stage,readTime=Date.now();
