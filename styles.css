@@ -69,3 +69,9 @@ header>div:first-child{min-width:0;flex:1 1 125px}
 .home-exit-button[hidden]{display:none}
 @media(max-width:430px){.toolbar{grid-template-columns:88px 44px minmax(0,1fr);gap:4px;padding:5px 5px calc(5px + env(safe-area-inset-bottom));max-height:42dvh}.gamepad{transform:scale(.78);transform-origin:center}.action-a{width:42px;height:42px}.verbs{grid-template-columns:repeat(3,minmax(0,1fr));max-height:38dvh;gap:4px}.verbs button{font-size:9px;min-height:35px;padding:5px 2px}}
 @media(max-height:700px){.toolbar{max-height:43dvh}.verbs{max-height:39dvh}.verbs button{min-height:31px;padding:4px 2px}}
+
+/* Interior: controles amplios y sin botones duplicados. */
+.home-mode .toolbar{grid-template-columns:88px minmax(0,1fr);gap:7px;}
+.home-mode .action-a{display:none!important;}
+.home-mode .verbs{grid-template-columns:repeat(3,minmax(0,1fr));max-height:38dvh;}
+.home-mode .verbs button{min-height:36px;padding:6px 3px;white-space:normal;line-height:1.15;}
