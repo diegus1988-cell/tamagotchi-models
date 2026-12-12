@@ -380,13 +380,30 @@ class ValleyScene extends Phaser.Scene {
  }
  preload(){
   const groups={Idle:10,Walk:10,Run:8,Jump:12,Dead:8};
+  this.load.on('loaderror',file=>{
+   const msg='No se pudo cargar: '+(file?.src||file?.key||'un recurso gráfico');
+   console.error('[Dinomundo]',msg,file);
+   window.__dinomundoLoadErrors=(window.__dinomundoLoadErrors||[]).concat(msg);
+  });
   for(const [group,count] of Object.entries(groups))for(let n=1;n<=count;n++){
     const key='dino-src-'+group.toLowerCase()+'-'+n;
-    const file=encodeURIComponent(group+' ('+n+').png');
     this.load.image(key,'/assets/dino/'+encodeURIComponent(group+' ('+n+').png'));
   }
 }
  create(){
+  try{this.createWorld();}
+  catch(error){
+   console.error('[Dinomundo] Error construyendo el valle:',error);
+   const message=String(error?.stack||error?.message||error);
+   const parent=document.querySelector('#scene');
+   if(parent){
+    let panel=parent.querySelector('#dinomundo-error');
+    if(!panel){panel=document.createElement('div');panel.id='dinomundo-error';panel.style.cssText='position:absolute;z-index:9999;left:8px;right:8px;top:8px;padding:12px;background:#fff0f0;color:#7a1717;border:2px solid #d66;border-radius:10px;font:12px/1.4 monospace;white-space:pre-wrap;overflow-wrap:anywhere;max-height:42%;overflow:auto';parent.appendChild(panel);}
+    panel.textContent='ERROR AL DIBUJAR EL VALLE\\n'+message.slice(0,1800);
+   }
+  }
+ }
+ createWorld(){
   if(this._dinomundoCreated)return;this._dinomundoCreated=true;
   sceneRef=this; this.physics.world.setBounds(0,0,WORLD_W,GROUND_Y+180);
   this.cameras.main.setBounds(0,0,WORLD_W,GROUND_Y+180);
