@@ -169,7 +169,7 @@ function syncDinoNeeds(){
 }
 function openNeedsPanel(){
  closeFestivalPanel();const panel=$('#needsPanel');if(!panel)return;
- dinoNeedElements($('#dinoNeedDetails'),getDinoNeeds(),true);renderDinoBond();panel.hidden=false;syncTelegramBackButton();
+ dinoNeedElements($('#dinoNeedDetails'),getDinoNeeds(),true);renderDinoBond();renderDinoAlbum();panel.hidden=false;syncTelegramBackButton();
 }
 function closeNeedsPanel(){
  const panel=$('#needsPanel');if(panel)panel.hidden=true;syncTelegramBackButton();
@@ -411,6 +411,68 @@ function renderDinoBond(){
  const line=choice?choice.icon+' '+choice.line:'Dino va descubriendo sus gustos con lo que hacéis juntos en días distintos.';
  if(node.textContent!==line)node.textContent=line;
 }
+const DINO_ALBUM=Object.freeze({
+ ball:{bit:1,icon:'⚽',line:'Jugasteis a la pelota.'},
+ play:{bit:2,icon:'🎾',line:'Compartisteis un rato de juego.'},
+ pet:{bit:4,icon:'💚',line:'Un rato tranquilo de mimos.'},
+ butterfly:{bit:8,icon:'🦋',line:'Fuisteis a ver las mariposas.'},
+ rain:{bit:16,icon:'🌧️',line:'Os arropasteis mientras llovía.'},
+ shelter:{bit:32,icon:'🏡',line:'Volvisteis juntos al refugio para resguardaros.'}
+});
+const DINO_ALBUM_STAGES=['Bebé','Joven','Adulto','Anciano'];
+const DINO_ALBUM_MILESTONE_TEXT=['Dino pasó a su etapa juvenil.','Dino llegó a la edad adulta.','Dino entró en su etapa anciana.'];
+const DINO_ALBUM_KEEP=24;
+function readDinoAlbum(raw,today,habits=[]){
+ const validDay=day=>Number.isSafeInteger(day)&&day>0&&day<=today;
+ const found=new Map(),rows=Array.isArray(raw?.albumDays)?raw.albumDays:habits;
+ for(const entry of rows.slice(0,48)){
+  if(!Array.isArray(entry)||!validDay(entry[0])||!Number.isInteger(entry[1])||entry[1]<1||entry[1]>63)continue;
+  found.set(entry[0],(found.get(entry[0])??0)|entry[1]);
+ }
+ const albumDays=[...found].sort((a,b)=>a[0]-b[0]).slice(-DINO_ALBUM_KEEP);
+ const stage=raw?.albumAge,marks=raw?.albumMilestones;
+ const albumMilestones=Array.from({length:3},(_,i)=>validDay(marks?.[i])?marks[i]:null);
+ return {albumDays,albumMilestones,albumAge:Number.isInteger(stage)&&stage>=0&&stage<=3?stage:null};
+}
+function writeDinoAlbumMoment(memory,kind,today){
+ if(!Object.hasOwn(DINO_ALBUM,kind))return memory;
+ const album=readDinoAlbum(memory,today,memory.habitDays),day=album.albumDays.at(-1),flag=DINO_ALBUM[kind].bit;
+ if(day?.[0]===today)day[1]|=flag;else album.albumDays.push([today,flag]);
+ album.albumDays=album.albumDays.slice(-DINO_ALBUM_KEEP);
+ return {...memory,...album};
+}
+function writeDinoAlbumStage(memory,stage,today){
+ const id=DINO_ALBUM_STAGES.indexOf(stage);if(id<0)return memory;
+ const album=readDinoAlbum(memory,today,memory.habitDays),prior=album.albumAge;
+ if(id>0&&prior!==null&&id>prior&&album.albumMilestones[id-1]===null)album.albumMilestones[id-1]=today;
+ album.albumAge=prior===null?id:Math.max(prior,id);
+ return {...memory,...album};
+}
+function dinoAlbumRows(memory,today){
+ const a=readDinoAlbum(memory,today,memory.habitDays);
+ const rows=new Map();
+ for(const [day,bits] of a.albumDays)rows.set(day,Object.entries(DINO_ALBUM).filter(([,v])=>bits&v.bit).map(([id,v])=>({id,icon:v.icon,line:v.line})));
+ a.albumMilestones.forEach((day,i)=>{if(!day)return;const list=rows.get(day)??[];list.push({id:'age-'+(i+1),icon:'🎂',line:DINO_ALBUM_MILESTONE_TEXT[i]});rows.set(day,list);});
+ return [...rows].sort((a,b)=>b[0]-a[0]);
+}
+function renderDinoAlbum(){
+ const details=$('#dinoAlbum'),container=$('#dinoAlbumEntries');if(!details?.open||!container)return;
+ const rows=dinoAlbumRows(careMemory,careCalendarDay());
+ const sig=JSON.stringify(rows);if(container.dataset.signature===sig)return;container.dataset.signature=sig;
+ container.replaceChildren();
+ if(!rows.length){const empty=document.createElement('p');empty.className='dino-festival-context';empty.textContent='Aquí aparecerán los momentos que compartas con Dino.';container.append(empty);return;}
+ const format=new Intl.DateTimeFormat('es',{dateStyle:'long',timeZone:'UTC'});
+ for(const [day,moments] of rows){
+  const block=document.createElement('div'),date=document.createElement('time'),list=document.createElement('ul');
+  const stamp=new Date(day*CARE_DAY_MS);
+  block.className='dino-album-day';date.dateTime=stamp.toISOString().slice(0,10);date.textContent=format.format(stamp);block.append(date,list);
+  for(const entry of moments){
+   const li=document.createElement('li'),icon=document.createElement('span'),line=document.createElement('span');
+   li.dataset.memory=entry.id;icon.setAttribute('aria-hidden','true');icon.textContent=entry.icon;line.textContent=entry.line;li.append(icon,line);list.append(li);
+  }
+  container.append(block);
+ }
+}
 function readCareMemory(raw,today=careCalendarDay(),now=Date.now()){
  const days=new Map();
  for(const entry of (Array.isArray(raw?.days)?raw.days.slice(0,32):[])){
@@ -422,7 +484,8 @@ function readCareMemory(raw,today=careCalendarDay(),now=Date.now()){
  const greeted=raw?.greeted;
  const x=raw?.moment,seen=Number(raw?.lastReunionAt)||0;
  const moment=x&&Object.hasOwn(REUNION_MOMENTS,x.kind)&&Number.isSafeInteger(x.at)&&x.at<=now&&x.at>=now-CARE_DAYS_MAX*CARE_DAY_MS?{kind:x.kind,at:x.at}:null;
- return {days:[...days].sort((a,b)=>a[0]-b[0]),greeted:Number.isInteger(greeted)&&greeted>=today-6&&greeted<=today?greeted:null,moment,...readDinoHabits(raw,today,moment),lastReunionAt:seen>0&&seen<=now&&seen>=now-CARE_DAY_MS?seen:0};
+ const habits=readDinoHabits(raw,today,moment);
+ return {days:[...days].sort((a,b)=>a[0]-b[0]),greeted:Number.isInteger(greeted)&&greeted>=today-6&&greeted<=today?greeted:null,moment,...habits,...readDinoAlbum(raw,today,habits.habitDays),lastReunionAt:seen>0&&seen<=now&&seen>=now-CARE_DAY_MS?seen:0};
 }
 function careMemoryWithAction(raw,kind,today){
  const memory=readCareMemory(raw,today),flag=CARE_MEMORY_BITS[kind];
@@ -463,10 +526,11 @@ function rememberPetCare(kind,now=Date.now()){
  if(Object.hasOwn(REUNION_MOMENTS,kind)){
   careMemory=careMemoryWithAction(careMemory,canonical,careCalendarDay(now));
   careMemory=rememberDinoHabit(careMemory,kind,careCalendarDay(now));
+  careMemory=writeDinoAlbumMoment(careMemory,kind,careCalendarDay(now));
   careMemory.moment={kind,at:now};
   const habit=careMemory.habitChoice;
   const ritual=habit?(habit==='pet'?'pet':'play'):careRitual(careMemory);if(ritual)petLife.favorite=ritual;
-  renderDinoBond();
+  renderDinoBond();renderDinoAlbum();
  }
 }
 function stopDinoReunion(scene=sceneRef){
@@ -591,7 +655,7 @@ function startDinoPlan(){
 }
 function finishDinoPlan(kind){
  if(kind==='rain'){settleRainTogether(sceneRef);return;}
- if(kind==='shelter'&&nearHomeDoor(player?.x)&&!homeInside){enterHome();return;}
+ if(kind==='shelter'&&nearHomeDoor(player?.x)&&!homeInside){enterHome();if(homeInside){careMemory=writeDinoAlbumMoment(careMemory,'shelter',careCalendarDay());saveProgress();}return;}
  if(kind==='butterfly'){
   if((sceneRef?.butterflies??[]).some(b=>b.active&&Math.abs(b.baseX-player.x)<100)){rememberPetCare('butterfly');showPetThought('🦋');toast('🦋 Aquí están. Podemos quedarnos a verlas.');saveProgress();}
   else toast('🦋 Parece que ya se han ido volando.');
@@ -2183,7 +2247,7 @@ function reflectPetSex(){
 function updateHud(){
  updateHomeCareUI();
  $('#appleCount').textContent=score;const gc=$('#gemCount');if(gc)gc.textContent=walletFresh?walletBalance.diamonds:gems;updateDaily();
- const age=ageInfo();const ageNode=$('#petAge');if(ageNode)ageNode.textContent=age.stage+' · '+age.days+' días'+(age.nextStageDays!==null?' · siguiente etapa en '+age.nextStageDays+' d':'');if(player&&lastAgeStage&&age.stage!==lastAgeStage){refreshDinoAppearance();player.setScale(1.05*age.scale);if(!homeInside){player.body.reset(outdoorSpawnX(player.x),Math.min(player.y,OUTDOOR_SPAWN_Y));sceneRef.wasGrounded=false;}toast('🎉 ¡'+petName+' ha cambiado de etapa! Ahora es '+age.stage.toLowerCase()+'.');}lastAgeStage=age.stage;
+ const age=ageInfo();const ageNode=$('#petAge');if(ageNode)ageNode.textContent=age.stage+' · '+age.days+' días'+(age.nextStageDays!==null?' · siguiente etapa en '+age.nextStageDays+' d':'');if(player&&lastAgeStage&&age.stage!==lastAgeStage){careMemory=writeDinoAlbumStage(careMemory,age.stage,careCalendarDay());renderDinoAlbum();saveProgress();refreshDinoAppearance();player.setScale(1.05*age.scale);if(!homeInside){player.body.reset(outdoorSpawnX(player.x),Math.min(player.y,OUTDOOR_SPAWN_Y));sceneRef.wasGrounded=false;}toast('🎉 ¡'+petName+' ha cambiado de etapa! Ahora es '+age.stage.toLowerCase()+'.');}lastAgeStage=age.stage;
  for(const [k,v] of Object.entries(meters)){const el=$('#'+k);if(el)el.value=Math.round(v);}const inv=$('#inventory');if(inv)inv.textContent=walletFresh?walletBalance.apples:inventory;
  $('#quest').textContent=meters.hunger<35?'🍎 ¡Consigue manzanas!':meters.thirst<35?'💧 ¡Busca el riachuelo!':meters.clean<35?'🫧 ¡Date un baño!':homeInside&&poopCount?'💩 ¡Limpia la caja de arena!':'✨ Explora el valle y descubre sus secretos';
  const rank=$('#rank');if(rank)rank.textContent='Nivel '+(1+Math.floor(score/8))+' · '+(score>=16?'Gran explorador':'Explorador');
@@ -3756,6 +3820,7 @@ async function startGame(){
  try{const selected=rexArtKey();await Promise.all([requestRexArt(),requestNpcArt(),requestRexPoses()]);if(selected!==rexArtKey())await requestRexArt();}
  finally{dinoStarting=false;startButton.disabled=false;}
  openingReunionAway=localSave?Math.max(0,Date.now()-saveTime(localSave)):0;
+ careMemory=writeDinoAlbumStage(careMemory,ageInfo().stage,careCalendarDay());
  saveCreation();gameStarted=true;notePetInteraction();$('#petTitle').textContent=petName;reflectPetSex();saveProgress();
  if(SHELTER_DECOR[shelterAppearance.decor]?.paid)loadShelterShop();
  $('#creation').hidden=true;$('#game').hidden=false;
@@ -4375,7 +4440,7 @@ $('#petChatText').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDe
 $('#openPlazaChat').addEventListener('click',()=>{closeSocialHub();openPlazaChat();});
 $('#openDinoPlan')?.addEventListener('click',openDinoPlanPanel);$('#closeDinoPlan')?.addEventListener('click',closeDinoPlanPanel);
 $('#acceptDinoPlan')?.addEventListener('click',startDinoPlan);$('#skipDinoPlan')?.addEventListener('click',skipDinoPlan);
-$('#openDinoNeeds')?.addEventListener('click',openNeedsPanel);$('#closeDinoNeeds')?.addEventListener('click',closeNeedsPanel);
+$('#dinoAlbum')?.addEventListener('toggle',renderDinoAlbum);$('#openDinoNeeds')?.addEventListener('click',openNeedsPanel);$('#closeDinoNeeds')?.addEventListener('click',closeNeedsPanel);
 $('#openDinoFestivals')?.addEventListener('click',openFestivalPanel);$('#closeDinoFestivals')?.addEventListener('click',closeFestivalPanel);
 document.querySelectorAll('[data-festival-decor]').forEach(button=>button.addEventListener('click',()=>chooseFestivalDecoration(button.dataset.festivalDecor)));
 $('#shareInvite')?.addEventListener('click',shareDinomundoTelegram);
