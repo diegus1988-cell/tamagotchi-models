@@ -135,6 +135,15 @@ function makeDinoTexture(scene) {
       ctx.fillStyle='rgba(255,244,218,.75)';
       [0,1,2].forEach(i=>{ctx.beginPath();ctx.arc(48+i*12,59+(i%2)*8,3,0,Math.PI*2);ctx.fill();});
     }
+    // Cresta dorsal de placas: silueta más reconocible de dinosaurio.
+    ctx.fillStyle=dark;
+    [[48,43,7,12],[59,36,7,13],[70,32,7,13],[81,29,6,11]].forEach(([sx,sy,sw,sh],n)=>{
+      ctx.beginPath();ctx.moveTo(sx-sw,sy+7);ctx.quadraticCurveTo(sx-2,sy-sh,sx+sw,sy+5);ctx.quadraticCurveTo(sx,sy+9,sx-sw,sy+7);ctx.fill();
+      ctx.fillStyle=light;ctx.beginPath();ctx.moveTo(sx-2,sy+4);ctx.lineTo(sx,sy-sh+4);ctx.lineTo(sx+3,sy+5);ctx.closePath();ctx.fill();ctx.fillStyle=dark;
+    });
+    // pequeñas garras claras en las patas delanteras
+    ctx.strokeStyle='#f6e8c5';ctx.lineWidth=2.2;ctx.lineCap='round';
+    [49,80].forEach(cx=>{ctx.beginPath();ctx.moveTo(cx+5,96);ctx.lineTo(cx+8,100);ctx.stroke();});
     // arm
     ctx.strokeStyle=dark;ctx.lineWidth=8;ctx.beginPath();if(pose==='dance'){ctx.moveTo(77,57);ctx.quadraticCurveTo(92,30,99,19);}else{ctx.moveTo(77,57);ctx.quadraticCurveTo(89,61,88,70);}ctx.stroke();
     ctx.strokeStyle=base;ctx.lineWidth=5;ctx.beginPath();if(pose==='dance'){ctx.moveTo(77,56);ctx.quadraticCurveTo(91,31,98,20);}else{ctx.moveTo(77,56);ctx.quadraticCurveTo(88,60,87,68);}ctx.stroke();
