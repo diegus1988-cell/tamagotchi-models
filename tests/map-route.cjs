@@ -5,6 +5,14 @@ const context=vm.createContext({});
 const run=code=>vm.runInContext(code,context);
 run(range('function dinoRainNow','function rainHasWindow')+range('function activitySkyBlock','function fireflyPoint')+
  range('const MAP_ROUTE_LEFT','function setMapRoute')+range('function riverRescueX','function socialTrick'));
+assert.equal(run("activeDinoMapTrip({mapRoute:13920}).title"),'Grutas Cristalinas');
+assert.equal(run("activeDinoMapTrip({mapRoute:105}).title"),'Valle Verde');
+assert.equal(run("activeDinoMapTrip({mapRoute:487,destinationRoute:{x:487,title:'Orilla'}}).target"),487);
+assert.equal(run("activeDinoMapTrip({mapRoute:105,dinoPlanMotion:{kind:'bowl'}})"),null);
+assert.equal(run("activeDinoMapTrip({mapRoute:900})"),null);
+assert.equal(run("mapPassagePercent(225,1000)"),22.5);
+assert.equal(run("mapPassagePercent(1125,1000)"),100);
+assert.equal(run("mapPassagePercent(-125,1000)"),0);
 assert.equal(run("routeDecision(1000,13920,false).direction"),1);
 assert.equal(run("routeDecision(13600,105,false).direction"),-1);
 assert.equal(run("routeDecision(13901,13920,false).finish"),true);

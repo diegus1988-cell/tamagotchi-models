@@ -5243,13 +5243,47 @@ function closeDinoDestinations(restoreFocus=true){
  panel.hidden=true;$('#zone')?.setAttribute('aria-expanded','false');
  if(restoreFocus)$('#zone')?.focus();syncTelegramBackButton();
 }
+function activeDinoMapTrip(scene){
+ const target=scene?.mapRoute;if(!Number.isFinite(target)||scene.dinoPlanMotion)return null;
+ const place=scene.destinationRoute;
+ if(place?.x===target&&place.title)return {target,title:place.title};
+ if(target===MAP_ROUTE_LEFT||target===MAP_ROUTE_RIGHT)return {target,title:target===MAP_ROUTE_LEFT?'Valle Verde':'Grutas Cristalinas'};
+ return null;
+}
+function mapPassagePercent(x,width){
+ return Math.round(Math.max(0,Math.min(1,x/width))*1000)/10;
+}
+function renderDinoMapTrip(trail){
+ const box=$('#dinoMapTrip'),status=$('#dinoTripStatus'),mode=$('#dinoTripMode');
+ if(!box||!status||!mode||!trail)return;
+ const trip=activeDinoMapTrip(homeInside||plotReturn?null:sceneRef);
+ if(box.hidden===!!trip)box.hidden=!trip;
+ if(trail.dataset.trip!==String(!!trip))trail.dataset.trip=String(!!trip);
+ const line=trip?'Destino: '+trip.title:'',ride=trip?(sceneRef.scooter?'🛴 En patinete':'🐾 A pie'):'';
+ if(status.textContent!==line)status.textContent=line;
+ if(mode.textContent!==ride)mode.textContent=ride;
+ if(!Number.isFinite(player?.x))return;
+ const position=mapPassagePercent(player.x,WORLD_W);
+ if(trail.dataset.position!==String(position)){trail.dataset.position=position;trail.style.setProperty('--map-progress',position+'%');}
+ if(!trip){if(trail.dataset.tripRange)trail.dataset.tripRange='';return;}
+ const target=mapPassagePercent(trip.target,WORLD_W),sig=position+':'+target;
+ if(trail.dataset.tripRange===sig)return;
+ trail.dataset.tripRange=sig;
+ trail.style.setProperty('--trip-left',Math.min(position,target)+'%');
+ trail.style.setProperty('--trip-width',Math.abs(target-position).toFixed(1)+'%');
+ trail.style.setProperty('--trip-target',target+'%');
+}
+function stopDinoMapTrip(){
+ if(!activeDinoMapTrip(sceneRef)||homeInside||plotReturn)return;
+ setMapRoute(null);touchDirection=0;resetEdgeSteering();autoWalkDirection=0;autoWalkUntil=0;
+ player?.setVelocityX(0);player?.setAccelerationX(0);
+ renderDinoMapTrip($('#dinoDestinationTrail'));renderDinoMapGuide();$('#closeDinoDestinations')?.focus();
+ toast('⏹ Viaje detenido.');
+}
 function renderDinoDestinations(zone){
  renderDinoMapGuide();
  const list=$('#dinoDestinationList'),where=$('#dinoDestinationNow'),trail=$('#dinoDestinationTrail');
- if(trail&&Number.isFinite(player?.x)){
-  const position=Math.round(Math.max(0,Math.min(1,player.x/WORLD_W))*1000)/10;
-  if(trail.dataset.position!==String(position)){trail.dataset.position=position;trail.style.setProperty('--map-progress',position+'%');}
- }
+ renderDinoMapTrip(trail);
  if(!list)return;
  const visits=readDinoPlaceVisits(careMemory.albumPlaces,careCalendarDay()),count=Object.keys(visits).length;
  if(list.dataset.zone===zone&&list.dataset.visits===String(count))return;
@@ -5671,6 +5705,7 @@ $('#caveMemoryRepeat')?.addEventListener('click',repeatCaveMemory);
 $('#caveMemoryTiles')?.addEventListener('click',event=>{const b=event.target.closest('button[data-cave-crystal]');if(b)chooseCaveCrystal(b.dataset.caveCrystal);});
 $('#zone')?.addEventListener('click',openDinoDestinations);
 $('#closeDinoDestinations')?.addEventListener('click',()=>closeDinoDestinations());
+$('#stopDinoMapTrip')?.addEventListener('click',stopDinoMapTrip);
 $('#dinoMapDestinations')?.addEventListener('click',()=>selectDinoMapView(false));
 $('#dinoMapActivities')?.addEventListener('click',()=>selectDinoMapView(true));
 $('#openGuideAlbum')?.addEventListener('click',()=>{
