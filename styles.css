@@ -179,3 +179,15 @@ header>div:first-child{min-width:0;flex:1 1 125px}
 .start-form #preview{display:grid;place-items:center;height:90px;padding:0;filter:none;background:radial-gradient(ellipse at 50% 77%,#d1e6ae 0 25%,#e9f4d5 26% 50%,transparent 51%);border-radius:16px}
 #previewSprite{width:96px;height:auto;image-rendering:pixelated;filter:drop-shadow(0 3px 0 #536d422e)}
 @media(max-height:700px){.start-form #preview{height:68px}#previewSprite{width:72px}}
+
+/* Keep the map readable: only the location chip stays over the live world. */
+#heroDino{display:block;width:142px;height:auto;image-rendering:auto}
+#previewSprite{image-rendering:auto}
+@media(max-height:700px){#heroDino{width:102px}}
+#game .map-feedback{display:grid;min-height:0;margin:0 10px 0;align-items:center}
+#game .map-feedback .bubble,#game .map-feedback .live-feed{grid-area:1/1;position:static;transform:none;width:auto;max-width:none;min-height:0;margin:0;padding:0 7px;background:none;border:none;box-shadow:none;font-size:12px;color:#355643;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;pointer-events:none}
+#game .map-feedback .live-feed{z-index:0}
+#game .map-feedback .bubble{z-index:1;background:#edf5e6}
+#game .map-feedback .bubble:empty,#game .map-feedback .live-feed:empty,#game .map-readouts{display:none!important}
+#game #homeDecorToggle{position:static;inset:auto;transform:none}
+#game #homeDecorToggle[hidden]{display:none!important}

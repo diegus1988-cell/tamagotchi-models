@@ -64,7 +64,7 @@ function boot({ local, cloud, delayed = false, unsupported = false, available = 
   assert.equal(b.run('homeReturnX'),800);assert(b.run('meters.energy')>=67);
   const sceneInit=src.split('\n').find(l=>l.includes('lastAgeStage=ageInfo().stage;player=this.physics.add.sprite'));
   b.run('(function(){'+sceneInit+'}).call(scene)');
-  assert.equal(b.sprite.x,1725);
+  assert.equal(b.sprite.x,1780);
   b.run("sceneRef={};performAction('sleep');");
   assert.equal(b.run('isSleeping'),false);assert.equal(JSON.parse(b.localData.get(readKey)).lastActivity,'awake');
   console.log('✓ Restauración lenta protegida; Dino vuelve a la cama y se puede despertar');
