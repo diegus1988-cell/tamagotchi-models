@@ -361,7 +361,7 @@ $('#petChatSend').addEventListener('click',sendPetChat);
 $('#petChatText').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();sendPetChat();}});
 $('#openPlazaChat').addEventListener('click',()=>{$('#socialHub').hidden=true;const p=$('#liveChatPanel');p.hidden=false;$('#liveText').focus();});
 $('#shareInvite').addEventListener('click',shareDinomundo);
-['allowVisits','allowInvites','allowMatch'].forEach(id=>$('#'+id).addEventListener('change',saveSocialSettings));
+$('#allowVisits').addEventListener('change',saveSocialSettings);
 $('#liveSend').addEventListener('click',()=>{const input=$('#liveText'),msg=input.value.trim();if(!msg||liveSocket?.readyState!==1)return;liveSocket.send(JSON.stringify({type:'chat',text:msg}));input.value='';$('#liveChatPanel').hidden=true;});
 $('#liveText').addEventListener('keydown',e=>{if(e.key==='Enter')$('#liveSend').click();});
 $('#map').addEventListener('click',()=>{if(!player||!sceneRef)return;if(isSleeping)wakeUp();const stops=[4115,6500,9700,12500];const target=stops.find(x=>x>player.x+300)||180;touchDirection=target>player.x?1:-1;sceneRef.time.delayedCall(Math.min(6500,Math.abs(target-player.x)/230*1000),()=>{touchDirection=0;});toast(target===4115?'🗺️ Ruta al riachuelo.':target===6500?'🗺️ Ruta al bosque profundo.':target===9700?'🗺️ Ruta al cañón.':target===12500?'🗺️ Ruta a las grutas.':'🗺️ Regreso al valle.');});
