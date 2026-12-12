@@ -271,8 +271,7 @@ header>div:first-child{min-width:0;flex:1 1 125px}
  #game #scene canvas{filter:none}
 }
 
-/* Keep the playfield in a landscape frame on portrait phones. The action
-   drawer remains out of flow, so opening it never changes the camera. */
+/* Keep the playfield in a landscape frame on portrait phones. */
 @media(max-width:600px){
  #game .world{flex:0 1 auto;aspect-ratio:1.24;min-height:135px;max-height:min(420px,55svh)}
 }
@@ -551,3 +550,22 @@ header>div:first-child{min-width:0;flex:1 1 125px}
 
 #game .hill-race-hud{display:flex;align-items:center;gap:7px;max-width:100%;padding:3px 4px 3px 10px;border:1px solid #fff3ceaf;border-radius:12px;background:#233e34f4;color:#fff4d8;font-size:12px;font-weight:850}
 #game .hill-race-hud button{pointer-events:auto;min-width:44px;min-height:44px;padding:4px 7px;border-radius:8px;background:#ffedc5;color:#2c483a;font-size:11px;font-weight:850}
+
+/* Each outdoor tab uses the same slot. Extra actions scroll inside the
+   slot instead of changing the dimensions of the live camera. */
+#game:not(.home-mode){overflow-y:auto;overscroll-behavior:contain}
+#game:not(.home-mode) .action-drawer{
+ height:clamp(56px,calc(var(--dino-viewport,100svh) - 570px),106px);
+ max-height:none
+}
+#game.dino-short:not(.home-mode) .action-drawer{height:54px}
+#game.dino-short:not(.home-mode) .world{flex-basis:150px;min-height:150px}
+@media(max-width:600px){
+ #game:not(.home-mode) .world{min-height:150px}
+ #game>header{gap:4px;padding-inline:6px}
+ #game>header>.apples{padding-inline:4px;font-size:10px;white-space:nowrap}
+ #game>header>.online-pill{min-width:0;max-width:84px;padding-inline:4px;font-size:10px}
+ #game>header>.online-pill b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ #game>header>div:first-child{min-width:65px}
+ #game>header .mood,#game>header :is(#petAge,#petThermal){max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+}

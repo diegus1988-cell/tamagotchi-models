@@ -5873,7 +5873,7 @@ function toggleMobileActions(group=false,focus=false){
   const active=button===selected,section=document.getElementById(button.getAttribute('aria-controls'));
   button.setAttribute('aria-expanded',String(active));if(section)section.hidden=!room&&!active;
  }
- if(selected)drawer.scrollTop=0;
+ if(selected){drawer.scrollTop=0;drawer.scrollLeft=0;}
  if(focus&&!group)previous?.focus();
  syncTelegramBackButton();
 }
