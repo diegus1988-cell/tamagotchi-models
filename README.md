@@ -11,7 +11,7 @@ Videojuego de aventura y cuidado 2D para móvil, construido con **Phaser 4.3.0**
 - **Necesidades y emociones:** hambre, sed, aseo, energía y felicidad modifican el estado emocional y la expresión visible.
 - **Mundo con vida:** seis NPC con movimiento y animación de paseo, además de manzanas y cristales coleccionables.
 - **Progresión:** misiones diarias rotativas, puntos, gemas y recompensa por completar objetivos.
-- **Multijugador en tiempo real:** WebSocket con Durable Objects; presencia, avatares de otros jugadores, sincronización de posición, saludos, bailes y chat de plaza. El identificador de presencia se deriva mediante HMAC para no publicar el ID numérico de Telegram.
+- **Multijugador en tiempo real:** WebSocket con Durable Objects; presencia, avatares de otros jugadores, sincronización de posición, saludos, bailes, chat de plaza e historial breve de mensajes. El identificador de presencia se deriva mediante HMAC para no publicar el ID numérico de Telegram. El servidor limita la frecuencia de mensajes, gestos y actualizaciones de posición.
 - **Guardado:** aspecto, necesidades, edad, inventario, gemas y posición del mundo en almacenamiento local y Telegram CloudStorage, con recuperación de versiones anteriores.
 - **Interfaz móvil:** cruceta, salto independiente, acciones visibles, contador de jugadores, misión y chat dentro del área de juego.
 
