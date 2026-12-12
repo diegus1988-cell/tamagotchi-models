@@ -104,7 +104,7 @@ function advancePetLife(life,m,seconds,{resting=false,sheltered=false}={}){
  }
  return '';
 }
-const PET_BORED_AFTER_MS=5*60*1000;
+const PET_BORED_AFTER_MS=5*60*1000,PET_CRY_REST_MS=12000;
 let petLastInteractionAt=null,petBored=false;
 function shouldPetBeBored(now,lastInteraction){
  return Number.isFinite(now)&&Number.isFinite(lastInteraction)&&now-lastInteraction>=PET_BORED_AFTER_MS;
@@ -2181,11 +2181,11 @@ function makeDinoCoat(scene,sheet,w,h,cols,rows,stage){
 // Extra visual frames in a small separate texture. Their size and sole anchor
 // match the base atlas, so body language never scales the Arcade collider.
 const DINO_BODY_FRAMES=Object.freeze({
- cold:[[70,.91,-.030],[70,.94,.017],[70,.92,.032],[70,.94,-.014]],
+ cold:[[0,.962,-.022],[1,.977,.014],[0,.965,.023],[1,.979,-.011]],
  pant:[[0,1.016,-.027],[0,1.052,-.038],[1,1.003,-.045],[0,1.041,-.028]],
- sorrow:[[60,.97,.009],[60,.945,.020],[60,.938,.023],[60,.956,.012]],
+ sorrow:[[28,.986,.008],[29,.975,.013],[28,.969,.016],[29,.985,.008]],
  lean:[[66,.995,0],[66,.965,-.023],[66,.937,-.033]],
- soften:[[34,.980,0],[34,.998,0],[34,1.014,.003]],
+ soften:[[0,.980,0],[1,.998,0],[0,1.014,.003]],
  wake:[[34,1,0],[35,1.012,.003],[20,.72,.035,.98,-28],[19,.84,.026,1,-17],
   [18,.92,.012,1,-7],[0,.97,.004],[0,.92,-.044,1.04],[0,.95,-.036,1.035],[1,1.015,-.012],[0,1,0]],
  'scoot-glide':[[0,.96,-.021,1,-12],[1,.977,-.027,1,-12]],
@@ -2224,11 +2224,11 @@ function makeDinoBodyPoses(scene,sheet){
 function registerDinoFrames(scene,sheet,fw,fh,cols,rows){
   for(let i=0;i<cols*rows;i++)sheet.add(i,0,(i%cols)*fw,Math.floor(i/cols)*fh,fw,fh);
   sheet.refresh();
-  ['dino-idle','dino-run','dino-jump','dino-blink','dino-happy','dino-sad','dino-sleep','dino-eat','dino-drink','dino-dance','dino-walk','dino-fall','dino-land','dino-wash','dino-play','dino-look-up','dino-hunt-jump','dino-cry','dino-sick','dino-affection','dino-hello','dino-seated','dino-sit-down'].forEach(key=>{if(scene.anims.exists(key))scene.anims.remove(key);});
+  ['dino-idle','dino-run','dino-jump','dino-blink','dino-happy','dino-sad','dino-sleep','dino-eat','dino-drink','dino-dance','dino-walk','dino-fall','dino-land','dino-wash','dino-play','dino-look-up','dino-hunt-jump','dino-cry','dino-cry-standing','dino-sick','dino-affection','dino-hello','dino-seated','dino-sit-down'].forEach(key=>{if(scene.anims.exists(key))scene.anims.remove(key);});
   scene.anims.create({key:'dino-idle',frames:scene.anims.generateFrameNumbers('dino',{start:0,end:3}),frameRate:4,repeat:-1});
   scene.anims.create({key:'dino-run',frames:scene.anims.generateFrameNumbers('dino',{start:6,end:11}),frameRate:12,repeat:-1});
   for(const [key,start,end,frameRate,repeat] of [
-    ['jump',12,12,10,0],['look-up',4,5,5,-1],['hunt-jump',58,59,9,-1],['cry',60,61,1.8,-1],['sick',62,63,1.6,-1],['affection',64,65,4,-1],['hello',66,69,6,-1],['seated',70,73,2,-1],['sit-down',74,77,11,0],['fall',13,13,10,0],['land',22,23,12,0],
+    ['jump',12,12,10,0],['look-up',4,5,5,-1],['hunt-jump',58,59,9,-1],['cry',60,61,1.8,-1],['cry-standing',28,29,2.4,-1],['sick',62,63,1.6,-1],['affection',64,65,4,-1],['hello',66,69,6,-1],['seated',70,73,2,-1],['sit-down',74,77,11,0],['fall',13,13,10,0],['land',22,23,12,0],
     ['walk',48,53,9,-1],['wash',14,17,9,-1],['play',54,57,9,-1]
   ])scene.anims.create({key:'dino-'+key,frames:scene.anims.generateFrameNumbers('dino',{start,end}),frameRate,repeat});
   scene.anims.create({key:'dino-blink',frames:scene.anims.generateFrameNumbers('dino',{start:18,end:21}),frameRate:12,repeat:0});
@@ -2758,7 +2758,7 @@ const DINO_FESTIVE_PALETTES={
  love:['#6d415b','#a75f80','#f6bc89','#d75c83','#ffe7e7'],memorial:['#423b5d','#765987','#ffbd55','#d8844d','#fff3c9'],
  summer:['#365b6b','#55a09a','#ffca66','#d9796d','#fff4c4'],festive:['#254c5c','#467b89','#ffcb71','#a65f90','#fff0d3']
 };
-const FEST_HIDE_POSES=new Set(['dino-eat','dino-drink','dino-wash','dino-cry','dino-sick','dino-affection','dino-soften','dino-sorrow','dino-cold','dino-lean']);
+const FEST_HIDE_POSES=new Set(['dino-eat','dino-drink','dino-wash','dino-cry','dino-cry-standing','dino-sick','dino-affection','dino-soften','dino-sorrow','dino-cold','dino-lean']);
 function festiveTexture(scene,theme,scope){
  const key='dm-season-'+theme+'-'+scope;if(scene.textures.exists(key))return key;
  const prop=scope==='prop',tex=scene.textures.createCanvas(key,prop?116:48,prop?112:36),c=tex.getContext(),[shade,mid,gold,pop,milk]=DINO_FESTIVE_PALETTES[theme];
@@ -3002,10 +3002,11 @@ function updatePetExpression(scene,time,pose){
  }else scene.lifeCoat?.setVisible(false);
  renderDinoBodyBreath(scene,time,pose);
  if(isSleeping||time<(scene.nextFeelingFx??0))return;
- const [ex,ey]=rexPoses?[-15,0]:[[10,-12],[44,-20],[46,-17],[39,-15]][rexAgeIds[ageInfo().stage]??0];
- if(pose==='dino-cry'){
+ const frontFace=rexPoses&&pose!=='dino-cry-standing';
+ const [ex,ey]=frontFace?[-15,0]:[[10,-12],[44,-20],[46,-17],[39,-15]][rexAgeIds[ageInfo().stage]??0];
+ if(pose==='dino-cry'||pose==='dino-cry-standing'){
   scene.nextFeelingFx=time+1600+Math.random()*1200;
-  const eye=petFaceWorld(rexPoses&&(Math.floor(time/500)%2)===0?-ex:ex,ey),drop=scene.add.ellipse(eye.x,eye.y,4.7,7.8,0xa8d9ef,.86).setStrokeStyle(.65,0xe8ffff,.8).setName('dino-tear').setDepth(DINO_FRONT_DEPTH+.22);
+  const eye=petFaceWorld(frontFace&&(Math.floor(time/500)%2)===0?-ex:ex,ey),drop=scene.add.ellipse(eye.x,eye.y,4.7,7.8,0xa8d9ef,.86).setStrokeStyle(.65,0xe8ffff,.8).setName('dino-tear').setDepth(DINO_FRONT_DEPTH+.22);
   scene.tweens.add({targets:drop,x:eye.x+eye.face*3,y:eye.y+22,alpha:0,scale:.66,duration:520,ease:'Quad.In',onComplete:()=>drop.destroy()});
  }else if(pose==='dino-sick'){
   scene.nextFeelingFx=time+8000+Math.random()*7000;
@@ -3033,7 +3034,7 @@ function renderDinoBodyBreath(scene,time,pose){
  }
 }
 function dinoBodyCue({pose='dino-idle',available,sick,mood,thermal,comfortMs=-1,stroked=false}={}){
- if(!available||sick||pose==='dino-cry'||pose==='dino-sick')return null;
+ if(!available||sick||pose==='dino-cry'||pose==='dino-cry-standing'||pose==='dino-sick')return null;
  if(comfortMs>=0&&comfortMs<(stroked?3150:2350))return comfortMs<(stroked?570:430)?'dino-lean':'dino-soften';
  if(thermal==='cold')return 'dino-cold';
  if(thermal==='hot')return 'dino-pant';
@@ -3051,14 +3052,14 @@ function dinoLookAtButterfly(last,present,time){
  if(last?.seen||time<(last?.next??0))return last;
  return {seen:true,until:time+1050,next:time+6200};
 }
-function dinoMotionPose({sleep,bed,grounded,vy,vx,landing,action,mood,lookUp=false,hunting=false,seated=false}){
+function dinoMotionPose({sleep,bed,grounded,vy,vx,landing,action,mood,lookUp=false,hunting=false,seated=false,canSitToCry=true}){
  if(sleep)return 'dino-sleep';
  if(bed)return 'dino-walk';
  if(!grounded)return vy<0?(hunting?'dino-hunt-jump':'dino-jump'):'dino-fall';
  if(landing)return 'dino-land';
  if(action)return action;
  if(Math.abs(vx)>13)return Math.abs(vx)<145?'dino-walk':'dino-run';
- if(mood==='Llorando')return 'dino-cry';
+ if(mood==='Llorando')return canSitToCry?'dino-cry':'dino-cry-standing';
  if(mood==='Enfermo'||mood==='Recuperándose')return 'dino-sick';
  if(mood==='Triste')return 'dino-sad';
  if(mood==='Aburrido')return 'dino-seated';
@@ -4811,7 +4812,7 @@ class ValleyScene extends Phaser.Scene {
   }
   if(manual){notePetInteraction();stopDinoReunion(this);this.petTouch=null;this.petComfortAt=null;if(this.accompaniedBedWalk)cancelDinoBedWalk(this);}
   if(manual||route.direction){this.lastPlayerContact=time;this.greetingUntil=0;this.greetingPending=false;autoWalkDirection=0;autoWalkUntil=0;nextAutoBehavior=time+20000;if(specialAnim)specialAnim='';}
-  updatePetIdle(performance.now());
+  const interactionNow=performance.now();updatePetIdle(interactionNow);
   confinePrivatePlotPlayer(this,player);
   if(autoWalkDirection&&time>=autoWalkUntil)autoWalkDirection=0;
   if(specialAnim&&readTime>=specialAnimUntil)specialAnim='';
@@ -4861,7 +4862,10 @@ class ValleyScene extends Phaser.Scene {
   // Keep the physics sprite at its age scale. Breathing and landing are atlas frames,
   // not changes to the collider's size. Changing it here caused false airborne frames.
   this.butterflyGlance=dinoLookAtButterfly(this.butterflyGlance,this.butterflyInSight&&grounded&&!landing&&!manual&&!route.direction&&Math.abs(player.body.velocity.x)<13,time);
-  let pose=dinoMotionPose({sleep:isSleeping,bed,grounded,vy:player.body.velocity.y,vx:player.body.velocity.x,landing,action:specialAnim,mood:currentMood,lookUp:time<(this.butterflyGlance?.until??0),hunting:!!this.butterflyTarget,seated:petBored&&!this.scooter});
+  const cryStill=currentMood==='Llorando'&&!acting&&!specialAnim&&!manual&&!route.direction&&!this.scooter&&grounded&&!landing&&Math.abs(player.body.velocity.x)<13;
+  this.cryStillAt=cryStill?(this.cryStillAt??time):null;
+  const canSitToCry=cryStill&&time-this.cryStillAt>=PET_CRY_REST_MS&&interactionNow-petLastInteractionAt>=PET_CRY_REST_MS;
+  let pose=dinoMotionPose({canSitToCry,sleep:isSleeping,bed,grounded,vy:player.body.velocity.y,vx:player.body.velocity.x,landing,action:specialAnim,mood:currentMood,lookUp:time<(this.butterflyGlance?.until??0),hunting:!!this.butterflyTarget,seated:petBored&&!this.scooter});
   if(grounded&&!bed&&!isSleeping&&!specialAnim&&Math.abs(player.body.velocity.x)<13&&!landing&&pose==='dino-idle'){
    if(player.anims.currentAnim?.key==='dino-blink'&&player.anims.isPlaying)pose='dino-blink';
    else if(time>=nextBlinkAt){nextBlinkAt=time+4600+Math.random()*5900;pose='dino-blink';}
@@ -4882,7 +4886,7 @@ class ValleyScene extends Phaser.Scene {
   this.idleAttention=dinoIdleAttention(this.idleAttention,petBored,idleAttention,time);
   if(idleAttention&&time<(this.idleAttention?.until??0)&&this.anims.exists('dino-sorrow'))pose='dino-sorrow';
   const currentPose=player.anims.currentAnim?.key;
-  const seatedMood=['dino-seated','dino-cry','dino-sorrow','dino-cold'];
+  const seatedMood=['dino-seated','dino-cry'];
   if(seatedMood.includes(pose)&&!seatedMood.includes(currentPose)){
    if(currentPose!=='dino-sit-down'||player.anims.isPlaying)pose='dino-sit-down';
   }
@@ -5162,6 +5166,7 @@ function beginDinoSleep(room,accompanied=false){
 }
 function performAction(kind,touchStroke=false){
  if(!player||!sceneRef)return;
+ notePetInteraction();
  const thermalCare=kind==='warm'||kind==='cool';
  if(thermalCare&&lastThermalStatus!==(kind==='warm'?'cold':'hot')){
   toast(lastThermalStatus==='unknown'?'🌡️ Todavía no sé cómo me afecta el clima.':kind==='warm'?'🧣 '+petName+' no necesita calor ahora.':'🧊 '+petName+' no necesita frío ahora.');
