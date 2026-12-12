@@ -84,7 +84,7 @@ function progressDaily(kind){if(!dailyQuest||dailyQuest.claimed||dailyQuest.kind
 function loadProgress(){try{const s=JSON.parse(localStorage.getItem(SAVE_KEY)||localStorage.getItem('dinomundo-save-v5')||localStorage.getItem('dinomundo-save-v4')||'null');if(!s)return;score=Math.max(0,Number(s.score)||0);inventory=Math.max(0,Number(s.inventory)||0);bornAt=Number(s.bornAt)||Date.now();for(const k of Object.keys(meters))meters[k]=Math.max(0,Math.min(100,Number(s.meters?.[k]??meters[k])));isSleeping=!!s.isSleeping;homeInside=isSleeping;homeReturnX=Math.max(1300,Math.min(1900,Number(s.homeReturnX)||1600));const elapsed=Math.max(0,Math.min(30*86400000,Date.now()-(Number(s.savedAt)||Date.now())))/60000;if(elapsed>0){const sleeping=isSleeping;meters.hunger=Math.max(0,meters.hunger-elapsed*(sleeping?.04:.10));meters.thirst=Math.max(0,meters.thirst-elapsed*(sleeping?.06:.14));meters.clean=Math.max(0,meters.clean-elapsed*(sleeping?.02:.035));meters.happiness=Math.max(0,meters.happiness-elapsed*(sleeping?.015:.04));meters.energy=sleeping?Math.min(100,meters.energy+elapsed*.4):Math.max(0,meters.energy-elapsed*.05);}let creation=null;try{creation=JSON.parse(localStorage.getItem(CREATION_KEY)||'null');}catch(_){}if(creation&&typeof creation==='object'){if(creation.name)petName=String(creation.name).slice(0,16);if(creation.sex==='hembra'||creation.sex==='macho')sex=creation.sex;if(/^#[0-9a-f]{6}$/i.test(creation.color||''))color=creation.color;}else if(s.name)petName=String(s.name).slice(0,16);if(!creation&&(s.sex==='hembra'||s.sex==='macho'))sex=s.sex;if(/^#[0-9a-f]{6}$/i.test(s.color||''))color=s.color;savedWorldX=Math.max(110,Math.min(WORLD_W-120,Number(s.worldX)||110));gems=Math.max(0,Number(s.gems)||0);}catch(e){console.warn('No se pudo cargar el progreso',e);}}
 function saveProgress(){const data={version:7,name:petName,sex,color,score,inventory,bornAt,meters,worldX:homeInside?homeReturnX:(player?.x??savedWorldX),homeReturnX,isSleeping,gems,savedAt:Date.now()};try{localStorage.setItem(SAVE_KEY,JSON.stringify(data));}catch(e){console.warn('No se pudo guardar el progreso',e);}try{const cloud=window.Telegram?.WebApp?.CloudStorage;if(cloud?.setItem)cloud.setItem('dinomundo-save-v6',JSON.stringify(data));}catch(e){console.warn('CloudStorage no disponible',e);}}
 function saveCreation(){const input=$('#nameInput');petName=(input?.value??petName).trim().slice(0,16)||'Dino';const data=JSON.stringify({name:petName,sex,color,updatedAt:Date.now()});try{localStorage.setItem(CREATION_KEY,data);}catch(e){console.warn('No se pudo guardar la configuración local',e);}const cloud=window.Telegram?.WebApp?.CloudStorage;if(cloud?.setItem)cloud.setItem(CREATION_KEY,data,err=>{if(err)console.warn('No se pudo guardar la configuración en Telegram',err);});saveProgress();}
-function ageInfo(){const days=Math.floor(Math.max(0,Date.now()-bornAt)/86400000);const stage=days<3?'Bebé':days<10?'Joven':days<35?'Adulto':'Anciano';const scale=days<3?.9+(days*.025):days<10?.975+(days-3)*.022:days<35?1.13+Math.min(.09,(days-10)*.0037):1.22;return {days,stage,scale};}
+function ageInfo(){const days=Math.floor(Math.max(0,Date.now()-bornAt)/86400000);const stage=days<3?'Bebé':days<10?'Joven':days<35?'Adulto':'Anciano';const nextStageDays=days<3?3-days:days<10?10-days:days<35?35-days:null;const scale=days<3?.9+(days*.025):days<10?.975+(days-3)*.022:days<35?1.13+Math.min(.09,(days-10)*.0037):1.22;const activity=stage==='Bebé'?'curioso':stage==='Joven'?'juguetón':stage==='Adulto'?'equilibrado':'tranquilo';return {days,stage,scale,nextStageDays,activity};}
 const WORLD_W = 14000, GROUND_Y = 440;
 loadProgress();initDailyQuest();
 
@@ -293,7 +293,7 @@ function refreshDinoAppearance(){
 }
 function updateHud(){
  $('#appleCount').textContent=score;const gc=$('#gemCount');if(gc)gc.textContent=gems;updateDaily();
- const age=ageInfo();const ageNode=$('#petAge');if(ageNode)ageNode.textContent=age.stage+' · '+age.days+' días';if(player&&lastAgeStage&&age.stage!==lastAgeStage){refreshDinoAppearance();sceneRef?.tweens?.add({targets:player,scale:1.05*age.scale,duration:1100,ease:'Back.Out'});toast('🎉 ¡'+petName+' ha cambiado de etapa! Ahora es '+age.stage.toLowerCase()+'.');}lastAgeStage=age.stage;
+ const age=ageInfo();const ageNode=$('#petAge');if(ageNode)ageNode.textContent=age.stage+' · '+age.days+' días'+(age.nextStageDays!==null?' · siguiente etapa en '+age.nextStageDays+' d':'');if(player&&lastAgeStage&&age.stage!==lastAgeStage){refreshDinoAppearance();sceneRef?.tweens?.add({targets:player,scale:1.05*age.scale,duration:1100,ease:'Back.Out'});toast('🎉 ¡'+petName+' ha cambiado de etapa! Ahora es '+age.stage.toLowerCase()+'.');}lastAgeStage=age.stage;
  for(const [k,v] of Object.entries(meters)){const el=$('#'+k);if(el)el.value=Math.round(v);}const inv=$('#inventory');if(inv)inv.textContent=inventory;
  $('#quest').textContent=meters.hunger<35?'🍎 ¡Consigue manzanas!':meters.thirst<35?'💧 ¡Busca el riachuelo!':meters.clean<35?'🫧 ¡Date un baño!':'✨ Explora el valle y descubre sus secretos';
  const rank=$('#rank');if(rank)rank.textContent='Nivel '+(1+Math.floor(score/8))+' · '+(score>=16?'Gran explorador':'Explorador');
@@ -625,19 +625,20 @@ for(let i=0;i<9;i++){const x=400+i*1470,y=220+(i%4)*35,wing=this.add.container(x
   if(!isSleeping&&grounded&&Math.abs(player.body.velocity.x)<8&&!manualLeft&&!manualRight&&(!specialAnim||Date.now()>specialAnimUntil)){
    if(!nextAutoBehavior)nextAutoBehavior=time+4200+Math.random()*4200;
    if(time>=nextAutoBehavior){
-    nextAutoBehavior=time+6500+Math.random()*8500;
+    const age=ageInfo();const interval=age.stage==='Bebé'?5200:age.stage==='Joven'?6800:age.stage==='Adulto'?8500:10500;nextAutoBehavior=time+interval+Math.random()*(age.stage==='Bebé'?5200:age.stage==='Joven'?6500:age.stage==='Adulto'?8000:9500);
     const choice=Math.random();
-    if(choice<.28){
+    const blinkLimit=age.stage==='Anciano'?.36:.24,lookLimit=age.stage==='Bebé'?.42:.49,walkLimit=age.stage==='Bebé'?.72:age.stage==='Joven'?.76:.70;
+    if(choice<blinkLimit){
      player.anims.play('dino-blink',true);
      player.once('animationcomplete-dino-blink',()=>{if(player?.active&&player.body?.blocked.down&&Math.abs(player.body.velocity.x)<10)player.anims.play('dino-idle',true);});
-    }else if(choice<.52){
+    }else if(choice<lookLimit){
      player.setFlipX(Math.random()<.5);player.setAngle(player.flipX?-4:4);
      this.tweens.add({targets:player,angle:0,duration:520,ease:'Sine.Out'});
      showPetThought('👀');
-    }else if(choice<.72&&meters.energy>24){
+    }else if(choice<walkLimit&&meters.energy>(age.stage==='Anciano'?38:24)){
      autoWalkDirection=Math.random()<.5?-1:1;autoWalkUntil=time+650+Math.random()*650;
      player.setFlipX(autoWalkDirection<0);showPetThought('🍃');
-    }else if(meters.energy<48){
+    }else if(meters.energy<48||(age.stage==='Anciano'&&Math.random()<.42)){
      specialAnim='dino-sleep';specialAnimUntil=Date.now()+1050;
      player.anims.play('dino-sleep',true);showPetThought('🥱');
      this.tweens.add({targets:player,angle:-3,duration:260,yoyo:true,repeat:1,onComplete:()=>player?.setAngle(0)});
