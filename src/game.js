@@ -466,7 +466,7 @@ for(let i=0;i<9;i++){const x=400+i*1470,y=220+(i%4)*35,wing=this.add.container(x
    npcs.push({name,x,key,homeX:x,nextMove:0,moveUntil:0,direction:0,obj:npc,label,message:name==='Pipo'?'¡Hola! ¿Vienes a jugar?':name==='Luna'?'He visto manzanas cerca del río.':name==='Brisa'?'¡Hay secretos en el bosque!':'¡Vamos a explorar!'});
   });
   cursors=this.input.keyboard.createCursorKeys();keys=this.input.keyboard.addKeys('A,D,SPACE');
-  this.input.on('pointerdown',(pointer)=>{if(pointer.y<this.scale.height-90)return;touchDirection=pointer.x<this.scale.width/2?-1:1;});
+  this.input.on('pointerdown',(pointer)=>{if(pointer.y>this.scale.height-12)return;touchDirection=pointer.x<this.scale.width/2?-1:1;});
   this.input.on('pointerup',()=>{touchDirection=0;});this.input.on('pointerout',()=>{touchDirection=0;});
   nextPetThought=this.time.now+6500+Math.random()*3500;
   // Phaser invoca update() automáticamente: no registrar un segundo listener.
@@ -554,19 +554,6 @@ for(let i=0;i<9;i++){const x=400+i*1470,y=220+(i%4)*35,wing=this.add.container(x
 }
 const config={type:Phaser.AUTO,parent:'scene',width:960,height:540,backgroundColor:'#a9ddf3',physics:{default:'arcade',arcade:{gravity:{y:1250},debug:false}},scale:{mode:Phaser.Scale.RESIZE,autoCenter:Phaser.Scale.CENTER_BOTH},render:{antialias:true,pixelArt:false},scene:[ValleyScene]};
 
-function bindPad(id,dir){
- const button=$('#'+id);let pointerId=null;
- const release=()=>{pointerId=null;if(dir===-1||dir===1)touchDirection=0;if(dir===0)crouching=false;};
- button.addEventListener('pointerdown',e=>{
-  e.preventDefault();pointerId=e.pointerId;button.setPointerCapture?.(pointerId);
-  if(dir===-1||dir===1){touchDirection=dir;if(player)player.setFlipX(dir<0);}
-  if(dir===2&&!isSleeping&&player?.body?.blocked.down)player.setVelocityY(-610);
-  if(dir===0)crouching=true;
- });
- ['pointerup','pointercancel','lostpointercapture'].forEach(ev=>button.addEventListener(ev,release));
- window.addEventListener('pointerup',release);window.addEventListener('pointercancel',release);window.addEventListener('blur',release);
-}
-bindPad('left',-1);bindPad('right',1);bindPad('down',0);
 document.addEventListener('contextmenu',e=>{if(e.target.closest('#game button,#joystick'))e.preventDefault();});
 document.addEventListener('selectstart',e=>{if(e.target.closest('#game'))e.preventDefault();});
 
