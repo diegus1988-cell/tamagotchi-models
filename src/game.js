@@ -7,7 +7,7 @@ const SAVE_KEY='dinomundo-save-v5';
 const meters = { hunger: 82, thirst: 82, clean: 92, energy: 90, happiness: 88 };
 let inventory=0, actionLock=false, crouching=false, currentMood='Contento', moodIcon=null, nextPetThought=0, pendingChallenge=null,outgoingChallenge=null;
 let homeInside=false,homeReturnX=1600,localWeather=null,weatherCoords=null,weatherClouds=[],rainStreaks=[],weatherTimer=null,homeDecor={rug:true,plant:true,lamp:true,toy:true,shelf:true},homeDecorPositions={rug:{x:13650,y:423},plant:{x:13440,y:400},lamp:{x:13880,y:287},toy:{x:13550,y:407},shelf:{x:13485,y:303}},autoShelterAt=0,seekingShelter=false;
-let savedWorldX=110,gems=0,dailyQuest=null,liveSocket=null,liveRoom='world:dinomundo',plotReturnX=null,plotReturnY=null,livePeers={},peerSprites={},liveRetry=null,lastNetSend=0,lastNetX=-1,lastNetY=-1,lastNetState='',lastNetFacing=null,lastNetCrouching=null,specialAnim='',specialAnimUntil=0,onlineRegistered=false,lastNearbyNpc='';
+let nextAutoJump=0,savedWorldX=110,gems=0,dailyQuest=null,liveSocket=null,liveRoom='world:dinomundo',plotReturnX=null,plotReturnY=null,livePeers={},peerSprites={},liveRetry=null,lastNetSend=0,lastNetX=-1,lastNetY=-1,lastNetState='',lastNetFacing=null,lastNetCrouching=null,specialAnim='',specialAnimUntil=0,onlineRegistered=false,lastNearbyNpc='';
 
 const WEATHER_LABELS={0:'☀️ Despejado',1:'🌤️ Poco nuboso',2:'⛅ Parcialmente nublado',3:'☁️ Nublado',45:'🌫️ Niebla',48:'🌫️ Niebla',51:'🌦️ Llovizna',53:'🌦️ Llovizna',55:'🌧️ Llovizna intensa',56:'🌧️ Llovizna helada',57:'🌧️ Llovizna helada',61:'🌧️ Lluvia',63:'🌧️ Lluvia',65:'🌧️ Lluvia fuerte',66:'🌧️ Lluvia helada',67:'🌧️ Lluvia helada',71:'❄️ Nieve',73:'❄️ Nieve',75:'❄️ Nevada intensa',77:'❄️ Granizo',80:'🌦️ Chubascos',81:'🌧️ Chubascos',82:'⛈️ Chubascos fuertes',85:'🌨️ Nieve',86:'🌨️ Nevada',95:'⛈️ Tormenta',96:'⛈️ Tormenta con granizo',99:'⛈️ Tormenta fuerte'};
 async function fetchLocalWeather(){
@@ -517,6 +517,8 @@ for(let i=0;i<9;i++){const x=400+i*1470,y=220+(i%4)*35,wing=this.add.container(x
   if(isSleeping){player.setAccelerationX(0);player.setVelocityX(0);meters.energy=Math.min(100,meters.energy+(homeInside?1.15:.22)*delta/1000);}
   else if(left){player.setAccelerationX(meters.energy<15?-620:-920);player.setFlipX(true);}else if(right){player.setAccelerationX(meters.energy<15?620:920);player.setFlipX(false);}else{player.setAccelerationX(0);}
   if(!homeInside&&!isSleeping&&(cursors.up.isDown||cursors.space.isDown||keys.SPACE.isDown)&&player.body.blocked.down)player.setVelocityY(-570);
+   // Salto asistido: Dino encadena saltos sobre las piedras del riachuelo al avanzar.
+   if(!homeInside&&!isSleeping&&(left||right)&&player.body.blocked.down&&player.x>3860&&player.x<4370&&time>=nextAutoJump){player.setVelocityY(-545);nextAutoJump=time+680;}
   const grounded=homeInside||!!player.body.blocked.down;if(grounded&&!this.wasGrounded){player.setScale(1.05*ageInfo().scale*1.08,1.05*ageInfo().scale*.9);this.tweens.add({targets:player,scaleX:1.05*ageInfo().scale,scaleY:1.05*ageInfo().scale,duration:190,ease:'Back.Out'});}if(grounded&&Math.abs(player.body.velocity.x)>85&&time-this.lastFootstep>170){this.lastFootstep=time;const dust=this.add.circle(player.x+(player.flipX?18:-18),GROUND_Y-2,3,0xcabda0,.55).setDepth(3);this.tweens.add({targets:dust,x:dust.x+(player.flipX?14:-14),y:dust.y-12,alpha:0,scale:2,duration:360,onComplete:()=>dust.destroy()});}this.wasGrounded=grounded;
   if(!grounded){if(player.anims.currentAnim?.key!=='dino-jump')player.anims.play('dino-jump',true);}else if(Math.abs(player.body.velocity.x)>10){if(player.anims.currentAnim?.key!=='dino-run')player.anims.play('dino-run',true);}else if(specialAnim&&Date.now()<specialAnimUntil){if(player.anims.currentAnim?.key!==specialAnim)player.anims.play(specialAnim,true);}else if(specialAnim){specialAnim='';}else if(currentMood==='Dormido'){if(player.anims.currentAnim?.key!=='dino-sleep')player.anims.play('dino-sleep',true);}else if(currentMood==='Feliz'){if(player.anims.currentAnim?.key!=='dino-happy')player.anims.play('dino-happy',true);}else if(['Triste','Agotado','Sediento','Hambriento','Incómodo'].includes(currentMood)){if(player.anims.currentAnim?.key!=='dino-sad')player.anims.play('dino-sad',true);}else if(player.anims.currentAnim?.key==='dino-blink'&&player.anims.isPlaying){}else if(time-lastBlink>4200){lastBlink=time;player.anims.play('dino-blink',true);player.once('animationcomplete-dino-blink',()=>{if(player?.active&&player.body?.blocked.down&&Math.abs(player.body.velocity.x)<10)player.anims.play('dino-idle',true);});}else if(player.anims.currentAnim?.key!=='dino-idle'){player.anims.play('dino-idle',true);}
   
@@ -554,7 +556,7 @@ function bindPad(id,dir){
  ['pointerup','pointercancel','lostpointercapture'].forEach(ev=>button.addEventListener(ev,release));
  window.addEventListener('pointerup',release);window.addEventListener('pointercancel',release);window.addEventListener('blur',release);
 }
-bindPad('left',-1);bindPad('right',1);bindPad('up',2);bindPad('down',0);
+bindPad('left',-1);bindPad('right',1);bindPad('down',0);
 document.addEventListener('contextmenu',e=>{if(e.target.closest('#game button,#joystick'))e.preventDefault();});
 document.addEventListener('selectstart',e=>{if(e.target.closest('#game'))e.preventDefault();});
 
@@ -570,7 +572,7 @@ async function startGame(){
 $('#start').addEventListener('click',startGame);
 $('#weather').addEventListener('click',activateLocalWeather);$('#home').addEventListener('click',enterOrLeaveHome);
 document.querySelectorAll('[data-home-decor]').forEach(b=>b.addEventListener('click',()=>toggleHomeDecor(b.dataset.homeDecor)));
-$('#jump').addEventListener('pointerdown',e=>{e.preventDefault();if(homeInside){toast('🏡 Dentro de casa puedes descansar y jugar, no saltar.');return;}if(isSleeping)wakeUp();if(player?.body?.blocked.down)player.setVelocityY(-610);});
+// El salto es automático al cruzar el riachuelo; no hay botón dedicado.
 function wakeUp(){isSleeping=false;$('#rest').textContent='🌙 Dormir';if(player){player.clearTint();player.setAngle(0);player.setScale(1.05*ageInfo().scale);}toast('☀️ ¡A despertar, '+petName+'!');saveProgress();}
 
 function performAction(kind){
