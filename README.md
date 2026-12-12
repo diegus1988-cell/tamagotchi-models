@@ -82,3 +82,5 @@ Servir la carpeta como sitio estático. Entrada: `index.html`.
 ### Clima compartido y estado del bot
 
 El clima del mundo bebe de las observaciones METAR del [aeropuerto de Valencia (LEVC), distribuidas por NOAA/NWS AWC](https://aviationweather.gov/data/api/). El servidor comparte el reloj y los momentos aproximados de salida y puesta del sol; no solicita la ubicación de los jugadores. Las observaciones antiguas no se presentan como actuales. La sensación de Dino depende de la exposición, viento, humedad y edad. En Telegram, `/estado` en privado devuelve el último estado reciente que su propia partida haya sincronizado. Las cifras térmicas son reglas del juego, no recomendaciones médicas.
+
+Las plazas en directo se asignan por el país estimado de la conexión, sin pedir ubicación del dispositivo. Si no se conoce, se utiliza Internacional. La asignación la hace el servidor y queda incluida en el pase firmado de conexión. Las parcelas privadas y el progreso de cada mascota no dependen de la plaza pública.
