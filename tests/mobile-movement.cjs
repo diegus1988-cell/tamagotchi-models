@@ -20,3 +20,6 @@ for(const [group,id] of [['care','careActions'],['shelter','refugeActions'],['so
  assert.match(toolbar,new RegExp('data-action-tab="'+group+'" aria-expanded="false" aria-controls="'+id+'"'));
  assert.match(toolbar,new RegExp('id="'+id+'" data-action-group="'+group+'"[^>]+ hidden'));
 }
+
+for(const title of ['Cuidado','Refugio','Social'])assert.ok(toolbar.includes('class="action-heading" aria-hidden="true">'+title));
+assert.match(game,/drawer\.hidden=!room&&!selected/,'the room lists all categories without opening a tab');

@@ -235,9 +235,16 @@ function syncShelterControls(inside){
  const quick=$('#actionQuick'),refuge=$('#refugeActions'),skate=$('#skate'),map=$('#map'),home=$('#home');
  if(!quick||!refuge||!skate||!map||!home)return;
  const target=inside?refuge:quick;
- if(skate.parentElement===target&&map.parentElement===target)return;
- if(inside)refuge.append(skate,map);
- else{quick.insertBefore(skate,home);quick.insertBefore(map,home);}
+ if(skate.parentElement!==target||map.parentElement!==target){
+  if(inside)refuge.append(skate,map);
+  else{quick.insertBefore(skate,home);quick.insertBefore(map,home);}
+ }
+ const toolbar=$('#actionToolbar'),layout=inside?'room':'outdoors';
+ if(toolbar&&toolbar.dataset.layout!==layout){
+  toolbar.dataset.layout=layout;
+  toggleMobileActions();
+  const drawer=$('#actionDrawer');if(drawer)drawer.scrollTop=0;
+ }
 }
 function updateShelterButton(x=player?.x){
  const b=$('#home');if(!b)return;
@@ -2466,13 +2473,15 @@ function toggleMobileActions(group=false,focus=false){
  if(!toolbar||!drawer||!tabs)return;
  const candidates=Array.from(tabs.querySelectorAll('button[data-action-tab]'));
  const previous=candidates.find(b=>b.getAttribute('aria-expanded')==='true');
- const selected=candidates.find(b=>b.dataset.actionTab===group);
+ const room=toolbar.dataset.layout==='room';
+ const selected=room?null:candidates.find(b=>b.dataset.actionTab===group);
+ tabs.hidden=room;
  if(selected){touchDirection=0;resetEdgeSteering();if(sceneRef)sceneRef.petTouch=null;}
  toolbar.classList.toggle('actions-open',Boolean(selected));
- drawer.hidden=!selected;
+ drawer.hidden=!room&&!selected;
  for(const button of candidates){
   const active=button===selected,section=document.getElementById(button.getAttribute('aria-controls'));
-  button.setAttribute('aria-expanded',String(active));if(section)section.hidden=!active;
+  button.setAttribute('aria-expanded',String(active));if(section)section.hidden=!room&&!active;
  }
  if(selected)drawer.scrollTop=0;
  if(focus&&!selected)previous?.focus();
@@ -2493,7 +2502,7 @@ $('#scene')?.addEventListener('pointerdown',()=>{if(mobileActionsOpen())toggleMo
 function syncTelegramBackButton(){
  const back=window.Telegram?.WebApp?.BackButton;
  if(!back)return;
- if(plazaOpen||!$('#socialHub')?.hidden||$('#shelterHub')?.hidden===false||mobileActionsOpen()){back.show();}else{back.hide();}
+ if(plazaOpen||!$('#socialHub')?.hidden||$('#shelterHub')?.hidden===false||mobileActionsOpen()||homeInside){back.show();}else{back.hide();}
  if(!backButtonBound){back.onClick(handleAppBack);backButtonBound=true;}
 }
 function openPlazaChat(){
