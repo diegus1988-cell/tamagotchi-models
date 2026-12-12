@@ -126,3 +126,8 @@ const liveMapSeen=new Map([['me',14000],['fresh',14000],['stale',1000],['indoors
  range('function activeMapZone','function setMapRoute')+'\ndinoWhisperTargets().map(p=>p.uid).join()');
 assert.equal(nearbyRecipients,'fresh');
 console.log('✓ El privado solo deja elegir mascotas cercanas con presencia reciente.');
+
+assert.match(html,/id="fossilPartners"[^>]+aria-modal="true"/);
+assert.match(s,/p\.uid!==liveSelf&&nearbyCoopFossilPeer\(p.uid\)/);
+assert.match(s,/if\(choosingFossilPartner\)renderFossilPartners\(\)/);
+console.log('✓ El selector cooperativo se limita a participantes cercanos y se actualiza sin lanzar invitaciones solo.');

@@ -495,10 +495,10 @@ header>div:first-child{min-width:0;flex:1 1 125px}
 #game .dino-map-guide small,#game .dino-map-guide .map-guide-action{font-size:10px;color:#375443}
 #game .dino-map-guide .map-guide-action{font-weight:850;text-align:right}
 #game .dino-destination-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:9px 0}
-#game .dino-destination-list button{text-align:left;padding:7px 10px;overflow-wrap:anywhere}
-#game .dino-map-presence{margin:8px 0 0;color:#465c43;font-size:11px}
-#game .dino-destination-list .map-zone-title{display:inline}
-#game .dino-destination-list .map-online-badge:not([hidden]){display:table;margin:4px 3px 0 0;padding:2px 6px;border-radius:20px;background:#325840;color:#fff9e6;font-size:10px;font-weight:850}
+#game .dino-destination-list button{display:grid;grid-template-columns:minmax(0,1fr) 12px;grid-template-rows:28px 17px;align-content:center;align-items:center;min-height:63px;text-align:left;padding:5px 8px;overflow-wrap:anywhere}
+#game .dino-map-presence{margin:8px 0 0;min-height:28px;display:flex;align-items:center;color:#465c43;font-size:11px;line-height:1.22}
+#game .dino-destination-list .map-zone-title{grid-column:1;grid-row:1;line-height:1.08}
+#game .dino-destination-list .map-online-badge:not([hidden]){grid-column:1/-1;grid-row:2;justify-self:start;padding:2px 6px;border-radius:20px;background:#325840;color:#fff9e6;font-size:10px;font-weight:850}
 #game .dino-destination-list button[aria-current=location]{background:#dfad65;color:#233c31;border-color:#946a48}
 #game .dino-destination-list button:focus-visible,#game button.zone:focus-visible{outline:2px solid #bb784b;outline-offset:2px}
 #game .dino-destination-trail{position:relative;margin:14px 10px 15px;height:7px;border-radius:20px;background:linear-gradient(90deg,#78a867,#78a867 var(--map-progress,0%),#d3d9b8 var(--map-progress,0%))}
@@ -512,7 +512,10 @@ header>div:first-child{min-width:0;flex:1 1 125px}
 #game .dino-map-trip small{display:block;color:#546247;font-size:11px}
 #game .dino-map-trip button:focus-visible{outline:2px solid #8a512c;outline-offset:1px}
 
-#game .dino-destination-list button[data-visited=true]::after{content:'✓';float:right;margin-left:4px;color:#285d45;font-weight:900}
+#game .dino-destination-list button[data-visited=true]::after{content:'✓';grid-column:2;grid-row:1;justify-self:end;color:#285d45;font-weight:900}
+#game .fossil-partner-list{display:grid;gap:6px;margin:9px 0}
+#game .fossil-partner-list button{text-align:left;padding:7px 10px}
+#game .fossil-partner-list button:focus-visible,#game #fossilPlayAlone:focus-visible{outline:2px solid #8a512c;outline-offset:1px}
 #game .dino-destination-trail span[data-visited=false]{background:#e2e4c9;border-color:#536b54}
 #game .dino-destination-trail span[data-visited=true]{background:#4b815b}
 

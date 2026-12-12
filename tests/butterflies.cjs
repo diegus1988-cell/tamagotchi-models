@@ -1,6 +1,6 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const s=fs.readFileSync('src/game.js','utf8');
-const body=s.slice(s.indexOf(' updateButterflies(time){'),s.indexOf(' create(){',s.indexOf(' updateButterflies(time){')));
+const body=s.slice(s.indexOf(' updateButterflies(time,blocked=false){'),s.indexOf(' create(){',s.indexOf(' updateButterflies(time,blocked=false){')));
 const hud={hunger:40,happiness:40},poses={updates:0,saves:0};
 const player={x:237,y:383,active:true,body:{blocked:{down:true}}};let facing=false;
 player.setFlipX=x=>{facing=x;};
@@ -9,6 +9,7 @@ const makeScene=()=>{const obj={active:true,visible:true,frame:{name:0},setVisib
 const ctx={player,meters:hud,homeInside:false,plotReturn:null,isSleeping:false,steeringDirection:()=>1,cursors:null,keys:null,petName:'Dino',toast(){},updateHud(){poses.updates++;},saveProgress(){poses.saves++;}};
 const update=vm.runInNewContext('({'+body+'}).updateButterflies',ctx);
 const scene=makeScene();
+assert.equal(update.call(makeScene(),0,true),false,'no automatic hunting while choosing a co-op partner');
 assert.equal(update.call(scene,0),true,'holding an arrow must not block hunting');
 assert.equal(scene.butterflies[0].active,true,'show the automatic jump before consuming');
 player.x=278;player.y=345;player.body.blocked.down=false;

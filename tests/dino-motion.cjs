@@ -66,3 +66,16 @@ assert.equal(glance(clear,true,300),clear,'hay un descanso entre miradas');
 assert.equal(glance(clear,true,6300).until,7350);
 assert.match(src,/!this\.scooter&&!waterContact&&grounded/);
 console.log('✓ Mirada breve hacia la mariposa y el saludo no sustituye al movimiento en patinete.');
+
+const attentionSource=src.slice(src.indexOf('function dinoIdleAttention('),src.indexOf('function dinoLookAtButterfly('));
+const attention=vm.runInNewContext(attentionSource+'\ndinoIdleAttention');
+assert.equal(attention(null,false,true,100),null);
+assert.equal(attention(null,true,false,100),null);
+const firstAttention=attention(null,true,true,250);
+assert.equal(firstAttention.until,1600);
+assert.equal(attention(firstAttention,true,true,6000),firstAttention);
+const interrupted=attention(firstAttention,true,false,800);
+assert.equal(interrupted.until,0);
+assert.equal(attention(interrupted,true,true,900).until,0);
+assert.equal(attention(interrupted,false,true,1000),null);
+console.log('✓ Dino busca atención una vez por periodo de aburrimiento, sin interrumpir cuidados ni viaje.');
