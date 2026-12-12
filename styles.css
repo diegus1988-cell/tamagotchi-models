@@ -580,3 +580,8 @@ header>div:first-child{min-width:0;flex:1 1 125px}
  #game>header>div:first-child{min-width:65px}
  #game>header .mood,#game>header :is(#petAge,#petThermal){max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 }
+
+/* Bringing up a keyboard shortens the dialog, not the scene behind it. */
+#game :is(.plaza-chat-overlay,.social-hub,#plotGuestPanel):not([hidden]){
+ margin-bottom:var(--dino-keyboard-overlap,0px)
+}

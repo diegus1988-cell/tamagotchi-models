@@ -2182,7 +2182,7 @@ function makeDinoCoat(scene,sheet,w,h,cols,rows,stage){
 // Extra visual frames in a small separate texture. Their size and sole anchor
 // match the base atlas, so body language never scales the Arcade collider.
 const DINO_BODY_FRAMES=Object.freeze({
- cold:[[0,.962,-.022],[1,.977,.014],[0,.965,.023],[1,.979,-.011]],
+ cold:[[0,1,0,1,0,-1.2],[0,1,0,1,0,1.2],[0,1,0,1,0,-.8],[0,1,0,1,0,.8]],
  pant:[[0,1.016,-.027],[0,1.052,-.038],[1,1.003,-.045],[0,1.041,-.028]],
  sorrow:[[28,.986,.008],[29,.975,.013],[28,.969,.016],[29,.985,.008]],
  lean:[[66,.995,0],[66,.965,-.023],[66,.937,-.033]],
@@ -2195,9 +2195,9 @@ const DINO_BODY_FRAMES=Object.freeze({
 });
 const DINO_BODY_TEMPOS={cold:10,pant:8,sorrow:2,lean:6,soften:2.5,wake:10,'scoot-glide':4,'scoot-push':6,'scoot-brake':6};
 function paintDinoBodyFrame(ctx,source,index,desc,w=160,h=144){
- const [frame,squash,lean,width=1,dy=0]=desc,x=index%6*w,y=Math.floor(index/6)*h,sole=132;
+ const [frame,squash,lean,width=1,dy=0,dx=0]=desc,x=index%6*w,y=Math.floor(index/6)*h,sole=132;
  ctx.save();ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip();
- ctx.translate(x+w/2,y+sole);ctx.transform(width,0,lean,squash,0,dy);
+ ctx.translate(x+w/2,y+sole);ctx.transform(width,0,lean,squash,dx,dy);
  ctx.drawImage(source,frame%6*w,Math.floor(frame/6)*h,w,h,-w/2,-sole,w,h);
  ctx.restore();
 }
@@ -5010,27 +5010,47 @@ function ensureOnlineRegistration(manual=false){
 }
 window.addEventListener('online',()=>{if(!gameStarted||hiddenAt)return;if(onlineRegistered){flushPickupQueue();if(!liveReplaced){if(liveRetry)clearTimeout(liveRetry);liveRetry=null;connectLive(liveRoom);}}else ensureOnlineRegistration(true);});
 async function registerOnlinePet(){const tg=window.Telegram?.WebApp;if(!tg?.initData)return false;const response=await fetch('/api/setup',{method:'POST',headers:{'content-type':'application/json','x-telegram-init-data':tg.initData},signal:globalThis.AbortSignal?.timeout?.(8500),body:JSON.stringify({name:petName,species:'Dinosaurio',sex:sex==='macho'?'male':'female',color})});if(!response.ok){let detail='No se pudo registrar la mascota online.';try{const data=await response.json();detail=data.error||detail;}catch(_){}throw Object.assign(new Error(detail),{status:response.status});}return true;}
-let dinoViewportBound=false;
-function syncDinoViewport(){
- const browserHeight=window.visualViewport?.height||window.innerHeight;
- const telegramHeight=Number(window.Telegram?.WebApp?.viewportHeight);
- const height=Math.max(120,Math.floor(telegramHeight>100?Math.min(browserHeight,telegramHeight):browserHeight));
- if(Number.isFinite(height)){document.documentElement?.style?.setProperty?.('--dino-viewport',height+'px');$('#game')?.classList?.toggle('dino-short',height<520);}
+let dinoViewportBound=false,dinoViewportHeight=0,dinoLegacyViewport=null;
+function validDinoHeight(value){return Number.isFinite(value)&&value>100?value:null;}
+function syncDinoViewport(stableCommit=false){
+ const tg=window.Telegram?.WebApp,editing=dinoTextControl(document.activeElement);
+ const stable=validDinoHeight(tg?.viewportStableHeight),reported=validDinoHeight(tg?.viewportHeight);
+ const fallback=validDinoHeight(window.innerHeight)??120;
+ if(!stable&&tg?.initData&&reported&&!editing&&(stableCommit||!dinoLegacyViewport))dinoLegacyViewport=reported;
+ // Telegram reports intermediate heights while its sheet moves; the game
+ // and camera follow only the committed height, never the transient one.
+ const height=Math.max(120,Math.floor(editing&&dinoViewportHeight?dinoViewportHeight:stable??dinoLegacyViewport??fallback));
+ const root=document.documentElement;
+ if(height!==dinoViewportHeight){
+  dinoViewportHeight=height;root.style.setProperty('--dino-viewport',height+'px');
+  $('#game')?.classList.toggle('dino-short',height<520);
+ }
+ const visible=Math.min(height,validDinoHeight(window.visualViewport?.height)??height,reported??height);
+ root.style.setProperty('--dino-keyboard-overlap',(editing?Math.max(0,Math.floor(height-visible)):0)+'px');
 }
 function bindDinoViewport(){
  if(dinoViewportBound)return;dinoViewportBound=true;
- const resize=()=>{syncDinoViewport();window.requestAnimationFrame?.(()=>{
-  const scene=sceneRef,stage=$('#scene');if(!scene?.scale||!stage||!gameStarted)return;
-  const w=Math.floor(stage.clientWidth),h=Math.floor(stage.clientHeight);
-  if(w>100&&h>65&&(scene.scale.width!==w||scene.scale.height!==h))scene.scale.resize(w,h);
- });};
- if(typeof ResizeObserver==='function'){const observer=new ResizeObserver(resize);observer.observe($('#scene'));}
- window.visualViewport?.addEventListener('resize',resize);
- window.addEventListener('resize',resize);
+ let resizeFrame=0;
+ const resize=(commit=false)=>{
+  syncDinoViewport(commit);
+  if(resizeFrame)return;
+  resizeFrame=window.requestAnimationFrame(()=>{
+   resizeFrame=0;
+   const scene=sceneRef,stage=$('#scene');if(!scene?.scale||!stage||!gameStarted)return;
+   const w=Math.floor(stage.clientWidth),h=Math.floor(stage.clientHeight);
+   if(w>100&&h>65&&(scene.scale.width!==w||scene.scale.height!==h))scene.scale.resize(w,h);
+  });
+ };
+ const observe=()=>resize();
+ if(typeof ResizeObserver==='function'){const observer=new ResizeObserver(observe);observer.observe($('#scene'));}
+ window.visualViewport?.addEventListener('resize',observe);
+ window.addEventListener('resize',observe);
+ document.addEventListener('focusin',observe);
+ document.addEventListener('focusout',()=>queueMicrotask(observe));
  const tg=window.Telegram?.WebApp;
- tg?.onEvent?.('viewportChanged',resize);
+ tg?.onEvent?.('viewportChanged',state=>resize(state?.isStateStable===true));
  if(tg?.isVersionAtLeast?.('8.0')){tg.onEvent?.('deactivated',suspendProgress);tg.onEvent?.('activated',resumeProgress);}
- syncDinoViewport();window.requestAnimationFrame?.(resize);
+ resize();
 }
 async function startGame(){
  if(gameStarted||dinoStarting)return;
@@ -5044,7 +5064,7 @@ async function startGame(){
  saveCreation();gameStarted=true;notePetInteraction();$('#petTitle').textContent=petName;reflectPetSex();saveProgress();
  if(SHELTER_DECOR[shelterAppearance.decor]?.paid)loadShelterShop();
  $('#creation').hidden=true;$('#game').hidden=false;
- const webApp=window.Telegram?.WebApp;try{webApp?.ready?.();webApp?.expand?.();}catch(error){console.warn('Telegram no pudo ajustar la pantalla',error);}
+ const webApp=window.Telegram?.WebApp;try{webApp?.ready?.();webApp?.expand?.();if(webApp?.isVersionAtLeast?.('7.7'))webApp.disableVerticalSwipes?.();}catch(error){console.warn('Telegram no pudo ajustar la pantalla',error);}
  bindDinoViewport();
  syncFestivalBadge();loadFestivalCalendar();fetchSharedWeather();if(!weatherTimer)weatherTimer=setInterval(()=>{if(!hiddenAt)fetchSharedWeather();},WORLD_WEATHER_POLL_MS);
  try{if(window.__dinomundoPhaserGame){window.__dinomundoPhaserGame.destroy(true);}window.__dinomundoPhaserGame=new Phaser.Game(config);updateHud();}
@@ -5202,7 +5222,7 @@ function performAction(kind,touchStroke=false){
    petThermal.load*=.18;
    updateThermalStatus(0,false,true);
    beginCareBeat(750);
-   specialAnim=warming?'dino-affection':'dino-happy';specialAnimUntil=Date.now()+750;
+   specialAnim='dino-idle';specialAnimUntil=Date.now()+750;
    showPetThought(warming?'🧣':'🧊');
    toast(warming?'🧣 '+petName+' entra en calor.':'🧊 '+petName+' se refresca.');
  }else if(kind==='medicine'){
