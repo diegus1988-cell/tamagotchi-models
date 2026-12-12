@@ -2551,9 +2551,9 @@ function renderDinoBodyBreath(scene,time,pose){
   scene.tweens.add({targets:drop,y:drop.y+10,alpha:0,duration:510,onComplete:()=>drop.destroy()});
  }
 }
-function dinoBodyCue({pose='dino-idle',available,sick,mood,thermal,comfortMs=-1}={}){
+function dinoBodyCue({pose='dino-idle',available,sick,mood,thermal,comfortMs=-1,stroked=false}={}){
  if(!available||sick||pose==='dino-cry'||pose==='dino-sick')return null;
- if(comfortMs>=0&&comfortMs<2350)return comfortMs<430?'dino-lean':'dino-soften';
+ if(comfortMs>=0&&comfortMs<(stroked?3150:2350))return comfortMs<(stroked?570:430)?'dino-lean':'dino-soften';
  if(thermal==='cold')return 'dino-cold';
  if(thermal==='hot')return 'dino-pant';
  return mood==='Triste'?'dino-sorrow':null;
@@ -2767,6 +2767,30 @@ function updateDinoMealVisual(scene,time,move){
    g.fillEllipse(near.x+near.face*(1+(i-1)*f*8)*scale,near.y-h+f*10,(2+i%3)*scale,2.4*scale);
   }
  }
+}
+const DINO_STROKE_MIN_MS=175,DINO_STROKE_MIN_TRAVEL=15;
+function dinoTouchOver(rx,ry,scale,extra=0){
+ const s=Math.max(.65,Math.min(1.45,scale||1));
+ return (rx/(59*s+extra))**2+((ry+4*s)/(53*s+extra))**2<=1;
+}
+function advanceDinoStroke(track,x,y,time,over=true){
+ if(track.cancelled||track.done)return null;
+ const elapsed=time-track.start;
+ if(!over||elapsed>2200){track.cancelled=true;return null;}
+ const hop=Math.hypot(x-track.lastX,y-track.lastY);
+ if(hop>=1.8){track.travel+=Math.min(hop,12);track.lastX=x;track.lastY=y;}
+ if(elapsed>=DINO_STROKE_MIN_MS&&track.travel>=DINO_STROKE_MIN_TRAVEL&&track.travel<=125){
+  track.done=true;return 'stroke';
+ }
+ if(track.travel>125)track.cancelled=true;
+ return null;
+}
+function dinoTouchRelease(track,x,y,time){
+ return !track.done&&!track.cancelled&&time-track.start<=420&&track.travel<11&&Math.hypot(x-track.x,y-track.y)<13;
+}
+function dinoCanStroke(scene){
+ return !!player?.active&&!hiddenAt&&!isSleeping&&!scene.scooter&&!scene.bedWalk&&scene.mapRoute==null&&
+  !scene.neighborGame&&!scene.rainMoment&&Date.now()>=(scene.careBeatUntil??0);
 }
 const EDGE_TAP_MS=180;
 let edgeSteering=null;
@@ -3913,16 +3937,30 @@ class ValleyScene extends Phaser.Scene {
    if(pointer.y>this.scale.height-12)return;
    const at=this.cameras.main.getWorldPoint(pointer.x,pointer.y);
    if(!homeInside&&Math.abs(at.x-HOME_DOOR_X)<51&&Math.abs(at.y-(GROUND_Y-56))<51)return;
-   if(!isSleeping&&!this.scooter&&this.mapRoute==null&&Math.abs(at.x-player.x)<40&&Math.abs(at.y-player.y)<45){
-    this.petTouch={id:pointer.id,x:pointer.x,y:pointer.y};touchDirection=0;return;
+   if(this.petTouch)return;
+   if(dinoCanStroke(this)&&dinoTouchOver(at.x-player.x,at.y-player.y,player.scaleX)){
+    this.petTouch={id:pointer.id,x:pointer.x,y:pointer.y,lastX:pointer.x,lastY:pointer.y,start:performance.now(),travel:0,done:false,cancelled:false};
+    touchDirection=0;autoWalkDirection=0;player.setAccelerationX(0);player.setVelocityX(0);return;
    }
    touchDirection=pointer.x<this.scale.width/2?-1:1;
+  });
+  this.input.on('pointermove',pointer=>{
+   const touch=this.petTouch;if(!touch||touch.id!==pointer.id||!pointer.isDown)return;
+   const at=this.cameras.main.getWorldPoint(pointer.x,pointer.y);
+   const over=dinoCanStroke(this)&&dinoTouchOver(at.x-player.x,at.y-player.y,player.scaleX,12);
+   if(advanceDinoStroke(touch,pointer.x,pointer.y,performance.now(),over)==='stroke'){
+    notePetInteraction();performAction('pet',true);
+   }
   });
   this.input.on('pointerup',pointer=>{
    touchDirection=0;
    if(this.petTouch?.id===pointer.id){
     const touch=this.petTouch;this.petTouch=null;
-    if(Math.hypot(touch.x-pointer.x,touch.y-pointer.y)<16)performAction('pet');
+    if(!dinoCanStroke(this))return;
+    const at=this.cameras.main.getWorldPoint(pointer.x,pointer.y),now=performance.now();
+    const over=dinoTouchOver(at.x-player.x,at.y-player.y,player.scaleX,12);
+    if(advanceDinoStroke(touch,pointer.x,pointer.y,now,over)==='stroke')performAction('pet',true);
+    else if(over&&dinoTouchRelease(touch,pointer.x,pointer.y,now))performAction('pet');
    }
   });this.input.on('pointerupoutside',()=>{touchDirection=0;this.petTouch=null;});this.input.on('gameout',()=>{touchDirection=0;this.petTouch=null;});
   this.lastPlayerContact=this.time.now;this.greetingPending=openingReunionAway<REUNION_MIN_AWAY;this.greetingUntil=0;queueDinoReunion(this,openingReunionAway);openingReunionAway=0;
@@ -4030,7 +4068,7 @@ class ValleyScene extends Phaser.Scene {
    setMapRoute(null,route.finish&&!kind);autoWalkDirection=0;autoWalkUntil=0;
    if(route.finish){player.setVelocityX(0);if(kind)finishDinoPlan(kind);}
   }
-  if(manual){notePetInteraction();stopDinoReunion(this);this.petComfortAt=null;if(this.accompaniedBedWalk)cancelDinoBedWalk(this);}
+  if(manual){notePetInteraction();stopDinoReunion(this);this.petTouch=null;this.petComfortAt=null;if(this.accompaniedBedWalk)cancelDinoBedWalk(this);}
   if(manual||route.direction){this.lastPlayerContact=time;this.greetingUntil=0;this.greetingPending=false;autoWalkDirection=0;autoWalkUntil=0;nextAutoBehavior=time+20000;if(specialAnim)specialAnim='';}
   updatePetIdle(performance.now());
   confinePrivatePlotPlayer(this,player);
@@ -4091,7 +4129,7 @@ class ValleyScene extends Phaser.Scene {
   if(this.reunionActive?.pose)pose=this.reunionActive.pose;
   if(rainCalm&&this.anims.exists('dino-soften'))pose='dino-soften';
   const cue=dinoBodyCue({pose,available:grounded&&!landing&&!bed&&!acting&&!rainCalm&&!isSleeping&&!manual&&!route.direction&&!this.scooter&&!waterContact&&!specialAnim&&!this.reunionActive&&time>=(this.greetingUntil??0)&&Math.abs(player.body.velocity.x)<13,
-   sick:petLife.sick,mood:currentMood,thermal:lastThermalStatus,comfortMs:this.petComfortAt==null?-1:readTime-this.petComfortAt});
+   sick:petLife.sick,mood:currentMood,thermal:lastThermalStatus,stroked:!!this.petComfortStroke,comfortMs:this.petComfortAt==null?-1:readTime-this.petComfortAt});
   if(cue&&this.anims.exists(cue))pose=cue;
   const currentPose=player.anims.currentAnim?.key;
   const seatedMood=['dino-seated','dino-cry','dino-sorrow','dino-cold'];
@@ -4361,7 +4399,7 @@ function beginDinoSleep(room,accompanied=false){
    rememberPetCare('sleep');toast(accompanied?'🌙 «Buenas noches». '+petName+' se acurruca y se duerme.':'🌙 '+petName+' se acomoda en su cama y se duerme.');saveProgress();
   }});
 }
-function performAction(kind){
+function performAction(kind,touchStroke=false){
  if(!player||!sceneRef)return;
  if((sceneRef.bowlSip||sceneRef.dinoPlanMotion?.kind==='bowl')&&kind==='drink')return;
  if(sceneRef.washRitual&&kind==='wash')return;
@@ -4382,7 +4420,7 @@ function performAction(kind){
  if(kind==='pet'){
    const now=Date.now(),recent=now<comfortUntil;comfortUntil=now+5200;
    if(!recent)meters.happiness=Math.min(100,meters.happiness+9);
-   if(!petLife.sick&&!specialAnim){sceneRef.petComfortAt=now;sceneRef.greetingUntil=0;sceneRef.greetingPending=false;}
+   if(!petLife.sick&&!specialAnim){sceneRef.petComfortAt=now;sceneRef.petComfortStroke=touchStroke;sceneRef.greetingUntil=0;sceneRef.greetingPending=false;}
    showPetThought('💚');
  }else if(kind==='medicine'){
    if(!petLife.sick||petLife.treated)return;
@@ -4975,7 +5013,7 @@ function restoreCloudProgress(){
 function suspendProgress(){
  stopDinoMealVisual();stopDinoBowl();stopLitterCleaning();stopDinoWash();cancelNeighborGame();stopDinoReunion();stopRainTogether();if(sceneRef?.dinoPlanMotion)setMapRoute(null);clearDinoOffer();closeDinoPlanPanel();
  if(hiddenAt)return;
- saveProgress();hiddenAt=Date.now();clearRegistrationRetry();if(sceneRef)sceneRef.jumpBufferedUntil=-Infinity;touchDirection=0;resetEdgeSteering();autoWalkDirection=0;autoWalkUntil=0;
+ saveProgress();hiddenAt=Date.now();clearRegistrationRetry();if(sceneRef){sceneRef.jumpBufferedUntil=-Infinity;sceneRef.petTouch=null;}touchDirection=0;resetEdgeSteering();autoWalkDirection=0;autoWalkUntil=0;
 }
 function resumeProgress(){
  if(hiddenAt){const since=hiddenAt;hiddenAt=0;if(gameStarted){notePetInteraction();fetchSharedWeather();syncFestivalBadge();loadFestivalCalendar();if(onlineRegistered){connectLive(liveRoom);syncFriendEffects();loadOnlineDaily();flushPickupQueue();}else ensureOnlineRegistration(true);}applyOfflineProgress(since);if(gameStarted)queueDinoReunion(sceneRef,Math.max(0,Date.now()-since));resumeClock=true;refreshMood();updateHud();if(gameStarted||localProgressLoaded)saveProgress();}

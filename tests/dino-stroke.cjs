@@ -1,0 +1,14 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const s=fs.readFileSync('src/game.js','utf8');
+const x=s.slice(s.indexOf('const DINO_STROKE_MIN_MS='),s.indexOf('function dinoCanStroke'));
+const {move,release,hit}=vm.runInNewContext(x+'\n({move:advanceDinoStroke,release:dinoTouchRelease,hit:dinoTouchOver})');
+const newTrack=()=>({x:0,y:0,lastX:0,lastY:0,start:0,travel:0,done:false,cancelled:false});
+assert.equal(hit(0,-25,1),true);
+assert.equal(hit(100,50,1),false);
+const quick=newTrack();assert.equal(move(quick,3,4,50),null);assert.equal(release(quick,3,4,130),true);
+const stroke=newTrack();assert.equal(move(stroke,12,0,90),null);assert.equal(move(stroke,22,0,200),'stroke');
+assert.equal(move(stroke,12,0,320),null);assert.equal(release(stroke,0,0,350),false);
+const away=newTrack();assert.equal(move(away,12,0,90,false),null);assert.equal(move(away,0,0,230,true),null);
+assert.equal(release(away,0,0,320),false);
+assert.equal(release(newTrack(),0,0,750),false);
+console.log('✓ Toque rápido, caricia reconocida una vez y salida del personaje sin activación por error.');
