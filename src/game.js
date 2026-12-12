@@ -69,9 +69,9 @@ function makeDinoTexture(scene) {
     // tail behind the body
     ctx.lineCap='round';ctx.lineJoin='round';
     ctx.strokeStyle=dark;ctx.lineWidth=17;
-    ctx.beginPath();ctx.moveTo(48,66);ctx.quadraticCurveTo(22,67,10,49+(pose==='run'?Math.sin(step)*5:0));ctx.stroke();
+    ctx.beginPath();ctx.moveTo(48,66);ctx.quadraticCurveTo(22,67,10,49+(pose==='run'?Math.sin(step)*5:pose==='idle'?Math.sin(step*Math.PI/2)*3:pose==='happy'?Math.sin(step*Math.PI/2)*5:0));ctx.stroke();
     ctx.strokeStyle=base;ctx.lineWidth=12;
-    ctx.beginPath();ctx.moveTo(48,65);ctx.quadraticCurveTo(23,66,11,49+(pose==='run'?Math.sin(step)*5:0));ctx.stroke();
+    ctx.beginPath();ctx.moveTo(48,65);ctx.quadraticCurveTo(23,66,11,49+(pose==='run'?Math.sin(step)*5:pose==='idle'?Math.sin(step*Math.PI/2)*3:pose==='happy'?Math.sin(step*Math.PI/2)*5:0));ctx.stroke();
     // legs with alternating stride
     const stride=pose==='run'?Math.sin(step*Math.PI/3)*11:pose==='jump'?-7:pose==='dance'?Math.sin(step*Math.PI/2)*8:0;
     ctx.fillStyle=dark;
@@ -307,7 +307,7 @@ class ValleyScene extends Phaser.Scene {
  create(){
   sceneRef=this; this.physics.world.setBounds(0,0,WORLD_W,GROUND_Y+180);
   this.cameras.main.setBounds(0,0,WORLD_W,GROUND_Y+180);
-  const sky=this.add.graphics().setDepth(-10);
+  const sky=this.add.graphics().setDepth(-10);this.skyLayer=sky;this.lastSkyRefresh=0;
   sky.fillGradientStyle(0x78b9df,0x78b9df,0xd5eff5,0xd5eff5,1);
   sky.fillRect(0,0,WORLD_W,GROUND_Y+30);
 
@@ -345,6 +345,7 @@ class ValleyScene extends Phaser.Scene {
   this.add.rectangle(13785,GROUND_Y-88,132,12,0xb6d8e6).setDepth(2.2);
   this.add.rectangle(13500,GROUND_Y-142,90,68,0x9bd9e8).setStrokeStyle(6,0x8b5945).setDepth(2);
   this.add.rectangle(13650,GROUND_Y-16,220,10,0xb85b53).setDepth(2);
+  this.add.ellipse(13650,GROUND_Y-15,210,28,0x9b8067,.32).setDepth(1.8);this.add.rectangle(13555,GROUND_Y-52,24,34,0xffd77b).setStrokeStyle(3,0x8b5945).setDepth(2.4);this.add.circle(13555,GROUND_Y-74,13,0xffe6a3,.22).setDepth(2.3);
   this.add.text(13650,GROUND_Y-184,'DULCE HOGAR',{fontFamily:'system-ui',fontSize:'16px',fontStyle:'bold',color:'#76513b'}).setOrigin(.5).setDepth(2);
 
   makeWorldTextures(this);
@@ -372,7 +373,7 @@ class ValleyScene extends Phaser.Scene {
   for(let i=0;i<12;i++){const ripple=this.add.ellipse(3940+i*30,GROUND_Y+15+(i%3)*5,34,7,0xd7ffff,.75).setDepth(1);this.tweens.add({targets:ripple,scaleX:1.8,alpha:0,duration:1800+(i%4)*250,repeat:-1,delay:i*120});}for(const x of [3932,4300]){const reeds=this.add.graphics().setDepth(1.05);reeds.lineStyle(3,0x3c7b4d,.9);for(let i=0;i<5;i++){reeds.beginPath();reeds.moveTo(x+i*5,GROUND_Y+7);reeds.lineTo(x-4+i*8,GROUND_Y-18-(i%3)*7);reeds.strokePath();}}this.river=this.add.zone(4115,GROUND_Y-22,390,90);this.physics.world.enable(this.river);this.river.body.setAllowGravity(false);this.river.body.setImmovable(true);
   makeDinoTexture(this); makeAppleTexture(this);makeGemTexture(this);
   lastAgeStage=ageInfo().stage;player=this.physics.add.sprite(savedWorldX,GROUND_Y-42,'dino',0).setDepth(4).setScale(1.05*ageInfo().scale);player.anims.play('dino-idle');
-  player.setCollideWorldBounds(true);player.setBounce(0.02);player.body.setSize(55,58).setOffset(17,12);moodIcon=this.add.text(player.x,player.y-72,'😊',{fontFamily:'system-ui',fontSize:'24px'}).setOrigin(.5).setDepth(12);
+  player.setCollideWorldBounds(true);player.setBounce(0.02);player.setDragX(1050);player.setMaxVelocity(310,900);player.body.setSize(55,58).setOffset(17,12);this.playerShadow=this.add.ellipse(player.x,GROUND_Y+4,62,14,0x1e392c,.25).setDepth(2.8);this.wasGrounded=true;this.lastFootstep=0;moodIcon=this.add.text(player.x,player.y-72,'😊',{fontFamily:'system-ui',fontSize:'24px'}).setOrigin(.5).setDepth(12);
   this.physics.add.collider(player,ground);
   this.cameras.main.startFollow(player,true,0.12,0.12);this.cameras.main.setDeadzone(100,50);
   apples=this.physics.add.staticGroup();
@@ -410,6 +411,12 @@ class ValleyScene extends Phaser.Scene {
    this.localMoon?.setPosition(sunX,sunY).setVisible(!isDay);
    this.nightOverlay?.setAlpha(isDay?0:.32);
    this.stars?.forEach(st=>st.setAlpha(isDay?0:.72));
+   if(this.skyLayer&&time-this.lastSkyRefresh>30000){
+    const cloudy=Number(w?.cloud_cover??0)>65,rainy=[51,53,55,61,63,65,80,81,82,95,96,99].includes(Number(w?.weather_code));
+    const top=!isDay?0x101b39:rainy?0x637b8b:cloudy?0x91aebc:0x78b9df;
+    const bottom=!isDay?0x35415e:rainy?0xa2adb2:cloudy?0xd2dfe0:0xd5eff5;
+    this.skyLayer.clear();this.skyLayer.fillGradientStyle(top,top,bottom,bottom,1);this.skyLayer.fillRect(0,0,WORLD_W,GROUND_Y+30);this.lastSkyRefresh=time;
+   }
    const code=Number(w?.weather_code??0),snow=[71,73,75,77,85,86].includes(code),wind=Number(w?.wind_speed_10m??0),direction=Number(w?.wind_direction_10m??270);
    const vx=Math.cos(direction*Math.PI/180)*wind*delta*.012;
    const width=this.scale.width,height=this.scale.height;
@@ -422,13 +429,14 @@ class ValleyScene extends Phaser.Scene {
   if(!player)return;
   this.updateWeatherEffects(time,delta);
   if(homeInside){player.x=Phaser.Math.Clamp(player.x,13400,13900);if(player.y>GROUND_Y-42)player.y=GROUND_Y-42;}
-  player.setDepth(3+player.y/1000+0.001);if(moodIcon)moodIcon.setPosition(player.x,player.y-76).setDepth(12);
+  player.setDepth(3+player.y/1000+0.001);if(this.playerShadow){this.playerShadow.setPosition(player.x,GROUND_Y+4).setScale(1,Phaser.Math.Clamp(1-(GROUND_Y-42-player.y)/360,.35,1)).setAlpha(Phaser.Math.Clamp(.25-(GROUND_Y-42-player.y)/1500,.07,.25));}if(moodIcon)moodIcon.setPosition(player.x,player.y-76).setDepth(12);
   npcs.forEach(n=>{n.obj.setDepth(3+n.obj.y/1000);n.label.setPosition(n.obj.x,n.obj.y-65).setDepth(5+n.obj.y/1000);});
   const breathe=1+Math.sin(time/460)*.012;player.setScale(1.05*ageInfo().scale*(crouching ? .84 : 1)*breathe);
   const left=!isSleeping&&(cursors.left.isDown||keys.A.isDown||touchDirection<0),right=!isSleeping&&(cursors.right.isDown||keys.D.isDown||touchDirection>0);
-  if(isSleeping){player.setVelocityX(0);meters.energy=Math.min(100,meters.energy+(homeInside?1.15:.22)*delta/1000);}
-  else if(left){player.setVelocityX(meters.energy<15?-125:-230);player.setFlipX(true);}else if(right){player.setVelocityX(meters.energy<15?125:230);player.setFlipX(false);}else{player.setVelocityX(0);}
+  if(isSleeping){player.setAccelerationX(0);player.setVelocityX(0);meters.energy=Math.min(100,meters.energy+(homeInside?1.15:.22)*delta/1000);}
+  else if(left){player.setAccelerationX(meters.energy<15?-620:-920);player.setFlipX(true);}else if(right){player.setAccelerationX(meters.energy<15?620:920);player.setFlipX(false);}else{player.setAccelerationX(0);}
   if(!isSleeping&&(cursors.up.isDown||cursors.space.isDown||keys.SPACE.isDown)&&player.body.blocked.down)player.setVelocityY(-570);
+  const grounded=!!player.body.blocked.down;if(grounded&&!this.wasGrounded){player.setScale(1.05*ageInfo().scale*1.08,1.05*ageInfo().scale*.9);this.tweens.add({targets:player,scaleX:1.05*ageInfo().scale,scaleY:1.05*ageInfo().scale,duration:190,ease:'Back.Out'});}if(grounded&&Math.abs(player.body.velocity.x)>85&&time-this.lastFootstep>170){this.lastFootstep=time;const dust=this.add.circle(player.x+(player.flipX?18:-18),GROUND_Y-2,3,0xcabda0,.55).setDepth(3);this.tweens.add({targets:dust,x:dust.x+(player.flipX?14:-14),y:dust.y-12,alpha:0,scale:2,duration:360,onComplete:()=>dust.destroy()});}this.wasGrounded=grounded;
   if(!player.body.blocked.down){if(player.anims.currentAnim?.key!=='dino-jump')player.anims.play('dino-jump',true);}else if(Math.abs(player.body.velocity.x)>10){if(player.anims.currentAnim?.key!=='dino-run')player.anims.play('dino-run',true);}else if(specialAnim&&Date.now()<specialAnimUntil){if(player.anims.currentAnim?.key!==specialAnim)player.anims.play(specialAnim,true);}else if(specialAnim){specialAnim='';}else if(currentMood==='Dormido'){if(player.anims.currentAnim?.key!=='dino-sleep')player.anims.play('dino-sleep',true);}else if(currentMood==='Feliz'){if(player.anims.currentAnim?.key!=='dino-happy')player.anims.play('dino-happy',true);}else if(['Triste','Agotado','Sediento','Hambriento','Incómodo'].includes(currentMood)){if(player.anims.currentAnim?.key!=='dino-sad')player.anims.play('dino-sad',true);}else if(player.anims.currentAnim?.key==='dino-blink'&&player.anims.isPlaying){}else if(time-lastBlink>4200){lastBlink=time;player.anims.play('dino-blink',true);player.once('animationcomplete-dino-blink',()=>{if(player?.active&&player.body?.blocked.down&&Math.abs(player.body.velocity.x)<10)player.anims.play('dino-idle',true);});}else if(player.anims.currentAnim?.key!=='dino-idle'){player.anims.play('dino-idle',true);}
   
   if(!isSleeping&&player.body.blocked.down&&Math.abs(player.body.velocity.x)<8&&time>nextPetThought&&(!specialAnim||Date.now()>specialAnimUntil)){
