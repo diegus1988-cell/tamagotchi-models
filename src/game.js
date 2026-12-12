@@ -4645,7 +4645,7 @@ function addPetChatMessage(role,content){const log=$('#petChatLog');if(!log)retu
 async function loadPetChat(){const log=$('#petChatLog');if(!log||log.dataset.loaded==='1')return;log.innerHTML='<div class="pet-chat-empty">💚 Recuperando vuestra conversación…</div>';try{const r=await fetch('/api/chat/history',{headers:apiHeaders()});if(!r.ok)throw Error('No se pudo recuperar el historial.');const d=await r.json();log.innerHTML='';(d.messages||[]).forEach(m=>addPetChatMessage(m.role,m.content));if(!log.children.length){const empty=document.createElement('div');empty.className='pet-chat-empty';empty.textContent='💚 Aquí empieza vuestra conversación.';log.append(empty);}log.dataset.loaded='1';}catch(e){log.innerHTML='<div class="pet-chat-empty">No se pudo cargar el chat. Ábrelo desde Telegram y vuelve a intentarlo.</div>';}}
 async function sendPetChat(){const input=$('#petChatText'),send=$('#petChatSend'),message=input?.value.trim();if(!message||send?.disabled)return;if(!window.Telegram?.WebApp?.initData){toast('Abre Tamagotchi desde Telegram para hablar con tu mascota.');return;}input.value='';send.disabled=true;addPetChatMessage('user',message);const log=$('#petChatLog'),typing=document.createElement('div');typing.className='pet-chat-typing';typing.textContent='🦖 '+petName+' está pensando…';log.append(typing);log.scrollTop=log.scrollHeight;try{const r=await fetch('/api/chat',{method:'POST',headers:apiHeaders(),body:JSON.stringify({message,memory:dinoConversationMemory()})});const d=await r.json();if(!r.ok)throw Error(d.error||'No se pudo enviar el mensaje.');typing.remove();addPetChatMessage('assistant',d.reply||'¡Estoy aquí contigo! 💚');meters.happiness=Math.min(100,meters.happiness+2);refreshMood();saveProgress();}catch(e){typing.remove();addPetChatMessage('assistant','Uy, he perdido un momento la conexión. ¿Me lo repites? 💚');}finally{send.disabled=false;input.focus();}}
 function openSocialHub(tab='players',focusTo=''){closePrivateChat();const hub=$('#socialHub');if(!hub)return;closePlazaChat();hub.hidden=false;switchSocialTab(tab);syncTelegramBackButton();if(focusTo)requestAnimationFrame(()=>$('#'+focusTo)?.scrollIntoView?.({block:'start'}));if(tab==='pet'){ $('#petChatName').textContent=petName;loadPetChat();$('#petChatText').focus();}}
-function switchSocialTab(tab){document.querySelectorAll('[data-social-tab]').forEach(b=>b.classList.toggle('active',b.dataset.socialTab===tab));$('#petSocialPanel').hidden=tab!=='pet';$('#playersSocialPanel').hidden=tab!=='players';$('#inviteSocialPanel').hidden=tab!=='invite';$('#privacySocialPanel').hidden=tab!=='privacy';$('#landSocialPanel').hidden=tab!=='land';if(tab==='privacy')loadSocialSettings();if(tab==='land'){loadLandDesign();loadMyPlotNotes();}if(tab==='players')loadFriends();if(tab==='invite')prepareDinoInvite();}
+function switchSocialTab(tab){document.querySelectorAll('[data-social-tab]').forEach(b=>b.classList.toggle('active',b.dataset.socialTab===tab));$('#petSocialPanel').hidden=tab!=='pet';$('#playersSocialPanel').hidden=tab!=='players';$('#inviteSocialPanel').hidden=tab!=='invite';$('#privacySocialPanel').hidden=tab!=='privacy';$('#landSocialPanel').hidden=tab!=='land';if(tab==='privacy')loadSocialSettings();if(tab==='land'){loadLandDesign();loadMyPlotNotes();}if(tab==='players'){loadFriends();loadOnlinePlayers();loadOnlineMeetInbox(true);$('#returnOwnPublicWorld').hidden=!worldMeetInvite;}if(tab==='invite')prepareDinoInvite();}
 
 let walletBalance={apples:0,diamonds:0,stars:0},walletFresh=false,seenCareRequests=new Set(),careRequestsInitialized=false;
 function pickupStorageKey(){
@@ -5182,6 +5182,126 @@ function confinePrivatePlotPlayer(scene,sprite){
  sprite.body.reset(x,y);sprite.setVelocity(0,vy);sprite.setAcceleration(0,0);
 }
 
+let worldMeetInvite=null,onlineRosterNext=null,onlineRosterSig='',onlineRosterRequest=null,onlineMeetSig='';
+function onlineMeetNotice(text){
+ const note=$('#onlineMeetNotice');if(note){note.hidden=!text;note.textContent=text;}
+}
+async function sendOnlineMeeting(p,kind){
+ try{
+  await socialApi('/api/online/meet',{action:'send',kind,target:p.id});
+  onlineMeetNotice(kind==='world'?'Invitación enviada a '+p.name+'.':'Solicitud de visita enviada a '+p.name+'.');
+ }catch(e){onlineMeetNotice(e.message);}
+}
+function onlinePetCard(p,actions){
+ const card=document.createElement('article'),title=document.createElement('b'),row=document.createElement('div');
+ title.textContent=socialPetLabel(p);row.append(...actions);card.append(title,row);return card;
+}
+function canShowGlobalOnline(){return $('#socialHub')?.hidden===false&&$('#playersSocialPanel')?.hidden===false;}
+async function loadOnlinePlayers(more=false){
+ if(!canShowGlobalOnline()||!window.Telegram?.WebApp?.initData||onlineRosterRequest||more&&onlineRosterNext==null)return;
+ onlineRosterRequest=more?'more':'first';
+ try{
+  const {pets,next}=await socialApi('/api/online/players?offset='+(more?onlineRosterNext:0));
+  const box=$('#onlinePlayersList');if(!box||!canShowGlobalOnline())return;
+  const rows=Array.isArray(pets)?pets:[],signature=JSON.stringify(rows);
+  if(!more&&box.dataset.expanded==='yes')return;
+  if(!more&&signature===onlineRosterSig&&box.childNodes.length)return;
+  onlineRosterNext=Number.isSafeInteger(next)?next:null;
+  if(!more){onlineRosterSig=signature;box.replaceChildren();}
+  if(more)box.dataset.expanded='yes';
+  const seen=new Set([...box.children].map(c=>c.dataset.peer));
+  for(const p of rows){
+   if(!/^[a-f0-9]{20}$/i.test(p.id??'')||seen.has(p.id))continue;
+   seen.add(p.id);const buttons=[];
+   if(p.canInvite)buttons.push(makeSocialButton('Invitar a mi mundo',()=>sendOnlineMeeting(p,'world')));
+   if(p.visit==='visit')buttons.push(makeSocialButton('Visitar · 1 💎',async()=>{
+    try{await requestPlotEntry(p);}catch(e){onlineMeetNotice(e.message);}
+   }));
+   if(p.visit==='request')buttons.push(makeSocialButton('Solicitar visita',()=>sendOnlineMeeting(p,'visit')));
+   const card=onlinePetCard(p,buttons);card.dataset.peer=p.id;
+   if(!buttons.length){const note=document.createElement('small');note.textContent='No acepta invitaciones ni visitas.';card.append(note);}
+   box.append(card);
+  }
+  if(!box.children.length)box.textContent='No hay otras mascotas conectadas ahora.';
+  $('#moreOnlinePlayers').hidden=onlineRosterNext==null;
+ }catch(e){if(!$('#onlinePlayersList')?.childNodes.length)onlineMeetNotice('No pude cargar los conectados. Pulsa Actualizar.');}
+ finally{onlineRosterRequest=null;}
+}
+async function answerOnlineMeeting(invite,action){
+ try{
+  const result=await socialApi('/api/online/meet',{action,id:invite.id});
+  onlineMeetNotice(action==='decline'?'Solicitud descartada.':result.join?'Entrando al mundo invitado…':'Has permitido que esa mascota visite durante 30 minutos.');
+  if(result.join){worldMeetInvite=result.join;closeSocialHub();connectLive(WORLD_LIVE_REQUEST,true);}
+  loadOnlineMeetInbox(true);
+ }catch(e){onlineMeetNotice(e.message);}
+}
+let onlineMeetLoading=false,onlineMeetBadge=0;
+async function loadOnlineMeetInbox(force=false){
+ if(onlineMeetLoading||!window.Telegram?.WebApp?.initData||!force&&!liveRosterReady()||hiddenAt)return;
+ onlineMeetLoading=true;
+ try{
+  const {requests}=await socialApi('/api/online/meet');
+  const box=$('#onlineMeetInbox');if(!box)return;
+  const rows=Array.isArray(requests)?requests:[],sig=JSON.stringify(rows);
+  const unread=rows.length,shortcut=document.querySelector('[data-online-shortcut=friends]');
+  if(onlineMeetBadge!==unread&&shortcut){
+   onlineMeetBadge=unread;shortcut.textContent=unread?'🏡 Visitar · '+unread:'🏡 Visitar';
+  }
+  if(sig===onlineMeetSig)return;
+  onlineMeetSig=sig;box.replaceChildren();
+  for(const invite of rows){
+   const pet=invite.pet;
+   const title=invite.accepted?pet.name+' te permite visitar':invite.kind==='world'?pet.name+' te invita a '+countryWorldName(invite.country):pet.name+' quiere visitar tu Tierra';
+   const accept=invite.accepted?makeSocialButton('Visitar · 1 💎',async()=>{
+    try{await requestPlotEntry(pet);}catch(e){onlineMeetNotice(e.message);}
+   }):makeSocialButton(invite.kind==='world'?'Entrar gratis':'Permitir 30 min',()=>answerOnlineMeeting(invite,'accept'));
+   box.append(onlinePetCard({name:title},invite.accepted?[accept]:[accept,makeSocialButton('Ahora no',()=>answerOnlineMeeting(invite,'decline'))]));
+  }
+ }catch(_){}finally{onlineMeetLoading=false;}
+}
+$('#refreshOnlinePlayers')?.addEventListener('click',()=>{
+ delete $('#onlinePlayersList').dataset.expanded;onlineRosterSig='';loadOnlinePlayers();loadOnlineMeetInbox(true);
+});
+$('#moreOnlinePlayers')?.addEventListener('click',()=>loadOnlinePlayers(true));
+$('#returnOwnPublicWorld')?.addEventListener('click',()=>{worldMeetInvite=null;closeSocialHub();connectLive(WORLD_LIVE_REQUEST,true);});
+setInterval(()=>{loadOnlineMeetInbox();if(canShowGlobalOnline())loadOnlinePlayers();},7500);
+let dinoVisitSearchRun=0;
+function visitSearchStatus(text){
+ const note=$('#visitSearchStatus');if(note){note.hidden=!text;note.textContent=text;}
+}
+$('#visitSearchName')?.addEventListener('input',()=>{
+ dinoVisitSearchRun++;
+ $('#visitSearch')?.removeAttribute('aria-busy');$('#visitSearchResults')?.replaceChildren();visitSearchStatus('');
+});
+$('#visitSearch')?.addEventListener('submit',async event=>{
+ event.preventDefault();
+ const form=event.currentTarget,input=$('#visitSearchName'),box=$('#visitSearchResults');
+ const name=input?.value.trim();
+ if(!name||!box)return;
+ if(!window.Telegram?.WebApp?.initData){visitSearchStatus('Abre Tamagotchi desde el bot para visitar otras Tierras.');return;}
+ const run=++dinoVisitSearchRun;
+ form.setAttribute('aria-busy','true');box.replaceChildren();visitSearchStatus('Buscando…');
+ input.blur();
+ try{
+  const {pets}=await socialApi('/api/friends/search?name='+encodeURIComponent(name));
+  if(run!==dinoVisitSearchRun)return;
+  const matches=(Array.isArray(pets)?pets:[]).filter(p=>/^[a-f0-9]{20}$/i.test(p.id??'')).slice(0,6);
+  visitSearchStatus(matches.length===0?'No encontré una Tierra visitable con ese nombre. Revisad el nombre y sus permisos.':
+   matches.length>1?'Hay varias mascotas con ese nombre. Comprueba el sexo y la etapa antes de visitar.':'');
+  for(const pet of matches){
+   const item=document.createElement('article'),description=document.createElement('div'),title=document.createElement('b'),detail=document.createElement('small');
+   title.textContent=socialPetLabel(pet);detail.textContent=[pet.species,pet.stage].filter(Boolean).join(' · ');
+   description.append(title,detail);
+   const visit=makeSocialButton('Visitar · 1 💎',async()=>{
+    visitSearchStatus('');
+    try{await requestPlotEntry(pet);}catch(err){visitSearchStatus(err.message);}
+   });
+   visit.setAttribute('aria-label','Visitar a '+socialPetLabel(pet)+(detail.textContent?', '+detail.textContent:'')+' · 1 diamante');
+   item.append(description,visit);box.append(item);
+  }
+ }catch(err){if(run===dinoVisitSearchRun)visitSearchStatus('No pude buscar ahora. Vuelve a pulsar Buscar.');}
+ finally{if(run===dinoVisitSearchRun)form.removeAttribute('aria-busy');}
+});
 async function requestPlotEntry(friend){
  if(liveRoom==='plot:'+friend.id&&liveEntryId){toast('Ya estás en esa Tierra.');return;}
  const preview=await socialApi('/api/plot/visit?target='+encodeURIComponent(friend.id));
@@ -5702,14 +5822,14 @@ function returnFromPlot(){
  player?.setFlipX(facing);
  refreshMood();saveProgress();
 }
-async function connectLive(roomName=WORLD_LIVE_REQUEST){
+async function connectLive(roomName=WORLD_LIVE_REQUEST,force=false){
  const tg=window.Telegram?.WebApp;
  if(!tg?.initData){onlineCount();liveFeed('🌐 Abre desde Telegram para jugar online.');return;}
  if(!onlineRegistered||hiddenAt||liveReplaced)return;
- if(liveRoom===roomName&&(liveConnectingRoom===roomName||liveSocket?.readyState<2))return;
+ if(!force&&liveRoom===roomName&&(liveConnectingRoom===roomName||liveSocket?.readyState<2))return;
  const previous=liveRoom,attempt=++liveAttempt;
  liveConnectingRoom=roomName;liveRoom=roomName;
- if(previous!==roomName){
+ if(previous!==roomName||force){
   clearPrivatePlotScene(sceneRef);
   if(roomName===WORLD_LIVE_REQUEST)returnFromPlot();
   resetLiveRoomPresentation();
@@ -5726,8 +5846,8 @@ async function connectLive(roomName=WORLD_LIVE_REQUEST){
   liveRetry=setTimeout(()=>{if(attempt===liveAttempt)connectLive(roomName);},ms);
  };
  try{
-  const res=await fetch('/api/live-ticket',{method:'POST',headers:apiHeaders(),signal:globalThis.AbortSignal?.timeout?.(8500),body:JSON.stringify({room:roomName,entry_id:liveEntryId})});
-  if(!res.ok){const err=await res.json().catch(()=>({}));const failure=Error(err.error||'No se pudo validar la sesión');failure.noRetry=res.status<500&&res.status!==408&&res.status!==429;throw failure;}
+  const res=await fetch('/api/live-ticket',{method:'POST',headers:apiHeaders(),signal:globalThis.AbortSignal?.timeout?.(8500),body:JSON.stringify({room:roomName,entry_id:liveEntryId,world_invite:roomName===WORLD_LIVE_REQUEST?worldMeetInvite:null})});
+  if(!res.ok){const err=await res.json().catch(()=>({}));const failure=Error(err.error||'No se pudo validar la sesión');failure.noRetry=res.status<500&&res.status!==408&&res.status!==429;failure.inviteExpired=err.code==='world_invite_expired';throw failure;}
   const data=await res.json();
   if(attempt!==liveAttempt||hiddenAt)return;
   if(data.wallet){walletBalance=data.wallet;walletFresh=true;loadWallet();}
@@ -5757,7 +5877,7 @@ async function connectLive(roomName=WORLD_LIVE_REQUEST){
    liveFeed('🔄 Reconectando…');retry(3000);
   };
   socket.onerror=()=>{try{socket.close();}catch(_){}};
- }catch(e){if(attempt===liveAttempt){liveFeed('🌐 '+e.message);if(roomName.startsWith('plot:')){toast(e.message);if(e.noRetry)setTimeout(()=>{if(attempt===liveAttempt)connectLive(WORLD_LIVE_REQUEST);},0);}if(!e.noRetry)retry(4500);}}
+ }catch(e){if(attempt===liveAttempt){if(e.inviteExpired){worldMeetInvite=null;toast('Esa invitación caducó. Volviendo a tu mundo.');setTimeout(()=>{if(attempt===liveAttempt)connectLive(WORLD_LIVE_REQUEST,true);},0);return;}liveFeed('🌐 '+e.message);if(roomName.startsWith('plot:')){toast(e.message);if(e.noRetry)setTimeout(()=>{if(attempt===liveAttempt)connectLive(WORLD_LIVE_REQUEST);},0);}if(!e.noRetry)retry(4500);}}
  finally{if(attempt===liveAttempt){liveConnectingRoom=null;onlineCount();}}
 }
 
@@ -6371,7 +6491,7 @@ async function openOnlineShortcut(mode){
  if(liveReplaced){liveReplaced=false;connectLive(liveRoom);}
  if(mode==='chat'){openPlazaChat();$('#liveText')?.focus();return;}
  if(mode==='games'){openSocialHub('players','plazaPlayers');return;}
- openSocialHub('players','friendsShortcutTarget');
+ openSocialHub('players','onlinePlayersNow');
 }
 document.querySelectorAll('[data-online-shortcut]').forEach(button=>button.addEventListener('click',()=>openOnlineShortcut(button.dataset.onlineShortcut)));
 $('#plotLeaveNote')?.addEventListener('click',openGuestNote);$('#closePlotGuest')?.addEventListener('click',closeGuestNote);
