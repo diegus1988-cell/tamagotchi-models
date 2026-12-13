@@ -8577,11 +8577,22 @@ $('#actionToolbar')?.addEventListener('click',event=>{
 });
 $('#scene')?.addEventListener('pointerdown',()=>{if(mobileActionsOpen())toggleMobileActions(false);},{passive:true});
 function hasDinoDetailPanel(){return $('#dinoConnectionPanel')?.hidden===false||isCoopFossilOpen()||$('#plotVisitConfirm')?.hidden===false||$('#fossilPartners')?.hidden===false||$('#fossilPanel')?.hidden===false||$('#caveMemoryPanel')?.hidden===false||$('#dinoDestinations')?.hidden===false||$('#dinoPlanPanel')?.hidden===false||$('#needsPanel')?.hidden===false||$('#festivalPanel')?.hidden===false||$('#plotGuestPanel')?.hidden===false;}
+function hasDinoBackLayer(){
+ return !!(decorMode()||sceneRef?.hillRace||hasDinoDetailPanel()||plazaOpen||
+  $('#privateChatOverlay')?.hidden===false||$('#socialHub')?.hidden===false||
+  $('#shelterHub')?.hidden===false||mobileActionsOpen());
+}
+function handleTelegramBack(){
+ if(hasDinoBackLayer()){handleAppBack();return;}
+ // A stale native event must still close the mini app, not move the pet.
+ if(gameStarted)saveProgress();
+ syncTelegramBackButton();window.Telegram?.WebApp?.close?.();
+}
 function syncTelegramBackButton(){
  const back=window.Telegram?.WebApp?.BackButton;
  if(!back)return;
- if(sceneRef?.hillRace||hasDinoDetailPanel()||plazaOpen||$('#privateChatOverlay')?.hidden===false||!$('#socialHub')?.hidden||$('#shelterHub')?.hidden===false||mobileActionsOpen()||homeInside||liveRoom.startsWith('plot:')){back.show();}else{back.hide();}
- if(!backButtonBound){back.onClick(handleAppBack);backButtonBound=true;}
+ if(hasDinoBackLayer())back.show();else back.hide();
+ if(!backButtonBound){back.onClick(handleTelegramBack);backButtonBound=true;}
 }
 let chatNoticeOp=null,chatNoticeValue=null;
 const chatNoticeControls={chatBotAlerts:'enabled',generalChatNotices:'enabled',privateChatNotices:'private_enabled'};
@@ -8646,11 +8657,16 @@ function handleAppBack(){
  if(!$('#socialHub')?.hidden){closeSocialHub();return;}
  if(mobileActionsOpen()){toggleMobileActions(false,true);return;}
  if(sceneRef?.hillRace){stopHillRace(sceneRef);return;}
- if(liveRoom.startsWith('plot:')){connectLive(WORLD_LIVE_REQUEST);return;}
- if(homeInside){leaveHome();return;}
+
 }
-window.addEventListener('keydown',e=>{if(e.key==='Escape'||e.key==='Backspace'&& !/INPUT|TEXTAREA/.test(e.target.tagName)){if(hasDinoDetailPanel()||plazaOpen||$('#privateChatOverlay')?.hidden===false||!$('#socialHub')?.hidden||$('#shelterHub')?.hidden===false||mobileActionsOpen()){e.preventDefault();handleAppBack();}}});
-window.addEventListener('popstate',()=>{if(hasDinoDetailPanel()||plazaOpen||$('#privateChatOverlay')?.hidden===false||!$('#socialHub')?.hidden||$('#shelterHub')?.hidden===false||mobileActionsOpen()){handleAppBack();history.pushState({dinomundo:true},'','#dinomundo');}});
+window.addEventListener('keydown',e=>{
+ if((e.key==='Escape'||e.key==='Backspace'&&!dinoTextControl(e.target))&&hasDinoBackLayer()){
+  e.preventDefault();handleAppBack();
+ }
+});
+window.addEventListener('popstate',()=>{
+ if(hasDinoBackLayer()){handleAppBack();history.pushState({dinomundo:true},'','#dinomundo');}
+});
 history.pushState({dinomundo:true},'','#dinomundo');
 
 bindShelterEditor();
