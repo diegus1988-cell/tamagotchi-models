@@ -1518,6 +1518,18 @@ const ROOM_CATALOG={
 const ROOM_PAINT={original:['Original',null],ivory:['Marfil','#ecdfc3','#ab967e'],sage:['Salvia','#b7cba3','#6e886a'],clay:['Terracota','#da9a7f','#ad6654'],sky:['Azul humo','#9ebdce','#667f98'],lavender:['Lavanda','#c7b4d7','#887791']};
 const ROOM_FLOORS={wood:['Madera clara','#ac8a65','#665246'],dark:['Nogal','#896846','#483626'],tile:['Baldosa','#c2b9a5','#8d887d'],stone:['Piedra','#979c99','#657271']};
 const ROOM_CURTAINS={none:['Sin cortina'],linen:['Lino','#e9d8b5','#b89566'],forest:['Verde','#8faf83','#40664d'],rose:['Arcilla','#d59c8d','#9f615d'],blue:['Azul','#94b6ce','#52778c']};
+const FURNITURE_COLORS={
+ original:['Original',null],fawn:['Arena',0xb49571],mint:['Salvia',0x719489],blue:['Azul',0x678cad],
+ rose:['Rosa arcilla',0xc48a87],plum:['Ciruela',0x9b7a99],gold:['Mostaza',0xc39a52],teal:['Petróleo',0x4f8283]
+};
+let furnitureColors={},roomColorPicker=false;
+function validFurnitureColor(key){return Object.hasOwn(FURNITURE_COLORS,key)?key:'original';}
+function roomItemColor(key){return validFurnitureColor((guestShelter?guestShelter.look.colors:furnitureColors)?.[key]);}
+function roomColorTone(color,fallback,shade=0){
+ const base=FURNITURE_COLORS[color]?.[1];if(base==null)return fallback;
+ const channel=v=>Math.round(shade<0?v*(1+shade):v+(255-v)*shade);
+ return (channel((base>>16)&255)<<16)|(channel((base>>8)&255)<<8)|channel(base&255);
+}
 let homeFinish={wall:'original',floor:'wood',curtain:'none',length:'long',open:true};
 let homeDecorEditedAt=0,homeDecorHistory=[],roomSelection='bed',roomDecorTab='furniture';
 function decorMode(){return homeInside&&!guestShelter&&$('#homeDecorPanel')?.hidden===false;}
@@ -1530,7 +1542,7 @@ function activeRoomPlacement(key){return (guestShelter?guestShelter.look.positio
 function roomFixedX(key){
  const item=ROOM_CATALOG[key];return confineRoomFurniture(key,activeRoomPlacement(key)?.x,item[4]).x;
 }
-function decorSnapshot(){return {items:{...homeDecor},positions:JSON.parse(JSON.stringify(homeDecorPositions)),finish:{...homeFinish},editedAt:homeDecorEditedAt};}
+function decorSnapshot(){return {items:{...homeDecor},positions:JSON.parse(JSON.stringify(homeDecorPositions)),finish:{...homeFinish},colors:{...furnitureColors},editedAt:homeDecorEditedAt};}
 function rememberDecorUndo(){homeDecorHistory.push(decorSnapshot());if(homeDecorHistory.length>20)homeDecorHistory.shift();}
 function restoreRoomDecor(value){
  if(!value||typeof value!=='object')return;
@@ -1542,6 +1554,7 @@ function restoreRoomDecor(value){
    homeDecorPositions[key]={...confineRoomFurniture(key,x,Number(p.y)),flip:p.flip===true};
   }
  }
+ furnitureColors=Object.fromEntries(Object.keys(ROOM_CATALOG).filter(key=>validFurnitureColor(value.colors?.[key])!=='original').map(key=>[key,value.colors[key]]));
  homeFinish=readRoomFinish(value.finish);homeDecorEditedAt=Math.max(0,Number(value.editedAt)||0);
 }
 function loadHomeDecor(){
@@ -1574,7 +1587,7 @@ function openRoomDecor(){
  if(isSleeping){toast('☀️ Despierta a '+petName+' antes de mover los muebles.');return;}
  cancelDinoBedWalk(sceneRef);stopToChangeRoom();setMapRoute(null);player?.setVelocity(0,0);
  $('#homeDecorPanel').hidden=false;$('#game').classList.add('decor-editing');
- $('#gameControls').scrollTop=0;roomDecorTab='furniture';roomSelection='bed';renderRoomDecorTools();sceneRef?.renderHomeDecor();syncTelegramBackButton();
+ $('#gameControls').scrollTop=0;roomDecorTab='furniture';roomSelection='bed';roomColorPicker=false;renderRoomDecorTools();sceneRef?.renderHomeDecor();syncTelegramBackButton();
 }
 function closeRoomDecor(){
  const p=$('#homeDecorPanel');if(!p||p.hidden)return;
@@ -1583,18 +1596,20 @@ function closeRoomDecor(){
 }
 function setRoomSelection(key){
  if(!decorMode()||!ROOM_CATALOG[key])return;
+ if(roomSelection!==key)roomColorPicker=false;
  roomSelection=key;renderRoomDecorTools();
  for(const o of sceneRef?.homeDecorObjects||[])o.getData('roomOutline')?.setVisible(o.getData('furnitureKey')===key);
 }
 function decorateRoom(action,key){
  if(!decorMode())return;
+ if(action==='color'){if(!ROOM_CATALOG[roomSelection]||roomItemColor(roomSelection)===key)return;rememberDecorUndo();if(key==='original')delete furnitureColors[roomSelection];else furnitureColors[roomSelection]=validFurnitureColor(key);saveHomeDecor();return;}
  const item=ROOM_CATALOG[key],p=homeDecorPositions[key]||{x:item?.[3],y:item?.[4],flip:false};
  if(action==='undo'){const last=homeDecorHistory.pop();if(last){restoreRoomDecor(last);saveHomeDecor();}return;}
  if(action==='wall'||action==='floor'||action==='curtain'||action==='length'||action==='open'){
   rememberDecorUndo();homeFinish=readRoomFinish({...homeFinish,[action]:action==='open'?!homeFinish.open:key});saveHomeDecor();return;
  }
  if(!item)return;
- if(action==='place'&&homeDecor[key]!==true){rememberDecorUndo();homeDecor[key]=true;roomSelection=key;saveHomeDecor();return;}
+ if(action==='place'&&homeDecor[key]!==true){rememberDecorUndo();homeDecor[key]=true;roomSelection=key;roomColorPicker=false;saveHomeDecor();return;}
  if(action==='place'){setRoomSelection(key);return;}
  rememberDecorUndo();
  if(action==='hide'&&item[5]!=='fixed')homeDecor[key]=false;
@@ -1613,13 +1628,22 @@ function renderRoomDecorTools(){
  for(const b of document.querySelectorAll('[data-room-decor-tab]'))b.setAttribute('aria-selected',String(b.dataset.roomDecorTab===roomDecorTab));
  area.replaceChildren();move.replaceChildren();move.hidden=roomDecorTab!=='furniture';
  if(roomDecorTab==='furniture'){
-  for(const [key,item] of Object.entries(ROOM_CATALOG)){
+  if(roomColorPicker){
+   for(const [value,[label,tone]] of Object.entries(FURNITURE_COLORS)){
+    const swatch=make(label,()=>decorateRoom('color',value),roomItemColor(roomSelection)===value);
+    swatch.dataset.furnitureColor=value;swatch.setAttribute('aria-pressed',String(roomItemColor(roomSelection)===value));
+    if(tone!==null)swatch.style.setProperty('--swatch','#'+tone.toString(16).padStart(6,'0'));
+    area.append(swatch);
+   }
+  }else for(const [key,item] of Object.entries(ROOM_CATALOG)){
    const active=item[5]==='fixed'||!!homeDecor[key];
    const b=make(item[0]+(active?'':' ＋'),()=>decorateRoom('place',key),roomSelection===key,active?item[0]:'Colocar '+item[0]);b.dataset.roomItem=key;area.append(b);
   }
   const item=ROOM_CATALOG[roomSelection],fixed=item?.[5]==='fixed';
   const actions=[['left','←','Mover a la izquierda'],['right','→','Mover a la derecha'],...(!fixed?[['up','↑','Subir'],['down','↓','Bajar']]:[]),['flip','↔','Girar el mueble'],...(!fixed?[['hide','Guardar','Guardar mueble']]:[])];
   const name=document.createElement('strong');name.textContent=item[0];move.append(name);
+  const colorButton=make(roomColorPicker?'🎨 Volver a muebles':'🎨 Color',()=>{roomColorPicker=!roomColorPicker;area.scrollLeft=0;renderRoomDecorTools();},roomColorPicker,'Color de '+item[0]);colorButton.id='roomItemColor';
+  colorButton.disabled=!fixed&&!homeDecor[roomSelection];colorButton.setAttribute('aria-expanded',String(roomColorPicker));move.append(colorButton);
   for(const [kind,label,title] of actions){const b=make(label,()=>decorateRoom(kind,roomSelection),false,title);b.dataset.roomAction=kind;b.disabled=!fixed&&!homeDecor[roomSelection];move.append(b);}
  }else{
   if(roomDecorTab==='curtain'&&!rainHasWindow(shelterAppearance.type)){
@@ -2995,6 +3019,7 @@ function syncShelterWindow(scene,time){
 }
 function paintRoomFurniture(scene,group,key){
  const g=scene.add.graphics();group.add(g);
+ const color=roomItemColor(key),ct=(fallback,shade=0)=>roomColorTone(color,fallback,shade);
  const box=(x,y,w,h,r,c,a=1)=>{g.fillStyle(c,a);g.fillRoundedRect(x,y,w,h,r);};
  const oval=(x,y,w,h,c,a=1)=>{g.fillStyle(c,a);g.fillEllipse(x,y,w,h);};
  const line=(x,y,x2,y2,c,w=2)=>{g.lineStyle(w,c);g.lineBetween(x,y,x2,y2);};
@@ -3003,51 +3028,51 @@ function paintRoomFurniture(scene,group,key){
  switch(key){
   case 'sofa':
    oval(0,29,148,15,0x2d3e2e,.22);foot(-59,16);foot(52,16);
-   box(-70,-32,140,53,15,0x38594b);box(-68,-34,136,47,14,0x6a9372);box(-47,-27,46,29,9,0x87a985);box(2,-27,46,29,9,0x87a985);
-   box(-65,0,130,19,9,0x577d61);box(-73,-9,21,30,8,0x6d9476);box(52,-9,21,30,8,0x6d9476);
+   box(-70,-32,140,53,15,ct(0x38594b,-0.31));box(-68,-34,136,47,14,ct(0x6a9372,0));box(-47,-27,46,29,9,ct(0x87a985,0.25));box(2,-27,46,29,9,ct(0x87a985,0.25));
+   box(-65,0,130,19,9,ct(0x577d61,-0.18));box(-73,-9,21,30,8,ct(0x6d9476,0.12));box(52,-9,21,30,8,ct(0x6d9476,0.12));
    box(-43,-20,26,23,6,0xe6bf81);box(18,-23,27,25,7,0xb36f62);line(-38,-5,-22,-5,0xf5dfaa);
    break;
   case 'table':
    oval(0,28,92,13,0x372b24,.23);foot(-34,9);foot(27,9);foot(-28,15);foot(19,15);
-   wooden(-45,-8,90,20);oval(0,-8,93,21,0xc79462);oval(0,-11,75,12,0xd7ac7a);
+   wooden(-45,-8,90,20);oval(0,-8,93,21,ct(0xc79462,0));oval(0,-11,75,12,ct(0xd7ac7a,0.26));
    oval(14,-17,27,10,0x326879);oval(14,-21,23,8,0x77b9c9);
    break;
   case 'chair':
-   oval(0,28,58,11,0x342b23,.20);wooden(-24,-34,48,38);box(-18,-28,36,23,4,0xc89764);foot(-20,13);foot(16,13);
-   wooden(-27,-2,54,22);box(-22,-7,44,16,6,0xc6866a);break;
+   oval(0,28,58,11,0x342b23,.20);wooden(-24,-34,48,38);box(-18,-28,36,23,4,ct(0xc89764,0.23));foot(-20,13);foot(16,13);
+   wooden(-27,-2,54,22);box(-22,-7,44,16,6,ct(0xc6866a,0));break;
   case 'dresser':
    oval(0,32,94,12,0x342b23,.23);foot(-39,20);foot(31,20);wooden(-44,-34,88,68);
-   for(let i=0;i<3;i++){box(-37,-28+18*i,74,15,3,i%2?0xbb9268:0xc69b70);box(-7,-23+18*i,14,4,2,0x635247);oval(-6,-22+18*i,3,3,0xe3c68a);}
+   for(let i=0;i<3;i++){box(-37,-28+18*i,74,15,3,i%2?ct(0xbb9268,-0.05):ct(0xc69b70,0.19));box(-7,-23+18*i,14,4,2,0x635247);oval(-6,-22+18*i,3,3,0xe3c68a);}
    break;
   case 'basket':
-   oval(0,21,70,12,0x282f26,.25);box(-33,-17,66,34,11,0x93643c);oval(0,-17,65,21,0xd9ae6e);oval(0,-17,53,13,0x714f38);
+   oval(0,21,70,12,0x282f26,.25);box(-33,-17,66,34,11,ct(0x93643c,-0.25));oval(0,-17,65,21,ct(0xd9ae6e,0.23));oval(0,-17,53,13,0x714f38);
    box(-19,-24,24,12,5,0xce7e69);box(2,-22,16,14,5,0x86aa91);
-   for(let i=-25;i<=26;i+=8){line(i,-7,i+3,14,0xc09256);}
-   line(-28,5,28,5,0xdfb676,3);break;
+   for(let i=-25;i<=26;i+=8){line(i,-7,i+3,14,ct(0xc09256,0));}
+   line(-28,5,28,5,ct(0xdfb676,0.36),3);break;
   case 'picture':
-   wooden(-37,-28,74,58);box(-30,-22,60,44,3,0xf3ddad);box(-24,-16,48,32,2,0x97beb1);oval(8,-7,12,12,0xffd98b);
+   wooden(-37,-28,74,58);box(-30,-22,60,44,3,ct(0xf3ddad,0.35));box(-24,-16,48,32,2,ct(0x97beb1,0.14));oval(8,-7,12,12,0xffd98b);
    g.fillStyle(0x608669);g.fillTriangle(-23,15,-9,-3,6,15);g.fillStyle(0x4b6a58);g.fillTriangle(-3,15,11,-1,23,15);break;
   case 'clock':
-   oval(1,2,46,46,0x5e4435);oval(0,0,39,39,0xd7b37f);oval(0,0,32,32,0xfbebca);
+   oval(1,2,46,46,ct(0x5e4435,-0.35));oval(0,0,39,39,ct(0xd7b37f,0));oval(0,0,32,32,0xfbebca);
    for(let i=0;i<12;i++){const a=i*Math.PI/6;oval(Math.cos(a)*12,Math.sin(a)*12,2,2,0x765741);}
    line(0,0,-6,5,0x51453e,2);line(0,0,2,-10,0x51453e,2);oval(0,0,4,4,0x674b3a);break;
   case 'rug':
-   oval(0,3,262,35,0x513f36,.28);oval(0,0,260,32,0xa75951);oval(0,0,231,23,0xe2a878);oval(0,0,186,15,0xb97261);
+   oval(0,3,262,35,0x513f36,.28);oval(0,0,260,32,ct(0xa75951,-0.24));oval(0,0,231,23,ct(0xe2a878,0.3));oval(0,0,186,15,ct(0xb97261,0));
    for(let i=-91;i<=92;i+=23)oval(i,0,9,4,0xf4d09a);break;
   case 'plant':
-   oval(0,49,61,12,0x2d3a29,.23);box(-21,12,42,37,8,0xab6443);box(-26,12,52,10,5,0xcf8660);
+   oval(0,49,61,12,0x2d3a29,.23);box(-21,12,42,37,8,ct(0xab6443,-0.1));box(-26,12,52,10,5,ct(0xcf8660,0.22));
    line(0,17,-2,-44,0x416643,6);
    oval(-17,-18,35,23,0x46875b);oval(19,-23,40,25,0x559b63);oval(-6,-42,27,28,0x6da768);
    oval(-19,-37,21,13,0x548952);oval(13,-6,27,12,0x7db777);break;
   case 'lamp':
    box(-4,-21,8,77,2,0x715741);oval(0,56,48,13,0x665342);
-   oval(0,-24,75,71,0xffe6a3,.17);g.fillStyle(0xd3a571);g.fillTriangle(-30,-13,-13,-58,30,-13);box(-16,-59,32,11,5,0xe8c98d);
+   oval(0,-24,75,71,0xffe6a3,.17);g.fillStyle(ct(0xd3a571,0));g.fillTriangle(-30,-13,-13,-58,30,-13);box(-16,-59,32,11,5,ct(0xe8c98d,0.22));
    oval(0,-12,59,12,0xffd87d);break;
   case 'toy':
-   oval(0,14,38,10,0x442f2d,.24);oval(0,0,30,30,0x9d4544);oval(-1,-2,28,27,0xe96c65);oval(-7,-7,8,8,0xffe6a3);break;
+   oval(0,14,38,10,0x442f2d,.24);oval(0,0,30,30,ct(0x9d4544,-0.34));oval(-1,-2,28,27,ct(0xe96c65,0));oval(-7,-7,8,8,0xffe6a3);break;
   case 'shelf':
    wooden(-53,7,106,13);box(-46,17,7,13,2,0x795b43);box(37,17,7,13,2,0x795b43);
-   box(-42,-23,17,30,4,0x769c76);box(-22,-18,15,25,3,0xbf8659);box(-5,-28,16,35,4,0x71939e);
+   box(-42,-23,17,30,4,ct(0x769c76,0.28));box(-22,-18,15,25,3,ct(0xbf8659,-0.19));box(-5,-28,16,35,4,ct(0x71939e,0));
    box(21,-13,20,20,7,0xc58b67);oval(31,-13,20,6,0xe3ae87);break;
  }
 }
@@ -5657,7 +5682,7 @@ function sendShelterMessage(type,more={}){
 function syncLiveShelter(time){
  if(!liveRosterReady()||liveRoom!==WORLD_LIVE_REQUEST)return;
  if(guestShelter&&time>=nextShelterCheck){nextShelterCheck=time+10000;sendShelterMessage('shelter_check');}
- const look={...effectiveShelter(),items:homeDecor,positions:homeDecorPositions,finish:homeFinish,litter:poopCount};
+ const look={...effectiveShelter(),items:homeDecor,positions:homeDecorPositions,finish:homeFinish,colors:furnitureColors,litter:poopCount};
  const wire=JSON.stringify(look);
  if(wire!==ownShelterWire&&time>=(sceneRef?.nextShelterSync??0)&&sendShelterMessage('shelter_sync',{look})){
   ownShelterWire=wire;if(sceneRef)sceneRef.nextShelterSync=time+300;
@@ -6864,12 +6889,12 @@ class ValleyScene extends Phaser.Scene {
   const home=this.add.container(1600,GROUND_Y-4).setDepth(2);this.homeExterior=home;
    const room=this.add.container(1600,GROUND_Y-155).setDepth(2.35);this.roomWall=this.add.image(0,0,'dm-active-wall').setOrigin(.5,0);this.roomFloor=this.add.image(0,0,'dm-active-floor').setOrigin(.5,0);room.add([this.roomWall,this.roomFloor]);room.setVisible(false);this.homeInterior=room;
    this.bedtimeShade=this.add.graphics().setName('bedtime-shade').setAlpha(.72).setVisible(false).setDepth(DINO_FRONT_DEPTH-.12);
-   const bed=this.add.container(180,105);bed.add(this.add.image(0,-6,'dm-bed'));bed.setDepth(1.5);room.add(bed);
-   const bowl=this.add.container(HOME_BOWL_X-1600,119);bowl.add([this.add.ellipse(0,5,72,30,0x35687c).setStrokeStyle(3,0x244d62),this.add.ellipse(0,-2,67,22,0x83d8ed).setStrokeStyle(3,0xc0eaf4),this.add.ellipse(-10,-5,24,4,0xe2fcff,.85)]);room.add(bowl);
+   const bed=this.add.container(180,105);bed.add(this.add.image(0,-6,'dm-bed'));this.bedBlanket=this.add.graphics();bed.add(this.bedBlanket);bed.setDepth(1.5);room.add(bed);
+   const bowl=this.add.container(HOME_BOWL_X-1600,119);this.bowlCeramic=this.add.ellipse(0,5,72,30,0x35687c).setStrokeStyle(3,0x244d62);bowl.add([this.bowlCeramic,this.add.ellipse(0,-2,67,22,0x83d8ed).setStrokeStyle(3,0xc0eaf4),this.add.ellipse(-10,-5,24,4,0xe2fcff,.85)]);room.add(bowl);
    this.bowlTouch=this.add.zone(HOME_BOWL_X,GROUND_Y-34,64,28).setDepth(2.7).setInteractive({useHandCursor:true});
    this.bowlTouch.input.enabled=homeInside;
    this.bowlTouch.on('pointerdown',(_ptr,_x,_y,event)=>{if(homeInside&&!decorMode()){event?.stopPropagation?.();performAction('drink');}});
-   const litter=this.add.container(LITTER_X-1600,116);this.fixedRoomItems={bed,bowl,litter};litter.add(this.add.image(0,0,'dm-litter'));
+   const litter=this.add.container(LITTER_X-1600,116);this.fixedRoomItems={bed,bowl,litter};this.litterTrayArt=this.add.image(0,0,'dm-litter');litter.add(this.litterTrayArt);
    this.litterWaste=[[-25,-5,.88],[7,-9,.82],[29,-3,.82],[-8,4,1],[19,5,.95]].map(([x,y,scale],i)=>{
     const waste=this.add.image(x,y,'dm-litter-poop').setScale(scale).setVisible(i<poopCount);litter.add(waste);return waste;
    });
@@ -6983,7 +7008,7 @@ class ValleyScene extends Phaser.Scene {
      if(!edit)continue;
     }else if(!items[key])continue;
     const g=this.add.container(p.x,p.y).setDepth(fixed?4.8:key==='rug'?2.43:item[5]==='wall'?2.5:2.65).setSize(item[1],item[2]);
-    g.setData('furnitureKey',key);this.homeDecorObjects.push(g);
+    g.setData('furnitureKey',key);g.setData('furnitureColor',roomItemColor(key));this.homeDecorObjects.push(g);
     if(!fixed){const art=this.add.container(0,0).setScale(chosen.flip?-1:1,1);g.add(art);paintRoomFurniture(this,art,key);}
     if(!edit)continue;
     const outline=this.add.rectangle(0,0,item[1]+6,item[2]+6,0xffd770,.08).setStrokeStyle(3,0xffdd85).setVisible(roomSelection===key);g.add(outline);g.setData('roomOutline',outline);
@@ -7008,7 +7033,17 @@ class ValleyScene extends Phaser.Scene {
   placeFixedRoomItem(key,p,flip){
    const fixed=this.fixedRoomItems?.[key];if(!fixed)return;
    fixed.setPosition(p.x-this.homeInterior.x,p.y-this.homeInterior.y).setScale(flip?-1:1,1);
-   if(key==='bowl')this.bowlTouch?.setPosition(p.x,p.y+2);
+   const color=roomItemColor(key);fixed.setData('furnitureColor',color);
+   if(key==='bowl'){this.bowlTouch?.setPosition(p.x,p.y+2);this.bowlCeramic?.setFillStyle(roomColorTone(color,0x35687c)).setStrokeStyle(3,roomColorTone(color,0x244d62,-.3));}
+   if(key==='litter'){if(color==='original')this.litterTrayArt?.clearTint();else this.litterTrayArt?.setTint(roomColorTone(color,0xffffff,.48));}
+   if(key==='bed'&&this.bedBlanket){
+    const g=this.bedBlanket;g.clear();
+    if(color!=='original'){
+     g.fillStyle(roomColorTone(color,0x88a99a,-.25));g.fillRoundedRect(-21,-19,93,15,5);
+     g.fillStyle(roomColorTone(color,0x88a99a,.1));g.fillRoundedRect(-19,-19,90,11,4);
+     g.lineStyle(1.3,roomColorTone(color,0x88a99a,.5));g.lineBetween(-16,-9,66,-9);
+    }
+   }
   }
   applyLocalWeather(w){
    this.lastSkyRefresh=-30000;
@@ -8443,7 +8478,7 @@ $('#petChat').addEventListener('click',()=>openSocialHub('pet'));
 $('#social').addEventListener('click',()=>openOnlineShortcut('friends'));
 $('#socialWorld')?.addEventListener('click',()=>openOnlineShortcut('world'));
 $('#socialInvite')?.addEventListener('click',()=>openOnlineShortcut('invite'));
-$('#socialClose').addEventListener('click',closeSocialHub);$('#plazaClose').addEventListener('click',closePlazaChat);$('#homeDecorToggle').addEventListener('click',openRoomDecor);$('#homeDecorClose').addEventListener('click',closeRoomDecor);$('#roomDecorUndo').addEventListener('click',()=>decorateRoom('undo'));for(const button of document.querySelectorAll('[data-room-decor-tab]'))button.addEventListener('click',()=>{roomDecorTab=button.dataset.roomDecorTab;$('#roomDecorChoices').scrollLeft=0;renderRoomDecorTools();});
+$('#socialClose').addEventListener('click',closeSocialHub);$('#plazaClose').addEventListener('click',closePlazaChat);$('#homeDecorToggle').addEventListener('click',openRoomDecor);$('#homeDecorClose').addEventListener('click',closeRoomDecor);$('#roomDecorUndo').addEventListener('click',()=>decorateRoom('undo'));for(const button of document.querySelectorAll('[data-room-decor-tab]'))button.addEventListener('click',()=>{roomDecorTab=button.dataset.roomDecorTab;roomColorPicker=false;$('#roomDecorChoices').scrollLeft=0;renderRoomDecorTools();});
 document.querySelectorAll('[data-land-home]').forEach(b=>b.addEventListener('click',()=>chooseLandPart('home',b.dataset.landHome)));
 document.querySelectorAll('[data-land-decor]').forEach(b=>b.addEventListener('click',()=>chooseLandPart('decor',b.dataset.landDecor)));
 document.querySelectorAll('[data-land-water]').forEach(b=>b.addEventListener('click',()=>chooseLandPart('water',b.dataset.landWater)));
