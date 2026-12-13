@@ -5482,6 +5482,7 @@ function makeBush(scene,x,y,s=1){
 }
 const DINO_SOUND_STORAGE='tamagotchi-sound-v1';
 const DINO_SOUND_OUTPUT=.85;
+const DINO_STEP_OUTPUT=.88;
 function buildDinoEarthSteps(ctx){
  const rate=24000;
  return [81,137,231].map((seed,i)=>{
@@ -5677,7 +5678,7 @@ function playDinoSound(kind,ground='trail',strength=1){
    const ageRate=kind==='step'?({Bebé:1.04,Joven:1,Adulto:.955,Anciano:.93})[ageInfo().stage]??1:1;
    voice.buffer=clip;voice.playbackRate.value=ageRate*(.972+Math.random()*.056);
    const mix=kind==='step'?(DINO_STEP_MIX[key]??DINO_STEP_MIX.trail):null;
-   const level=(cue?DINO_CUE_MIX[kind]:mix?.gain??.77)*strength*(i%2?.91:1);
+   const level=(cue?DINO_CUE_MIX[kind]:mix?mix.gain*DINO_STEP_OUTPUT:.77)*strength*(i%2?.91:1);
    if(mix?.attack){
     volume.gain.setValueAtTime(level*.31,now);volume.gain.linearRampToValueAtTime(level,now+mix.attack);
    }else volume.gain.value=level;
