@@ -235,7 +235,7 @@ function syncDinoNeeds(){
 function openNeedsPanel(){
  closeFestivalPanel();closeDailyMissions();closeDinoPlanPanel();
  const panel=$('#needsPanel');if(!panel)return;
- dinoNeedElements($('#dinoNeedDetails'),getDinoNeeds());renderDinoBond();renderDinoAlbum();syncDinoAudioSetting();syncDinoEffectsSetting();syncDinoRenderSetting();
+ dinoNeedElements($('#dinoNeedDetails'),getDinoNeeds());renderDinoBond();renderDinoAlbum();syncDinoAudioSetting();syncDinoEffectsSetting();
  panel.hidden=false;const body=panel.querySelector('.dino-status-scroll');if(body)body.scrollTop=0;$('#closeDinoNeeds')?.focus({preventScroll:true});syncTelegramBackButton();
 }
 function closeNeedsPanel(){
@@ -9414,45 +9414,16 @@ function sendLivePetPosition(scene,time){
  liveSocket.send(JSON.stringify({type:'move',x:nx,y:ny,facing,state,crouching:crouched,homeInside:!!homeInside,homeAnchor:scene.sendHomeAnchor===true}));
  scene.sendHomeAnchor=false;lastWhisperMove=now;lastWhisperHome=homeInside;lastNetX=nx;lastNetY=ny;lastNetState=state;lastNetFacing=facing;lastNetCrouching=crouched;lastNetSend=time;
 }
-const DINO_SAFE_RENDER_STORAGE='capurex-compatible-render-v1';
-const DINO_RENDER_PREFERENCE='capurex-render-mode-v2';
-function validDinoRenderer(mode){return ['auto','canvas','webgl'].includes(mode);}
-function dinoRenderPreference(){
- try{const mode=localStorage.getItem(DINO_RENDER_PREFERENCE);if(validDinoRenderer(mode))return mode;}catch(_){}
- return 'auto';
-}
+// Keep the renderer automatic. Android Telegram is the only container
+// where one-frame blackouts have been observed on an actual device.
+const DINO_SAFE_RENDER_STORAGE='capurex-render-recovery-v2';
 function androidTelegramGraphics(){
  const app=window.Telegram?.WebApp;
  return !!app?.initData&&(/^android/i.test(app.platform||'')||/Android/i.test(navigator.userAgent));
 }
 function dinoRenderType(){
- try{const mode=sessionStorage.getItem(DINO_SAFE_RENDER_STORAGE);if(mode==='on'||mode==='canvas')return Phaser.CANVAS;if(mode==='webgl')return Phaser.AUTO;}catch(_){}
- const mode=dinoRenderPreference();
- return mode==='canvas'||mode==='auto'&&androidTelegramGraphics()?Phaser.CANVAS:Phaser.AUTO;
-}
-function currentDinoRenderer(){
- const renderer=window.__dinomundoPhaserGame?.renderer?.type;
- return renderer==null?(dinoRenderType()===Phaser.CANVAS?'canvas':null):renderer===Phaser.CANVAS?'canvas':'webgl';
-}
-function syncDinoRenderSetting(){
- const control=$('#dinoRenderMode'),detail=$('#dinoRenderModeDetail'),apply=$('#applyDinoRenderMode');
- if(!control||!detail||!apply)return;
- const active=dinoRenderPreference(),selected=control.value,mode=currentDinoRenderer();
- const pending=selected!==active;
- detail.textContent=pending?'Se guarda la partida antes de recargar.':mode==='canvas'
-  ?'En uso: Compatible (Canvas).':mode==='webgl'?'En uso: Acelerado (WebGL).':'El juego seleccionará el mejor modo al iniciar.';
- apply.hidden=!pending;
-}
-function reloadDinoRenderer(mode,sessionOnly=false){
- if(!validDinoRenderer(mode))return;
- try{
-  if(sessionOnly)sessionStorage.setItem(DINO_SAFE_RENDER_STORAGE,mode);
-  else{
-   localStorage.setItem(DINO_RENDER_PREFERENCE,mode);
-   sessionStorage.removeItem(DINO_SAFE_RENDER_STORAGE);
-  }
- }catch(_){toast('No se pudo guardar el modo gráfico en este navegador.');return;}
- saveProgress();location.reload();
+ try{const mode=sessionStorage.getItem(DINO_SAFE_RENDER_STORAGE);if(mode==='canvas')return Phaser.CANVAS;if(mode==='webgl')return Phaser.AUTO;}catch(_){}
+ return androidTelegramGraphics()?Phaser.CANVAS:Phaser.AUTO;
 }
 function dinoFrameHasImage(source){
  if(!source?.width||!source?.height)return false;
@@ -9521,7 +9492,11 @@ function bindDinoRenderProtection(game){
  watch();
 }
 function retryDinoCompatibleImage(){
- reloadDinoRenderer(currentDinoRenderer()==='canvas'?'webgl':'canvas',true);
+ const current=window.__dinomundoPhaserGame?.renderer?.type;
+ const useCanvas=current==null?dinoRenderType()===Phaser.CANVAS:current===Phaser.CANVAS;
+ try{sessionStorage.setItem(DINO_SAFE_RENDER_STORAGE,useCanvas?'webgl':'canvas');}
+ catch(_){toast('No se pudo cambiar el modo de recuperación en este navegador.');return;}
+ saveProgress();location.reload();
 }
 
 const config={type:dinoRenderType(),parent:'scene',width:960,height:540,backgroundColor:'#b6c8a9',physics:{default:'arcade',arcade:{gravity:{y:1250},debug:false}},scale:{mode:Phaser.Scale.RESIZE,autoCenter:Phaser.Scale.NO_CENTER},render:{antialias:true,pixelArt:false},scene:[ValleyScene]};
@@ -9648,13 +9623,6 @@ async function startGame(){
 }
 $('#start').addEventListener('click',startGame);
 $('#retryDinoImage')?.addEventListener('click',retryDinoCompatibleImage);
-const dinoRenderSelect=$('#dinoRenderMode');
-if(dinoRenderSelect){
- dinoRenderSelect.value=dinoRenderPreference();
- dinoRenderSelect.addEventListener('change',syncDinoRenderSetting);
- $('#applyDinoRenderMode')?.addEventListener('click',()=>reloadDinoRenderer(dinoRenderSelect.value));
-}
-
 syncDinoTelegramChrome();
 window.Telegram?.WebApp?.onEvent?.('themeChanged',()=>syncDinoTelegramChrome());
 window.addEventListener('online',()=>{
