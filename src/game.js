@@ -10010,15 +10010,33 @@ function setMapRoute(target=null,announce=false){
  if(target!=null){stopHillRace(sceneRef);stopDinoWash(sceneRef);}
  sceneRef.mapRoute=target;if(target==null){sceneRef.dinoPlanMotion=null;sceneRef.destinationRoute=null;}
  const button=$('#map');if(button){
-  const mapActive=target!=null&&!['bowl','fountain','sofa','water-valley'].includes(sceneRef.dinoPlanMotion?.kind);
-  button.textContent=mapActive?'⏹ Parar ruta':'🏞️ Ruta';
+  const mapActive=Number.isFinite(target)&&!sceneRef.dinoPlanMotion;
+  button.textContent=mapActive?'📍 Ir directo':'🏞️ Ruta';
   button.setAttribute('aria-pressed',String(mapActive));
  }
  if(announce)toast(target==null?'🏁 Has llegado.':target===MAP_ROUTE_RIGHT?'🗺️ Rumbo a las Grutas Cristalinas.':'🗺️ De vuelta al Valle Verde.');
 }
+function arriveDirectlyOnRoute(){
+ const scene=sceneRef,target=scene?.mapRoute;
+ if(!Number.isFinite(target)||target<0||target>WORLD_W||scene.dinoPlanMotion||!player?.active||homeInside||plotReturn||liveMeetVisit?.pending)return;
+ const title=activeDinoMapTrip(scene)?.title??activeMapZone(target);
+ // Map targets on the banks are valid; arbitrary meeting points in deep water are not spawn points.
+ const x=target>3920&&target<4310?outdoorSpawnX(target):target;
+ if(neighborhood)leaveNeighborhood();
+ stopToChangeRoom();setMapRoute(null);
+ if(isSleeping)wakeUp();
+ const faceLeft=x<player.x;
+ player.body.reset(x,OUTDOOR_SPAWN_Y);player.setPosition(x,OUTDOOR_SPAWN_Y).setVelocity(0,0).setAcceleration(0,0).setFlipX(faceLeft);
+ scene.wasGrounded=false;scene.jumpBufferedUntil=-Infinity;
+ if(scene.scooter)updateScooter(scene,0);
+ followDinoOutdoors(scene);updateShelterButton(x);
+ savedWorldX=x;markDinoPlacement();notePetInteraction();saveProgress();
+ toast('📍 Has llegado a '+title+'.');
+}
 function toggleMapRoute(){
  if(!sceneRef||!player)return;
  if(plotReturn){toast('🗺️ Vuelve a tu plaza para hacer la ruta del mapa.');return;}
+ if(Number.isFinite(sceneRef.mapRoute)&&!sceneRef.dinoPlanMotion){arriveDirectlyOnRoute();return;}
  if(neighborhood)stopStreetBall(neighborhood);
  cancelNeighborGame();stopDinoBowl();
  if(sceneRef.mapRoute!=null){setMapRoute(null);player.setVelocityX(0);return;}
