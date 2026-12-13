@@ -1956,6 +1956,8 @@ function saveCreation(){
 }
 function ageInfo(){const days=Math.floor(Math.max(0,Date.now()-bornAt)/86400000);const stage=days<3?'Bebé':days<10?'Joven':days<35?'Adulto':'Anciano';const nextStageDays=days<3?3-days:days<10?10-days:days<35?35-days:null;const scale=days<3?.9+(days*.025):days<10?.975+(days-3)*.022:days<35?1.13+Math.min(.09,(days-10)*.0037):1.22;const activity=stage==='Bebé'?'curioso':stage==='Joven'?'juguetón':stage==='Adulto'?'equilibrado':'tranquilo';return {days,stage,scale,nextStageDays,activity};}
 const WORLD_W = 14000, GROUND_Y = 440;
+const SHARED_PLAZA_LEFT=3040,SHARED_PLAZA_RIGHT=3860,SHARED_PLAZA_MID=3450;
+const onSharedPlaza=x=>Number.isFinite(x)&&x>=SHARED_PLAZA_LEFT&&x<=SHARED_PLAZA_RIGHT;
 const RIVER_LEFT=3920,RIVER_RIGHT=4310,RIVER_WATER_Y=GROUND_Y+8;
 const LAKE_X=850,LAKE_WATER_LEFT=530,LAKE_WATER_RIGHT=1170,LAKE_FORD_Y=GROUND_Y,LAKE_SURFACE_Y=LAKE_FORD_Y-5;
 function lakeFootContact(x,footY){
@@ -5910,29 +5912,53 @@ async function loadDinoOnlineCount(force=false){
  return dinoGlobalRequest;
 }
 let dinoLinkProblem='';
-let requestedPublicEntry=false;
+let requestedPublicEntry=false,publicPlazaTrip=null;
 function renderPublicWorldEntry(state=dinoOnlineConnectionState()){
  const button=$('#enterPublicWorld'),status=$('#publicWorldEntryStatus');if(!button||!status)return;
  const here=state==='online'&&liveRoom===WORLD_LIVE_REQUEST&&!worldMeetInvite&&!liveMeetVisit&&!plotReturn;
  const count=Math.max(0,liveRoomCount()-1);
- const hint=here?(count?activePublicWorldName()+' · '+count+(count===1?' mascota más en tu mundo.':' mascotas más en tu mundo.'):activePublicWorldName()+' · Todavía no hay otras mascotas. Puedes explorar mientras llegan.'):
+ const hint=publicPlazaTrip?'Viajando a la Plaza del Valle…':here?(count?activePublicWorldName()+' · '+count+(count===1?' mascota más en tu mundo.':' mascotas más en tu mundo.'):activePublicWorldName()+' · Todavía no hay otras mascotas. Puedes explorar mientras llegan.'):
   state==='telegram'?'Abre Tamagotchi desde el bot para entrar.':
   state==='session'?'Vuelve a abrir el juego desde el bot para renovar tu sesión.':
   state==='network'?'No hay Internet. Vuelve a intentarlo cuando se conecte.':
   state==='replaced'?'Esta cuenta está abierta en otra sesión. Puedes entrar desde este móvil.':
   requestedPublicEntry&&state==='connecting'?'Conectando con tu mundo…':'Puedes explorar aunque no haya nadie más.';
  if(status.textContent!==hint)status.textContent=hint;
- const label=requestedPublicEntry&&state==='connecting'?'Entrando…':'Entrar al mundo online';if(button.textContent!==label)button.textContent=label;
- button.disabled=requestedPublicEntry&&state==='connecting';
+ const label=publicPlazaTrip||requestedPublicEntry&&state==='connecting'?'Entrando…':'Entrar al mundo online';if(button.textContent!==label)button.textContent=label;
+ button.disabled=!!publicPlazaTrip||requestedPublicEntry&&state==='connecting';
+}
+function clearPublicPlazaTrip(){
+ if(publicPlazaTrip)clearTimeout(publicPlazaTrip.timer);publicPlazaTrip=null;
 }
 function completePublicWorldEntry(){
- if(!requestedPublicEntry||liveRoom!==WORLD_LIVE_REQUEST||liveMeetVisit||worldMeetInvite||!liveRosterReady()||!player?.active)return;
+ if(!requestedPublicEntry||publicPlazaTrip||liveRoom!==WORLD_LIVE_REQUEST||liveMeetVisit||worldMeetInvite||!liveRosterReady()||!player?.active)return;
  requestedPublicEntry=false;
- closeSocialHub();
- if(homeInside)leaveHome();
- toast('🌍 '+activePublicWorldName()+' · '+(liveRoomCount()===1?'De momento estás solo. Explora mientras llegan los demás.':'Ya estás en el mapa online.'));
+ if(!homeInside&&onSharedPlaza(player.x)){closeSocialHub();toast('🌍 Ya estás en la Plaza del Valle · '+activePublicWorldName()+'.');return;}
+ const id=crypto.randomUUID(),session=liveSocket;
+ if(!sendPlazaGame({type:'country_plaza_enter',id})){renderPublicWorldEntry();return;}
+ publicPlazaTrip={id,session,timer:setTimeout(()=>{
+  if(publicPlazaTrip?.id!==id)return;
+  clearPublicPlazaTrip();renderPublicWorldEntry();toast('No pudimos llevarte a la plaza. Vuelve a tocar Mundo.');
+  if(liveSocket===session)connectLive(WORLD_LIVE_REQUEST,true);
+ },6500)};
+ renderPublicWorldEntry();
+}
+function handlePublicPlazaArrival(m){
+ const trip=publicPlazaTrip;
+ if(!trip||trip.session!==liveSocket||m.id!==trip.id)return;
+ clearPublicPlazaTrip();renderPublicWorldEntry();
+ if(m.error){toast(m.error);return;}
+ const x=Number(m.x)*WORLD_W/100;
+ if(!onSharedPlaza(x)||!player?.active)return;
+ if(isSleeping)wakeUp();
+ closeSocialHub();closePlazaChat();closePrivateChat();
+ setPlotScenePlacement(x,OUTDOOR_SPAWN_Y,false);
+ markDinoPlacement();notePetInteraction();lastNetX=-1;
+ updateShelterButton(x);saveProgress();
+ toast('🌍 Plaza del Valle · '+activePublicWorldName()+(liveRoomCount()===1?' · Puedes explorar mientras llegan otros.':' · ¡Ya estás en el punto de encuentro!'));
 }
 async function requestPublicWorldEntry(){
+ if(publicPlazaTrip)return;
  const state=dinoOnlineConnectionState();
  if(state==='telegram'||state==='session'||state==='network'){renderPublicWorldEntry(state);return;}
  requestedPublicEntry=true;
@@ -6071,12 +6097,13 @@ function removeRemotePeer(uid){
  }
  delete livePeers[uid];liveMapSeen.delete(uid);onlineCount();
 }
-function handleLiveMessage(m){if(!m)return;if(m.type==='pet_daily_state'){applyOnlineDaily(m,true);return;}if(m.type==='pet_daily_unavailable'){loadOnlineDaily();return;}if(m.type==='pet_whisper'||m.type==='pet_whisper_notice'){handleWhisperMessage(m);return;}if(typeof m.type==='string'&&m.type.startsWith('pet_game_')){handlePlazaGameMessage(m);return;}if(m.type==='replaced'){liveFeed('⚠️ Esta sesión se ha cerrado porque has abierto el juego en otra ventana.');return;}if(m.type==='welcome'){liveSelf=m.self||null;Object.keys(peerSprites).forEach(removeRemotePeer);liveMapSeen.clear();livePeers={};(m.peers||[]).forEach(addRemotePeer);onlineCount();loadDinoOnlineCount(true);if(!$('#playersSocialPanel')?.hidden)renderPlazaGames();liveFeed(liveRoom===WORLD_LIVE_REQUEST?'🌐 Mundo '+activePublicWorldName()+': conectado.':'🏡 Parcela privada: conectado.');return;}if(m.type==='joined'){addRemotePeer(m.peer);if(!$('#playersSocialPanel')?.hidden)renderPlazaGames();liveFeed('🦕 '+m.peer.name+' ha entrado al mundo.');return;}if(m.type==='left'){if((liveGame?.mode==='fossils'&&liveGame.type==='pet_game_state'||isWaitingFossilInvite())&&liveGame.otherUid===m.uid){closeCoopFossilGame();toast('🐚 Tu compañero se ha desconectado.');}removeRemotePeer(m.uid);if(!$('#playersSocialPanel')?.hidden)renderPlazaGames();liveFeed('👋 '+(m.name||'Un jugador')+' se ha marchado.');return;}if(m.type==='move'){if(livePeers[m.uid]){livePeers[m.uid].x=Number(m.x);livePeers[m.uid].canWhisper=m.canWhisper===true;noteLiveMapPeer(m.uid,m.canWhisper);}const p=peerSprites[String(m.uid)];if(p){p.targetX=(Number(m.x)||0)/100*WORLD_W;p.targetY=Number.isFinite(Number(m.y))?Number(m.y):GROUND_Y-42;p.facing=!!m.facing;p.state=String(m.state||'idle');p.crouching=!!m.crouching;p.sprite.setFlipX(p.facing);}return;}if(m.type==='emote'){const p=peerSprites[String(m.uid)];if(p&&sceneRef){const icon={wave:'👋',dance:'💃',jump:'✨',heart:'💚',ball:'⚽',skate:'🛹',joke:'😜',prank:'🤪',challenge:'🤝',accept:'🎮',goal:'🥅'}[m.action]||'👋';p.bubble?.destroy();p.bubble=sceneRef.add.text(p.sprite.x,p.sprite.y-104,icon,{fontSize:'25px'}).setOrigin(.5).setDepth(15);sceneRef.time.delayedCall(1500,()=>{p.bubble?.destroy();p.bubble=null;});}if(m.action==='challenge'){pendingChallenge={uid:String(m.uid||''),id:String(m.challengeId||'')};$('#acceptChallenge').hidden=false;toast('🤝 '+(m.from||'Una mascota')+' te reta a jugar. ¡Acepta desde el botón!');}
+function handleLiveMessage(m){if(!m)return;if(m.type==='country_plaza_arrival'){handlePublicPlazaArrival(m);return;}if(m.type==='pet_daily_state'){applyOnlineDaily(m,true);return;}if(m.type==='pet_daily_unavailable'){loadOnlineDaily();return;}if(m.type==='pet_whisper'||m.type==='pet_whisper_notice'){handleWhisperMessage(m);return;}if(typeof m.type==='string'&&m.type.startsWith('pet_game_')){handlePlazaGameMessage(m);return;}if(m.type==='replaced'){liveFeed('⚠️ Esta sesión se ha cerrado porque has abierto el juego en otra ventana.');return;}if(m.type==='welcome'){liveSelf=m.self||null;Object.keys(peerSprites).forEach(removeRemotePeer);liveMapSeen.clear();livePeers={};(m.peers||[]).forEach(addRemotePeer);onlineCount();loadDinoOnlineCount(true);if(!$('#playersSocialPanel')?.hidden)renderPlazaGames();liveFeed(liveRoom===WORLD_LIVE_REQUEST?'🌐 Mundo '+activePublicWorldName()+': conectado.':'🏡 Parcela privada: conectado.');return;}if(m.type==='joined'){addRemotePeer(m.peer);if(!$('#playersSocialPanel')?.hidden)renderPlazaGames();liveFeed('🦕 '+m.peer.name+' ha entrado al mundo.');return;}if(m.type==='left'){if((liveGame?.mode==='fossils'&&liveGame.type==='pet_game_state'||isWaitingFossilInvite())&&liveGame.otherUid===m.uid){closeCoopFossilGame();toast('🐚 Tu compañero se ha desconectado.');}removeRemotePeer(m.uid);if(!$('#playersSocialPanel')?.hidden)renderPlazaGames();liveFeed('👋 '+(m.name||'Un jugador')+' se ha marchado.');return;}if(m.type==='move'){if(livePeers[m.uid]){livePeers[m.uid].x=Number(m.x);livePeers[m.uid].canWhisper=m.canWhisper===true;noteLiveMapPeer(m.uid,m.canWhisper);}const p=peerSprites[String(m.uid)];if(p){p.targetX=(Number(m.x)||0)/100*WORLD_W;p.targetY=Number.isFinite(Number(m.y))?Number(m.y):GROUND_Y-42;p.facing=!!m.facing;p.state=String(m.state||'idle');p.crouching=!!m.crouching;p.sprite.setFlipX(p.facing);}return;}if(m.type==='emote'){const p=peerSprites[String(m.uid)];if(p&&sceneRef){const icon={wave:'👋',dance:'💃',jump:'✨',heart:'💚',ball:'⚽',skate:'🛹',joke:'😜',prank:'🤪',challenge:'🤝',accept:'🎮',goal:'🥅'}[m.action]||'👋';p.bubble?.destroy();p.bubble=sceneRef.add.text(p.sprite.x,p.sprite.y-104,icon,{fontSize:'25px'}).setOrigin(.5).setDepth(15);sceneRef.time.delayedCall(1500,()=>{p.bubble?.destroy();p.bubble=null;});}if(m.action==='challenge'){pendingChallenge={uid:String(m.uid||''),id:String(m.challengeId||'')};$('#acceptChallenge').hidden=false;toast('🤝 '+(m.from||'Una mascota')+' te reta a jugar. ¡Acepta desde el botón!');}
  if(m.action==='accept'&&outgoingChallenge&&String(m.challengeId||'')===outgoingChallenge){outgoingChallenge=null;startCoopPlay(m.from||'Tu rival');}
  if(m.action==='goal'){showPetThought('🥅');toast('⚽ ¡Gol en el partido de mascotas!');}
  liveFeed((({ball:'⚽',skate:'🛹',joke:'😜',prank:'🤪',challenge:'🤝',accept:'🎮',goal:'🥅',dance:'💃',jump:'✨',heart:'💚',wave:'👋'})[m.action]||'🎉')+' '+(m.from||'Un jugador')+' está haciendo una actividad.');return;}if(m.type==='country_chat_recent'){mergeRecentCountryChat(m.messages);return;}if(m.type==='chat'){addChatMessage(m);}}
 window.dinomundoLiveHandle=handleLiveMessage;
 function resetLiveRoomPresentation(){
+ clearPublicPlazaTrip();
  for(const uid of Object.keys(peerSprites))removeRemotePeer(uid);
  livePeers={};liveMapSeen.clear();liveSelf=null;
  if(!$('#playersSocialPanel')?.hidden)renderPlazaGames();
@@ -6188,6 +6215,43 @@ async function connectLive(roomName=WORLD_LIVE_REQUEST,force=false){
 }
 
 
+function mountDinoSharedPlaza(scene){
+ const left=SHARED_PLAZA_LEFT,right=SHARED_PLAZA_RIGHT,mid=SHARED_PLAZA_MID,y=GROUND_Y;
+ const g=scene.add.graphics().setName('shared-country-plaza').setDepth(1.37);
+ g.fillStyle(0x456938,.33);g.fillEllipse(mid,y-5,840,70);
+ g.fillStyle(0xbb9866);g.fillEllipse(mid,y-3,805,54);
+ g.fillStyle(0xdac08b);g.fillEllipse(mid,y-7,772,42);
+ g.lineStyle(2,0xf5dfaa,.7);g.strokeEllipse(mid,y-8,705,30);
+ for(let i=0;i<53;i++){
+  const px=left+35+i*14,edge=Math.sin(Math.PI*(px-left)/(right-left));
+  if(edge<.18)continue;
+  const py=y+10+edge*9;g.fillStyle(i%2?0xa4896a:0xc2a77e,.95);g.fillRoundedRect(px,py,12,5,2);
+ }
+ for(const x of [left+68,mid-114,mid+114,right-68]){
+  g.fillStyle(0x455b3b,.3);g.fillEllipse(x,y-4,38,10);
+  g.fillStyle(0x6a543e);g.fillRoundedRect(x-4,y-87,8,83,4);
+  g.fillStyle(0xc69e67);g.fillRoundedRect(x-2,y-87,4,79,2);
+  g.fillStyle(0xfece72);g.fillCircle(x,y-89,7);
+  const c=x<mid?0x367863:0x426e85;
+  g.fillStyle(c);g.fillRoundedRect(x+4,y-78,34,25,4);g.fillTriangle(x+30,y-78,x+48,y-65,x+30,y-53);
+  g.fillStyle(0xffedb5);g.fillCircle(x+19,y-65,4);
+ }
+ for(const x of [mid-237,mid+232]){
+  g.fillStyle(0x374b35,.24);g.fillEllipse(x,y-9,105,14);
+  g.fillStyle(0x725743);g.fillRoundedRect(x-39,y-31,7,25,3);g.fillRoundedRect(x+32,y-31,7,25,3);
+  g.fillStyle(0x9c6d46);g.fillRoundedRect(x-47,y-41,94,15,4);
+  g.fillStyle(0xd5a371);g.fillRoundedRect(x-47,y-29,94,7,3);
+  g.lineStyle(2,0xeac498,.7);g.lineBetween(x-38,y-37,x+39,y-37);
+ }
+ g.fillStyle(0x455c54,.3);g.fillEllipse(mid,y-10,171,29);
+ g.fillStyle(0x798c79);g.fillEllipse(mid,y-22,149,39);
+ g.fillStyle(0xadc4a6);g.fillEllipse(mid,y-29,149,34);
+ g.fillStyle(0x4b9e9c);g.fillEllipse(mid,y-29,125,23);
+ g.lineStyle(2,0xcbf0d7,.85);g.strokeEllipse(mid,y-29,117,18);
+ g.fillStyle(0x96a991);g.fillRoundedRect(mid-9,y-56,18,26,6);
+ g.fillStyle(0xcad3b1);g.fillEllipse(mid,y-54,40,11);
+ for(let i=0;i<3;i++){g.lineStyle(2,0xa9dfe1,.82);g.beginPath();g.moveTo(mid,y-66-i*2);g.lineTo(mid-12-i*5,y-47);g.strokePath();g.beginPath();g.moveTo(mid,y-66-i*2);g.lineTo(mid+12+i*5,y-47);g.strokePath();}
+}
 function paintButterflies(scene){
  const palettes=[['#edb68d','#a85854','#583a3c'],['#b6dacf','#559d9d','#374d56'],['#f5cb86','#b97855','#64444d'],['#d7b7da','#9a739f','#494357']];
  palettes.forEach(([light,mid,ink],i)=>{
@@ -6254,6 +6318,7 @@ class ValleyScene extends Phaser.Scene {
   if(this._dinomundoCreated)return;this._dinomundoCreated=true;
   sceneRef=this; this.physics.world.setBounds(0,0,WORLD_W,GROUND_Y+180);
   paintDinoWorld(this);
+  mountDinoSharedPlaza(this);
   refreshSceneShelter(this);
   this.cameras.main.setBounds(0,0,WORLD_W,GROUND_Y+180);
   this.skyBackdrop=this.add.image(0,0,'dm-sky').setOrigin(0).setScrollFactor(0).setDepth(-11).setDisplaySize(this.scale.width,this.scale.height);
@@ -6318,7 +6383,7 @@ class ValleyScene extends Phaser.Scene {
   this.riverSurface=this.add.tileSprite(4115,RIVER_WATER_Y,390,18,'river-surface').setOrigin(.5).setDepth(0);
   [3990,4080,4170,4260].forEach((x,i)=>{const stone=this.add.ellipse(x,GROUND_Y+2-(i%2)*8,66,22,0x8e9b91).setStrokeStyle(3,0x687a72);this.physics.add.existing(stone,true);stone.body.setSize(62,18);ground.add(stone);});
 
-  for(let i=0;i<166;i++){const tx=70+i*84;if((tx>1350&&tx<1850)||((tx<2400||tx>2700&&tx<4350)&&i%4===0)||(tx>9500&&i%3===0))continue;if((tx<3900||tx>4320)&&!(tx>8200&&tx<9500)&&!(tx>10625&&tx<11815)&&!(tx>11800&&tx<12900)&&!(tx>13300&&tx<14000)){const s=.55+(i%5)*.12;makeTree(this,tx,GROUND_Y-18-(i%3)*3,s);if(i%2===0)makeBush(this,tx+42,GROUND_Y-14,.62+(i%3)*.14);}}
+  for(let i=0;i<166;i++){const tx=70+i*84;if(onSharedPlaza(tx)||(tx>1350&&tx<1850)||((tx<2400||tx>2700&&tx<4350)&&i%4===0)||(tx>9500&&i%3===0))continue;if((tx<3900||tx>4320)&&!(tx>8200&&tx<9500)&&!(tx>10625&&tx<11815)&&!(tx>11800&&tx<12900)&&!(tx>13300&&tx<14000)){const s=.55+(i%5)*.12;makeTree(this,tx,GROUND_Y-18-(i%3)*3,s);if(i%2===0)makeBush(this,tx+42,GROUND_Y-14,.62+(i%3)*.14);}}
   // Acantilados del Cañón Rojo y entrada de las Grutas Cristalinas.
   this.add.image(8670,GROUND_Y-60,'dm-canyon').setDisplaySize(1250,322).setDepth(-3);
   this.add.image(12420,GROUND_Y-55,'dm-cave').setDepth(-2);
@@ -7174,7 +7239,7 @@ function startCoopPlay(friendName){
 const MAP_ROUTE_LEFT=105,MAP_ROUTE_RIGHT=13920;
 const DINO_DESTINATIONS=[
  {key:'valley',x:265,title:'Valle Verde'},{key:'lake',x:850,title:'Lago de los Juncos'},
- {key:'hills',x:2850,title:'Colinas Doradas'},{key:'river',x:3910,reach:7,title:'Riachuelo'},
+ {key:'hills',x:2850,title:'Colinas Doradas'},{key:'shared-plaza',x:SHARED_PLAZA_MID,title:'Plaza del Valle'},{key:'river',x:3910,reach:7,title:'Riachuelo'},
  {key:'forest',x:6420,title:'Bosque Antiguo'},{key:'canyon',x:FOSSIL_DIG_X,title:'Cañón Rojo'},
  {key:'lookout',x:VOLCANO_LOOKOUT_X,title:'Mirador del Volcán'},
  {key:'lava',x:LAVA_OBSIDIAN_X-58,title:'Cueva de Lava'},
@@ -7440,6 +7505,7 @@ function routeDecision(x,target,manual=false,reach=32){
 }
 function activeMapZone(x,inside=false,type='house'){
  if(inside)return ({cabin:'🪵 Mi cabaña',cave:'🪨 Mi cueva',tent:'⛺ Mi tienda'})[type]||'🏡 Mi casa';
+ if(onSharedPlaza(x))return '🌍 Plaza del Valle';
  if(x>=3900&&x<=4320)return '💧 Riachuelo';
  return x>LAVA_EXIT_X?'💎 Grutas Cristalinas':x>=LAVA_MOUTH_X?'🔥 Cueva de Lava':x>=LAVA_ZONE_START?'🌋 Mirador del Volcán':x>8500?'🪨 Cañón Rojo':x>4320?'🌲 Bosque Antiguo':x>530&&x<1170?'🏞️ Lago de los Juncos':x>2500?'🌄 Colinas Doradas':'🌳 Valle Verde';
 }
