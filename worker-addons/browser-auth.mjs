@@ -27,6 +27,7 @@ function withSchema(db){
   db.prepare('CREATE INDEX IF NOT EXISTS capu_web_flow_exp_v1 ON capurex_web_login_flow_v1(expires)'),
   db.prepare('CREATE TABLE IF NOT EXISTS capurex_web_pair_v1(browser_hash TEXT PRIMARY KEY, code_hash TEXT NOT NULL UNIQUE, expires INTEGER NOT NULL, owner_id TEXT)'),
   db.prepare('CREATE INDEX IF NOT EXISTS capu_web_pair_exp_v1 ON capurex_web_pair_v1(expires)'),
+  db.prepare('CREATE TABLE IF NOT EXISTS capurex_web_resume_v1(ticket_hash TEXT PRIMARY KEY,browser_hash TEXT NOT NULL,owner_id TEXT NOT NULL,expires INTEGER NOT NULL)'),
   db.prepare('CREATE TABLE IF NOT EXISTS capurex_web_session_v1(session_hash TEXT PRIMARY KEY,owner_id TEXT NOT NULL,expires INTEGER NOT NULL)'),
   db.prepare('CREATE INDEX IF NOT EXISTS capu_web_session_exp_v1 ON capurex_web_session_v1(expires)')
  ]).catch(e=>{schemaCache.delete(db);throw e});schemaCache.set(db,p);return p;
@@ -60,8 +61,10 @@ export async function readBrowserSession(req,env,now=Math.floor(Date.now()/1000)
  return pairEnabled(env)&&row?.owner_id!==env.CAPUREX_WEB_PAIR_OWNER?null:row?.owner_id||null;
 }
 const esc=s=>String(s).replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[x]);
-function page({title,note,body='',status=200,cookies=[]}){
- const headers=new Headers({...baseHeaders,'Referrer-Policy':'same-origin','Content-Type':'text/html; charset=utf-8'});for(const value of cookies)headers.append('Set-Cookie',value);
+function page({title,note,body='',status=200,cookies=[],scriptHash=null}){
+ const headers=new Headers({...baseHeaders,'Referrer-Policy':scriptHash?'no-referrer':'same-origin','Content-Type':'text/html; charset=utf-8'});
+ if(scriptHash)headers.set('Content-Security-Policy',baseHeaders['Content-Security-Policy']+"; script-src 'sha256-"+scriptHash+"'");
+ for(const value of cookies)headers.append('Set-Cookie',value);
  return new Response(`<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#17253a"><title>CapuRex · Cuenta web</title><style>:root{color-scheme:dark;font:16px/1.5 system-ui;background:#17253a;color:#fff4d8}body{margin:0;min-height:100dvh;display:grid;place-items:center}main{box-sizing:border-box;width:min(93vw,29rem);padding:2rem 1.4rem;background:#22334a;border:1px solid #536e79;border-radius:20px}h1{font-size:clamp(1.7rem,8vw,2.4rem);line-height:1.04;margin:.7rem 0}small{color:#8fddc2;font-weight:800;letter-spacing:.08em}p{color:#d9e8e5}button{background:#96e0c3;color:#132b2c;padding:.85rem 1rem;min-height:48px;width:100%;border:0;border-radius:10px;font:700 1rem system-ui;cursor:pointer}a{color:#a7e8d4}form{margin:1rem 0 0}</style><main><small>CAPUREX · ACCESO WEB</small><h1>${esc(title)}</h1><p>${esc(note)}</p>${body}</main></html>`,{status,headers});
 }
 export async function approveBrowserPair(env,owner,text,now=Math.floor(Date.now()/1000)){
@@ -70,8 +73,14 @@ export async function approveBrowserPair(env,owner,text,now=Math.floor(Date.now(
  if(!match||!match[1])return {ok:false,help:true};
  if(owner!==env.CAPUREX_WEB_PAIR_OWNER)return {ok:false};
  await withSchema(env.DB);
- const pair=await env.DB.prepare('UPDATE capurex_web_pair_v1 SET owner_id=? WHERE code_hash=? AND expires>? AND owner_id IS NULL RETURNING browser_hash').bind(owner,await digest(match[1].toUpperCase()),now).first();
- return {ok:!!pair};
+ const pair=await env.DB.prepare('UPDATE capurex_web_pair_v1 SET owner_id=? WHERE code_hash=? AND expires>? AND owner_id IS NULL RETURNING browser_hash,expires').bind(owner,await digest(match[1].toUpperCase()),now).first();
+ if(!pair)return {ok:false};
+ const ticket=random();
+ await env.DB.batch([
+  env.DB.prepare('DELETE FROM capurex_web_resume_v1 WHERE expires<=?').bind(now),
+  env.DB.prepare('INSERT INTO capurex_web_resume_v1(ticket_hash,browser_hash,owner_id,expires) VALUES(?,?,?,?)').bind(await digest(ticket),pair.browser_hash,owner,Math.min(pair.expires,now+300))
+ ]);
+ return {ok:true,url:origin+base+'?continuar=1#'+ticket};
 }
 function landing(configured,error=false,pair=false){
  return page({title:'Abre tu partida',note:!configured?'El acceso web todavía no está activado. Puedes seguir jugando desde Telegram.':error?'No se completó el inicio de sesión. Puedes intentarlo de nuevo.':'Usa tu cuenta de Telegram para comprobar que podemos recuperar tu mascota existente.',
@@ -91,6 +100,11 @@ export async function browserAuthRoute(req,env,{fetcher=fetch,pilotRead=null,pil
  if(!ready)return u.pathname===base?landing(false):page({title:'Acceso no disponible',note:'Todavía no está habilitado el acceso web.',status:503});
  try{
   if(u.pathname===base){
+   if(u.searchParams.get('continuar')==='1'&&pairEnabled(env)){
+    const script="(()=>{const t=location.hash.slice(1);const f=document.querySelector('form');history.replaceState(null,'','/cuenta-web?continuar=1');if(!/^[A-Za-z0-9_-]{43}$/.test(t)){document.querySelector('#continuarAviso').textContent='Abre otra vez el botón de confirmación del bot.';return;}f.elements.continuar.value=t;f.querySelector('button').disabled=false;})();";
+    const scriptHash=btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest('SHA-256',encoder.encode(script)))));
+    return page({title:'Telegram ya confirmó tu cuenta',note:'Pulsa continuar para abrir la prueba en este navegador.',body:'<p id="continuarAviso"></p><form action="/cuenta-web/confirmar" method="post"><input type="hidden" name="continuar"><button disabled>Continuar en este navegador</button></form><script>'+script+'</'+'script>',scriptHash});
+   }
    const owner=await readBrowserSession(req,env,now);if(!owner)return landing(true,u.searchParams.get('error')==='1',pairEnabled(env));
    const pet=await env.DB.prepare('SELECT name FROM pets WHERE telegram_id=? AND birth_at IS NOT NULL').bind(owner).first();
    if(pet&&env.CAPUREX_SYNC_PILOT==='on'&&pilotRead){
@@ -124,7 +138,7 @@ export async function browserAuthRoute(req,env,{fetcher=fetch,pilotRead=null,pil
    if(!pairEnabled(env))return landing(false);
    const browser=random(),cmd=makeCode(),prior=existingCookie(req,pairCookie);
    const stmts=[env.DB.prepare('DELETE FROM capurex_web_pair_v1 WHERE expires<=?').bind(now)];
-   if(isToken(prior))stmts.push(env.DB.prepare('DELETE FROM capurex_web_pair_v1 WHERE browser_hash=?').bind(await digest(prior)));
+   if(isToken(prior))stmts.push(env.DB.prepare('DELETE FROM capurex_web_pair_v1 WHERE browser_hash=? AND owner_id IS NULL').bind(await digest(prior)));
    stmts.push(env.DB.prepare('INSERT INTO capurex_web_pair_v1(browser_hash,code_hash,expires) SELECT ?,?,? WHERE (SELECT COUNT(*) FROM capurex_web_pair_v1)<120').bind(await digest(browser),await digest(cmd),now+flowSeconds));
    const written=await env.DB.batch(stmts);
    if(written.at(-1)?.meta?.changes===0)return page({title:'Prueba ocupada',note:'Inténtalo de nuevo en unos minutos.',status:429});
@@ -134,16 +148,33 @@ export async function browserAuthRoute(req,env,{fetcher=fetch,pilotRead=null,pil
   if(u.pathname===base+'/confirmar'){
    if(!pairEnabled(env))return landing(false);
    const browser=existingCookie(req,pairCookie);
-   if(!isToken(browser))return redirect(base+'?error=1');
-   const key=await digest(browser),token=random(),session=await digest(token),old=existingCookie(req,sessionCookie);
+   let ticket=null;
+   const body=req.body?.getReader();
+   if(body&&/^application\/x-www-form-urlencoded(?:;|$)/i.test(req.headers.get('content-type')||'')){
+    let raw='',size=0;const rd=new TextDecoder();
+    try{for(;;){const {done,value}=await body.read();if(done)break;size+=value.length;if(size>256){await body.cancel();return redirect(base+'?error=1');}raw+=rd.decode(value,{stream:true});}raw+=rd.decode();}
+    catch(_){return redirect(base+'?error=1');}
+    const form=new URLSearchParams(raw);
+    if(form.has('continuar')){
+     if([...form.keys()].length!==1||!isToken(form.get('continuar')))return redirect(base+'?error=1');
+     ticket=await digest(form.get('continuar'));
+    }
+   }
+   if(!ticket&&!isToken(browser))return redirect(base+'?error=1');
+   const key=ticket?null:await digest(browser),token=random(),session=await digest(token),old=existingCookie(req,sessionCookie);
    // Consume exactly once, in the same D1 batch that grants the browser session.
-   const stmts=[
-    env.DB.prepare('INSERT INTO capurex_web_session_v1(session_hash,owner_id,expires) SELECT ?,owner_id,? FROM capurex_web_pair_v1 WHERE browser_hash=? AND expires>? AND owner_id IS NOT NULL').bind(session,now+sessionSeconds,key,now),
+   const stmts=ticket?[
+    env.DB.prepare('INSERT INTO capurex_web_session_v1(session_hash,owner_id,expires) SELECT ?,p.owner_id,? FROM capurex_web_resume_v1 t JOIN capurex_web_pair_v1 p ON p.browser_hash=t.browser_hash AND p.owner_id=t.owner_id WHERE t.ticket_hash=? AND t.expires>? AND p.expires>? AND p.owner_id=?').bind(session,now+sessionSeconds,ticket,now,now,env.CAPUREX_WEB_PAIR_OWNER),
+    env.DB.prepare('DELETE FROM capurex_web_pair_v1 WHERE browser_hash=(SELECT browser_hash FROM capurex_web_resume_v1 WHERE ticket_hash=?) AND EXISTS(SELECT 1 FROM capurex_web_session_v1 WHERE session_hash=?)').bind(ticket,session),
+    env.DB.prepare('DELETE FROM capurex_web_resume_v1 WHERE ticket_hash=?').bind(ticket)
+   ]:[
+    env.DB.prepare('INSERT INTO capurex_web_session_v1(session_hash,owner_id,expires) SELECT ?,owner_id,? FROM capurex_web_pair_v1 WHERE browser_hash=? AND expires>? AND owner_id=?').bind(session,now+sessionSeconds,key,now,env.CAPUREX_WEB_PAIR_OWNER),
     env.DB.prepare('DELETE FROM capurex_web_pair_v1 WHERE browser_hash=? AND EXISTS(SELECT 1 FROM capurex_web_session_v1 WHERE session_hash=?)').bind(key,session)
    ];
    if(isToken(old))stmts.push(env.DB.prepare('DELETE FROM capurex_web_session_v1 WHERE session_hash=? AND EXISTS(SELECT 1 FROM capurex_web_session_v1 WHERE session_hash=?)').bind(await digest(old),session));
    await env.DB.batch(stmts);
    if(!await env.DB.prepare('SELECT owner_id FROM capurex_web_session_v1 WHERE session_hash=?').bind(session).first()){
+    if(ticket)return redirect(base+'?error=1');
     const pair=await env.DB.prepare('SELECT expires FROM capurex_web_pair_v1 WHERE browser_hash=? AND expires>?').bind(key,now).first();
     if(!pair)return redirect(base+'?error=1',[cookie(pairCookie,'',0)]);
     return page({title:'Falta confirmar',note:'No hemos recibido el comando en el bot todavía.',body:'<p><a href="https://t.me/CapuRexbot">Volver a CapuRex en Telegram</a></p><form action="/cuenta-web/confirmar" method="post"><button>Ya envié el comando</button></form><p><a href="/cuenta-web">Empezar de nuevo</a></p>'});
