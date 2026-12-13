@@ -126,7 +126,7 @@ async function resolveCapuSaveMode({origin,query,initData,fetcher,timeout=6000})
  if(query.get('singleSave')==='android'&&query.get('apkDemo')==='1'&&!initData)return 'android';
  if(query.get('capurex')!=='1'||!initData)return '';
  try{
-  const res=await fetcher('/api/capurex/save-mode',{
+  const res=await fetcher('/api/capurex/save-mode'+(query.get('androidPilot')==='1'?'?enroll=1':''),{
    method:'GET',cache:'no-store',credentials:'same-origin',signal:AbortSignal.timeout(timeout),
    headers:{'x-telegram-init-data':initData}
   });
