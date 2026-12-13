@@ -2315,7 +2315,8 @@ function roomPetTargetY(scene){
  if(isSleeping)return floor+roomFixedY('bed')-ROOM_CATALOG.bed[4];
  if(scene.bowlSip?.source==='bowl')return floor+roomFixedY('bowl')-ROOM_CATALOG.bowl[4];
  if(scene.litterClean||scene.litterVisit)return floor+roomFixedY('litter')-ROOM_CATALOG.litter[4];
- return floor;
+ if(scene.bedWalk||['bowl','sofa'].includes(scene.dinoPlanMotion?.kind))return floor;
+ return floor-24;
 }
 function decorSnapshot(){return {items:{...homeDecor},positions:JSON.parse(JSON.stringify(homeDecorPositions)),finish:{...homeFinish},colors:{...furnitureColors},editedAt:homeDecorEditedAt};}
 function rememberDecorUndo(){homeDecorHistory.push(decorSnapshot());if(homeDecorHistory.length>20)homeDecorHistory.shift();}
@@ -2583,7 +2584,7 @@ function followDinoOutdoors(scene=sceneRef){
  // Keep the lane in the same part of the window while Dino jumps or lands.
  // startFollow recenters once, so apply the vertical framing afterwards.
  c.setDeadzone(0,0);c.startFollow(player,true,.2,0);
- c.centerOn(player.x,outdoorCameraCenterY(scene.scale.height,zoom));
+ c.centerOn(player.x,outdoorLaneCameraCenter(scene,zoom));
 }
 function syncShelterControls(inside){
  const quick=$('#actionQuick'),refuge=$('#refugeActions'),skate=$('#skate'),map=$('#map'),home=$('#home');
@@ -5628,8 +5629,10 @@ function nearbyInteractionTarget(scene){
  if(!player?.active||homeInside||plotReturn||isSleeping||hiddenAt||hasDinoDetailPanel()||
   ['#socialHub','#shelterHub','#plazaChatOverlay','#privateChatOverlay'].some(id=>$(id)?.hidden===false))return null;
  const x=player.x,tree=scene.homeTreeView,garden=scene.gardenNook,bird=scene.pteroTrail?.bird,trail=scene.mudTrail;
- if(tree?.stage==='soil'&&!careMemory.homeTreeAt&&tree.hit?.input?.enabled&&Math.abs(x-HOME_TREE_X)<=112)
-  return {key:'plant',x:HOME_TREE_X,y:GROUND_Y-129};
+ if(tree?.stage&&tree.hit?.input?.enabled&&Math.abs(x-HOME_TREE_X)<=112){
+  const key=tree.stage==='soil'&&!careMemory.homeTreeAt?'plant':tree.stage==='mature'?'shade':'tree';
+  return {key,x:HOME_TREE_X,y:GROUND_Y-(key==='shade'?148:129)};
+ }
  if(garden?.run?.phase==='rest'&&!garden.run.joined&&garden.hit?.input?.enabled)
   return {key:'seat',x:garden.hit.x,y:GROUND_Y-47};
  const stone=lakeStoneNearbyTarget(scene);
@@ -5658,39 +5661,74 @@ function nearbyInteractionTarget(scene){
  }
  return x>=5850&&x<=8120?fireflyNearbyTarget(scene):null;
 }
+const DINO_TAP_LABELS=Object.freeze({
+ plant:'Plantar el árbol',tree:'Acercarte a tu árbol',shade:'Descansar a la sombra del árbol',
+ seat:'Sentarte con Dino',herd:'Observar la manada',stones:'Cruzar por las piedras',
+ fountain:'Beber en la fuente',fossils:'Buscar fósiles',crystals:'Jugar con los cristales',
+ pterosaur:'Seguir al pterosaurio',mud:'Examinar la huella',firefly:'Observar las luciérnagas',
+ hillrace:'Correr con Luna',obsidian:'Recoger la obsidiana',
+ road_park:'Descansar en el parque',road_memorial:'Recordar en el cementerio',
+ road_butterfly:'Mirar las mariposas',road_gym:'Jugar en el gimnasio',road_water:'Beber en el parque del agua',
+ road_picnic:'Descansar en el merendero',road_return:'Volver al valle'
+});
+function worldTapTarget(scene){
+ if(scene!==sceneRef||!player?.active||homeInside||plotReturn||isSleeping||hiddenAt||hasDinoDetailPanel()||
+  ['#socialHub','#shelterHub','#plazaChatOverlay','#privateChatOverlay','#plotVisitConfirm','#needsPanel','#dinoMissionsPanel','#festivalPanel','#dinoPlanPanel'].some(id=>$(id)?.hidden===false))return null;
+ const street=neighborhood;
+ if(street){
+  if(street.ball||street.opening)return null;
+  const spot=streetLandmarkNear(street,player.x);
+  return spot?{key:'road_'+spot.kind,x:roadX(street.side,spot.x),y:GROUND_Y-91,spot,street}:null;
+ }
+ return nearbyInteractionTarget(scene);
+}
+function activateWorldTap(scene,t){
+ if(t.spot){useStreetLandmark(t.spot);return;}
+ if(t.key==='plant'||t.key==='tree'||t.key==='shade')useHomeTree(scene);
+ else if(t.key==='seat')joinGardenNook(scene);
+ else if(t.key==='herd')startLakeHerdWatch(scene);
+ else if(t.key==='stones')startLakeStone(scene);
+ else if(t.key==='fountain')performAction('drink');
+ else if(t.key==='fossils')openFossils(scene);
+ else if(t.key==='crystals')openCaveMemory(scene,true);
+ else if(t.key==='pterosaur')startPteroTrail(scene);
+ else if(t.key==='mud')inspectMudTrack(scene,t.i);
+ else if(t.key==='firefly')startFireflyWatch(scene);
+ else if(t.key==='hillrace')startHillRace(scene);
+ else if(t.key==='obsidian')discoverObsidian(scene);
+}
 function mountNearbyInteractionHint(scene){
- const hint=scene.textures.createCanvas('dm-nearby-tap-hint',44,44),c=hint.getContext();
- c.fillStyle='#132d4860';c.beginPath();c.roundRect(11,14,24,23,6);c.fill();
- const blue=c.createLinearGradient(0,9,0,35);blue.addColorStop(0,'#4682c6');blue.addColorStop(1,'#285995');
- c.fillStyle=blue;c.beginPath();c.roundRect(10,9,24,24,6);c.fill();
- c.lineWidth=1.5;c.strokeStyle='#e7f2ff';c.stroke();
- c.fillStyle='#fef9eb';c.beginPath();c.moveTo(15,18);c.lineTo(29,18);c.lineTo(22,27);c.closePath();c.fill();
- hint.refresh();
- const arrow=scene.add.image(0,0,'dm-nearby-tap-hint').setDepth(17).setVisible(false).setName('nearby-interaction-hint');
- arrow.setInteractive({useHandCursor:true});arrow.input.enabled=false;
- scene.nearbyInteraction={arrow,target:null};
- arrow.on('pointerdown',(_ptr,_x,_y,event)=>{
-  const t=nearbyInteractionTarget(scene),shown=scene.nearbyInteraction.target;
-  if(!t||!shown||t.key!==shown.key||t.i!==shown.i)return;
-  event?.stopPropagation?.();
-  if(t.key==='plant')useHomeTree(scene);
-  else if(t.key==='seat')joinGardenNook(scene);
-  else if(t.key==='herd')startLakeHerdWatch(scene);
-  else if(t.key==='stones')startLakeStone(scene);
-  else if(t.key==='fountain')performAction('drink');
-  else if(t.key==='fossils')openFossils(scene);
-  else if(t.key==='crystals')openCaveMemory(scene,true);
-  else if(t.key==='pterosaur')startPteroTrail(scene);
-  else if(t.key==='mud')inspectMudTrack(scene,t.i);
-  else if(t.key==='firefly')startFireflyWatch(scene);
-  else if(t.key==='hillrace')startHillRace(scene);
-  else if(t.key==='obsidian')discoverObsidian(scene);
-  updateNearbyInteractionHint(scene,scene.time.now);
- });
+ const button=$('#dinoWorldTap');if(!button)return;
+ button.hidden=true;button.onpointerdown=e=>e.stopPropagation();
+ button.onpointerup=e=>e.stopPropagation();
+ const click=e=>{
+  e.stopPropagation();
+  const shown=scene.nearbyInteraction?.target,t=worldTapTarget(scene);
+  if(!shown||!t||t.key!==shown.key||t.i!==shown.i||t.street!==shown.street||t.spot!==shown.spot||t.x!==shown.x){updateNearbyInteractionHint(scene,scene.time.now);return;}
+  activateWorldTap(scene,t);updateNearbyInteractionHint(scene,scene.time.now);
+ };
+ button.onclick=click;scene.nearbyInteraction={button,target:null,left:'',top:'',label:''};
+ scene.events.once('shutdown',()=>{if(button.onclick===click){button.hidden=true;button.onclick=null;}});
+}
+function syncWorldTapButton(scene,hint,t){
+ const button=hint.button,cam=scene.cameras.main,z=cam?.zoom||1;
+ const width=scene.scale.width,height=scene.scale.height;
+ // Phaser camera scroll uses an unzoomed viewport center; CSS percentages also survive device pixel ratio.
+ const x=t&&cam?cam.x+cam.width*.5+(t.x-cam.scrollX-cam.width*.5)*z:NaN;
+ const y=t&&cam?cam.y+cam.height*.5+(t.y-cam.scrollY-cam.height*.5)*z:NaN;
+ const show=!!t&&width>=52&&height>=52&&Number.isFinite(x)&&Number.isFinite(y)&&x>=-20&&x<=width+20&&y<=height+24;
+ if(button.hidden===show)button.hidden=!show;
+ hint.target=show?t:null;if(!show)return;
+ const left=(Math.max(26,Math.min(width-26,x))/width*100).toFixed(2)+'%';
+ const top=(Math.max(26,Math.min(height-26,y))/height*100).toFixed(2)+'%';
+ const label=DINO_TAP_LABELS[t.key]||'Interactuar';
+ if(hint.left!==left){hint.left=left;button.style.left=left;}
+ if(hint.top!==top){hint.top=top;button.style.top=top;}
+ if(hint.label!==label){hint.label=label;button.setAttribute('aria-label',label);button.title=label;}
 }
 function updateNearbyInteractionHint(scene,time){
  const hint=scene.nearbyInteraction;if(!hint)return;
- const t=nearbyInteractionTarget(scene),arrow=hint.arrow;hint.target=t;
+ const t=worldTapTarget(scene);
  if(scene.fossilGround?.hit?.input)scene.fossilGround.hit.input.enabled=t?.key==='fossils';
  if(scene.lavaTrail?.tokenHit?.input)scene.lavaTrail.tokenHit.input.enabled=t?.key==='obsidian';
  if(scene.caveMemoryCrystals?.hit?.input)scene.caveMemoryCrystals.hit.input.enabled=t?.key==='crystals';
@@ -5699,11 +5737,7 @@ function updateNearbyInteractionHint(scene,time){
   const canTap=t?.key==='firefly';scene.forestFireflyTap.input.enabled=canTap;
   if(canTap)scene.forestFireflyTap.setPosition(t.x,GROUND_Y-78);
  }
- arrow.setVisible(!!t);if(arrow.input)arrow.input.enabled=!!t;
- if(!t)return;
- const z=scene.cameras.main.zoom||1;
- const bob=reduceWindMotion(scene)?0:Math.sin(time/205)*2.1;
- arrow.setPosition(t.x,t.y-(9+bob)/z).setScale(1/z);
+ syncWorldTapButton(scene,hint,t);
 }
 
 function mountDinoParallax(scene){
@@ -6460,20 +6494,20 @@ function updateDinoWash(scene,time,move){
  // Paint a small moving foam cap along the back, with separate drifting bubbles during the rinse.
  for(let i=0;i<10;i++){
   const seed=(i*17)%41,phase=.5+.5*Math.sin(elapsed*.011+i*1.9);
-  const x=player.x+face*(-36+i*5+phase*2)*s,y=player.y+(22-Math.sin(i*.27)*11+phase*2)*s;
+  const x=player.x+face*(-36+i*5+phase*2)*s,y=player.y+dinoForegroundY()+(22-Math.sin(i*.27)*11+phase*2)*s;
   const radius=(4+seed%5)*s;
   g.fillStyle(i%3?0xdcf5f3:0xf8ffff,step.foam*(.66+.23*phase));g.fillCircle(x,y,radius);
   g.fillStyle(0xffffff,.68*step.foam);g.fillCircle(x-radius*.28,y-radius*.31,radius*.32);
  }
  for(let i=0;i<7;i++){
   const phase=((elapsed+i*163)%1080)/1080,radius=(2.6+i%3*1.4)*s;
-  const x=player.x+((-26+i*9)+Math.sin(phase*5+i)*6)*s,y=player.y+(27-phase*56)*s;
+  const x=player.x+((-26+i*9)+Math.sin(phase*5+i)*6)*s,y=player.y+dinoForegroundY()+(27-phase*56)*s;
   const alpha=(1-phase)*Math.min(1,step.foam+step.rinse*.7);
   g.fillStyle(0x9edee9,.2*alpha);g.fillCircle(x,y,radius);
   g.lineStyle(Math.max(.8,s),0xe8ffff,.77*alpha);g.strokeCircle(x,y,radius);
  }
  if(step.rinse>.03){
-  const wet=r.where!=='home',y=wet?player.body.bottom-5:player.y+39*s;
+  const wet=r.where!=='home',y=wet?player.body.bottom+dinoForegroundY()-5:player.y+39*s;
   for(let i=0;i<5;i++){
    const phase=((elapsed+i*113)%480)/480,alpha=(1-phase)*(1-step.rinse)*.8;
    g.fillStyle(0xa6e7ef,alpha);g.fillEllipse(player.x+(i-2)*(7+phase*11)*s,y-Math.sin(phase*Math.PI)*17*s,3.8*s,5*s);
@@ -8104,23 +8138,36 @@ function roadX(side,d){return side==='left'?-d:WORLD_W+d;}
 function roadDistance(side,x){return side==='left'?-x:x-WORLD_W;}
 function roadSide(x){return x<0?'left':x>WORLD_W?'right':null;}
 function roadSign(side){return side==='left'?-1:1;}
-// Render the walkable foreground at the position marked in the reference.
-// Keep Arcade bodies, server coordinates, grass, NPCs and camera unchanged.
-const ROAD_PET_FOREGROUND_Y=103;
-function roadPetLane(x){
+// The marked foreground lane applies to all exterior maps. Bodies retain
+// their server/Arcade coordinates, including when walking into shallow water.
+const DINO_PET_FOREGROUND_Y=103;
+function worldPetLane(x,privateLand=false){
  if(!Number.isFinite(x))return 0;
- const depth=Math.max(0,Math.min(1,Math.max(-x,x-WORLD_W)/170));
- return ROAD_PET_FOREGROUND_Y*depth*depth*(3-2*depth);
+ if(privateLand)return DINO_PET_FOREGROUND_Y;
+ const gap=(lo,hi)=>Math.max(lo-x,x-hi,0);
+ const d=Math.min(gap(LAKE_WATER_LEFT,LAKE_WATER_RIGHT),gap(RIVER_LEFT-42,RIVER_RIGHT+42),gap(SHARED_PLAZA_MID-88,SHARED_PLAZA_MID+88));
+ const t=Math.max(0,Math.min(1,d/166));
+ return DINO_PET_FOREGROUND_Y*t*t*(3-2*t);
 }
 function dinoForegroundY(subject=player){
- if(!subject||homeInside||plotReturn)return 0;
- return roadPetLane(subject.x)*(subject===player?1:.73);
+ if(!subject||homeInside)return 0;
+ return worldPetLane(subject.x,!!plotReturn)*(subject===player?1:.73);
 }
-function enableRoadPetRendering(sprite){
+function outdoorLaneCameraCenter(scene,zoom){
+ const h=scene.cameras.main.height,baseline=Math.max(h/(2*zoom),outdoorCameraCenterY(scene.scale.height,zoom));
+ return baseline-(DINO_PET_FOREGROUND_Y-dinoForegroundY());
+}
+function syncOutdoorLaneCamera(scene){
+ if(homeInside||!player?.active)return;
+ const c=scene.cameras.main;
+ const y=outdoorLaneCameraCenter(scene,c.zoom)-c.height*.5;
+ if(Math.abs(c.scrollY-y)>.05)c.scrollY=y;
+}
+function enableRoadPetRendering(sprite,offsetFor=dinoForegroundY){
  for(const method of ['renderCanvas','renderWebGL']){
   const original=sprite[method];if(typeof original!=='function')continue;
   sprite[method]=function(...args){
-   const offset=dinoForegroundY(this);
+   const offset=offsetFor(this);
    if(!offset)return original.apply(this,args);
    const y=this.y;this.y+=offset;
    try{return original.apply(this,args);}finally{this.y=y;}
@@ -8128,7 +8175,7 @@ function enableRoadPetRendering(sprite){
  }
 }
 function roadLimitBounds(scene){
- scene.cameras.main.setBounds(-ROAD_WORLD_LIMIT,0,WORLD_W+2*ROAD_WORLD_LIMIT,GROUND_Y+180);
+ scene.cameras.main.setBounds(-ROAD_WORLD_LIMIT,-440,WORLD_W+2*ROAD_WORLD_LIMIT,GROUND_Y+880);
 }
 function roadProfiles(scene,side){
  const roads=scene.streetSides??={};
@@ -8289,7 +8336,7 @@ function syncWalkingRoad(scene){
 function leaveNeighborhood(){
  const path=neighborhood,scene=sceneRef;if(!path||!scene)return;
  stopStreetBall(path);notifyStreetPresence(false);neighborhood=null;closeStreetMailbox();
- for(const c of scene.roadChunks?.values()??[])for(const {marker} of c.landmarks)marker.setVisible(false);
+ updateNearbyInteractionHint(scene,scene.time.now);
  $('#game').classList.remove('on-neighbor-street');$('#neighborStreetActions').hidden=true;
  if($('#neighborLine').dataset.street==='true'){$('#neighborLine').hidden=true;delete $('#neighborLine').dataset.street;}
  $('#zone').disabled=false;
@@ -8363,7 +8410,7 @@ function useStreetLandmark(spot){
  const street=neighborhood,scene=sceneRef;
  if(!street||!scene||!player?.active||streetLandmarkNear(street,player.x)!==spot||street.ball||street.opening)return;
  const now=scene.time.now,used=street.landmarkUsed??=new Map();
- if(now-(used.get(spot.kind)??-Infinity)<7000)return;
+ if(now-(used.get(spot.kind)??-Infinity)<7000){toast('Espera unos segundos antes de volver a interactuar.');return;}
  used.set(spot.kind,now);
  stopStreetBall(street);notePetInteraction();
  if(spot.kind==='return'){
@@ -8553,13 +8600,7 @@ function paintStreetLandmark(scene,path,spot,add){
   fill(0x594a35);g.fillTriangle(16*dir,-52,25*dir,-46,16*dir,-40);
   stones(-35,0,3);
  }
- const marker=add(scene.add.graphics({x,y:GROUND_Y-91}).setDepth(4.5).setName('street-landmark-marker-'+spot.kind));
- marker.fillStyle(0x263e34,.88);marker.fillRoundedRect(-15,-15,30,29,9);
- marker.fillStyle(0xf1df9b,1);marker.fillTriangle(-7,-3,7,-3,0,6);marker.setVisible(false);
- g.setInteractive(new Phaser.Geom.Rectangle(-106,-70,212,79),Phaser.Geom.Rectangle.Contains);
- marker.setInteractive(new Phaser.Geom.Rectangle(-19,-18,38,39),Phaser.Geom.Rectangle.Contains);
- for(const o of [g,marker])o.on('pointerdown',(pointer,lx,ly,event)=>{if(neighborhood===path&&streetLandmarkNear(path,player?.x)===spot){event?.stopPropagation?.();useStreetLandmark(spot);}});
- return {spot,marker};
+ return {spot};
 }
 
 function paintStreetChunk(scene,path,index,biome){
@@ -8586,7 +8627,7 @@ function paintStreetChunk(scene,path,index,biome){
   const lane=add(scene.add.graphics().setDepth(.53).setName('street-foreground-dirt'));
   for(let px=0;px<w;px+=18){
    const dx=start+px,fac=Math.min(1,dx/170);if(fac<=0)continue;
-   const yy=GROUND_Y+roadPetLane(roadX(path.side,dx));
+   const yy=GROUND_Y+worldPetLane(roadX(path.side,dx));
    const xx=roadX(path.side,dx+9);
    if(rng()<.57){lane.fillStyle(0xd0a577,.22*fac);lane.fillEllipse(xx,yy+(rng()-.5)*53,1.8+rng()*9,1+rng()*2);}
    if(rng()<.47){lane.fillStyle(0x302a2b,.14*fac);lane.fillEllipse(xx,yy+(rng()-.5)*68,3+rng()*10,1.5+rng()*2);}
@@ -8665,8 +8706,7 @@ function streetNotice(text='',room=null){
 function updateStreetNeighbors(input){
  const path=neighborhood;if(!path)return;
  if(path.socket!==liveSocket)notifyStreetPresence(true);
- const landmark=streetLandmarkNear(path,player?.x);
- for(const c of sceneRef?.roadChunks?.values()??[])for(const {spot,marker} of c.landmarks)marker.setVisible(spot===landmark&&!path.opening&&!path.ball);
+
  if(input&&path.ball)stopStreetBall(path,true);
  const near=streetNearbyHouse();
  if(near?.local&&near.obj?.active&&!path.ball&&!near.joinedGame)near.obj.setFlipX(player.x<near.obj.x);
@@ -10604,7 +10644,7 @@ function setPlotScenePlacement(x,y,inside,sleeping=false){
  $('#rest').textContent=sleeping?'☀️ Despertar':'🌙 Dormir';
  scene.renderHomeDecor?.();
  if(inside)fitShelterCamera(scene);else followDinoOutdoors(scene);
- if(!inside)scene.cameras.main.centerOn(x,outdoorCameraCenterY(scene.scale.height,scene.cameras.main.zoom));
+ if(!inside)scene.cameras.main.centerOn(x,outdoorLaneCameraCenter(scene,scene.cameras.main.zoom));
  updateHomeDecorUI();updateShelterButton(x);syncTelegramBackButton();
 }
 function arriveInPlot(roomName){
@@ -10808,7 +10848,7 @@ class ValleyScene extends Phaser.Scene {
    if(b.obj.visible!==visible)b.obj.setVisible(visible);
    if(!visible)continue;
    const x=b.baseX+Math.sin(time/1050+b.phase)*29,y=b.baseY+Math.sin(time/510+b.phase)*12;
-   b.obj.setPosition(x,y);const frame=Math.floor(time/74+b.phase)%4;if(b.obj.frame.name!==frame)b.obj.setFrame(frame);
+   b.obj.setPosition(x,y+worldPetLane(x));const frame=Math.floor(time/74+b.phase)%4;if(b.obj.frame.name!==frame)b.obj.setFrame(frame);
    if(!canHunt)continue;
    const dx=x-player.x,dy=y-(player.y-28);
    if(Math.abs(dx)>55&&Math.abs(dx)<165&&dy< -12&&dy> -100&&(player.flipX?dx<0:dx>0))this.butterflyInSight=true;
@@ -10824,7 +10864,7 @@ class ValleyScene extends Phaser.Scene {
    this.butterflyTarget=null;this.butterflyBiteUntil=time+280;b.active=false;b.obj.setVisible(false);
    playDinoSound('gulp');
    meters.hunger=Math.min(100,meters.hunger+18);meters.happiness=Math.min(100,meters.happiness+7);
-   this.createPickupSpark(x,y,0xecc793);toast('🦋 '+petName+' ha atrapado una mariposa.');
+   this.createPickupSpark(x,y+worldPetLane(x),0xecc793);toast('🦋 '+petName+' ha atrapado una mariposa.');
    updateHud();saveProgress();
    this.time.delayedCall(9500,()=>{if(!b.obj?.active)return;b.phase+=2.6;b.active=true;});
   }
@@ -10930,12 +10970,12 @@ class ValleyScene extends Phaser.Scene {
   this.valleyFloorCollider=this.physics.add.collider(player,ground);
   if(homeInside)fitShelterCamera(this);else followDinoOutdoors(this);updateShelterButton(player.x);
   apples=this.physics.add.staticGroup();
-  for(let i=0;i<100;i++){const x=260+i*128+(i%3)*17;if(x>3900&&x<4320)continue;const a=apples.create(x,GROUND_Y-13,'apple').setDepth(1.74);a.refreshBody();}
-  this.physics.add.overlap(player,apples,(p,a)=>{if(plotReturn||homeInside||neighborhood||isSleeping)return;a.destroy();score++;if(!capuOnlineAccount())inventory++;earnWallet('apples','apple:'+Math.round(a.x));meters.happiness=Math.min(100,meters.happiness+2);progressDaily('apples',{apple:Math.round(a.x)});this.createPickupSpark(a.x,a.y,0xffd76b);playDinoSound('fruitPick');toast(pickupPending.has('apple:'+Math.round(a.x))?'🍏 Manzana recogida. Sincronizando mochila…':'🍏 Manzana guardada.');updateHud();saveProgress();});const gemsGroup=this.physics.add.staticGroup();
+  for(let i=0;i<100;i++){const x=260+i*128+(i%3)*17;if(x>3900&&x<4320)continue;const a=apples.create(x,GROUND_Y-13,'apple').setDepth(1.74);enableRoadPetRendering(a,sprite=>homeInside||plotReturn?0:worldPetLane(sprite.x));a.refreshBody();}
+  this.physics.add.overlap(player,apples,(p,a)=>{if(plotReturn||homeInside||neighborhood||isSleeping)return;a.destroy();score++;if(!capuOnlineAccount())inventory++;earnWallet('apples','apple:'+Math.round(a.x));meters.happiness=Math.min(100,meters.happiness+2);progressDaily('apples',{apple:Math.round(a.x)});this.createPickupSpark(a.x,a.y+worldPetLane(a.x),0xffd76b);playDinoSound('fruitPick');toast(pickupPending.has('apple:'+Math.round(a.x))?'🍏 Manzana recogida. Sincronizando mochila…':'🍏 Manzana guardada.');updateHud();saveProgress();});const gemsGroup=this.physics.add.staticGroup();
   const soloCrystals=!capuOnlineAccount();
   DINO_CRYSTAL_X.forEach(x=>{
    if(soloCrystals&&soloCrystalPickups.has(x))return;
-   const gem=gemsGroup.create(x,GROUND_Y-15,'gem').setScale(1).setDepth(1.74);gem.refreshBody();
+   const gem=gemsGroup.create(x,GROUND_Y-15,'gem').setScale(1).setDepth(1.74);enableRoadPetRendering(gem,sprite=>homeInside||plotReturn?0:worldPetLane(sprite.x));gem.refreshBody();
   });
   this.physics.add.overlap(player,gemsGroup,(p,g)=>{
    if(plotReturn||homeInside||neighborhood||isSleeping)return;
@@ -10944,7 +10984,7 @@ class ValleyScene extends Phaser.Scene {
     if(soloCrystalPickups.has(gx))return;
     soloCrystalPickups.add(gx);gems++;
    }
-   earnWallet('diamonds','gem:'+gx);meters.happiness=Math.min(100,meters.happiness+5);this.createPickupSpark(gx,gy,0x6fffe0);playDinoSound('gemPick');toast('💎 ¡Cristal raro encontrado!');updateHud();saveProgress();
+   earnWallet('diamonds','gem:'+gx);meters.happiness=Math.min(100,meters.happiness+5);this.createPickupSpark(gx,gy+worldPetLane(gx),0x6fffe0);playDinoSound('gemPick');toast('💎 ¡Cristal raro encontrado!');updateHud();saveProgress();
   });
   npcs=[];npcSpeechAt=-Infinity;lastNearbyNpc='';
   installNpcArt(this);
@@ -11116,6 +11156,7 @@ class ValleyScene extends Phaser.Scene {
   const cameraSize=this.scale.width+'x'+this.scale.height;
   if(homeInside&&this.shelterCameraSize!==cameraSize)fitShelterCamera(this);
   else if(!homeInside&&this.outdoorCameraSize!==cameraSize)followDinoOutdoors(this);
+  syncOutdoorLaneCamera(this);
   syncGameSky(this);updateDinoAmbience(time);
   if($('#shelterHub')?.hidden===false||$('#caveMemoryPanel')?.hidden===false||$('#fossilPanel')?.hidden===false){stopScooterRoll();player.setAccelerationX(0);player.setVelocityX(0);return;}
   if(resumeClock){lastHud=time;lastSave=time;resumeClock=false;delta=0;}
@@ -11831,7 +11872,7 @@ function startDinoThermalProp(scene,kind){
  const candidates=[fit(player.x-103),fit(player.x+103)];
  const score=x=>Math.min(103,Math.abs(x-player.x))-(kind==='warm'&&wet(x)?35:0);
  const x=score(candidates[1])>=score(candidates[0])?candidates[1]:candidates[0];
- const y=indoors?Math.max(ROOM_FLOOR_Y+17,Math.min(ROOM_LIMITS.bottom-8,player.body?.bottom??430)):wet(x)?(lakeFootContact(x,GROUND_Y)?LAKE_SURFACE_Y:RIVER_WATER_Y):GROUND_Y;
+ const y=indoors?Math.max(ROOM_FLOOR_Y+17,Math.min(ROOM_LIMITS.bottom-8,player.body?.bottom??430)):wet(x)?(lakeFootContact(x,GROUND_Y)?LAKE_SURFACE_Y:RIVER_WATER_Y):GROUND_Y+worldPetLane(x,!!plotReturn);
  const fx=scene.add.graphics({x,y}).setDepth(DINO_FRONT_DEPTH+.26).setName(kind==='warm'?'dino-campfire':'dino-fan');
  scene.thermalProp={kind,fx,indoors,brazier:indoors||wet(x),direction:Math.sign(player.x-x)||1,at:scene.time.now};
  paintDinoThermalProp(scene,scene.time.now);
@@ -12065,8 +12106,8 @@ function startNeighborGame(kind,n=null){
  if(!player.body?.blocked.down){scene.pendingNeighborGame={kind,n,until:scene.time.now+1600};return true;}
  scene.pendingNeighborGame=null;
  const spec=NEIGHBOR_GAMES[kind],dir=Math.sign(n.obj.x-player.x)||1;
- const start={x:player.x+dir*25,y:GROUND_Y-24},end={x:n.obj.x-dir*25,y:GROUND_Y-24};
- let prop=null;if(kind==='ball')prop=createVisibleBall(start.x,start.y).setDisplaySize(29,29);else if(kind==='muck')prop=muckProp(scene,start.x,player.y-28);
+ const start={x:player.x+dir*25,y:GROUND_Y-24+dinoForegroundY()},end={x:n.obj.x-dir*25,y:GROUND_Y-24};
+ let prop=null;if(kind==='ball')prop=createVisibleBall(start.x,start.y).setDisplaySize(29,29);else if(kind==='muck')prop=muckProp(scene,start.x,player.y-28+dinoForegroundY());
  removeScooter(scene);beginCareBeat(spec.duration+220);scene.jumpBufferedUntil=-Infinity;
  player.setFlipX(dir<0);n.obj.setFlipX(dir>0);n.obj.setVelocityX(0);n.joinedGame=true;
  npcGameAnimation(n,'idle');
@@ -12112,7 +12153,7 @@ function updateNeighborGame(scene,time,steer){
   prop.setPosition(point.x,point.y).setAngle((i%2===0?1:-1)*dir*u*305);
   if(i%2===1)n.obj.setAngle(-dir*Math.sin(Math.PI*Math.min(1,u*2))*7);
  }else if(kind==='muck'&&elapsed<610){
-  const point=neighborGameArc({x:start.x,y:player.y-28},{x:n.obj.x,y:ny-17},(elapsed-80)/530,58);
+  const point=neighborGameArc({x:start.x,y:player.y-28+dinoForegroundY()},{x:n.obj.x,y:ny-17},(elapsed-80)/530,58);
   prop.setPosition(point.x,point.y);
  }else if((kind==='tease'||kind==='muck')&&game.pulse){
   const u=Math.min(1,(elapsed-game.lastPulse)/410);
@@ -12123,7 +12164,7 @@ function updateNeighborGame(scene,time,steer){
 function startCoopPlay(friendName){
  if(!player||!sceneRef)return;
  $('#acceptChallenge').hidden=true;pendingChallenge=null;
- const x=player.x,y=player.y-52;
+ const x=player.x,y=player.y-52+dinoForegroundY();
  const ball=createVisibleBall(x+35,y);playDinoSound('ballTap');
  sceneRef.tweens.add({targets:ball,x:x+240,y:y-30,duration:900,ease:'Sine.easeInOut',yoyo:true,onYoyo:()=>{ball.setTint(0xffd65c);playDinoSound('ballTap','trail',.76);},onComplete:()=>{ball.destroy();playDinoSound('ballTap','trail',.68);showPetThought('⚽');rememberPetCare('ball');saveProgress();toast('🎉 ¡Partido amistoso con '+friendName+'!');sendLiveEmote('goal');}});
  specialAnim='dino-dance';specialAnimUntil=Date.now()+1800;player.anims.play('dino-dance',true);
