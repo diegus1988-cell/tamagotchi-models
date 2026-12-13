@@ -6642,6 +6642,51 @@ function dinoCanStroke(scene){
  return !!player?.active&&!hiddenAt&&!isSleeping&&!scene.scooter&&!scene.bedWalk&&scene.mapRoute==null&&
   !scene.neighborGame&&!scene.rainMoment&&Date.now()>=(scene.careBeatUntil??0);
 }
+// Only keep the display awake during player-controlled travel. No system
+// setting is changed, and idle pets or a background WebView never hold the screen.
+const DINO_SCREEN_IDLE_GRACE=6500;
+let dinoScreenLock=null,dinoScreenPending=null,dinoScreenTimer=null;
+let dinoScreenUntil=0,dinoScreenNextObserve=0,dinoScreenRetryAfter=0,dinoScreenEpoch=0;
+function releaseDinoScreen(){
+ dinoScreenEpoch++;dinoScreenUntil=0;dinoScreenNextObserve=0;
+ clearTimeout(dinoScreenTimer);dinoScreenTimer=null;
+ const lock=dinoScreenLock;dinoScreenLock=null;
+ if(lock&&!lock.released)void lock.release().catch(()=>{});
+}
+function finishDinoScreenIdle(){
+ const remaining=dinoScreenUntil-performance.now();
+ if(remaining>0&&!document.hidden){dinoScreenTimer=setTimeout(finishDinoScreenIdle,Math.ceil(remaining));return;}
+ releaseDinoScreen();
+}
+function keepDinoScreenDuringTravel(){
+ if(!navigator.wakeLock?.request||document.hidden||hiddenAt||!player?.active||isSleeping)return;
+ const now=performance.now();dinoScreenUntil=now+DINO_SCREEN_IDLE_GRACE;
+ if(dinoScreenTimer===null)dinoScreenTimer=setTimeout(finishDinoScreenIdle,DINO_SCREEN_IDLE_GRACE);
+ if(dinoScreenLock?.released)dinoScreenLock=null;
+ if(dinoScreenLock||dinoScreenPending||now<dinoScreenRetryAfter)return;
+ const epoch=dinoScreenEpoch;
+ const pending=async()=>{
+  try{
+   const lock=await navigator.wakeLock.request('screen');
+   if(document.hidden||hiddenAt||epoch!==dinoScreenEpoch||performance.now()>=dinoScreenUntil){
+    if(!lock.released)await lock.release();return;
+   }
+   if(!lock.released){
+    dinoScreenLock=lock;
+    lock.addEventListener('release',()=>{
+     if(dinoScreenLock===lock){dinoScreenLock=null;dinoScreenRetryAfter=performance.now()+2400;}
+    },{once:true});
+   }
+  }catch(_){dinoScreenRetryAfter=performance.now()+15000;}
+ };
+ dinoScreenPending=pending().finally(()=>{dinoScreenPending=null;});
+}
+function observeDinoScreenTravel(walking){
+ if(!walking||performance.now()<dinoScreenNextObserve)return;
+ dinoScreenNextObserve=performance.now()+480;keepDinoScreenDuringTravel();
+}
+window.addEventListener('pagehide',releaseDinoScreen);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)releaseDinoScreen();});
 const EDGE_TAP_MS=180;
 let edgeSteering=null;
 function resetEdgeSteering(){edgeSteering=null;}
@@ -6666,6 +6711,7 @@ function bindEdgeSteering(button,direction){
   if((event.pointerType==='mouse'&&event.button!==0)||!prepareSteering())return;
   lastPress=performance.now();
   if(isSleeping&&homeInside)wakeUp();else if(isSleeping)return;
+  keepDinoScreenDuringTravel();
   edgeSteering={direction,pointerId:event.pointerId,until:performance.now()+EDGE_TAP_MS};
   try{button.setPointerCapture?.(event.pointerId);}catch(_){}
  });
@@ -11218,6 +11264,7 @@ class ValleyScene extends Phaser.Scene {
    player.anims.play(keepPhase?{key:pose,startFrame:keepPhase.index-1}:pose,true);
   }
   const strideSpeed=Math.abs(player.body.velocity.x);
+  observeDinoScreenTravel(!homeInside&&!roadBlocked&&!isSleeping&&strideSpeed>12&&(manual||!!route.direction||!!autoWalkDirection||!!this.hillRace));
   if(dinoFootPlant(this,player,grounded&&!this.scooter&&!isSleeping&&!acting&&strideSpeed>18)){
    if(waterContact){
     const stamp=inLake?'lakeLastSplashAt':'riverLastSplashAt';
