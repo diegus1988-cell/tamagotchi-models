@@ -9036,7 +9036,210 @@ function removeRemotePeer(uid){
  }
  delete livePeers[uid];liveMapSeen.delete(uid);onlineCount();
 }
-function handleLiveMessage(m){if(!m)return;if(m.type==='country_chat_receipt'){finishCountryChat(m);return;}if(typeof m.type==='string'&&m.type.startsWith('shelter_')){handleShelterMessage(m);return;}if(m.type==='country_plaza_arrival'){handlePublicPlazaArrival(m);return;}if(m.type==='pet_daily_state'){applyOnlineDaily(m,true);return;}if(m.type==='pet_daily_unavailable'){loadOnlineDaily();return;}if(m.type==='pet_whisper'||m.type==='pet_whisper_notice'||m.type==='pet_whisper_directory'){handleWhisperMessage(m);return;}if(typeof m.type==='string'&&m.type.startsWith('pet_game_')){handlePlazaGameMessage(m);return;}if(m.type==='replaced'){liveFeed('⚠️ Esta sesión se ha cerrado porque has abierto el juego en otra ventana.');return;}if(m.type==='welcome'){liveSelf=m.self||null;Object.keys(peerSprites).forEach(removeRemotePeer);liveMapSeen.clear();livePeers={};(m.peers||[]).forEach(addRemotePeer);onlineCount();loadDinoOnlineCount(true);if(!$('#playersSocialPanel')?.hidden)renderPlazaGames();liveFeed(liveRoom===WORLD_LIVE_REQUEST?'🌐 Mundo '+activePublicWorldName()+': conectado.':'🏡 Parcela privada: conectado.');return;}if(m.type==='joined'){addRemotePeer(m.peer);if(!$('#playersSocialPanel')?.hidden)renderPlazaGames();liveFeed('🦕 '+m.peer.name+' ha entrado al mundo.');return;}if(m.type==='left'){if(isWaitingFossilInvite()&&liveGame.otherUid===m.uid){setLiveGame(null);toast('🐚 Tu compañero se ha desconectado.');}removeRemotePeer(m.uid);if(!$('#playersSocialPanel')?.hidden)renderPlazaGames();liveFeed('👋 '+(m.name||'Un jugador')+' se ha marchado.');return;}if(m.type==='move'){if(livePeers[m.uid]){livePeers[m.uid].x=Number(m.x);livePeers[m.uid].canWhisper=m.canWhisper===true;livePeers[m.uid].inShelter=m.inShelter===true;noteLiveMapPeer(m.uid,m.canWhisper);}const p=peerSprites[String(m.uid)];if(p){p.targetX=(Number(m.x)||0)/100*WORLD_W;p.targetY=Number.isFinite(Number(m.y))?Number(m.y):GROUND_Y-42;p.facing=!!m.facing;p.state=String(m.state||'idle');p.crouching=!!m.crouching;p.sprite.setFlipX(p.facing);if(m.routeArrival===true)p.sprite.setPosition(p.targetX,p.targetY);}return;}if(m.type==='emote'){const p=peerSprites[String(m.uid)];if(p&&sceneRef){const icon={wave:'👋',dance:'💃',jump:'✨',heart:'💚',ball:'⚽',skate:'🛹',joke:'😜',prank:'🤪',challenge:'🤝',accept:'🎮',goal:'🥅'}[m.action]||'👋';p.bubble?.destroy();p.bubble=sceneRef.add.text(p.sprite.x,p.sprite.y-104,icon,{fontSize:'25px'}).setOrigin(.5).setDepth(15);sceneRef.time.delayedCall(1500,()=>{p.bubble?.destroy();p.bubble=null;});}if(m.action==='challenge'){pendingChallenge={uid:String(m.uid||''),id:String(m.challengeId||'')};$('#acceptChallenge').hidden=false;toast('🤝 '+(m.from||'Una mascota')+' te reta a jugar. ¡Acepta desde el botón!');}
+/* Rex Rally: identical course and driving rules on client and server. */
+const rexRallyCourse=(()=>{
+ const knots=[[148,300],[111,213],[147,114],[253,66],[379,107],[510,84],[599,154],[593,254],[504,320],[412,276],[293,319],[216,338]];
+ const points=[];let total=0;
+ for(let i=0;i<knots.length;i++){
+  const n=knots.length,p=knots[(i+n-1)%n],a=knots[i],b=knots[(i+1)%n],q=knots[(i+2)%n];
+  for(let j=0;j<20;j++){
+   const t=j/20,tt=t*t,ttt=tt*t;
+   const xy=a.map((v,k)=>(2*v+(-p[k]+b[k])*t+(2*p[k]-5*v+4*b[k]-q[k])*tt+(-p[k]+3*v-3*b[k]+q[k])*ttt)/2);
+   if(points.length){const prev=points.at(-1);total+=Math.hypot(xy[0]-prev.x,xy[1]-prev.y);}
+   points.push({x:xy[0],y:xy[1],s:total});
+  }
+ }
+ total+=Math.hypot(points[0].x-points.at(-1).x,points[0].y-points.at(-1).y);
+ return {points,total,puddles:[[.22,-14],[.53,14]],ramps:[[.38,14],[.80,-14]]};
+})();
+function rexRallyClamp(n,a,b){return Math.max(a,Math.min(b,n));}
+function rexRallyPoint(s){
+ const {total,points}=rexRallyCourse;const d=(s%total+total)%total;
+ let low=0,hi=points.length;
+ while(hi-low>1){const m=(low+hi)>>1;if(points[m].s<=d)low=m;else hi=m;}
+ const a=points[low],b=points[hi%points.length],t=(d-a.s)/((hi===points.length?total:b.s)-a.s);
+ const dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy)||1;
+ return {x:a.x+dx*t,y:a.y+dy*t,dx:dx/len,dy:dy/len};
+}
+function rexRallyStart(slot=0){
+ return {s:0,lane:[-19,-6,6,19][slot%4],speed:0,turn:0,boost:0,mark:-1,finish:0};
+}
+function rexRallyStep(p,dt,elapsed){
+ if(p.finish)return;
+ const total=rexRallyCourse.total,a=rexRallyPoint(p.s+5),b=rexRallyPoint(p.s+28);
+ const curve=rexRallyClamp((a.dx*b.dy-a.dy*b.dx)*290,-45,45);
+ p.lane=rexRallyClamp(p.lane+(p.turn*94-curve*(p.speed/117))*dt,-37,37);
+ const frac=(p.s%total)/total,lap=Math.floor(p.s/total);
+ for(const [i,[at,lane]] of rexRallyCourse.ramps.entries()){
+  const mark=lap*2+i;
+  if(frac>=at&&frac<at+.019&&Math.abs(p.lane-lane)<13&&p.mark!==mark){p.mark=mark;p.boost=.77;}
+ }
+ const wet=rexRallyCourse.puddles.some(([at,lane])=>frac>=at&&frac<at+.029&&Math.abs(p.lane-lane)<13);
+ const target=p.boost>0?157:wet?65:Math.abs(p.lane)>31?78:117;
+ p.speed+=(target-p.speed)*Math.min(1,dt*4.3);
+ p.boost=Math.max(0,p.boost-dt);p.s+=p.speed*dt;
+ if(p.s>=total*2){p.s=total*2;p.finish=elapsed;}
+}
+
+const rexRallyUi=(()=>{
+ let panel,canvas,paint,controls,info,list,practice,join,close,frame,clock,mode='',race,at=0,last=0,steps=0,turn=0,opening,keys=new Set(),pointers=new Map(),sample=0;
+ const colors=['#8de46d','#66dffc','#ffc16d','#dfa1ff'];
+ const send=(type,extra={})=>{
+  if(liveRoom!==WORLD_LIVE_REQUEST||!liveRosterReady())return false;
+  try{liveSocket.send(JSON.stringify({type,...extra}));return true;}catch(_){return false;}
+ };
+ function clear(){keys.clear();pointers.clear();steer();}
+ function steer(){
+  const direction=[...keys,...pointers.values()];turn=(direction.includes(1)?1:0)-(direction.includes(-1)?1:0);
+  controls?.querySelectorAll('button').forEach((b,i)=>b.classList.toggle('steering',turn===(i?1:-1)));
+ }
+ function leave(){if(mode==='online')send('rex_rally_leave');mode='';race=null;at=0;clear();controls.hidden=true;at=0;}
+ function dismiss(){if(!panel?.open)return;leave();cancelAnimationFrame(frame);panel.close();opening?.focus({preventScroll:true});syncTelegramBackButton();}
+ function start(which){
+  leave();list.replaceChildren();sample=0;last=performance.now();
+  if(which==='practice'){
+   mode='practice';clock=last+3000;steps=0;
+   race={players:[{uid:'me',name:'Tu mascota',...rexRallyStart(1)}]};
+   info.textContent='Dos vueltas · Aceleración automática';
+  }else if(send('rex_rally_join')){
+   mode='online';sample=last;info.textContent='Buscando corredores en tu mundo…';
+  }else info.textContent='Para competir, abre CapuRex desde Telegram y conéctate al mundo online. Puedes practicar aquí mismo.';
+  buttons();
+ }
+ function buttons(){join.hidden=practice.hidden=!!mode;controls.hidden=!(mode==='practice'||mode==='online'&&race?.start&&!race.done);}
+ function rank(players){return [...players].sort((a,b)=>a.finish&&b.finish?a.finish-b.finish:a.finish?-1:b.finish?1:b.s-a.s);}
+ function timeText(ms){return (ms/1000).toFixed(1).replace('.',',')+' s';}
+ function finish(state){
+  const wasPracticing=mode==='practice';mode='';clear();buttons();
+  info.textContent=state.short?'Carrera cancelada: no quedan dos corredores.':wasPracticing?'¡Entrenamiento completado!':state.players.every(p=>p.finish)?'¡Carrera terminada!':'Tiempo agotado';
+  list.replaceChildren(...rank(state.players).map((p,i)=>{
+   const li=document.createElement('li');
+   li.textContent=(state.short?'':(i+1)+'. ')+p.name+' · '+(p.finish?timeText(p.finish):'Sin terminar');return li;
+  }));
+ }
+ function receive(m){
+  if(!panel?.open||mode!=='online')return;
+  if(m.type==='rex_rally_closed'){leave();buttons();info.textContent=m.notice||'La sala se cerró.';return;}
+  if(m.type!=='rex_rally_state'||!Array.isArray(m.players))return;
+  if(race?.players)for(const p of m.players){
+   const old=race.players.find(x=>x.uid===p.uid);
+   if(old){p.showS=old.showS??old.s;p.showLane=old.showLane??old.lane;}
+  }
+  race=m;sample=performance.now();if(m.done)finish(m);else buttons();
+ }
+ function line(ctx,stroke,width,segments){
+  ctx.beginPath();
+  for(let i=0;i<segments.length;i++){const {x,y}=segments[i];i?ctx.lineTo(x,y):ctx.moveTo(x,y);}
+  if(segments===rexRallyCourse.points)ctx.closePath();
+  ctx.strokeStyle=stroke;ctx.lineWidth=width;ctx.lineJoin='round';ctx.lineCap='round';ctx.stroke();
+ }
+ function art(){
+  const c=document.createElement('canvas');c.width=720;c.height=400;
+  const x=c.getContext('2d');const sky=x.createLinearGradient(0,0,590,400);sky.addColorStop(0,'#1f413e');sky.addColorStop(.63,'#365246');sky.addColorStop(1,'#243731');
+  x.fillStyle=sky;x.fillRect(0,0,720,400);
+  const leaf=(cx,cy,r)=>{x.fillStyle='#192e2a99';x.beginPath();x.ellipse(cx+4,cy+6,r*1.1,r*.7,0,0,7);x.fill();x.fillStyle='#426753';x.beginPath();x.arc(cx,cy,r,0,7);x.fill();x.fillStyle='#658169';x.beginPath();x.arc(cx-2,cy-2,r*.47,0,7);x.fill();};
+  let rnd=183;const dispersal=()=>{rnd=(rnd*16807)%2147483647;return rnd/2147483647;};
+  for(let i=0;i<360;i++){const cx=dispersal()*720,cy=dispersal()*400;
+   if(rexRallyCourse.points.some(p=>Math.hypot(p.x-cx,p.y-cy)<49))continue;
+   if(i%5===0)leaf(cx,cy,6+dispersal()*13);else{x.fillStyle=i%2?'#ffffff10':'#061c183f';x.fillRect(cx,cy,3,2);}
+  }
+  x.fillStyle='#2e292f';x.beginPath();x.moveTo(290,252);x.lineTo(339,148);x.lineTo(360,140);x.lineTo(384,144);x.lineTo(426,251);x.closePath();x.fill();
+  x.fillStyle='#523c3e';x.beginPath();x.moveTo(318,241);x.lineTo(350,148);x.lineTo(368,146);x.lineTo(400,235);x.closePath();x.fill();
+  x.fillStyle='#f8ab67';x.beginPath();x.ellipse(362,146,17,5,0,0,7);x.fill();
+  const ps=rexRallyCourse.points;
+  line(x,'#172a28',87,ps);line(x,'#c7a576',76,ps);line(x,'#896349',67,ps);line(x,'#9b7656',54,ps);
+  x.setLineDash([1,9]);line(x,'#bc97756b',2,ps);x.setLineDash([]);
+  for(const [at,lane] of rexRallyCourse.puddles){
+   const p=rexRallyPoint((at+.014)*rexRallyCourse.total);
+   x.save();x.translate(p.x-p.dy*lane,p.y+p.dx*lane);x.rotate(Math.atan2(p.dy,p.dx));x.fillStyle='#51777d';x.beginPath();x.ellipse(0,0,20,10,0,0,7);x.fill();x.strokeStyle='#a1ced0';x.beginPath();x.moveTo(-12,-3);x.quadraticCurveTo(-5,-6,9,-3);x.stroke();x.restore();
+  }
+  for(const [at,lane] of rexRallyCourse.ramps){
+   const p=rexRallyPoint((at+.009)*rexRallyCourse.total);
+   x.save();x.translate(p.x-p.dy*lane,p.y+p.dx*lane);x.rotate(Math.atan2(p.dy,p.dx));x.fillStyle='#52342e';x.fillRect(-14,-10,28,20);x.fillStyle='#ffd176';x.fillRect(-10,-8,19,16);x.strokeStyle='#663e29';
+   for(let i=-5;i<8;i+=8){x.beginPath();x.moveTo(i,-5);x.lineTo(i+5,0);x.lineTo(i,5);x.stroke();}
+   x.restore();
+  }
+  const p=rexRallyPoint(0);x.save();x.translate(p.x,p.y);x.rotate(Math.atan2(p.dy,p.dx));
+  for(let i=0;i<10;i++)for(let j=0;j<2;j++){x.fillStyle=(i+j)%2?'#f7f2ce':'#392f34';x.fillRect((j-1)*6,-35+i*7,6,7);}x.restore();
+  return c;
+ }
+ let background;
+ function draw(now){
+  if(!panel.open)return;
+  frame=requestAnimationFrame(draw);const dt=Math.min(.05,Math.max(0,(now-last)/1000));last=now;
+  if(mode==='practice'&&now>=clock){
+   const p=race.players[0];p.turn=turn;steps+=dt*1000;rexRallyStep(p,dt,steps);if(p.finish)finish(race);
+  }
+  if(mode==='online'){
+   if(document.hidden||!liveRosterReady()||liveRoom!==WORLD_LIVE_REQUEST||now-sample>5700){
+    leave();buttons();info.textContent='Se perdió la conexión a la carrera. Puedes volver a buscar o practicar.';
+   }else if(now-at>=145){at=now;send('rex_rally_input',{turn});}
+  }
+  let counter='',label='Volcán Humeante';
+  const uid=mode==='practice'?'me':String(liveSelf??'');
+  if(mode==='practice'&&now<clock)counter=String(Math.max(1,Math.ceil((clock-now)/1000)));
+  if(mode==='online'&&race){
+   if(!race.start)label=race.players.length+'/4 en la salida · '+Math.max(0,Math.ceil((race.waiting-race.now-now+sample)/1000))+' s';
+   else if(race.start>race.now+now-sample)counter=String(Math.max(1,Math.ceil((race.start-race.now-now+sample)/1000)));
+  }
+  const show=race?.players??[];
+  const own=show.find(p=>String(p.uid)===uid);
+  if(own&&!counter&&(mode==='practice'||mode==='online'&&race.start)){
+   const lap=Math.min(2,Math.floor(own.s/rexRallyCourse.total)+1);
+   const elapsed=own.finish||Math.max(0,mode==='practice'?steps:race.now-race.start+now-sample);
+   label='Vuelta '+lap+'/2   ·   '+timeText(elapsed)+(mode==='online'?'   ·   '+(rank(show).indexOf(own)+1)+'º / '+show.length:'');
+  }
+  paint.drawImage(background,0,0);
+  show.forEach((p,i)=>{
+   const mix=Math.min(1,dt*11);
+   p.showS=mode==='online'?(p.showS??p.s)+(p.s-(p.showS??p.s))*mix:p.s;
+   p.showLane=mode==='online'?(p.showLane??p.lane)+(p.lane-(p.showLane??p.lane))*mix:p.lane;
+   const q=rexRallyPoint(p.showS),x=q.x-q.dy*p.showLane,y=q.y+q.dx*p.showLane;
+   paint.save();paint.translate(x,y);paint.rotate(Math.atan2(q.dy,q.dx));
+   paint.fillStyle='#271f27';paint.fillRect(-10,-4,21,8);paint.fillStyle='#ebd6a5';paint.fillRect(5,-3,9,3);
+   paint.fillStyle=colors[i];paint.beginPath();paint.ellipse(-1,0,8,7,0,0,7);paint.fill();paint.beginPath();paint.arc(6,-1,5,0,7);paint.fill();
+   paint.fillStyle='#183934';paint.fillRect(7,-3,2,2);
+   if(p.boost){paint.fillStyle='#ffca76';paint.fillRect(-17,-2,7,3);}
+   paint.restore();
+   if(String(p.uid)===uid){paint.strokeStyle='#fff9ce';paint.lineWidth=2;paint.beginPath();paint.arc(x,y,13,0,7);paint.stroke();}
+  });
+  paint.fillStyle='#17282be8';paint.beginPath();paint.roundRect(11,10,270,33,12);paint.fill();
+  paint.font='bold 17px system-ui';paint.fillStyle='#ffedbe';paint.fillText(label,23,32);
+  if(counter){paint.fillStyle='#17282bf0';paint.beginPath();paint.arc(360,200,40,0,7);paint.fill();paint.fillStyle='#fff0bb';paint.font='800 44px system-ui';paint.textAlign='center';paint.fillText(counter,360,215);paint.textAlign='left';}
+ }
+ function open(){
+  if(!panel){
+   panel=document.createElement('dialog');panel.className='rex-rally';panel.ariaLabelledBy='rexRallyTitle';
+   panel.innerHTML='<header><div><small>CIRCUITO DEL VOLCÁN</small><h2 id="rexRallyTitle">🛴 Rex Rally</h2></div><button type="button" class="rex-rally-close" aria-label="Salir de Rex Rally">×</button></header><canvas width="720" height="400" aria-label="Pista de Rex Rally, vista a vuelo de pájaro"></canvas><p class="rex-rally-info" role="status"></p><ol aria-label="Resultados"></ol><div class="rex-rally-menu"><button type="button">Practicar</button><button type="button">Buscar carrera online</button></div><div class="rex-rally-controls" hidden><button type="button" aria-label="Girar a la izquierda">◀</button><span>Gira con las flechas</span><button type="button" aria-label="Girar a la derecha">▶</button></div>';
+   document.body.append(panel);canvas=panel.querySelector('canvas');paint=canvas.getContext('2d');background=art();
+   info=panel.querySelector('p');list=panel.querySelector('ol');controls=panel.querySelector('.rex-rally-controls');
+   [practice,join]=panel.querySelectorAll('.rex-rally-menu button');close=panel.querySelector('.rex-rally-close');
+   practice.onclick=()=>start('practice');join.onclick=()=>start('online');close.onclick=dismiss;
+   panel.addEventListener('cancel',e=>{e.preventDefault();dismiss();});
+   controls.querySelectorAll('button').forEach((b,i)=>{
+    b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);pointers.set(e.pointerId,i?1:-1);steer();};
+    b.onpointerup=b.onpointercancel=b.onlostpointercapture=e=>{pointers.delete(e.pointerId);steer();};
+   });
+   const handleKey=e=>{
+    if(!panel.open||!['ArrowLeft','ArrowRight'].includes(e.key))return;
+    e.preventDefault();e.stopImmediatePropagation();
+    const d=e.key==='ArrowRight'?1:-1;
+    if(e.type==='keydown'&&!controls.hidden)keys.add(d);else keys.delete(d);steer();
+   };
+   window.addEventListener('keydown',handleKey,true);window.addEventListener('keyup',handleKey,true);
+   window.addEventListener('blur',clear);document.addEventListener('visibilitychange',()=>{
+    if(!document.hidden||!panel.open)return;clear();
+    if(mode==='online'){leave();buttons();info.textContent='Saliste de la carrera al dejar el juego en segundo plano.';}
+   });
+  }
+  if(panel.open)return;
+  opening=document.activeElement;race=null;list.replaceChildren();buttons();info.textContent='Dos vueltas. Los charcos frenan y las rampas dan impulso.';
+  panel.showModal();close.focus({preventScroll:true});last=performance.now();frame=requestAnimationFrame(draw);syncTelegramBackButton();
+ }
+ return {open,dismiss,receive,active:()=>!!panel?.open};
+})();
+
+function handleLiveMessage(m){if(!m)return;if(m.type==='rex_rally_state'||m.type==='rex_rally_closed'){rexRallyUi.receive(m);return;}if(m.type==='country_chat_receipt'){finishCountryChat(m);return;}if(typeof m.type==='string'&&m.type.startsWith('shelter_')){handleShelterMessage(m);return;}if(m.type==='country_plaza_arrival'){handlePublicPlazaArrival(m);return;}if(m.type==='pet_daily_state'){applyOnlineDaily(m,true);return;}if(m.type==='pet_daily_unavailable'){loadOnlineDaily();return;}if(m.type==='pet_whisper'||m.type==='pet_whisper_notice'||m.type==='pet_whisper_directory'){handleWhisperMessage(m);return;}if(typeof m.type==='string'&&m.type.startsWith('pet_game_')){handlePlazaGameMessage(m);return;}if(m.type==='replaced'){liveFeed('⚠️ Esta sesión se ha cerrado porque has abierto el juego en otra ventana.');return;}if(m.type==='welcome'){liveSelf=m.self||null;Object.keys(peerSprites).forEach(removeRemotePeer);liveMapSeen.clear();livePeers={};(m.peers||[]).forEach(addRemotePeer);onlineCount();loadDinoOnlineCount(true);if(!$('#playersSocialPanel')?.hidden)renderPlazaGames();liveFeed(liveRoom===WORLD_LIVE_REQUEST?'🌐 Mundo '+activePublicWorldName()+': conectado.':'🏡 Parcela privada: conectado.');return;}if(m.type==='joined'){addRemotePeer(m.peer);if(!$('#playersSocialPanel')?.hidden)renderPlazaGames();liveFeed('🦕 '+m.peer.name+' ha entrado al mundo.');return;}if(m.type==='left'){if(isWaitingFossilInvite()&&liveGame.otherUid===m.uid){setLiveGame(null);toast('🐚 Tu compañero se ha desconectado.');}removeRemotePeer(m.uid);if(!$('#playersSocialPanel')?.hidden)renderPlazaGames();liveFeed('👋 '+(m.name||'Un jugador')+' se ha marchado.');return;}if(m.type==='move'){if(livePeers[m.uid]){livePeers[m.uid].x=Number(m.x);livePeers[m.uid].canWhisper=m.canWhisper===true;livePeers[m.uid].inShelter=m.inShelter===true;noteLiveMapPeer(m.uid,m.canWhisper);}const p=peerSprites[String(m.uid)];if(p){p.targetX=(Number(m.x)||0)/100*WORLD_W;p.targetY=Number.isFinite(Number(m.y))?Number(m.y):GROUND_Y-42;p.facing=!!m.facing;p.state=String(m.state||'idle');p.crouching=!!m.crouching;p.sprite.setFlipX(p.facing);if(m.routeArrival===true)p.sprite.setPosition(p.targetX,p.targetY);}return;}if(m.type==='emote'){const p=peerSprites[String(m.uid)];if(p&&sceneRef){const icon={wave:'👋',dance:'💃',jump:'✨',heart:'💚',ball:'⚽',skate:'🛹',joke:'😜',prank:'🤪',challenge:'🤝',accept:'🎮',goal:'🥅'}[m.action]||'👋';p.bubble?.destroy();p.bubble=sceneRef.add.text(p.sprite.x,p.sprite.y-104,icon,{fontSize:'25px'}).setOrigin(.5).setDepth(15);sceneRef.time.delayedCall(1500,()=>{p.bubble?.destroy();p.bubble=null;});}if(m.action==='challenge'){pendingChallenge={uid:String(m.uid||''),id:String(m.challengeId||'')};$('#acceptChallenge').hidden=false;toast('🤝 '+(m.from||'Una mascota')+' te reta a jugar. ¡Acepta desde el botón!');}
  if(m.action==='accept'&&outgoingChallenge&&String(m.challengeId||'')===outgoingChallenge){outgoingChallenge=null;startCoopPlay(m.from||'Tu rival');}
  if(m.action==='goal'){showPetThought('🥅');toast('⚽ ¡Gol en el partido de mascotas!');}
  liveFeed((({ball:'⚽',skate:'🛹',joke:'😜',prank:'🤪',challenge:'🤝',accept:'🎮',goal:'🥅',dance:'💃',jump:'✨',heart:'💚',wave:'👋'})[m.action]||'🎉')+' '+(m.from||'Un jugador')+' está haciendo una actividad.');return;}if(m.type==='country_chat_recent'){mergeRecentCountryChat(m.messages);return;}if(m.type==='chat'){addChatMessage(m);if(countryChatPending&&m.uid===liveSelf&&m.text===countryChatPending.text)finishCountryChat({request:countryChatPending.id,entry:m});}}
@@ -9603,7 +9806,7 @@ class ValleyScene extends Phaser.Scene {
   for(const n of npcs){n.obj.setVisible(!homeInside&&!plotReturn);changeDepth(n.obj,3+Math.round(n.obj.y/8)*.008);}
   const lifeStage=ageInfo().stage,readTime=Date.now();
   const roadBlocked=!!neighborhood&&(neighborhood.opening||liveMeetVisit?.pending||neighborhoodMailbox||$('#plotVisitConfirm')?.hidden===false||plazaOpen||$('#privateChatOverlay')?.hidden===false||$('#socialHub')?.hidden===false);
-  const textEntry=roadBlocked||dinoTextControl(document.activeElement)||$('#dinoDestinations')?.hidden===false||choosingFossilPartner||isCoopFossilOpen()||isTttBoardOpen();
+  const textEntry=rexRallyUi.active()||roadBlocked||dinoTextControl(document.activeElement)||$('#dinoDestinations')?.hidden===false||choosingFossilPartner||isCoopFossilOpen()||isTttBoardOpen();
   const steering=textEntry?0:steeringDirection();
   const keyboardLeft=!textEntry&&(cursors.left.isDown||keys.A.isDown),keyboardRight=!textEntry&&(cursors.right.isDown||keys.D.isDown);
   if(neighborhood)updateStreetNeighbors(steering||Number(keyboardRight)-Number(keyboardLeft));
@@ -9986,8 +10189,8 @@ function retryDinoCompatibleImage(){
 
 const config={type:dinoRenderType(),parent:'scene',width:960,height:540,backgroundColor:'#b6c8a9',physics:{default:'arcade',arcade:{gravity:{y:1250},debug:false}},scale:{mode:Phaser.Scale.RESIZE,autoCenter:Phaser.Scale.NO_CENTER},render:{antialias:true,pixelArt:false},scene:[ValleyScene]};
 
-document.addEventListener('contextmenu',e=>{if(e.target.closest('#game button,#joystick'))e.preventDefault();});
-document.addEventListener('selectstart',e=>{if(e.target.closest('#game'))e.preventDefault();});
+document.addEventListener('contextmenu',e=>{if(e.target.closest?.('#game button,#joystick'))e.preventDefault();});
+document.addEventListener('selectstart',e=>{if(e.target.closest?.('#game'))e.preventDefault();});
 
 let registrationPending=null,registrationTimer=null,registrationFailures=0,registrationNeedsReopen=false,liveReplaced=false;
 function clearRegistrationRetry(){if(registrationTimer)clearTimeout(registrationTimer);registrationTimer=null;}
@@ -11066,6 +11269,7 @@ $('#skate').addEventListener('click',()=>socialTrick('skate'));
 $('#joke').addEventListener('click',()=>{closeSocialHub();socialTrick('joke');});
 $('#prank').addEventListener('click',()=>{closeSocialHub();socialTrick('prank');});
 $('#soloTtt')?.addEventListener('click',()=>startSoloTtt());
+$('#openRexRally')?.addEventListener('click',rexRallyUi.open);
 $('#challenge').addEventListener('click',()=>openOnlineShortcut('games'));
 $('#socialOptions')?.addEventListener('click',()=>openSocialHub('privacy'));
 $('#socialBall')?.addEventListener('click',()=>startSocialOrNeighborGame('ball'));
@@ -11429,7 +11633,7 @@ $('#actionToolbar')?.addEventListener('click',event=>{
 $('#scene')?.addEventListener('pointerdown',e=>{if(!e.target.closest?.('#moveLeft,#moveRight')&&mobileActionsOpen())toggleMobileActions(false);},{passive:true});
 function hasDinoDetailPanel(){return $('#streetMailbox')?.hidden===false||$('#dinoConnectionPanel')?.hidden===false||isCoopFossilOpen()||isTttBoardOpen()||isRpsPanel()||isCoopStepsPanel()||$('#plotVisitConfirm')?.hidden===false||$('#fossilPartners')?.hidden===false||$('#fossilPanel')?.hidden===false||$('#caveMemoryPanel')?.hidden===false||$('#dinoDestinations')?.hidden===false||$('#dinoPlanPanel')?.hidden===false||$('#needsPanel')?.hidden===false||$('#dinoMissionsPanel')?.hidden===false||$('#festivalPanel')?.hidden===false||$('#plotGuestPanel')?.hidden===false;}
 function hasDinoBackLayer(){
- return !!(decorMode()||sceneRef?.hillRace||hasDinoDetailPanel()||plazaOpen||
+ return !!(rexRallyUi.active()||decorMode()||sceneRef?.hillRace||hasDinoDetailPanel()||plazaOpen||
   $('#privateChatOverlay')?.hidden===false||$('#socialHub')?.hidden===false||
   $('#shelterHub')?.hidden===false||mobileActionsOpen());
 }
@@ -11490,6 +11694,7 @@ function closePlazaChat(){
 }
 function closeSocialHub(){requestedPublicEntry=false;const hub=$('#socialHub');if(hub)hub.hidden=true;dockSocialGameBar();syncTelegramBackButton();}
 function handleAppBack(){
+ if(rexRallyUi.active()){rexRallyUi.dismiss();return;}
  if($('#streetMailbox')?.hidden===false){closeStreetMailbox();return;}
  if(decorMode()){closeRoomDecor();return;}
  if($('#dinoConnectionPanel')?.hidden===false){closeDinoConnection();return;}
