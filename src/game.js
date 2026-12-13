@@ -2315,8 +2315,25 @@ function roomPetTargetY(scene){
  if(isSleeping)return floor+roomFixedY('bed')-ROOM_CATALOG.bed[4];
  if(scene.bowlSip?.source==='bowl')return floor+roomFixedY('bowl')-ROOM_CATALOG.bowl[4];
  if(scene.litterClean||scene.litterVisit)return floor+roomFixedY('litter')-ROOM_CATALOG.litter[4];
- if(scene.bedWalk||['bowl','sofa'].includes(scene.dinoPlanMotion?.kind))return floor;
- return floor-24;
+ if(scene.bedWalk||['bowl','sofa','bed'].includes(scene.dinoPlanMotion?.kind))return floor;
+ return centeredRoomPetY(scene);
+}
+function roomVisibleFloorCenter(scene){
+ const h=scene.scale.height,z=shelterViewport(scene.scale.width,h);
+ const bottom=ROOM_PICTURE.cy+h/(2*z);
+ return (ROOM_FLOOR_Y+bottom)*.5;
+}
+function centeredRoomPetY(scene){
+ // Calculate the sole, not the sprite center: every growth stage has different scale.
+ const scale=Math.abs(player?.scaleY||1);
+ const contact=(132-(player?.displayOriginY??72))*scale;
+ return roomVisibleFloorCenter(scene)-contact;
+}
+function placeDinoAtRoomCenter(scene=sceneRef){
+ if(!homeInside||isSleeping||!player?.active||!scene)return;
+ const x=ROOM_PICTURE.cx,y=centeredRoomPetY(scene);
+ player.setPosition(x,y);player.body?.reset(x,y);player.body?.setAllowGravity(false);
+ player.setVelocity(0,0);player.setAcceleration(0,0);player.setFlipX(false);
 }
 function decorSnapshot(){return {items:{...homeDecor},positions:JSON.parse(JSON.stringify(homeDecorPositions)),finish:{...homeFinish},colors:{...furnitureColors},editedAt:homeDecorEditedAt};}
 function rememberDecorUndo(){homeDecorHistory.push(decorSnapshot());if(homeDecorHistory.length>20)homeDecorHistory.shift();}
@@ -2640,12 +2657,11 @@ function enterHome(){
  if(!player?.active||!sceneRef||plotReturn||homeInside||!nearHomeDoor(player.x))return;
  if(canEnterGuestShelter()){enterGuestShelter();return;}
  stopToChangeRoom();setMapRoute(null);removeScooter();homeReturnX=HOME_DOOR_X;
- homeInside=true;insideWorldX=HOME_DOOR_X;markDinoPlacement();$('#game')?.classList.add('home-mode');
- isSleeping=false;player.setPosition(HOME_DOOR_X,GROUND_Y-62);player.body?.setAllowGravity(false);
- player.setBounce(0);player.setVelocity(0,0);player.setAcceleration(0,0);player.body?.reset(HOME_DOOR_X,GROUND_Y-62);
+ homeInside=true;insideWorldX=ROOM_PICTURE.cx;markDinoPlacement();$('#game')?.classList.add('home-mode');
+ isSleeping=false;player.setBounce(0);placeDinoAtRoomCenter();
  sceneRef.homeExterior?.setVisible(false);sceneRef.homeInterior?.setVisible(true);
  sceneRef.homeDoorHit?.disableInteractive();sceneRef.renderHomeDecor?.();
- updateShelterButton(HOME_DOOR_X);$('#rest').textContent='🌙 Dormir';updateHomeDecorUI();fitShelterCamera();
+ updateShelterButton(HOME_DOOR_X);$('#rest').textContent='🌙 Dormir';updateHomeDecorUI();fitShelterCamera();placeDinoAtRoomCenter();
  noteFirstWalk(FIRST_WALK_HOME);toast('🏡 Has entrado en tu refugio.');saveProgress();
 }
 function leaveHome(){
@@ -8838,7 +8854,7 @@ function handleShelterMessage(m){
  if(m.type==='shelter_entry'&&shelterJoinUntil&&canEnterGuestShelter()){
   shelterJoinUntil=0;
   guestShelter={name:String(m.name||'tu visita').slice(0,20),look:m.look||{}};
-  setPlotScenePlacement(1780,GROUND_Y-62,true);refreshSceneShelter();updateHomeCareUI();
+  setPlotScenePlacement(ROOM_PICTURE.cx,GROUND_Y-62,true);placeDinoAtRoomCenter();refreshSceneShelter();updateHomeCareUI();
   updateDinoMeetStatus('📍 En el refugio de '+guestShelter.name);
   return;
  }
@@ -10962,13 +10978,13 @@ class ValleyScene extends Phaser.Scene {
   // River: visible water with a shallow bank and a trigger zone.
   for(let i=0;i<12;i++){const ripple=this.add.ellipse(3940+i*30,GROUND_Y+15+(i%3)*5,34,7,0xd7ffff,.75).setDepth(1);this.tweens.add({targets:ripple,scaleX:1.8,alpha:0,duration:1800+(i%4)*250,repeat:-1,delay:i*120});}for(const x of [3932,4300]){const reeds=this.add.graphics().setDepth(1.05);reeds.lineStyle(3,0x3c7b4d,.9);for(let i=0;i<5;i++){reeds.beginPath();reeds.moveTo(x+i*5,GROUND_Y+7);reeds.lineTo(x-4+i*8,GROUND_Y-18-(i%3)*7);reeds.strokePath();}}this.river=this.add.zone(4115,GROUND_Y-22,390,90);this.physics.world.enable(this.river);this.river.body.setAllowGravity(false);this.river.body.setImmovable(true);
   makeDinoTexture(this); makeAppleTexture(this);makeGemTexture(this);
-  lastAgeStage=ageInfo().stage;player=this.physics.add.sprite(homeInside?1600:outdoorSpawnX(savedWorldX),OUTDOOR_SPAWN_Y,'dino',0).setDepth(DINO_FRONT_DEPTH).setScale(1.05*ageInfo().scale);enableRoadPetRendering(player);player.anims.play('dino-idle');if(homeInside){const resumeX=isSleeping?roomFixedX('bed'):insideWorldX;player.setPosition(resumeX,GROUND_Y-62);player.body?.reset(resumeX,GROUND_Y-62);player.body?.setAllowGravity(false);player.body?.setVelocity(0,0);this.homeExterior?.setVisible(false);this.homeInterior?.setVisible(true);document.querySelector('#game')?.classList.add('home-mode');if(isSleeping){player.anims.play('dino-sleep',true);player.setTint(0xb7c9bd);player.setAngle(0);}const rest=$('#rest');if(rest)rest.textContent=isSleeping?'☀️ Despertar':'🌙 Dormir';const home=$('#home');if(home){home.textContent='🚪 Salir';home.classList.add('home-active');}this.renderHomeDecor?.();updateHomeDecorUI();}
+  lastAgeStage=ageInfo().stage;player=this.physics.add.sprite(homeInside?1600:outdoorSpawnX(savedWorldX),OUTDOOR_SPAWN_Y,'dino',0).setDepth(DINO_FRONT_DEPTH).setScale(1.05*ageInfo().scale);enableRoadPetRendering(player);player.anims.play('dino-idle');if(homeInside){const resumeX=isSleeping?roomFixedX('bed'):ROOM_PICTURE.cx;player.setPosition(resumeX,GROUND_Y-62);player.body?.reset(resumeX,GROUND_Y-62);player.body?.setAllowGravity(false);player.body?.setVelocity(0,0);this.homeExterior?.setVisible(false);this.homeInterior?.setVisible(true);document.querySelector('#game')?.classList.add('home-mode');if(isSleeping){player.anims.play('dino-sleep',true);player.setTint(0xb7c9bd);player.setAngle(0);}const rest=$('#rest');if(rest)rest.textContent=isSleeping?'☀️ Despertar':'🌙 Dormir';const home=$('#home');if(home){home.textContent='🚪 Salir';home.classList.add('home-active');}this.renderHomeDecor?.();updateHomeDecorUI();}
   mountFestiveDecor(this);
   player.setCollideWorldBounds(true);player.setBounce(0);player.setDragX(1050);player.setMaxVelocity(310,900);// The collider's sole must line up with the painted feet (frame y=132).
   player.body.setSize(55,58).setOffset(52,74);
   this.rexGroundShadow=this.add.ellipse(player.x,GROUND_Y,54,10,0x243b35,.24).setDepth(1.38);this.wasGrounded=true;this.lastFootstep=0;this.lastOnGround=-Infinity;this.landingAt=-Infinity;this.jumpBufferedUntil=-Infinity;
   this.valleyFloorCollider=this.physics.add.collider(player,ground);
-  if(homeInside)fitShelterCamera(this);else followDinoOutdoors(this);updateShelterButton(player.x);
+  if(homeInside){fitShelterCamera(this);placeDinoAtRoomCenter(this);}else followDinoOutdoors(this);updateShelterButton(player.x);
   apples=this.physics.add.staticGroup();
   for(let i=0;i<100;i++){const x=260+i*128+(i%3)*17;if(x>3900&&x<4320)continue;const a=apples.create(x,GROUND_Y-13,'apple').setDepth(1.74);enableRoadPetRendering(a,sprite=>homeInside||plotReturn?0:worldPetLane(sprite.x));a.refreshBody();}
   this.physics.add.overlap(player,apples,(p,a)=>{if(plotReturn||homeInside||neighborhood||isSleeping)return;a.destroy();score++;if(!capuOnlineAccount())inventory++;earnWallet('apples','apple:'+Math.round(a.x));meters.happiness=Math.min(100,meters.happiness+2);progressDaily('apples',{apple:Math.round(a.x)});this.createPickupSpark(a.x,a.y+worldPetLane(a.x),0xffd76b);playDinoSound('fruitPick');toast(pickupPending.has('apple:'+Math.round(a.x))?'🍏 Manzana recogida. Sincronizando mochila…':'🍏 Manzana guardada.');updateHud();saveProgress();});const gemsGroup=this.physics.add.staticGroup();
