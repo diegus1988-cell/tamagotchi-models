@@ -3088,6 +3088,9 @@ const DINO_BODY_FRAMES=Object.freeze({
  'tired-walk':[[48,.92,-.044,.99],[49,.90,-.052,.99],[50,.915,-.046,.99],[51,.922,-.038,.99],[52,.90,-.051,.99],[53,.914,-.047,.99]],
  'tired-run':[[6,.93,-.052,.99],[7,.912,-.064,.99],[8,.923,-.061,.99],[9,.935,-.046,.99],[10,.914,-.063,.99],[11,.926,-.058,.99]],
  lean:[[66,.995,0],[66,.965,-.023],[66,.937,-.033]],
+ // Direction is baked around the paws, so touch feedback never moves the collider.
+ 'lean-left':[[66,.995,.021],[66,.968,.060],[66,.942,.105],[66,.954,.090],[66,.976,.049],[66,.995,.014]],
+ 'lean-right':[[66,.995,-.021],[66,.968,-.060],[66,.942,-.105],[66,.954,-.090],[66,.976,-.049],[66,.995,-.014]],
  soften:[[0,.980,0],[1,.998,0],[0,1.014,.003]],
  wake:[[34,1,0],[35,1.012,.003],[20,.72,.035,.98,-28],[19,.84,.026,1,-17],
   [18,.92,.012,1,-7],[0,.97,.004],[0,.92,-.044,1.04],[0,.95,-.036,1.035],[1,1.015,-.012],[0,1,0]],
@@ -3095,7 +3098,7 @@ const DINO_BODY_FRAMES=Object.freeze({
  'scoot-push':[[0,.94,-.092,1,-12],[1,.955,-.106,1,-12]],
  'scoot-brake':[[0,.91,.068,1,-12],[1,.935,.083,1,-12]]
 });
-const DINO_BODY_TEMPOS={cold:10,pant:8,sorrow:2,'tired-walk':8.3,'tired-run':11.1,lean:6,soften:2.5,wake:10,'scoot-glide':4,'scoot-push':6,'scoot-brake':6};
+const DINO_BODY_TEMPOS={cold:10,pant:8,sorrow:2,'tired-walk':8.3,'tired-run':11.1,lean:6,'lean-left':10,'lean-right':10,soften:2.5,wake:10,'scoot-glide':4,'scoot-push':6,'scoot-brake':6};
 function paintDinoBodyFrame(ctx,source,index,desc,w=160,h=144){
  const [frame,squash,lean,width=1,dy=0,dx=0]=desc,x=index%6*w,y=Math.floor(index/6)*h,sole=132;
  ctx.save();ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip();
@@ -3120,7 +3123,7 @@ function makeDinoBodyPoses(scene,sheet){
    index++;
   }
   const key='dino-'+name;if(scene.anims.exists(key))scene.anims.remove(key);
-  scene.anims.create({key,frames:scene.anims.generateFrameNumbers('dino-body',{start,end:index-1}),frameRate:DINO_BODY_TEMPOS[name],repeat:['lean','wake'].includes(name)?0:-1});
+  scene.anims.create({key,frames:scene.anims.generateFrameNumbers('dino-body',{start,end:index-1}),frameRate:DINO_BODY_TEMPOS[name],repeat:name.startsWith('lean')||name==='wake'?0:-1});
  }
  body.refresh();coat?.refresh();
 }
@@ -4131,7 +4134,7 @@ const DINO_FESTIVE_PALETTES={
  love:['#6d415b','#a75f80','#f6bc89','#d75c83','#ffe7e7'],memorial:['#423b5d','#765987','#ffbd55','#d8844d','#fff3c9'],
  summer:['#365b6b','#55a09a','#ffca66','#d9796d','#fff4c4'],festive:['#254c5c','#467b89','#ffcb71','#a65f90','#fff0d3']
 };
-const FEST_HIDE_POSES=new Set(['dino-eat','dino-drink','dino-wash','dino-cry','dino-cry-standing','dino-sick','dino-affection','dino-soften','dino-sorrow','dino-cold','dino-lean']);
+const FEST_HIDE_POSES=new Set(['dino-eat','dino-drink','dino-wash','dino-cry','dino-cry-standing','dino-sick','dino-affection','dino-soften','dino-sorrow','dino-cold','dino-lean','dino-lean-left','dino-lean-right']);
 function festiveTexture(scene,theme,scope){
  const key='dm-season-'+theme+'-'+scope;if(scene.textures.exists(key))return key;
  const prop=scope==='prop',tex=scene.textures.createCanvas(key,prop?116:48,prop?112:36),c=tex.getContext(),[shade,mid,gold,pop,milk]=DINO_FESTIVE_PALETTES[theme];
@@ -5428,9 +5431,12 @@ function renderDinoBodyBreath(scene,time,pose){
   scene.tweens.add({targets:drop,y:drop.y+10,alpha:0,duration:510,onComplete:()=>drop.destroy()});
  }
 }
-function dinoBodyCue({pose='dino-idle',available,sick,mood,thermal,comfortMs=-1,stroked=false}={}){
+function dinoBodyCue({pose='dino-idle',available,sick,mood,thermal,comfortMs=-1,stroked=false,hand=0}={}){
  if(!available||sick||pose==='dino-cry'||pose==='dino-cry-standing'||pose==='dino-sick')return null;
- if(comfortMs>=0&&comfortMs<(stroked?3150:2350))return comfortMs<(stroked?570:430)?'dino-lean':'dino-soften';
+ if(comfortMs>=0&&comfortMs<(stroked?3150:2350)){
+  if(hand&&comfortMs<630)return hand<0?'dino-lean-left':'dino-lean-right';
+  return comfortMs<(stroked?570:430)?'dino-lean':'dino-soften';
+ }
  if(thermal==='cold')return 'dino-cold';
  if(thermal==='hot')return 'dino-pant';
  return mood==='Triste'?'dino-sorrow':null;
@@ -5681,6 +5687,9 @@ const DINO_STROKE_MIN_MS=175,DINO_STROKE_MIN_TRAVEL=15;
 function dinoTouchOver(rx,ry,scale,extra=0){
  const s=Math.max(.65,Math.min(1.45,scale||1));
  return (rx/(59*s+extra))**2+((ry+4*s)/(53*s+extra))**2<=1;
+}
+function dinoTouchHand(rx,scale){
+ return Math.abs(rx)<11*scale?0:Math.sign(rx);
 }
 function advanceDinoStroke(track,x,y,time,over=true){
  if(track.cancelled||track.done)return null;
@@ -8335,7 +8344,7 @@ class ValleyScene extends Phaser.Scene {
    const at=this.cameras.main.getWorldPoint(pointer.x,pointer.y);
    const over=dinoCanStroke(this)&&dinoTouchOver(at.x-player.x,at.y-player.y,player.scaleX,12);
    if(advanceDinoStroke(touch,pointer.x,pointer.y,performance.now(),over)==='stroke'){
-    notePetInteraction();performAction('pet',true);
+    notePetInteraction();performAction('pet',true,dinoTouchHand(at.x-player.x,player.scaleX));
    }
   });
   this.input.on('pointerup',pointer=>{
@@ -8345,8 +8354,9 @@ class ValleyScene extends Phaser.Scene {
     if(!dinoCanStroke(this))return;
     const at=this.cameras.main.getWorldPoint(pointer.x,pointer.y),now=performance.now();
     const over=dinoTouchOver(at.x-player.x,at.y-player.y,player.scaleX,12);
-    if(advanceDinoStroke(touch,pointer.x,pointer.y,now,over)==='stroke')performAction('pet',true);
-    else if(over&&dinoTouchRelease(touch,pointer.x,pointer.y,now))performAction('pet');
+    const hand=dinoTouchHand(at.x-player.x,player.scaleX);
+    if(advanceDinoStroke(touch,pointer.x,pointer.y,now,over)==='stroke')performAction('pet',true,hand);
+    else if(over&&dinoTouchRelease(touch,pointer.x,pointer.y,now))performAction('pet',false,hand);
    }
   });this.input.on('pointerupoutside',()=>{touchDirection=0;this.petTouch=null;});this.input.on('gameout',()=>{touchDirection=0;this.petTouch=null;});
   this.lastPlayerContact=this.time.now;this.greetingPending=openingReunionAway<REUNION_MIN_AWAY;this.greetingUntil=0;queueDinoReunion(this,openingReunionAway);openingReunionAway=0;
@@ -8594,7 +8604,7 @@ class ValleyScene extends Phaser.Scene {
   if(stonePose&&grounded&&!acting)pose=stonePose;
   if(herdPose&&grounded&&!acting)pose=herdPose;
   const cue=dinoBodyCue({pose,available:!herdPose&&!garden.pose&&grounded&&!landing&&!bed&&!acting&&!rainCalm&&!fireflyPose&&!stonePose&&!isSleeping&&!manual&&!route.direction&&!this.scooter&&!waterContact&&!specialAnim&&!this.reunionActive&&time>=(this.greetingUntil??0)&&Math.abs(player.body.velocity.x)<13,
-   sick:petLife.sick,mood:currentMood,thermal:lastThermalStatus,stroked:!!this.petComfortStroke,comfortMs:this.petComfortAt==null?-1:readTime-this.petComfortAt});
+   sick:petLife.sick,mood:currentMood,thermal:lastThermalStatus,stroked:!!this.petComfortStroke,hand:this.rexPosesApplied?this.petComfortHand:0,comfortMs:this.petComfortAt==null?-1:readTime-this.petComfortAt});
   if(cue&&this.anims.exists(cue))pose=cue;
   const idleAttention=petBored&&currentMood==='Aburrido'&&!textEntry&&!plotReturn&&!isSleeping&&!bed&&!acting&&!landing&&grounded&&!manual&&!route.direction&&
    !this.scooter&&!waterContact&&!cue&&!fireflyPose&&!stonePose&&!rainCalm&&!this.reunionActive&&!specialAnim&&time>=(this.greetingUntil??0)&&Math.abs(player.body.velocity.x)<13;
@@ -8608,12 +8618,12 @@ class ValleyScene extends Phaser.Scene {
    if(currentPose!=='dino-sit-down'||player.anims.isPlaying)pose='dino-sit-down';
   }
   if(!player.anims.currentAnim||player.anims.currentAnim.key!==pose)player.anims.play(pose,true);
-  if(['dino-hello','dino-affection','dino-cry','dino-sick','dino-lean','dino-soften','dino-sorrow'].includes(pose))player.setFlipX(false);
+  if(['dino-hello','dino-affection','dino-cry','dino-sick','dino-lean','dino-lean-left','dino-lean-right','dino-soften','dino-sorrow'].includes(pose))player.setFlipX(false);
   updatePetExpression(this,time,pose);updateDinoWardrobe(this,pose);paintLitterOdor(this,time);updateFestiveDecor(this,pose);
   if(time>=(this.nextValleyProgress??0)){this.nextValleyProgress=time+1300;checkValleyChoiceProgress();}
   if(time>=(this.nextFestivalBadge??0)){this.nextFestivalBadge=time+60000;syncFestivalBadge();loadFestivalCalendar();}
   
-  if(!this.gardenNook?.run&&!acting&&!bed&&!this.scooter&&!route.direction&&!isSleeping&&!petBored&&!choosingFossilPartner&&!isCoopFossilOpen()&&grounded&&!manualLeft&&!manualRight&&Math.abs(player.body.velocity.x)<8&&!specialAnim&&cue!=='dino-lean'&&cue!=='dino-soften'&&time>=nextAutoBehavior){
+  if(!this.gardenNook?.run&&!acting&&!bed&&!this.scooter&&!route.direction&&!isSleeping&&!petBored&&!choosingFossilPartner&&!isCoopFossilOpen()&&grounded&&!manualLeft&&!manualRight&&Math.abs(player.body.velocity.x)<8&&!specialAnim&&!cue?.startsWith('dino-lean')&&cue!=='dino-soften'&&time>=nextAutoBehavior){
    const age=ageInfo(),seed=(Math.floor(bornAt/1000)%101)/100,x=player.x;
    const friend=npcs.find(n=>!homeInside&&Math.abs(n.x-x)<155),water=homeInside||(x>560&&x<1120)||(x>3930&&x<4300);
    const roll=Math.random(),intent=choosePetIntent(meters,petLife,{indoors:homeInside,water,friend:!!friend,curious:age.stage==='Bebé'||seed>.51,roll});
@@ -9028,7 +9038,7 @@ function paintDinoThermalProp(scene,time){
  }
 }
 
-function performAction(kind,touchStroke=false){
+function performAction(kind,touchStroke=false,touchHand=0){
  if(!player||!sceneRef||decorMode()||neighborhood)return;
  stopRoomSofa();notePetInteraction();
  const thermalCare=kind==='warm'||kind==='cool';
@@ -9057,7 +9067,7 @@ function performAction(kind,touchStroke=false){
  if(kind==='pet'){
    const now=Date.now(),recent=now<comfortUntil;comfortUntil=now+5200;
    if(!recent)meters.happiness=Math.min(100,meters.happiness+9);
-   if(!petLife.sick&&!specialAnim){sceneRef.petComfortAt=now;sceneRef.petComfortStroke=touchStroke;sceneRef.greetingUntil=0;sceneRef.greetingPending=false;}
+   if(!petLife.sick&&!specialAnim){sceneRef.petComfortAt=now;sceneRef.petComfortStroke=touchStroke;sceneRef.petComfortHand=touchHand;sceneRef.greetingUntil=0;sceneRef.greetingPending=false;}
    showPetThought('💚');noteFirstWalk(FIRST_WALK_PET);
  }else if(thermalCare){
    const warming=kind==='warm';
