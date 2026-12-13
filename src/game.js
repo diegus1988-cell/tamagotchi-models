@@ -601,7 +601,7 @@ function dinoAlbumRows(memory,today,{neighborDetail=true,showPlaces=true}={}){
  }
  if(showPlaces&&a.albumHerd){
   const day=a.albumHerd,list=rows.get(day)??[];
-  list.push({id:'lake-brachiosaurs',icon:'🦕',line:a.albumHerdLook?'Os quedasteis juntos mirando a la manada en el Lago de los Juncos.':'Visteis a los braquiosaurios beber en el Lago de los Juncos.'});rows.set(day,list);
+  list.push({id:'lake-brachiosaurs',icon:'🦕',line:a.albumHerdLook?'Os quedasteis juntos mirando a la manada en el Lago de los Juncos.':'Visteis a la manada beber en el Lago de los Juncos.'});rows.set(day,list);
  }
  if(showPlaces&&a.albumPteroTrail){
   const day=a.albumPteroTrail,list=rows.get(day)??[];
@@ -4439,7 +4439,8 @@ const BRACHIOSAURS=Object.freeze([
  {pasture:1464,bank:1211,cover:1440,y:GROUND_Y-18,scale:.91,tint:0xffffff,lag:1120,form:'spotted'},
  {pasture:1412,bank:1183,cover:1395,y:GROUND_Y-8,scale:.64,tint:0xffffff,lag:2050,form:'calf',calf:true}
 ]);
-const HERD_ART='/art/neighbors/manada-93.webp',HERD_ART_W=288,HERD_ART_H=224,HERD_ART_BASE=170,HERD_ART_COLS=4;
+// This herd uses the same illustrated Diplodocus model and gait as Nube.
+const HERD_ART='/art/neighbors/manada-nube-94.webp',HERD_ART_W=288,HERD_ART_H=224,HERD_ART_BASE=170,HERD_ART_COLS=4;
 const HERD_ART_ROWS=[5,5,7],HERD_ART_COUNTS=[17,17,25];
 const HERD_DRINK_CONTACT=[[236,177],[238,182],[229,172]];
 let herdArt=null,herdArtRequest=null,herdArtFailed=false;
