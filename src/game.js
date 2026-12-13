@@ -300,7 +300,12 @@ let verifiedCloudSave=null, cloudSaveInFlight=false, queuedCloudSave=null, cloud
 // Stable order: the album stores two bits per neighbor. Append only.
 const DINO_NEIGHBOR_NAMES=['Pipo','Luna','Tito','Nube','Roco','Brisa','Menta','Tiza','Junco','Chispa'];
 let dinoNeighborMemory={};
-const DINO_TRAVEL_BOOK={valley:['🌳','Valle Verde'],lake:['🏞️','Lago de los Juncos'],hills:['🌄','Colinas Doradas'],river:['💧','Riachuelo'],forest:['🌲','Bosque Antiguo'],canyon:['🪨','Cañón Rojo'],lookout:['🌋','Mirador del Volcán'],lava:['🔥','Cueva de Lava'],caves:['💎','Grutas Cristalinas']};
+const DINO_TRAVEL_BOOK={valley:['🌳','Valle Verde'],lake:['🏞️','Lago de los Juncos'],hills:['🌄','Colinas Doradas'],river:['💧','Riachuelo'],forest:['🌲','Bosque Antiguo'],canyon:['🪨','Cañón Rojo'],lookout:['🌋','Mirador del Volcán'],lava:['🔥','Cueva de Lava'],caves:['💎','Grutas Cristalinas'],'shared-plaza':['🌍','Plaza del Valle'],
+ 'road-left':['🏘️','Camino del oeste'],'road-right':['🏘️','Camino del este'],
+ 'road-left-park':['🌿','Parque de los Helechos'],'road-left-memorial':['🌼','Jardín de la Memoria'],
+ 'road-left-butterfly':['🦋','Jardín de Mariposas'],'road-right-gym':['🪵','Gimnasio de Troncos'],
+ 'road-right-water':['💦','Parque del Agua'],'road-right-picnic':['🧺','Merendero del Roble'],
+ 'road-left-return':['↩️','Atajo al valle (oeste)'],'road-right-return':['↩️','Atajo al valle (este)']};
 function readDinoNeighborMemory(raw){
  const clean={};
  for(const name of DINO_NEIGHBOR_NAMES){
@@ -8244,9 +8249,9 @@ function removeRoadChunk(chunk){
 }
 const STREET_LANDMARKS=Object.freeze({
  left:Object.freeze([{kind:'park',x:790,title:'Parque de los Helechos'},
-  {kind:'memorial',x:1330,title:'Jardín de la Memoria'}, {kind:'return',x:2160,title:'Vuelta al valle'}]),
+  {kind:'memorial',x:1330,title:'Jardín de la Memoria'}, {kind:'butterfly',x:1820,title:'Jardín de Mariposas'}, {kind:'return',x:2160,title:'Vuelta al valle'}]),
  right:Object.freeze([{kind:'gym',x:805,title:'Gimnasio de Troncos'},
-  {kind:'water',x:1380,title:'Parque del Agua'}, {kind:'return',x:2160,title:'Vuelta al valle'}])
+  {kind:'water',x:1380,title:'Parque del Agua'}, {kind:'picnic',x:1820,title:'Merendero del Roble'}, {kind:'return',x:2160,title:'Vuelta al valle'}])
 });
 function streetLandmarkNear(path,x,reach=130){
  if(!path||!Number.isFinite(x))return null;
@@ -8267,7 +8272,8 @@ function useStreetLandmark(spot){
  }
  if(spot.kind==='water'){performAction('drink');return;}
  if(spot.kind==='gym'){performAction('play');return;}
- if(spot.kind==='park'){performAction('pet');toast('🌿 Un descanso entre helechos con '+petName+'.');return;}
+ if(spot.kind==='park'||spot.kind==='picnic'){performAction('pet');toast((spot.kind==='park'?'🌿 Un descanso entre helechos con ':'🧺 Un descanso en el merendero con ')+petName+'.');return;}
+ if(spot.kind==='butterfly'){showPetThought('🦋');toast('🦋 '+petName+' mira las mariposas entre las flores.');return;}
  showPetThought('🌼');toast('🌼 '+spot.title+' · Un rincón tranquilo para recordar a los dinos del valle.');
 }
 function paintStreetLandmark(scene,path,spot,add){
@@ -8291,6 +8297,25 @@ function paintStreetLandmark(scene,path,spot,add){
   line(0xad835a,7,a+4,-64,b-4,-64);line(0xc69b69,2,a+4,-67,b-4,-67);
   line(0xd0ae70,2,43,-59,43,-20);line(0xd0ae70,2,61,-59,61,-20);
   rect(0xa57b53,39,-22,26,6,2);stones(-7,1);
+ }else if(spot.kind==='butterfly'){
+  for(let n=0;n<16;n++){
+   const dx=-94+n*12,dy=-12-n%3*5;
+   line(0x5c854d,2,dx,dy+8,dx+2,dy-9);
+   oval([0xf0cd8b,0xce92a0,0xdbdec9][n%3],dx+2,dy-9,9,6);
+  }
+  for(const [dx,dy,col] of [[-42,-50,0xe5b977],[0,-67,0xd18c9c],[55,-45,0xf2da9c]]){
+   line(0x553b37,1.3,dx,dy-3,dx,dy+4);
+   oval(col,dx-3,dy-2,7,5);oval(col,dx+3,dy-2,7,5);
+  }
+ }else if(spot.kind==='picnic'){
+  shade(0,-2,148,13);
+  for(const dx of [-51,51]){
+   line(0x644d38,6,dx-10,-1,dx+11,-34);line(0x644d38,6,dx+10,-1,dx-11,-34);
+  }
+  rect(0x9e754c,-70,-42,140,11,4);line(0xd0a76e,2,-67,-40,69,-40);
+  rect(0xb59065,-74,-19,148,6,3);rect(0xad7954,15,-58,30,17,5);
+  line(0xe6bf83,1.4,17,-50,42,-50);oval(0xc39669,30,-58,27,5);
+  stones(-86,2,3);
  }else if(spot.kind==='memorial'){
   // Small weathered stones and flowers, in the same moss and trail palette.
   for(const [dx,h] of [[-60,27],[-19,38],[26,33],[64,23]]){
@@ -11872,13 +11897,27 @@ function startCoopPlay(friendName){
  meters.happiness=Math.min(100,meters.happiness+12);meters.energy=Math.max(0,meters.energy-4);updateHud();saveProgress();
 }
 const MAP_ROUTE_LEFT=105,MAP_ROUTE_RIGHT=13920;
+// Build the map from the same landmark list used to paint the neighborhood.
+const DINO_ROAD_DESTINATIONS=['left','right'].flatMap(side=>[
+ {key:'road-'+side,x:roadX(side,150),side},
+ ...STREET_LANDMARKS[side].map(spot=>({key:'road-'+side+'-'+spot.kind,x:roadX(side,spot.x),side}))
+].map(place=>{const [icon,title]=DINO_TRAVEL_BOOK[place.key];return {...place,icon,title,reach:30};}));
+const MAP_EXTENT_LEFT=roadX('left',2160),MAP_EXTENT_WIDTH=WORLD_W-MAP_EXTENT_LEFT+2160;
+function mapZoneForRoad(x){
+ const side=roadSide(x),point=side&&streetLandmarkNear({side},x,180);
+ const key=side?'road-'+side+(point?'-'+point.kind:''):null;
+ if(!key)return null;
+ const [icon,title]=DINO_TRAVEL_BOOK[key];
+ return {key,label:icon+' '+title};
+}
 const DINO_DESTINATIONS=[
  {key:'valley',x:265,title:'Valle Verde'},{key:'lake',x:850,title:'Lago de los Juncos'},
  {key:'hills',x:2850,title:'Colinas Doradas'},{key:'shared-plaza',x:SHARED_PLAZA_MID,title:'Plaza del Valle'},{key:'river',x:3910,reach:7,title:'Riachuelo'},
  {key:'forest',x:6420,title:'Bosque Antiguo'},{key:'canyon',x:FOSSIL_DIG_X,title:'Cañón Rojo'},
  {key:'lookout',x:VOLCANO_LOOKOUT_X,title:'Mirador del Volcán'},
  {key:'lava',x:LAVA_OBSIDIAN_X-58,title:'Cueva de Lava'},
- {key:'caves',x:CAVE_MEMORY_X-58,title:'Grutas Cristalinas'}
+ {key:'caves',x:CAVE_MEMORY_X-58,title:'Grutas Cristalinas'},
+ ...DINO_ROAD_DESTINATIONS
 ];
 // Routes to activities target dry, playable spots, not the general map markers.
 const DINO_MAP_GUIDE=[
@@ -12009,7 +12048,7 @@ function activeDinoMapTrip(scene){
  return null;
 }
 function mapPassagePercent(x,width){
- return Math.round(Math.max(0,Math.min(1,x/width))*1000)/10;
+ return Math.round(Math.max(0,Math.min(1,(x-MAP_EXTENT_LEFT)/width))*1000)/10;
 }
 function renderDinoMapTrip(trail){
  const box=$('#dinoMapTrip'),status=$('#dinoTripStatus'),mode=$('#dinoTripMode');
@@ -12022,10 +12061,10 @@ function renderDinoMapTrip(trail){
  if(status.textContent!==line)status.textContent=line;
  if(mode.textContent!==ride)mode.textContent=ride;
  if(!Number.isFinite(player?.x))return;
- const position=mapPassagePercent(player.x,WORLD_W);
+ const position=mapPassagePercent(player.x,MAP_EXTENT_WIDTH);
  if(trail.dataset.position!==String(position)){trail.dataset.position=position;trail.style.setProperty('--map-progress',position+'%');}
  if(!trip){if(trail.dataset.tripRange)trail.dataset.tripRange='';return;}
- const target=mapPassagePercent(trip.target,WORLD_W),sig=position+':'+target;
+ const target=mapPassagePercent(trip.target,MAP_EXTENT_WIDTH),sig=position+':'+target;
  if(trail.dataset.tripRange===sig)return;
  trail.dataset.tripRange=sig;
  trail.style.setProperty('--trip-left',Math.min(position,target)+'%');
@@ -12043,38 +12082,42 @@ function publicPeerOnTrail(peer,observed,now){
  return peer?.canWhisper===true&&!Number.isFinite(peer.road)&&Number.isFinite(observed)&&now-observed<=12000&&
   Number.isFinite(peer.x)&&peer.x>=0&&peer.x<=100;
 }
-function countMapOnlinePets(peers,seen,self,now,width){
- const counts={};
+function mapPublicPetsByZone(peers,seen,self,now){
+ const groups=new Map();
  for(const [uid,p] of Object.entries(peers)){
-  if(uid===self||!publicPeerOnTrail(p,seen.get(uid),now))continue;
-  const key=DINO_ZONE_KEYS.get(activeMapZone(p.x/100*width));
-  if(key)counts[key]=(counts[key]??0)+1;
+  if(uid===self||p?.inShelter===true||!Number.isFinite(seen.get(uid))||now-seen.get(uid)>12000)continue;
+  const key=Number.isFinite(p.road)?mapZoneForRoad(p.road)?.key:
+   publicPeerOnTrail(p,seen.get(uid),now)?DINO_ZONE_KEYS.get(activeMapZone(p.x/100*WORLD_W)):null;
+  if(!key)continue;
+  if(!groups.has(key))groups.set(key,[]);
+  groups.get(key).push(String(p.name||'Una mascota').trim().slice(0,24)||'Una mascota');
  }
- return counts;
+ for(const names of groups.values())names.sort((a,b)=>a.localeCompare(b,'es'));
+ return groups;
 }
 function mapDestinationLabel(button){
  const count=Number(button.dataset.onlinePets)||0;
  button.setAttribute('aria-label',[button.dataset.zoneLabel,button.dataset.visited==='true'?'visitado':'por explorar',
-  count?count+(count===1?' mascota online':' mascotas online'):''].filter(Boolean).join(', '));
+  count?count+(count===1?' mascota online: ':' mascotas online: ')+(button.dataset.onlineNames||''):''].filter(Boolean).join(', '));
 }
 function renderDinoMapPresence(list){
  const note=$('#dinoMapPresence');if(!note||$('#dinoMapTravel')?.hidden)return;
- const now=performance.now(),tg=capuOnlineAccount();
- const ready=tg&&liveRoom===WORLD_LIVE_REQUEST&&hasPublicWorld&&liveSocket?.readyState===1&&!!liveSelf&&!plotReturn;
- const mode=ready?'online':tg?'pending':'offline';
+ const now=performance.now(),account=capuOnlineAccount();
+ const ready=account&&liveRoom===WORLD_LIVE_REQUEST&&hasPublicWorld&&liveRosterReady()&&!plotReturn;
+ const mode=ready?'online':account?'pending':'offline';
  if(list.dataset.presence===mode&&now<(renderDinoMapPresence.next??0))return;
  list.dataset.presence=mode;renderDinoMapPresence.next=now+350;
- const counts=ready?countMapOnlinePets(livePeers,liveMapSeen,String(liveSelf),now,WORLD_W):{};
- const any=Object.keys(counts).length>0;
- const line=ready?(any?'🐾 Mascotas de tu mundo por zona':'🐾 No hay otras mascotas en el valle ahora.'):
-  tg?'🐾 Presencia online no disponible.':'🐾 Abre el juego desde Telegram para ver a otras mascotas.';
+ const groups=ready?mapPublicPetsByZone(livePeers,liveMapSeen,String(liveSelf),now):new Map();
+ const line=ready?(groups.size?'🐾 Jugadores de tu mundo por zona pública':'🐾 No hay otras mascotas en zonas públicas ahora.'):
+  account?'🐾 Presencia online no disponible.':'🐾 Conecta tu cuenta para ver a otras mascotas.';
  if(note.textContent!==line)note.textContent=line;
- for(const button of list.children){
-  const count=counts[button.dataset.destination]??0;
-  if(button.dataset.onlinePets===String(count))continue;
-  button.dataset.onlinePets=count;
+ for(const button of list.querySelectorAll('button[data-destination]')){
+  const names=groups.get(button.dataset.destination)??[],count=names.length;
+  const namesText=names.join(', ');
+  if(button.dataset.onlinePets===String(count)&&button.dataset.onlineNames===namesText)continue;
+  button.dataset.onlinePets=count;button.dataset.onlineNames=namesText;
   const badge=button.querySelector('.map-online-badge');badge.hidden=count===0;
-  if(count)badge.textContent='🐾 '+count+' online';
+  if(count)badge.textContent='🐾 '+count+' · '+namesText;
   mapDestinationLabel(button);
  }
 }
@@ -12086,16 +12129,23 @@ function renderDinoDestinations(zone){
  const visits=readDinoPlaceVisits(careMemory.albumPlaces,careCalendarDay()),count=Object.keys(visits).length;
  if(list.dataset.zone===zone&&list.dataset.visits===String(count)){renderDinoMapPresence(list);return;}
  list.dataset.zone=zone;list.dataset.visits=count;if(where)where.textContent='Ahora: '+zone+' · '+count+' de '+DINO_DESTINATIONS.length+' visitados';
- if(!list.children.length)for(const place of DINO_DESTINATIONS){
-  if(trail){const dot=document.createElement('span');dot.style.left=place.x/WORLD_W*100+'%';dot.dataset.visitDot=place.key;trail.append(dot);}
+ if(!list.children.length){
+  const sections=new Map();
+  for(const [id,title] of [['valley','Valle'],['left','Camino del oeste'],['right','Camino del este']]){
+   const section=document.createElement('section'),heading=document.createElement('h3');
+   section.className='map-destination-area';heading.textContent=title;section.append(heading);list.append(section);sections.set(id,section);
+  }
+  for(const place of [...DINO_DESTINATIONS].sort((a,b)=>a.x-b.x)){
+  if(trail){const dot=document.createElement('span');dot.style.left=mapPassagePercent(place.x,MAP_EXTENT_WIDTH)+'%';dot.dataset.visitDot=place.key;trail.append(dot);}
   const button=document.createElement('button');
   button.type='button';button.dataset.destination=place.key;button.dataset.zoneLabel=activeMapZone(place.x);
   const title=document.createElement('span'),badge=document.createElement('span');
   title.className='map-zone-title';title.textContent=button.dataset.zoneLabel;
   badge.className='map-online-badge';badge.hidden=true;badge.setAttribute('aria-hidden','true');
-  button.append(title,badge);list.append(button);
+  button.append(title,badge);sections.get(place.side||'valley').append(button);
+  }
  }
- for(const button of list.children){
+ for(const button of list.querySelectorAll('button[data-destination]')){
   const seen=!!visits[button.dataset.destination];button.dataset.visited=String(seen);
   mapDestinationLabel(button);
   if(button.dataset.zoneLabel===zone)button.setAttribute('aria-current','location');
@@ -12142,7 +12192,7 @@ function routeDecision(x,target,manual=false,reach=32){
 }
 function activeMapZone(x,inside=false,type='house'){
  if(inside)return ({cabin:'🪵 Mi cabaña',cave:'🪨 Mi cueva',tent:'⛺ Mi tienda',castle:'🏰 Mi castillo',chalet:'🏠 Mi chalet',garage:'🔧 Mi garaje',palace:'💎 Mi palacio',villa:'♨️ Mi villa'})[type]||'🏡 Mi casa';
- if(x<0||x>WORLD_W)return '🏘️ Camino vecinal';
+ if(x<0||x>WORLD_W)return mapZoneForRoad(x).label;
  if(onSharedPlaza(x))return '🌍 Plaza del Valle';
  if(x>=3900&&x<=4320)return '💧 Riachuelo';
  return x>LAVA_EXIT_X?'💎 Grutas Cristalinas':x>=LAVA_MOUTH_X?'🔥 Cueva de Lava':x>=LAVA_ZONE_START?'🌋 Mirador del Volcán':x>8500?'🪨 Cañón Rojo':x>4320?'🌲 Bosque Antiguo':x>530&&x<1170?'🏞️ Lago de los Juncos':x>2500?'🌄 Colinas Doradas':'🌳 Valle Verde';
@@ -12160,7 +12210,7 @@ function setMapRoute(target=null,announce=false){
 }
 function arriveDirectlyOnRoute(){
  const scene=sceneRef,target=scene?.mapRoute;
- if(!Number.isFinite(target)||target<0||target>WORLD_W||scene.dinoPlanMotion||!player?.active||homeInside||plotReturn||liveMeetVisit?.pending)return;
+ if(!Number.isFinite(target)||roadSide(target)&&!DINO_ROAD_DESTINATIONS.some(place=>place.x===target)||scene.dinoPlanMotion||!player?.active||homeInside||plotReturn||liveMeetVisit?.pending)return;
  const title=activeDinoMapTrip(scene)?.title??activeMapZone(target);
  const meetPeer=scene.destinationRoute?.key==='meet'?dinoMeetFocus?.uid:null;
  // Map targets on the banks are valid; arbitrary meeting points in deep water are not spawn points.
