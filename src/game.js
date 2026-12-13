@@ -2630,15 +2630,62 @@ initDailyQuest();
 function hexColor(hex) { return Number.parseInt(hex.replace('#',''),16); }
 const REX_ART_URL='https://raw.githubusercontent.com/diegus1988-cell/tamagotchi-models/96242d13192ec6ef1fc62c0d4be755c7d40d48cf/art/rex/';
 const REX_POSES_URL='https://raw.githubusercontent.com/diegus1988-cell/tamagotchi-models/bb6bb8b22bf1c01908be319abe75ec7a9b026523/art/rex/poses-v1.webp';
-let rexPoses=null,rexPosesPromise=null;
+let rexPoses=null,rexPosesPromise=null,previewPosesQueued=false;
+const DINO_BOOT_ART_BUDGET=1250;
+function deferDinoArt(task,timeout=900){
+ if(typeof window.requestIdleCallback==='function')window.requestIdleCallback(task,{timeout});
+ else setTimeout(task,40);
+}
+function warmPreviewBodyPoses(){
+ if(previewPosesQueued||rexPosesPromise||gameStarted||dinoStarting||!getReadyRexArt())return;
+ previewPosesQueued=true;
+ deferDinoArt(()=>{
+  previewPosesQueued=false;
+  if(!gameStarted&&!dinoStarting)void requestRexPoses();
+ });
+}
+function applyDinoArtWhenReady(){
+ const scene=sceneRef;
+ if(!gameStarted||!scene||!player?.active||scene.rexRefreshQueued)return;
+ scene.rexRefreshQueued=true;
+ deferDinoArt(()=>{
+  scene.rexRefreshQueued=false;
+  if(scene!==sceneRef||!player?.active||!getReadyRexArt())return;
+  const needsPoses=!!rexPoses&&!scene.rexPosesApplied;
+  if(needsPoses||scene.rexVisualKey!==rexArtKey())refreshDinoAppearance(needsPoses);
+ });
+}
+async function waitForDinoBootArt(){
+ if(getReadyRexArt())return;
+ let timeout;
+ try{await Promise.race([requestRexArt(),new Promise(resolve=>{timeout=setTimeout(resolve,DINO_BOOT_ART_BUDGET);})]);}
+ finally{clearTimeout(timeout);}
+}
+function warmGameArt(scene){
+ if(!scene.worldPosesQueued){
+  scene.worldPosesQueued=true;
+  deferDinoArt(()=>{if(scene===sceneRef)void requestRexPoses();});
+ }
+ if(!homeInside&&!plotReturn&&!scene.neighborsQueued){
+  scene.neighborsQueued=true;
+  deferDinoArt(()=>{if(scene===sceneRef)void requestNpcArt();});
+ }
+}
+
 function requestRexPoses(){
  if(typeof Image!=='function')return Promise.resolve(null);
  if(rexPosesPromise)return rexPosesPromise;
  rexPosesPromise=new Promise(resolve=>{
   const im=new Image();im.crossOrigin='anonymous';im.decoding='async';
   const timer=setTimeout(()=>resolve(null),4400);
-  im.onload=()=>{clearTimeout(timer);if(im.naturalWidth===640&&im.naturalHeight===720)rexPoses=im;resolve(rexPoses);if(rexPoses&&gameStarted&&sceneRef&&!sceneRef.rexPosesApplied)refreshDinoAppearance(true);};
-  im.onerror=()=>{clearTimeout(timer);resolve(null);};im.src=REX_POSES_URL;
+  im.onload=()=>{
+   clearTimeout(timer);
+   if(im.naturalWidth===640&&im.naturalHeight===720)rexPoses=im;
+   resolve(rexPoses);
+   if(!rexPoses)return;
+   if(gameStarted)applyDinoArtWhenReady();else if(!dinoStarting)renderDinoAdoption(false);
+  };
+  im.onerror=()=>{clearTimeout(timer);rexPosesPromise=null;resolve(null);};im.src=REX_POSES_URL;
  });
  return rexPosesPromise;
 }
@@ -2680,25 +2727,27 @@ function requestRexArt(stage=ageInfo().stage,variant=sex){
  rexArtCache.set(key,entry);
  entry.promise=new Promise(resolve=>{
   const image=new Image();image.crossOrigin='anonymous';image.decoding='async';
-  const timer=setTimeout(()=>{if(!entry.image)rexArtCache.delete(key);resolve(null);},5500);
+  const timer=setTimeout(()=>{if(rexArtCache.get(key)===entry&&!entry.image)rexArtCache.delete(key);resolve(null);},5500);
   image.onload=()=>{
    clearTimeout(timer);
-   if(image.naturalWidth!==960||image.naturalHeight!==1440){rexArtCache.delete(key);resolve(null);return;}
-   entry.image=image;rexArtCache.set(key,entry);resolve(image);
+   if(image.naturalWidth!==960||image.naturalHeight!==1440){if(rexArtCache.get(key)===entry)rexArtCache.delete(key);resolve(null);return;}
+   entry.image=image;
+   if(!rexArtCache.get(key)?.image)rexArtCache.set(key,entry);
+   resolve(image);
+   if(key===rexArtKey()){
+    if(gameStarted)applyDinoArtWhenReady();
+    else if(!dinoStarting){renderDinoAdoption(false);warmPreviewBodyPoses();}
+   }
   };
-  image.onerror=()=>{clearTimeout(timer);rexArtCache.delete(key);resolve(null);};
+  image.onerror=()=>{clearTimeout(timer);if(rexArtCache.get(key)===entry)rexArtCache.delete(key);resolve(null);};
   image.src=REX_ART_URL+'rex-'+key+'.webp';
  });
  return entry.promise;
 }
 function warmSelectedRex(){
- const key=rexArtKey();
- if(getReadyRexArt())return;
- requestRexArt().then(img=>{
-  if(!img||key!==rexArtKey())return;
-  renderDinoAdoption(false);
-  if(gameStarted&&!dinoStarting&&sceneRef?.rexVisualKey!==key)refreshDinoAppearance();
- });
+ if(getReadyRexArt()){
+  if(gameStarted)applyDinoArtWhenReady();else warmPreviewBodyPoses();
+ }else void requestRexArt();
 }
 function rexHue(rgb){
  const [r,g,b]=rgb.map(v=>v/255),max=Math.max(r,g,b),min=Math.min(r,g,b),v=max-min;
@@ -3216,12 +3265,12 @@ function requestNpcArt(){
  npcArtPromise=new Promise(resolve=>{
   const img=new Image();img.crossOrigin='anonymous';img.decoding='async';
   const timer=setTimeout(()=>resolve(null),4500);
-  img.onerror=()=>{clearTimeout(timer);resolve(null);};
+  img.onerror=()=>{clearTimeout(timer);npcArtPromise=null;resolve(null);};
   img.onload=()=>{
    clearTimeout(timer);
    if(img.naturalWidth!==768||img.naturalHeight!==1728){resolve(null);return;}
    npcArt=img;resolve(img);
-   if(sceneRef?.sys?.isActive?.())installNpcArt(sceneRef);
+   if(sceneRef?.sys?.isActive?.())sceneRef.npcArtWaiting=true;
   };
   img.src=NPC_ART_URL;
  });
@@ -3242,7 +3291,7 @@ function installNpcArt(scene){
   atlas.refresh();
   for(const [name,ids] of Object.entries(npcGroups))scene.anims.create({key:key+'-'+name,frames:ids.map(frame=>({key,frame})),frameRate:name==='walk'?9:name==='sleep'?2:name==='graze'?6:4,repeat:-1});
  }
- scene.npcArtInstalled=true;
+ scene.npcArtInstalled=true;scene.npcArtWaiting=false;
  for(const n of npcs)applyNpcArt(n);
 }
 function applyNpcArt(n){
@@ -5252,10 +5301,21 @@ function refreshDinoAppearance(force=false){
  if(typeof Image==='function'&&!getReadyRexArt()){warmSelectedRex();return;}
  if(!force&&sceneRef.rexVisualKey===rexArtKey())return;
  const anim=(isSleeping?'dino-sleep':player.anims.currentAnim?.key)||'dino-idle';
+ // Stop every sprite using the temporary atlas before its frames are destroyed.
+ const fallbackPeers=Object.values(peerSprites).filter(peer=>peer.key==='dino'&&peer.sprite?.active);
+ const animations=fallbackPeers.map(({sprite})=>[sprite,sprite.anims.currentAnim?.key||'dino-idle']);
+ player.anims.stop();
+ for(const [sprite] of animations)sprite.anims.stop();
+ sceneRef.lifeCoat?.setVisible(false);
+ for(const layer of Object.values(sceneRef.wardrobeLayers??{}))layer.sprite?.setVisible(false);
  sceneRef.textures.remove('dino');
  makeDinoTexture(sceneRef);
  player.setTexture('dino',0);
  player.anims.play(anim,true);
+ for(const [sprite,key] of animations){
+  sprite.setTexture('dino',0);
+  if(sprite.visible)sprite.anims.play(key,true);
+ }
 }
 function reflectPetSex(){
  const marker=$('#petSexMark');if(!marker)return;
@@ -8394,6 +8454,14 @@ class ValleyScene extends Phaser.Scene {
   if($('#shelterHub')?.hidden===false||$('#caveMemoryPanel')?.hidden===false||$('#fossilPanel')?.hidden===false){player.setAccelerationX(0);player.setVelocityX(0);return;}
   if(resumeClock){lastHud=time;lastSave=time;resumeClock=false;delta=0;}
   if(this.skyBackdrop&&(this.skyBackdrop.displayWidth!==this.scale.width||this.skyBackdrop.displayHeight!==this.scale.height))this.skyBackdrop.setDisplaySize(this.scale.width,this.scale.height);
+  warmGameArt(this);
+  if(this.npcArtWaiting&&!this.npcArtInstalled&&!homeInside&&!plotReturn&&!npcs.some(n=>n.joinedGame)&&!this.npcArtInstallQueued){
+   this.npcArtInstallQueued=true;
+   deferDinoArt(()=>{
+    this.npcArtInstallQueued=false;
+    if(this===sceneRef&&!hiddenAt&&!homeInside&&!plotReturn&&!npcs.some(n=>n.joinedGame))installNpcArt(this);
+   });
+  }
   cullScenery(this);
   const hidePublicLake=homeInside||!!plotReturn;
   if(this.lakeFront&&this.lakeFront.visible===hidePublicLake)this.lakeFront.setVisible(!hidePublicLake);
@@ -8707,9 +8775,11 @@ async function startGame(){
  if(gameStarted||dinoStarting)return;
  if(cloudRestorePending){toast('☁️ Recuperando tu partida de Telegram…');return;}
  dinoStarting=true;
- const startButton=$('#start');startButton.disabled=true;
- try{const selected=rexArtKey();await Promise.all([requestRexArt(),requestNpcArt(),requestRexPoses()]);if(selected!==rexArtKey())await requestRexArt();}
- finally{dinoStarting=false;startButton.disabled=false;}
+ const startButton=$('#start'),label=startButton.textContent;startButton.disabled=true;startButton.textContent='Entrando…';startButton.setAttribute('aria-busy','true');
+ try{await waitForDinoBootArt();}
+ finally{
+  dinoStarting=false;startButton.disabled=false;startButton.textContent=label;startButton.setAttribute('aria-busy','false');
+ }
  openingReunionAway=localSave?Math.max(0,Date.now()-saveTime(localSave)):0;
  careMemory=writeDinoAlbumStage(careMemory,ageInfo().stage,careCalendarDay());
  saveCreation();gameStarted=true;notePetInteraction();$('#petTitle').textContent=petName;reflectPetSex();saveProgress();
@@ -8723,6 +8793,13 @@ async function startGame(){
  if(webApp?.initData){if(bootToFriendInbox)openFriendInbox();else if(bootToGeneralChat)openPlazaChat(false);if(bootToPublicPlaza){openSocialHub('players','publicWorldEntry');requestedPublicEntry=true;}ensureOnlineRegistration();}else onlineCount();
 }
 $('#start').addEventListener('click',startGame);
+window.addEventListener('online',()=>{
+ if(!getReadyRexArt())warmSelectedRex();
+ if(!sceneRef)return;
+ if(!npcArtPromise)sceneRef.neighborsQueued=false;
+ if(!rexPosesPromise)sceneRef.worldPosesQueued=false;
+});
+
 for(const event of ['pointerdown','click','input']){
  $('#game')?.addEventListener(event,()=>{if(gameStarted&&!hiddenAt){notePetInteraction();stopDinoReunion();}},{capture:true,passive:true});
 }
@@ -10149,7 +10226,7 @@ function renderDinoAdoption(load=true){
  makeDinoTexture(null,context);
  const header=$('#heroDino'),headerCtx=header?.getContext?.('2d');
  if(headerCtx)makeDinoTexture(null,headerCtx,true);
- if(load){warmSelectedRex();if(!rexPosesPromise)requestRexPoses().then(im=>{if(im&&!gameStarted)renderDinoAdoption(false);});}
+ if(load)warmSelectedRex();
  canvas.setAttribute('aria-label','Vista previa: dinosaurio '+sex+', etapa '+ageInfo().stage.toLowerCase());
 }
 function reflectRestoredCreation(){
