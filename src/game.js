@@ -273,8 +273,9 @@ function syncFestivalBadge(){
  const button=$('#openDinoFestivals');if(!button)return;
  const info=activeFestivalInfo(),event=info.today[0];
  const theme=event?DINO_FESTIVAL_THEMES[event.theme]:null;
- const text=theme?theme.icon+' '+event.name:'🎉 Fiestas';
- if(button.textContent!==text)button.textContent=text;
+ const icon=$('#dinoFestivalBadgeIcon'),symbol=theme?.icon||'🎉';
+ if(icon&&icon.textContent!==symbol)icon.textContent=symbol;
+ button.dataset.festivalToday=String(!!event);
  const label=event?'Fiestas: '+event.name:'Fiestas';
  if(button.getAttribute('aria-label')!==label)button.setAttribute('aria-label',label);
  button.title=label;
@@ -7524,7 +7525,7 @@ function onlineCount(){
  const state=dinoOnlineConnectionState();
  const total=ready&&dinoGlobalSample&&Date.now()-dinoGlobalSample.at<16000?dinoGlobalSample.count:null;
  const roomName=liveRoom===WORLD_LIVE_REQUEST?activePublicWorldName():'Tierra privada';
- const label=total!==null?total+' online':ready?'— online':({telegram:'Sin Telegram',network:'Sin Internet',session:'Reabre el bot',replaced:'Otra sesión',connecting:'Conectando…'})[state]||'Sin conexión';
+ const label=total!==null?total+' online':ready?'— online':({telegram:'Modo solo',network:'Sin Internet',session:'Reabre el bot',replaced:'Otra sesión',connecting:'Conectando…'})[state]||'Sin conexión';
  if(el&&el.textContent!==label)el.textContent=label;
  renderDinoConnection(state);renderPublicWorldEntry(state);
  if(pill){
