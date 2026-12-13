@@ -5538,7 +5538,7 @@ function syncDinoAudioSetting(){
  const b=$('#dinoSoundToggle'),description=$('#dinoSoundDetail'),supported=!!(window.AudioContext||window.webkitAudioContext);
  if(!b||!description)return;
  b.disabled=!supported;b.checked=supported&&dinoSoundEnabled;
- description.textContent=!supported?'Este navegador no permite audio.':dinoSoundEnabled?'Se oyen pasos, agua y reacciones de Dino.':'Silenciado en este dispositivo.';
+ description.textContent=!supported?'Este navegador no permite audio.':dinoSoundEnabled?'Se oyen los pasos, el ambiente y las reacciones de Dino.':'Silenciado en este dispositivo.';
 }
 function openDinoAudio(){
  if(!dinoSoundEnabled)return Promise.resolve(false);
@@ -5638,6 +5638,96 @@ function playDinoSound(kind,ground='trail',strength=1){
   voice.connect(filter);filter.connect(volume);volume.connect(dinoAudioMaster);
   voice.onended=()=>{voice.disconnect();filter.disconnect();volume.disconnect();};voice.start(now);voice.stop(now+duration);
  }catch(_){}
+}
+// One quiet layer at a time; wildlife calls are occasional, not a music loop.
+const DINO_AMBIENCE={rain:.10,windowRain:.069,shelteredRain:.043,wind:.073,caveAir:.050,crickets:.078};
+const dinoAmbientBuffers=new Map(),dinoAmbientPlaying=new Set();
+let dinoAmbientVoice=null,dinoAmbientKind=null,dinoAmbientNext=0,dinoAmbientTick=-Infinity;
+function dinoAmbienceAt(x,weather,day,insideType=null,privatePlot=false){
+ const wet=dinoRainNow(weather),wind=Math.max(0,Number(weather?.wind_speed_10m)||0);
+ if(insideType)return wet?(rainHasWindow(insideType)?'windowRain':'shelteredRain'):null;
+ if(!privatePlot&&x<=WORLD_W&&x>=LAVA_MOUTH_X)return 'caveAir';
+ if(wet)return 'rain';
+ if(privatePlot)return null;
+ const forest=x>4320&&x<=8500&&!onSharedPlaza(x);
+ if(wind>=18&&(forest||x>2500&&x<3900||x>=LAVA_ZONE_START&&x<LAVA_MOUTH_X))return 'wind';
+ if(forest&&day===false&&wind<14)return 'crickets';
+ return null;
+}
+function makeDinoAmbience(ctx,kind){
+ const chirp=kind==='crickets',rain=kind.endsWith('Rain')||kind==='rain',rate=22050,n=Math.round(rate*(chirp?1.38:8)),overlap=chirp?0:rate/4|0;
+ const clip=ctx.createBuffer(1,n,rate),out=clip.getChannelData(0),tail=new Float32Array(overlap);
+ let state=1731+[...kind].reduce((a,c)=>a*31+c.charCodeAt(0),0),low=0,mid=0,drop=0,phase=0;
+ for(let i=0;i<n+overlap;i++){
+  const t=i/rate;state=(Math.imul(state,1664525)+1013904223)|0;
+  const noise=state/2147483648;
+  low+=(noise-low)*.028;mid+=(noise-mid)*(kind==='rain'?.34:kind==='windowRain'?.17:.08);
+  let sample;
+  if(chirp){
+   const q=(t+.03)%(.217),call=Math.sin(Math.PI*Math.min(1,Math.max(0,(q-.020)/.066)));
+   const phrase=Math.min(1,t/.09,(1.38-t)/.12);
+   phase+=2*Math.PI*(2560+130*Math.sin(2*Math.PI*t*.83)-820*q)/rate;
+   sample=(Math.sin(phase)+.23*Math.sin(phase*1.76))*call*call*phrase*.19;
+  }else if(rain){
+   if(noise>.996)drop=Math.min(.57,drop+.25);
+   drop*=.96;
+   const body=kind==='rain'?mid*.52+(noise-mid)*.045:mid*.24+low*.13;
+   sample=(body+drop*(noise-mid)*(kind==='rain'?.41:.20))*(.91+.09*Math.sin(t*Math.PI*.79));
+  }else{
+   const gust=.59+.22*Math.sin(t*1.86)+.15*Math.sin(t*3.23-.8);
+   sample=(low+(mid-low)*(kind==='wind'?.25:.12))*gust*(kind==='wind'?.85:.78);
+  }
+  if(i<n)out[i]=sample;else tail[i-n]=sample;
+ }
+ // Join the actual continuation of the waveform to the start.
+ for(let i=0;i<overlap;i++){
+  const mix=.5-.5*Math.cos(Math.PI*i/overlap);out[i]=out[i]*mix+tail[i]*(1-mix);
+ }
+ return clip;
+}
+function stopDinoAmbience(immediate=false){
+ const voice=dinoAmbientVoice;dinoAmbientVoice=null;dinoAmbientKind=null;dinoAmbientNext=0;
+ if(immediate){
+  dinoAmbientTick=-Infinity;
+  for(const node of dinoAmbientPlaying){
+   try{node.gain.disconnect();node.source.stop();}catch(_){}
+  }
+  dinoAmbientPlaying.clear();return;
+ }
+ if(!voice)return;
+ try{
+  const {source,gain,level,started}=voice,now=dinoAudioContext.currentTime;
+  const g=gain.gain;g.cancelScheduledValues(now);
+  g.setValueAtTime(level*Math.min(1,(now-started)/.28),now);g.linearRampToValueAtTime(0,now+.22);
+  source.stop(now+.23);
+ }catch(_){}
+}
+function updateDinoAmbience(time){
+ const ctx=dinoAudioContext;
+ if(!gameStarted||!dinoSoundEnabled||ctx?.state!=='running'||document.hidden)return;
+ if(time>=dinoAmbientTick&&time-dinoAmbientTick<420)return;
+ dinoAmbientTick=time;
+ const kind=dinoAmbienceAt(player.x,localWeather,worldSceneLight?.isDay,homeInside?effectiveShelter().type:null,!!plotReturn);
+ if(kind!==dinoAmbientKind){
+  stopDinoAmbience();dinoAmbientKind=kind;
+  if(kind==='crickets')dinoAmbientNext=ctx.currentTime+1.5;
+ }
+ if(!kind||dinoAmbientVoice||ctx.currentTime<dinoAmbientNext)return;
+ try{
+  let buffer=dinoAmbientBuffers.get(kind);
+  if(!buffer){buffer=makeDinoAmbience(ctx,kind);dinoAmbientBuffers.set(kind,buffer);}
+  const source=ctx.createBufferSource(),gain=ctx.createGain(),now=ctx.currentTime,level=DINO_AMBIENCE[kind];
+  source.buffer=buffer;source.loop=kind!=='crickets';
+  if(!source.loop){
+   source.playbackRate.value=.94+Math.random()*.12;
+   dinoAmbientNext=now+9+Math.random()*9;
+  }
+  gain.gain.setValueAtTime(0,now);gain.gain.linearRampToValueAtTime(level,now+.28);
+  source.connect(gain);gain.connect(dinoAudioMaster);
+  const voice={source,gain,level,started:now};dinoAmbientVoice=voice;dinoAmbientPlaying.add(voice);
+  source.onended=()=>{source.disconnect();gain.disconnect();dinoAmbientPlaying.delete(voice);if(dinoAmbientVoice===voice)dinoAmbientVoice=null;};
+  source.start(now);
+ }catch(_){stopDinoAmbience(true);}
 }
 const DINO_CONTACT_GAITS=new Set(['dino-walk','dino-run','dino-tired-walk','dino-tired-run']);
 function dinoFootPlant(scene,dino,canStep){
@@ -9265,7 +9355,7 @@ class ValleyScene extends Phaser.Scene {
   const cameraSize=this.scale.width+'x'+this.scale.height;
   if(homeInside&&this.shelterCameraSize!==cameraSize)fitShelterCamera(this);
   else if(!homeInside&&this.outdoorCameraSize!==cameraSize)followDinoOutdoors(this);
-  syncGameSky(this);
+  syncGameSky(this);updateDinoAmbience(time);
   if($('#shelterHub')?.hidden===false||$('#caveMemoryPanel')?.hidden===false||$('#fossilPanel')?.hidden===false){player.setAccelerationX(0);player.setVelocityX(0);return;}
   if(resumeClock){lastHud=time;lastSave=time;resumeClock=false;delta=0;}
   cullScenery(this);
@@ -11262,7 +11352,7 @@ $('#acceptDinoPlan')?.addEventListener('click',startDinoPlan);$('#skipDinoPlan')
 $('#dinoAlbum')?.addEventListener('toggle',renderDinoAlbum);$('#openDinoNeeds')?.addEventListener('click',openNeedsPanel);$('#closeDinoNeeds')?.addEventListener('click',closeNeedsPanel);
 $('#dinoSoundToggle')?.addEventListener('change',event=>{
  dinoSoundEnabled=event.target.checked;
- if(!dinoSoundEnabled&&dinoAudioMaster)dinoAudioMaster.gain.value=0;
+ if(!dinoSoundEnabled){if(dinoAudioMaster)dinoAudioMaster.gain.value=0;stopDinoAmbience(true);}
  try{localStorage.setItem(DINO_SOUND_STORAGE,dinoSoundEnabled?'on':'off');}catch(_){}
  syncDinoAudioSetting();
  if(dinoSoundEnabled)void openDinoAudio().then(ok=>{if(ok)playDinoSound('pet');else if(dinoSoundEnabled)$('#dinoSoundDetail').textContent='No pude activar el audio. Vuelve a tocar el interruptor.';});
@@ -11448,6 +11538,7 @@ function maybeBootToFriendInbox(){
  if(!capurexRestoreBlocked&&(bootToFriendInbox||bootToGeneralChat||bootToPrivateChat||bootToPublicPlaza)&&window.Telegram?.WebApp?.initData&&!cloudRestorePending&&localProgressLoaded&&!cloudSaveUnverified)void startGame();
 }
 function suspendProgress(){
+ stopDinoAmbience(true);
  stopGardenNook();stopMudTrail();stopPteroTrail();stopLakeHerdWatch();stopDinoThermalProp();
  stopHillRace();if(isWaitingFossilInvite())closeCoopFossilGame();closeFossilPartners();closeCaveMemory(false);closeFossilDig(false);closeDinoDestinations(false);stopLakeStone();stopFireflyWatch();stopDinoMealVisual();stopDinoBowl();stopLitterCleaning();stopDinoWash();cancelNeighborGame();stopDinoReunion();stopRainTogether();if(sceneRef?.dinoPlanMotion)setMapRoute(null);clearDinoOffer();closeDinoPlanPanel();
  if(hiddenAt)return;
