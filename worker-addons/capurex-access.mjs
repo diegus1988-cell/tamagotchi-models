@@ -18,7 +18,7 @@ const redirect=location=>new Response(null,{status:302,headers:{location,'cache-
 export default {
  async fetch(request,env){
   const u=new URL(request.url),path=u.pathname;
-  if(['/cuenta-web','/cuenta-web/vincular','/cuenta-web/confirmar','/cuenta-web/salir'].includes(path)){
+  if(['/api/capurex/shared-progress','/api/capurex/single-save','/api/capurex/single-save-ready','/api/capurex/save-mode','/cuenta-web','/cuenta-web/vincular','/cuenta-web/confirmar','/cuenta-web/salir'].includes(path)){
    try{
     const reply=await env.GAME.fetch(new Request(new URL(path+u.search,GAME),request,{redirect:'manual'}));
     return new Response(reply.body,{status:reply.status,headers:capurexHeaders(reply.headers)});

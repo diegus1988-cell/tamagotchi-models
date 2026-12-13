@@ -4,8 +4,293 @@ const $ = (s) => document.querySelector(s);
 let sex = 'macho', color = '#f28a27', petName = 'Dino', gameStarted = false;
 const CREATION_KEY='tamagotchi-creation-v1';
 let sceneRef, player, cursors, keys, apples, npcs = [], score = 0, lastHud = 0, lastBlink = 0, lastSave = 0, isSleeping = false, touchDirection = 0, lastAgeStage = '', bornAt = Date.now();
-const SAVE_KEY='dinomundo-save-v5';
+/** Transport for the common account save; separate from existing CloudStorage until the gated cutover. */
+/** Keep the exact request, not the credentials. Retrying can never choose a newer base revision. */
+function createSaveJournal({storage,scope,timestamp=Date.now}){
+ const key=part=>'capurex-sync-intent-v1:'+scope+':'+part;
+ return {
+  put(part,body){
+   storage.setItem(key(part),JSON.stringify({body,at:timestamp()}));
+  },
+  get(part){
+   try{
+    const found=JSON.parse(storage.getItem(key(part))||'null');
+    const b=found?.body;
+    if(!b||!Number.isSafeInteger(found.at)||timestamp()-found.at>7*86400000||found.at>timestamp()+120000||
+     !Number.isSafeInteger(b.rev)||b.rev<0||typeof b.writeId!=='string'||!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(b.writeId)||
+     !b.value||typeof b.value!=='object'||Array.isArray(b.value))return null;
+    return b;
+   }catch(_){return null;}
+  },
+  clear(part,writeId){
+   try{
+    const current=JSON.parse(storage.getItem(key(part))||'null');
+    if(current?.body?.writeId===writeId)storage.removeItem(key(part));
+   }catch(_){}
+  }
+ };
+}
+
+/** Transport for the common account save; separate from existing CloudStorage until the gated cutover. */
+function createSingleSave({send,getProof=()=>null,keepRecovery=()=>{},journal=null,clock=Date.now}){
+ const seen=new Map(),chains=new Map(),loads=new Set();
+ let closed=false;
+ const error=(message,status)=>Object.assign(new Error(message),{status});
+ async function request(part,body){
+  const res=await send(part,{method:body?'POST':'GET',proof:getProof(),body});
+  const data=await res.json();
+  if(!res.ok)throw error(data.error||'No se guardó',res.status);
+  if(!Number.isSafeInteger(data.rev)||data.rev<0)throw error('Revisión no válida',502);
+  return data;
+ }
+ // Only a successful load can unlock writes. Clearing a stale revision never automatically reapplies a dirty local snapshot.
+ async function load(part){
+  if(closed||chains.has(part)||loads.has(part)||seen.get(part)?.pending)throw error('Hay cambios sin guardar',409);
+  seen.delete(part);
+  loads.add(part);
+  try{
+   let out=await request(part);
+   const validate=data=>{
+    if(closed)throw error('Sesión cerrada',401);
+    if(data.ready!==(data.rev>0)||data.ready&&(!data.value||typeof data.value!=='object'))throw error('Guardado no válido',502);
+   };
+   validate(out);
+   const owed=journal?.get(part);
+   if(owed){
+    if(out.lastWrite===owed.writeId&&out.rev===owed.rev+1)journal.clear(part,owed.writeId);
+    else if(out.rev===owed.rev&&
+      (part!=='game'||!out.ready||out.value.bornAt===owed.value.bornAt)){
+     try{
+      const ack=await request(part,owed);
+      if(ack.rev!==owed.rev+1)throw error('Revisión inesperada',502);
+      out=await request(part);validate(out);
+      if(out.rev<ack.rev)throw error('No se confirmó la lectura del guardado',502);
+      journal.clear(part,owed.writeId);
+     }catch(e){
+      if(![409,422].includes(e.status))throw e;
+      keepRecovery(part,owed.value,e.status);journal.clear(part,owed.writeId);
+      out=await request(part);validate(out);
+     }
+    }else{
+     keepRecovery(part,owed.value,409);journal.clear(part,owed.writeId);
+    }
+   }
+   seen.set(part,{rev:out.rev,value:out.value,paused:false,pending:null});
+   return out;
+  }finally{loads.delete(part);}
+ }
+ function queue(part,value){
+  // Copy immediately so a later mutation of live state cannot change an in-flight write.
+  const snapshot=structuredClone(value);
+  const job=(chains.get(part)||Promise.resolve()).catch(()=>null).then(async()=>{
+   const base=seen.get(part);
+   if(closed||!base||base.paused||base.pending){if(base?.paused&&!closed)keepRecovery(part,snapshot,409);throw error('Recarga antes de guardar',409);}
+   const key=part==='game'?'savedAt':part==='decor'?'editedAt':'at';
+   snapshot[key]=Math.max(clock(),Number(base.value?.[key])+1||0,Number(snapshot[key])||0);
+   if(part==='game'&&base.value&&snapshot.bornAt!==base.value.bornAt)throw error('No coincide la mascota',409);
+   const body={rev:base.rev,writeId:crypto.randomUUID(),value:snapshot};
+   if(journal)journal.put(part,body);
+   base.pending=body;
+   try{
+    const out=await request(part,body);
+    if(closed||seen.get(part)!==base)throw error('La sesión cambió',409);
+    if(out.rev!==base.rev+1)throw error('Revisión inesperada',502);
+    journal?.clear(part,body.writeId);
+    base.pending=null;base.rev=out.rev;base.value=snapshot;
+    return out.rev;
+   }catch(e){
+    base.paused=true;keepRecovery(part,structuredClone(snapshot),e.status||0);
+    if([409,422].includes(e.status))journal?.clear(part,body.writeId);
+    throw e;
+   }
+  });
+  chains.set(part,job);
+  job.finally(()=>{if(chains.get(part)===job)chains.delete(part)}).catch(()=>{});
+  return job;
+ }
+ async function recoverAfterReload(part) {
+  if(closed||chains.has(part))throw error('Hay un guardado en marcha',409);
+  // Recovery copy remains independent; reload consumes only the server snapshot.
+  const base=seen.get(part);
+  if(base?.pending&&!base.paused)throw error('Hay cambios sin guardar',409);
+  seen.delete(part);
+  return load(part);
+ }
+ function close(){closed=true;seen.clear();}
+ return {load,queue,recoverAfterReload,close};
+}
+
+/** A live Telegram launch may not use its independent save until the server confirms the save mode. */
+async function resolveCapuSaveMode({origin,query,initData,fetcher,timeout=6000}){
+ if(origin!=='https://capurex.lalibertadmovil.workers.dev')return '';
+ if(query.get('singleSave')==='android'&&query.get('apkDemo')==='1'&&!initData)return 'android';
+ if(query.get('capurex')!=='1'||!initData)return '';
+ try{
+  const res=await fetcher('/api/capurex/save-mode',{
+   method:'GET',cache:'no-store',credentials:'same-origin',signal:AbortSignal.timeout(timeout),
+   headers:{'x-telegram-init-data':initData}
+  });
+  const reply=await res.json();
+  if(!res.ok||!['telegram','original','hold'].includes(reply?.mode))return 'hold';
+  return reply.mode==='original'?'':reply.mode;
+ }catch(_){return 'hold';}
+}
+
+const capuSyncMode=await resolveCapuSaveMode({origin:location.origin,query:new URLSearchParams(location.search),initData:window.Telegram?.WebApp?.initData,fetcher:fetch});
+
+const capuSyncActive=(capuSyncMode==='telegram'||capuSyncMode==='android')&&location.origin==='https://capurex.lalibertadmovil.workers.dev';
+let capuSyncReady=false,capuSyncError=false,capuSyncTimer=null,capuSyncPending=null;
+let capuSyncLastPlacement=null;
+const capuSingle=capuSyncActive?createSingleSave({
+ journal:createSaveJournal({storage:localStorage,scope:capuSyncMode}),
+ getProof:()=>capuSyncMode==='telegram'?window.Telegram?.WebApp?.initData:null,
+ send:(part,{method,proof,body})=>fetch('/api/capurex/single-save?part='+encodeURIComponent(part),{
+  method,credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(8000),
+  headers:{...(proof?{'x-telegram-init-data':proof}:{}),...(body?{'Content-Type':'application/json'}:{})},
+  ...(body?{body:JSON.stringify(body),keepalive:true}:{})
+ }),
+ keepRecovery:(part,snapshot)=>{
+  // Pilot recovery never shares the local-only APK key and is never imported automatically.
+  try{localStorage.setItem('capurex-single-recovery-'+part,JSON.stringify(snapshot));}catch(_){}
+ }
+}):null;
+function capuPublishLocalNotice(save){
+ if(capuSyncMode!=='android'||!save?.meters||!capuSyncReady)return;
+ const m=save.meters,l=save.life;
+ // Read-only, minimal local state for native care notices; no auth token or online data is exposed.
+ window.capurexAndroidCare=Object.freeze({
+  name:save.name,born:save.bornAt,saved:save.savedAt,hunger:m.hunger,thirst:m.thirst,clean:m.clean,energy:m.energy,
+  sick:!!(l?.sick&&!l.treated),sleep:!!save.isSleeping,inside:!!save.homeInside,litter:save.poopCount,first:save.firstLitterAt,next:save.nextPottyAt
+ });
+}
+function capuSyncChanged(raw){
+ if(!capuSyncReady||capuSyncError)return;
+ capuSyncPending=raw;
+ const snap=JSON.parse(raw),placement=(snap.homeInside?'inside':'outside')+':'+!!snap.isSleeping;
+ if(capuSyncLastPlacement!==placement){
+  capuSyncLastPlacement=placement;
+  capuSyncFlush();return;
+ }
+ if(capuSyncTimer)return;
+ capuSyncTimer=setTimeout(capuSyncFlush,900);
+}
+function capuSyncFlush(){
+ clearTimeout(capuSyncTimer);capuSyncTimer=null;
+ if(!capuSyncPending||capuSyncError||!capuSyncReady)return;
+ const raw=capuSyncPending;capuSyncPending=null;
+ const snapshot=JSON.parse(raw);
+ void capuSingle.queue('game',snapshot).then(()=>capuPublishLocalNotice(snapshot)).catch(e=>{
+  if(capuSyncError)return;
+  capuSyncError=true;
+  const draft=capuSyncPending||raw;
+  try{localStorage.setItem('capurex-single-recovery-game',draft);}catch(_){}
+  toast(e.status===409?'Se abrió otra copia. Este cambio no ha reemplazado tu partida. Cierra y vuelve a entrar.':'No se ha podido sincronizar. Tu borrador queda en este dispositivo.');
+ });
+}
+async function capuSyncPart(part,value){
+ if(!capuSyncReady||capuSyncError)return false;
+ try{await capuSingle.queue(part,value);return true;}
+ catch(_){toast('No se guardó este cambio de decoración. Cierra y vuelve a entrar antes de intentarlo.');return false;}
+}
+async function capuSharedDecorRestore(){
+ const list=[['decor','dinomundo-home-decor-v1'],...[0,1,2].map(i=>['design-'+(i+1),roomSlotKey(i)])];
+ for(const [part,key] of list){
+  let next=await capuSingle.load(part);
+  if(!next.ready&&capuSyncMode==='telegram'){
+   // An error is not proof that the original slot was empty.
+   const old=await new Promise((ok,fail)=>boundedCloudCall(cb=>cloudGet(key,cb),(err,raw)=>{
+    if(err)return fail(err);try{ok(raw?JSON.parse(raw):null);}catch(e){fail(e);}
+   }));
+   if(old){await capuSingle.queue(part,old);next=await capuSingle.load(part);}
+  }
+  if(!next.ready)continue;
+  if(part==='decor')restoreRoomDecor(next.value,true);
+  else roomSlots[Number(part.slice(-1))-1]=next.value;
+ }
+ roomSlotsLoaded=true;
+}
+async function capuSyncRestore(){
+ cloudRestorePending=true;setCreationLoading(true);
+ try{
+  if(capuSyncMode==='telegram'&&!window.Telegram?.WebApp?.initData)throw Error('Sesión de Telegram no verificada.');
+  let current=await capuSingle.load('game'), original=null;
+  if(capuSyncMode==='telegram'){
+   // Import only the authenticated cloud save; never seed from local or an unrelated APK.
+   original=await capurexCloudValue(CLOUD_SAVE_KEY)||await capurexCloudValue('dinomundo-save-v5');
+  }
+  if(!current.ready){
+   if(!original)throw Error('Abre primero tu partida original de Telegram para vincularla.');
+   await capuSingle.queue('game',original);
+   current=await capuSingle.load('game');
+  }
+  if(original&&original.bornAt!==current.value?.bornAt)throw Error('La mascota no coincide con la partida de Telegram.');
+  const base=current.value;
+  // Paid balances are not read from or written through this prototype.
+  // Until normal authenticated wallet/inventory loading is wired, this stays staging-only.
+  const projected={...base,...(original?{inventory:original.inventory,gems:original.gems,legacyMedals:original.legacyMedals}:{})};
+  if(!restoreSavedState(projected))throw Error('No se pudo cargar el progreso compartido.');
+  await capuSharedDecorRestore();
+  if(capuSyncMode==='telegram'){
+   // An authenticated read of all slots succeeded; only now may the APK create an intentionally empty slot.
+   const synced=await fetch('/api/capurex/single-save-ready',{method:'POST',headers:{'x-telegram-init-data':window.Telegram.WebApp.initData},cache:'no-store',signal:AbortSignal.timeout(6000)});
+   if(!synced.ok)throw Error('La copia se ha guardado, pero Android aún no está listo. Vuelve a abrir CapuRex.');
+  }
+  capuSyncLastPlacement=(projected.homeInside?'inside':'outside')+':'+!!projected.isSleeping;
+  localSave=projected;localProgressLoaded=true;capuSyncReady=true;capuPublishLocalNotice(base);
+ }catch(error){
+  capurexRestoreBlocked=true;
+  capurexTransferInfo(error.message||'No se pudo abrir la partida compartida.');
+ }finally{
+  reflectRestoredCreation();cloudRestorePending=false;setCreationLoading(false);updateHud();
+  if(capuSyncReady||capurexRestoreBlocked)document.querySelectorAll('#nameInput,[data-sex],[data-color]').forEach(x=>x.disabled=true);
+  if(capurexRestoreBlocked)$('#start').disabled=true;
+ }
+}
+
+const SAVE_KEY=capuSyncActive?'capurex-single-game-v1':'dinomundo-save-v5';
 let localProgressLoaded=false,localSave=null,cloudRestorePending=false,cloudWriteAllowed=false,hiddenAt=0,resumeClock=false;
+/** Transport used only with consent in the staged browser-compatibility pilot. */
+const syncPath='/api/capurex/shared-progress';
+function createSharedMirror({getInitData,fetcher=fetch,onProblem=()=>{}}){
+ const received=new Map(),chains=new Map();
+ function report(part,status){try{onProblem(part,status);}catch(_){}}
+ async function send(part,method,body){
+  const init=getInitData();
+  if(!init)throw Object.assign(Error('Missing signed Telegram data'),{status:401});
+  const response=await fetcher(syncPath+'?part='+encodeURIComponent(part),{method,credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(6000),
+   headers:{'x-telegram-init-data':init,...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})});
+  const output=await response.json().catch(()=>({}));if(!response.ok)throw Object.assign(Error('Unable to sync'),{status:response.status});
+  if(!Number.isSafeInteger(output.rev)||output.rev<0)throw Error('Missing server revision');
+  return output;
+ }
+ // Only call for a value already read from the trusted Telegram CloudStorage
+ // or only after that store acknowledges its verified write. Never from stale localStorage.
+ function mirrorVerified(part,raw,{initial=false}={}){
+  const next=(chains.get(part)||Promise.resolve()).catch(()=>null).then(async()=>{
+   if(!raw)return null;
+   let value;try{value=JSON.parse(raw);}catch(_){return null;}
+   if(!received.has(part)){
+    if(!initial){report(part,409);return null;}
+    const current=await send(part,'GET');
+    // A reopen may find an existing central copy. Do not silently use the new revision to overwrite it.
+    const localTs=value.savedAt??value.editedAt??value.at,remoteTs=current.value?.savedAt??current.value?.editedAt??current.value?.at;
+    if(current.rev>0&&(!Number.isSafeInteger(localTs)||!Number.isSafeInteger(remoteTs)||localTs<remoteTs||
+       (part==='game'&&value.bornAt!==current.value?.bornAt))){report(part,409);return null;}
+    received.set(part,{rev:current.rev,raw:current.rev>0&&localTs===remoteTs?raw:null});
+   }
+   const old=received.get(part);
+   if(old.paused)return null;
+   if(old.raw===raw)return old.rev;
+   const body={rev:old.rev,writeId:crypto.randomUUID(),value};
+   const result=await send(part,'POST',body);
+   received.set(part,{rev:result.rev,raw});return result.rev;
+  }).catch(e=>{if(received.has(part))received.set(part,{...received.get(part),paused:true});report(part,e.status||503);return null;});
+  chains.set(part,next);next.finally(()=>{if(chains.get(part)===next)chains.delete(part)}).catch(()=>{});
+  return next;
+ }
+ return {mirrorVerified};
+}
+const capuPilotMirror=(new URLSearchParams(location.search).get('websync')==='1'&&location.origin==='https://capurex.lalibertadmovil.workers.dev')?createSharedMirror({getInitData:()=>window.Telegram?.WebApp?.initData}):null;
 const CLOUD_SAVE_KEY='dinomundo-save-v6', CLOUD_TIMEOUT=8000;
 let verifiedCloudSave=null, cloudSaveInFlight=false, queuedCloudSave=null, cloudSaveUnverified=false;
 // Stable order: the album stores two bits per neighbor. Append only.
@@ -73,6 +358,7 @@ function queueCloudSave(raw){
   cloudSaveInFlight=false;
   if(err){cloudWriteAllowed=false;queuedCloudSave=null;markCloudSaveUnverified();console.warn('Copia de Telegram protegida; se mantiene el guardado local',err);toast('☁️ No se ha actualizado la copia de Telegram. Tu progreso sigue en este dispositivo.');return;}
   verifiedCloudSave=candidate;
+  void capuPilotMirror?.mirrorVerified('game',candidate);
   if(queuedCloudSave)queueCloudSave(queuedCloudSave);
  };
  boundedCloudCall(cb=>cloudGet(CLOUD_SAVE_KEY,cb),(err,current)=>{
@@ -1862,7 +2148,7 @@ function readRoomSlot(raw){
  try{const item=JSON.parse(raw||'null');return item?.layout?.items&&item.layout.finish&&Number.isFinite(item.at)?item:null;}catch(_){return null;}
 }
 function loadRoomSlots(){
- if(roomSlotsLoaded)return;
+ if(capuSyncActive||roomSlotsLoaded)return;
  roomSlotsLoaded=true;
  for(let i=0;i<3;i++){try{roomSlots[i]=readRoomSlot(localStorage.getItem(roomSlotKey(i)));}catch(_){}}
  if(!telegramCloud()?.getItem)return;
@@ -1880,6 +2166,15 @@ function storeRoomSlot(){
  const i=roomSlotIndex;
  if(roomSlots[i]&&roomSlotReplace!==i){roomSlotReplace=i;roomSlotStatus='Pulsa «Reemplazar» para sobrescribir este diseño.';renderRoomDecorTools();return;}
  const data={at:Date.now(),layout:decorSnapshot()},raw=JSON.stringify(data);
+ if(capuSyncActive){
+  roomSlotStatus='Guardando diseño…';renderRoomDecorTools();
+  capuSyncPart('design-'+(i+1),data).then(ok=>{
+   if(ok){roomSlots[i]=data;roomSlotReplace=-1;roomSlotStatus='Diseño '+(i+1)+' sincronizado.';}
+   else roomSlotStatus='No se ha podido sincronizar este diseño.';
+   if(decorMode())renderRoomDecorTools();
+  });
+  return;
+ }
  let stored=false;try{localStorage.setItem(roomSlotKey(i),raw);stored=true;}catch(_){}
  roomSlots[i]=data;roomSlotReplace=-1;
  roomSlotStatus=stored?'Diseño '+(i+1)+' guardado.':'Disponible durante esta partida.';
@@ -2030,6 +2325,7 @@ function restoreRoomDecor(value,replace=!!value?.items&&!!value?.positions){
  homeFinish=readRoomFinish(value.finish);homeDecorEditedAt=Math.max(0,Number(value.editedAt)||0);
 }
 function loadHomeDecor(){
+ if(capuSyncActive)return;
  try{restoreRoomDecor(JSON.parse(localStorage.getItem('dinomundo-home-decor-v1')||'null'));}catch(_){}
  if(telegramCloud()?.getItem)cloudGet('dinomundo-home-decor-v1',(err,raw)=>{
   if(err||!raw)return;
@@ -2042,6 +2338,9 @@ function loadHomeDecor(){
 function saveHomeDecor(){
  homeDecorEditedAt=Date.now();
  const value=JSON.stringify(decorSnapshot());
+ if(capuSyncActive){
+  capuSyncPart('decor',JSON.parse(value));refreshSceneShelter();sceneRef?.renderHomeDecor();updateHomeDecorUI();return;
+ }
  try{localStorage.setItem('dinomundo-home-decor-v1',value);}catch(_){}
  if(telegramCloud()?.setItem)cloudSet('dinomundo-home-decor-v1',value);
  refreshSceneShelter();sceneRef?.renderHomeDecor();updateHomeDecorUI();
@@ -2173,7 +2472,7 @@ function dinoConversationMemory(now=Date.now()){
   rows:dinoAlbumRows(memory,today,{neighborDetail:false,showPlaces:false}).filter(([date])=>date>=today-6).slice(0,3).map(([date,event])=>[date,event.slice(0,6).map(x=>x.id)])};
 }
 function reportPetSnapshot(force=false){
- if(!onlineRegistered||!window.Telegram?.WebApp?.initData||thermalSending)return;
+ if(!onlineRegistered||!capuOnlineAccount()||thermalSending)return;
  const now=Date.now(),feeling=lastThermalStatus,conditions=getDinoNeeds(now),memory=dinoConversationMemory(now),sig=[feeling,homeInside,petThermal.wet>=.32,isSleeping,petLife.sick,petLife.treated,conditions.join(','),JSON.stringify(memory)].join(':');
  if(!force&&now-lastThermalSentAt<(sig===lastThermalSig?120000:8000))return;
  const payload={feeling,conditions,memory,indoors:homeInside,wet:petThermal.wet>=.32,sleeping:isSleeping,sick:petLife.sick,treated:petLife.treated,meter:Object.fromEntries(Object.entries(meters).map(([k,v])=>[k,Math.round(v)]))};
@@ -2673,6 +2972,7 @@ function restoreSavedState(s){
  applyOfflineProgress(s.savedAt);return true;
 }
 function loadProgress(){
+ if(capuSyncActive||capuSyncMode==='hold')return;
  for(const key of [SAVE_KEY,'dinomundo-save-v4']){
   try{const save=decodeSave(localStorage.getItem(key));if(save&&(!localSave||saveTime(save)>saveTime(localSave)))localSave=save;}
   catch(error){console.warn('No se pudo cargar el progreso local',error);}
@@ -2690,13 +2990,13 @@ function dinoPlacementSnapshot(){
   worldX:homeInside?homeReturnX:(player?.x??savedWorldX),homeReturnX,isSleeping};
 }
 function saveProgress(){
- if(cloudRestorePending||hiddenAt)return;
+ if(cloudRestorePending||hiddenAt||capuSyncMode==='hold'||capuSyncActive&&!capuSyncReady)return;
  const placement=neighborhood?.placement??plotReturn?.placement??((guestShelter||canEnterGuestShelter())?liveMeetOrigin?.placement:null)??dinoPlacementSnapshot();
  const data={version:18,legacyMedals,life:petLife,firstWalk:readFirstWalk(firstWalk),firstLitterAt,dinoVehicle,festiveSelection,careMemory:readCareMemory(careMemory),nm:dinoNeighborMemory,dinoPlanHistory:readDinoPlanHistory(dinoPlanHistory),valleyGuide,petThermal,seenSocialEffects,appliedGameMeals,...placement,poopCount,nextPottyAt,name:petName,sex,color,score,inventory,bornAt,meters,lastActivity,gems,soloCrystalPickups:[...soloCrystalPickups],wardrobe:readDinoWardrobe(dinoWardrobe),shelter:{...shelterAppearance,discovered:shelterDiscovery},savedAt:Date.now()};
- const raw=JSON.stringify(data);cacheProgress(cloudSaveUnverified?JSON.stringify({...data,cloudUnverified:true}):raw);queueCloudSave(raw);
+ const raw=JSON.stringify(data);if(capuSyncActive){capuSyncChanged(raw);return;}cacheProgress(cloudSaveUnverified?JSON.stringify({...data,cloudUnverified:true}):raw);queueCloudSave(raw);
 }
 function saveCreation(){
- if(cloudRestorePending)return;
+ if(cloudRestorePending||capuSyncActive)return;
  const input=$('#nameInput');petName=(input?.value??petName).trim().slice(0,16)||'Dino';
  const data=JSON.stringify({name:petName,sex,color,updatedAt:Date.now()});
  try{localStorage.setItem(CREATION_KEY,data);}catch(e){console.warn('No se pudo guardar la configuración local',e);}
@@ -6501,15 +6801,18 @@ function liveFeed(message){
  if(!el.hidden)liveFeed.timer=setTimeout(()=>{el.hidden=true;el.textContent='';},5700);
 }
 function showPetThought(icon){if(!sceneRef||!player?.active)return;const thought=sceneRef.add.text(player.x,player.y-112,icon,{fontFamily:'system-ui,sans-serif',fontSize:'23px'}).setOrigin(.5).setDepth(16);sceneRef.tweens.add({targets:thought,y:thought.y-25,alpha:0,duration:1150,ease:'Sine.easeOut',onComplete:()=>thought.destroy()});}
-function apiHeaders(){const init=window.Telegram?.WebApp?.initData;return {'content-type':'application/json','x-telegram-init-data':init||''};}
+function capuAndroidOnline(){return capuSyncMode==='android'&&capuSyncReady&&!capuSyncError;}
+function capuOnlineAccount(){return !!window.Telegram?.WebApp?.initData||capuAndroidOnline();}
+function apiHeaders(){const init=window.Telegram?.WebApp?.initData;return {'content-type':'application/json','x-telegram-init-data':init||'',...(capuAndroidOnline()?{'x-capurex-client':'android-v1'}:{})};}
 function addPetChatMessage(role,content){const log=$('#petChatLog');if(!log)return;const row=document.createElement('div');row.className='pet-chat-message '+(role==='user'?'human':'pet');const who=document.createElement('b'),body=document.createElement('span');who.textContent=role==='user'?'Tú':'🦖 '+petName;body.textContent=String(content||'').slice(0,700);row.append(who,body);log.append(row);log.scrollTop=log.scrollHeight;}
 async function loadPetChat(){const log=$('#petChatLog');if(!log||log.dataset.loaded==='1')return;log.innerHTML='<div class="pet-chat-empty">💚 Recuperando vuestra conversación…</div>';try{const r=await fetch('/api/chat/history',{headers:apiHeaders()});if(!r.ok)throw Error('No se pudo recuperar el historial.');const d=await r.json();log.innerHTML='';(d.messages||[]).forEach(m=>addPetChatMessage(m.role,m.content));if(!log.children.length){const empty=document.createElement('div');empty.className='pet-chat-empty';empty.textContent='💚 Aquí empieza vuestra conversación.';log.append(empty);}log.dataset.loaded='1';}catch(e){log.innerHTML='<div class="pet-chat-empty">No se pudo cargar el chat. Ábrelo desde Telegram y vuelve a intentarlo.</div>';}}
-async function sendPetChat(){const input=$('#petChatText'),send=$('#petChatSend'),message=input?.value.trim();if(!message||send?.disabled)return;if(!window.Telegram?.WebApp?.initData){toast('Abre CapuRex desde Telegram para hablar con tu mascota.');return;}input.value='';send.disabled=true;addPetChatMessage('user',message);const log=$('#petChatLog'),typing=document.createElement('div');typing.className='pet-chat-typing';typing.textContent='🦖 '+petName+' está pensando…';log.append(typing);log.scrollTop=log.scrollHeight;try{const r=await fetch('/api/chat',{method:'POST',headers:apiHeaders(),body:JSON.stringify({message,memory:dinoConversationMemory()})});const d=await r.json();if(!r.ok)throw Error(d.error||'No se pudo enviar el mensaje.');typing.remove();addPetChatMessage('assistant',d.reply||'¡Estoy aquí contigo! 💚');meters.happiness=Math.min(100,meters.happiness+2);refreshMood();saveProgress();}catch(e){typing.remove();addPetChatMessage('assistant','Uy, he perdido un momento la conexión. ¿Me lo repites? 💚');}finally{send.disabled=false;input.focus();}}
+async function sendPetChat(){const input=$('#petChatText'),send=$('#petChatSend'),message=input?.value.trim();if(!message||send?.disabled)return;if(!capuOnlineAccount()){toast('Conecta tu cuenta de CapuRex para hablar con tu mascota.');return;}input.value='';send.disabled=true;addPetChatMessage('user',message);const log=$('#petChatLog'),typing=document.createElement('div');typing.className='pet-chat-typing';typing.textContent='🦖 '+petName+' está pensando…';log.append(typing);log.scrollTop=log.scrollHeight;try{const r=await fetch('/api/chat',{method:'POST',headers:apiHeaders(),body:JSON.stringify({message,memory:dinoConversationMemory()})});const d=await r.json();if(!r.ok)throw Error(d.error||'No se pudo enviar el mensaje.');typing.remove();addPetChatMessage('assistant',d.reply||'¡Estoy aquí contigo! 💚');meters.happiness=Math.min(100,meters.happiness+2);refreshMood();saveProgress();}catch(e){typing.remove();addPetChatMessage('assistant','Uy, he perdido un momento la conexión. ¿Me lo repites? 💚');}finally{send.disabled=false;input.focus();}}
 function openSocialHub(tab='players',focusTo=''){closePrivateChat();const hub=$('#socialHub');if(!hub)return;closePlazaChat();hub.hidden=false;switchSocialTab(tab);syncTelegramBackButton();if(focusTo)requestAnimationFrame(()=>$('#'+focusTo)?.scrollIntoView?.({block:'start'}));if(tab==='pet'){ $('#petChatName').textContent=petName;loadPetChat();$('#petChatText').focus();}}
 function switchSocialTab(tab){document.querySelectorAll('[data-social-tab]').forEach(b=>b.classList.toggle('active',b.dataset.socialTab===tab));$('#socialInboxPanel').hidden=tab!=='inbox';if(tab==='inbox'){loadFriendInbox(true);loadOnlineMeetInbox(true);}$('#petSocialPanel').hidden=tab!=='pet';$('#playersSocialPanel').hidden=tab!=='players';$('#inviteSocialPanel').hidden=tab!=='invite';$('#privacySocialPanel').hidden=tab!=='privacy';$('#landSocialPanel').hidden=tab!=='land';if(tab==='privacy'){loadSocialSettings();loadChatAlerts();}if(tab==='land')loadMyPlotNotes();if(tab==='players'){renderPublicWorldEntry();loadFriends();loadOnlinePlayers();loadOnlineMeetInbox(true);$('#returnOwnPublicWorld').hidden=!worldMeetInvite;}if(tab==='invite')prepareDinoInvite();dockSocialGameBar();}
 
 let walletBalance={apples:0,diamonds:0,stars:0},walletFresh=false,seenCareRequests=new Set(),careRequestsInitialized=false;
 function pickupStorageKey(){
+ if(capuSyncMode==='android')return 'capurex-linked-pilot-pickups-v1';
  const tg=window.Telegram?.WebApp;
  if(!tg?.initData)return '';
  try{const id=String(JSON.parse(new URLSearchParams(tg.initData).get('user')||'null')?.id??tg.initDataUnsafe?.user?.id??'');
@@ -6526,6 +6829,7 @@ function updateWalletSummary(){
  const el=$('#walletSummary');if(el)el.textContent=(walletFresh?'🎒 🍎 '+walletBalance.apples+'  💎 '+walletBalance.diamonds+'  ⭐ '+walletBalance.stars:'🎒 Inventario online no disponible')+(pickupPending.size?' · '+pickupPending.size+' por sincronizar':'');
 }
 function prepareOnlineWallet(){
+ if(capuAndroidOnline())return Promise.resolve();
  if(walletMigration)return walletMigration;
  walletMigration=fetch('/api/wallet/claim-legacy',{method:'POST',headers:apiHeaders(),signal:globalThis.AbortSignal?.timeout?.(8500),body:JSON.stringify({apples:inventory,diamonds:gems})}).then(r=>{
   if(!r.ok)throw Object.assign(Error('Inventario no disponible'),{status:r.status});return true;
@@ -6541,10 +6845,10 @@ function convertLegacyMedals(){
  return medalsMigration;
 }
 async function loadWallet(){
- if(!window.Telegram?.WebApp?.initData)return;
+ if(!capuOnlineAccount())return;
  try{
-  await prepareOnlineWallet();
-  try{await convertLegacyMedals();}catch(_){}
+  if(!capuAndroidOnline()){await prepareOnlineWallet();
+   try{await convertLegacyMedals();}catch(_){}}
   const version=walletRevision,r=await fetch('/api/wallet',{headers:apiHeaders(),cache:'no-store',signal:globalThis.AbortSignal?.timeout?.(8500)}),d=await r.json();if(!r.ok)throw Error('Inventario no disponible');
   if(version===walletRevision&&d.wallet){
    walletBalance=d.wallet;walletFresh=true;updateHud();
@@ -6578,7 +6882,7 @@ async function flushPickupQueue(){
  }finally{pickupBusy=false;updateWalletSummary();}
 }
 function earnWallet(item,key){
- if(!window.Telegram?.WebApp?.initData||!validPickup(item,key))return;
+ if(!capuOnlineAccount()||!validPickup(item,key))return;
  if(!pickupPending.has(key)){pickupPending.set(key,{item,key});savePickupQueue();}
  updateWalletSummary();
  if(!pickupTimer)flushPickupQueue();
@@ -6721,7 +7025,7 @@ function trackPrivateUnread(m){
 
 let inboxFriends=[],inboxPublicSelf=null,inboxLoading=null,nextPrivateInboxAt=0,inboxPrimed=false;
 function refreshPrivateInbox(force=false){
- if(!window.Telegram?.WebApp?.initData||document.hidden||inboxLoading||!force&&Date.now()<nextPrivateInboxAt)return;
+ if(!capuOnlineAccount()||document.hidden||inboxLoading||!force&&Date.now()<nextPrivateInboxAt)return;
  nextPrivateInboxAt=Date.now()+4500;
  const cutoff=Date.now()-86400000;
  for(const [id,at] of privateReadSeen)if(at<=cutoff){privateReadSeen.delete(id);privateReadQueue.delete(id);}
@@ -8174,7 +8478,7 @@ function onlinePetCard(p,actions){
 }
 function canShowGlobalOnline(){return $('#socialHub')?.hidden===false&&$('#playersSocialPanel')?.hidden===false;}
 async function loadOnlinePlayers(more=false){
- if(!canShowGlobalOnline()||!window.Telegram?.WebApp?.initData||onlineRosterRequest||more&&onlineRosterNext==null)return;
+ if(!canShowGlobalOnline()||!capuOnlineAccount()||onlineRosterRequest||more&&onlineRosterNext==null)return;
  onlineRosterRequest=more?'more':'first';
  try{
   const {pets,next}=await socialApi('/api/online/players?offset='+(more?onlineRosterNext:0));
@@ -8214,7 +8518,7 @@ async function answerOnlineMeeting(invite,action){
 }
 let onlineMeetLoading=false,onlineMeetBadge=0;
 async function loadOnlineMeetInbox(force=false){
- if(onlineMeetLoading||!window.Telegram?.WebApp?.initData||!force&&!liveRosterReady()||hiddenAt)return;
+ if(onlineMeetLoading||!capuOnlineAccount()||!force&&!liveRosterReady()||hiddenAt)return;
  onlineMeetLoading=true;
  try{
   const {requests}=await socialApi('/api/online/meet');
@@ -8278,7 +8582,7 @@ function renderFriendInbox(data){
  if(data.count>data.requests.length){const more=document.createElement('small');more.textContent='Mostrando las solicitudes más recientes. Al responder, aparecerán las demás.';list.append(more);}
 }
 function loadFriendInbox(force=false){
- if(friendInboxWrite||hiddenAt||!window.Telegram?.WebApp?.initData||!force&&!onlineRegistered)return;
+ if(friendInboxWrite||hiddenAt||!capuOnlineAccount()||!force&&!onlineRegistered)return;
  if(friendInboxPending)return friendInboxPending;
  const status=$('#friendInboxStatus'),revision=friendInboxRevision;
  friendInboxPending=fetch('/api/social/inbox',{headers:apiHeaders(),cache:'no-store',signal:globalThis.AbortSignal?.timeout?.(8500)}).then(async r=>{
@@ -9889,7 +10193,7 @@ function returnFromPlot(){
 }
 async function connectLive(roomName=WORLD_LIVE_REQUEST,force=false){
  const tg=window.Telegram?.WebApp;
- if(!tg?.initData){onlineCount();liveFeed('🌐 Abre desde Telegram para jugar online.');return;}
+ if(!capuOnlineAccount()){onlineCount();liveFeed('🌐 Abre desde Telegram para jugar online.');return;}
  if(!onlineRegistered||hiddenAt||liveReplaced)return;
  if(!force&&liveRoom===roomName&&(liveConnectingRoom===roomName||liveSocket?.readyState<2))return;
  const previous=liveRoom,attempt=++liveAttempt;
@@ -10190,8 +10494,8 @@ class ValleyScene extends Phaser.Scene {
   if(homeInside)fitShelterCamera(this);else followDinoOutdoors(this);updateShelterButton(player.x);
   apples=this.physics.add.staticGroup();
   for(let i=0;i<100;i++){const x=260+i*128+(i%3)*17;if(x>3900&&x<4320)continue;const a=apples.create(x,GROUND_Y-13,'apple').setDepth(1.74);a.refreshBody();}
-  this.physics.add.overlap(player,apples,(p,a)=>{if(plotReturn||homeInside||neighborhood||isSleeping)return;a.destroy();score++;if(!window.Telegram?.WebApp?.initData)inventory++;earnWallet('apples','apple:'+Math.round(a.x));meters.happiness=Math.min(100,meters.happiness+2);progressDaily('apples',{apple:Math.round(a.x)});this.createPickupSpark(a.x,a.y,0xffd76b);playDinoSound('fruitPick');toast(pickupPending.has('apple:'+Math.round(a.x))?'🍏 Manzana recogida. Sincronizando mochila…':'🍏 Manzana guardada.');updateHud();saveProgress();});const gemsGroup=this.physics.add.staticGroup();
-  const soloCrystals=!window.Telegram?.WebApp?.initData;
+  this.physics.add.overlap(player,apples,(p,a)=>{if(plotReturn||homeInside||neighborhood||isSleeping)return;a.destroy();score++;if(!capuOnlineAccount())inventory++;earnWallet('apples','apple:'+Math.round(a.x));meters.happiness=Math.min(100,meters.happiness+2);progressDaily('apples',{apple:Math.round(a.x)});this.createPickupSpark(a.x,a.y,0xffd76b);playDinoSound('fruitPick');toast(pickupPending.has('apple:'+Math.round(a.x))?'🍏 Manzana recogida. Sincronizando mochila…':'🍏 Manzana guardada.');updateHud();saveProgress();});const gemsGroup=this.physics.add.staticGroup();
+  const soloCrystals=!capuOnlineAccount();
   DINO_CRYSTAL_X.forEach(x=>{
    if(soloCrystals&&soloCrystalPickups.has(x))return;
    const gem=gemsGroup.create(x,GROUND_Y-15,'gem').setScale(1).setDepth(1.74);gem.refreshBody();
@@ -10784,7 +11088,7 @@ document.addEventListener('selectstart',e=>{if(e.target.closest?.('#game'))e.pre
 let registrationPending=null,registrationTimer=null,registrationFailures=0,registrationNeedsReopen=false,liveReplaced=false;
 function clearRegistrationRetry(){if(registrationTimer)clearTimeout(registrationTimer);registrationTimer=null;}
 function ensureOnlineRegistration(manual=false){
- if(!gameStarted||hiddenAt||!window.Telegram?.WebApp?.initData)return Promise.resolve(false);
+ if(!gameStarted||hiddenAt||!capuOnlineAccount())return Promise.resolve(false);
  if(onlineRegistered)return Promise.resolve(true);
  if(registrationNeedsReopen)return Promise.resolve(false);
  if(registrationPending)return registrationPending;
@@ -10809,7 +11113,7 @@ function ensureOnlineRegistration(manual=false){
  onlineCount();return registrationPending;
 }
 window.addEventListener('online',()=>{if(!gameStarted||hiddenAt)return;if(onlineRegistered){flushPickupQueue();if(!liveReplaced){if(liveRetry)clearTimeout(liveRetry);liveRetry=null;connectLive(liveRoom);}}else ensureOnlineRegistration(true);});
-async function registerOnlinePet(){const tg=window.Telegram?.WebApp;if(!tg?.initData)return false;const response=await fetch('/api/setup',{method:'POST',headers:{'content-type':'application/json','x-telegram-init-data':tg.initData},signal:globalThis.AbortSignal?.timeout?.(8500),body:JSON.stringify({name:petName,species:'Dinosaurio',sex:sex==='macho'?'male':'female',color})});if(!response.ok){let detail='No se pudo registrar la mascota online.';try{const data=await response.json();detail=data.error||detail;}catch(_){}throw Object.assign(new Error(detail),{status:response.status});}return true;}
+async function registerOnlinePet(){if(capuAndroidOnline())return true;const tg=window.Telegram?.WebApp;if(!tg?.initData)return false;const response=await fetch('/api/setup',{method:'POST',headers:{'content-type':'application/json','x-telegram-init-data':tg.initData},signal:globalThis.AbortSignal?.timeout?.(8500),body:JSON.stringify({name:petName,species:'Dinosaurio',sex:sex==='macho'?'male':'female',color})});if(!response.ok){let detail='No se pudo registrar la mascota online.';try{const data=await response.json();detail=data.error||detail;}catch(_){}throw Object.assign(new Error(detail),{status:response.status});}return true;}
 let dinoViewportBound=false,dinoViewportHeight=0,dinoLegacyViewport=null;
 function validDinoHeight(value){return Number.isFinite(value)&&value>100?value:null;}
 function layoutDinoChat(){
@@ -10896,7 +11200,7 @@ async function startGame(){
   if(retry)retry.hidden=false;
   console.error('Error iniciando CapuRex',error);return;
  }
- if(webApp?.initData){if(bootToFriendInbox)openFriendInbox();else if(bootToGeneralChat)openPlazaChat(false);if(bootToPublicPlaza){openSocialHub('players','publicWorldEntry');requestedPublicEntry=true;}ensureOnlineRegistration();}else onlineCount();
+ if(capuOnlineAccount()){if(bootToFriendInbox)openFriendInbox();else if(bootToGeneralChat)openPlazaChat(false);if(bootToPublicPlaza){openSocialHub('players','publicWorldEntry');requestedPublicEntry=true;}ensureOnlineRegistration();}else onlineCount();
 }
 $('#start').addEventListener('click',startGame);
 $('#retryDinoImage')?.addEventListener('click',retryDinoCompatibleImage);
@@ -12498,6 +12802,14 @@ function capurexImportExtras(moved,hasNewSave,hasScopedLocal){
  }catch(_){}
 }
 function restoreCloudProgress(){
+ if(capuSyncMode==='hold'){
+  capurexRestoreBlocked=true;cloudRestorePending=false;setCreationLoading(false);
+  capurexTransferInfo('No pude comprobar dónde está tu partida. Cierra y vuelve a abrir CapuRex; no se ha guardado otra partida.');
+  const start=$('#start');if(start)start.disabled=true;
+  document.querySelectorAll('#nameInput,[data-sex],[data-color]').forEach(x=>x.disabled=true);
+  return;
+ }
+ if(capuSyncActive){void capuSyncRestore();return;}
  if(!cloudRestorePending)return;
  setCreationLoading(true);
  let primaryRaw=null;
@@ -12556,6 +12868,11 @@ function restoreCloudProgress(){
     else capurexTransferInfo('No encuentro una copia de Telegram en esta sesión. Entra a jugar para guardarla y vuelve a abrir este enlace.');
    }
    verifiedCloudSave=primaryRaw;cloudWriteAllowed=!err;
+   if(capuPilotMirror&&capurexEntry&&remote&&!err){
+    void capuPilotMirror.mirrorVerified('game',value,{initial:true});
+    const saveKeys=['dinomundo-home-decor-v1',...[0,1,2].map(roomSlotKey)];
+    saveKeys.forEach((key,i)=>boundedCloudCall(done=>cloudGet(key,done),(failure,raw)=>{if(!failure&&raw)void capuPilotMirror.mirrorVerified(i?'design-'+i:'decor',raw,{initial:true});}));
+   }
   }catch(error){
    cloudSaveUnverified=true;cloudWriteAllowed=false;console.warn('No se pudo verificar la copia de Telegram',error);
    toast('☁️ No se pudo recuperar el guardado de Telegram. La copia de Telegram no se modificará en esta sesión.');
@@ -12575,7 +12892,7 @@ function suspendProgress(){
  stopGardenNook();stopMudTrail();stopPteroTrail();stopLakeHerdWatch();stopDinoThermalProp();
  stopHillRace();if(isWaitingFossilInvite())closeCoopFossilGame();closeFossilPartners();closeCaveMemory(false);closeFossilDig(false);closeDinoDestinations(false);stopLakeStone();stopFireflyWatch();stopDinoMealVisual();stopDinoBowl();stopLitterCleaning();stopDinoWash();cancelNeighborGame();stopDinoReunion();stopRainTogether();if(sceneRef?.dinoPlanMotion)setMapRoute(null);clearDinoOffer();closeDinoPlanPanel();
  if(hiddenAt)return;
- saveProgress();hiddenAt=Date.now();clearRegistrationRetry();
+ saveProgress();if(capuSyncActive)capuSyncFlush();hiddenAt=Date.now();clearRegistrationRetry();
  if(canResumeLiveGame(liveGame)&&liveSocket?.readyState===1){
   try{liveSocket.close(1000,'Pausa de partida');}catch(_){}
  }
