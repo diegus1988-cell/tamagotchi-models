@@ -2207,11 +2207,11 @@ function updateShelterButton(x=player?.x){
  const b=$('#home');if(!b)return;
  syncShelterControls(homeInside);
  const brand=$('#gameBrand');
- const caption=homeInside?dinoShelterCaption():liveRoom===WORLD_LIVE_REQUEST&&hasPublicWorld?'🌍 '+activePublicWorldName():'TAMAGOTCHI';
+ const caption=homeInside?dinoShelterCaption():activeConnectedLand()?'🌿 Tierra de '+activeConnectedLand().name:liveRoom===WORLD_LIVE_REQUEST&&hasPublicWorld?'🌍 '+activePublicWorldName():'TAMAGOTCHI';
  if(brand&&brand.textContent!==caption)brand.textContent=caption;
  b.hidden=!!plotReturn;
  const mode=homeInside?'exit':canEnterGuestShelter()?'guest':homeButtonMode(false,x);
- const label=mode==='exit'?'🚪 Salir':mode==='guest'?'🚪 Entrar a su refugio':mode==='enter'?'🚪 Entrar':activeMapZone(0,true,effectiveShelter().type);
+ const label=mode==='exit'?'🚪 Salir':mode==='guest'?(activeConnectedLand()&&!nearHomeDoor(x)?'🏡 Ir a su refugio':'🚪 Entrar a su refugio'):mode==='enter'?'🚪 Entrar':activeMapZone(0,true,effectiveShelter().type);
  if(b.textContent!==label)b.textContent=label;
  if(b.dataset.homeMode!==mode){b.dataset.homeMode=mode;b.classList.toggle('home-active',homeInside);}
 }
@@ -2260,7 +2260,7 @@ function leaveHome(){
 }
 function useHomeButton(){
  if(!player?.active||!sceneRef||plotReturn)return;
- if(!homeInside&&canEnterGuestShelter()){enterGuestShelter();return;}
+ if(!homeInside&&canEnterGuestShelter()){if(activeConnectedLand()&&!nearHomeDoor(player.x)){setMapRoute(HOME_DOOR_X);toast('🏡 Rumbo al refugio de '+activeConnectedLand().name+'.');}else enterGuestShelter();return;}
  const action=homeButtonMode(homeInside,player.x);
  if(action==='exit')leaveHome();else if(action==='enter')enterHome();else visitHomeDoor();
 }
@@ -3929,13 +3929,13 @@ function paintShelterInside(c,look,sky='day',finish=readRoomFinish()){
 function refreshSceneShelter(scene=sceneRef){
  updateShelterButton();
  if(!scene?.textures)return;
- const ownLook=effectiveShelter(),look=guestShelter?readShelter(guestShelter.look).appearance:ownLook,finish=activeRoomFinish(),fingerprint=JSON.stringify([look,ownLook,finish]);
+ const ownLook=effectiveShelter(),land=activeConnectedLand(),visibleLook=land?(land.look??readShelter(null).appearance):ownLook,look=guestShelter?readShelter(guestShelter.look).appearance:ownLook,finish=activeRoomFinish(),fingerprint=JSON.stringify([look,visibleLook,finish]);
  if(scene.shelterLook===fingerprint)return;
  const render=(key,w,h,paint)=>{
   const t=scene.textures.exists(key)?scene.textures.get(key):scene.textures.createCanvas(key,w,h);
   const c=t.getContext();paint(c,look);t.refresh();
  };
- render('dm-active-shelter',340,270,c=>paintShelterOutside(c,ownLook));
+ render('dm-active-shelter',340,270,c=>paintShelterOutside(c,visibleLook));
  const sky=rainHasWindow(look.type)?shelterWindowSky(worldSceneLight,localWeather,dinoRainNow(localWeather),worldWeatherClock()):null;
  render('dm-active-wall',660,261,(c,look)=>paintShelterInside(c,look,sky??'day',finish));
  scene.shelterWindowMode=sky;
@@ -4837,14 +4837,15 @@ function mountHomeTree(scene){
 }
 function syncHomeTreeAction(stage){
  const b=$('#homeTreeAction');if(!b)return;
- const hidden=homeInside||!!plotReturn;if(b.hidden!==hidden)b.hidden=hidden;
+ const hidden=homeInside||!!plotReturn||!!activeConnectedLand();if(b.hidden!==hidden)b.hidden=hidden;
  const label=stage==='soil'?'🌱 Plantar árbol':stage==='mature'?'🌳 Sombra del árbol':'🌿 Mi árbol';
  if(b.textContent!==label)b.textContent=label;
 }
 function updateHomeTree(scene,time){
  const t=scene.homeTreeView;if(!t||!player)return;
- const stage=homeTreeStage(careMemory.homeTreeAt);
- if(t.stage!==stage){
+ const land=activeConnectedLand(),stage=land?(land.tree??'soil'):homeTreeStage(careMemory.homeTreeAt);
+ if(t.stage!==stage||t.connectedLand!==land){
+  t.connectedLand=land;
   t.stage=stage;syncHomeTreeAction(stage);
   const texture='dm-home-tree-'+stage;t.plant.setTexture(texture);t.plant.setOrigin(.5,(t.plant.height-8)/t.plant.height);
  }
@@ -4852,10 +4853,10 @@ function updateHomeTree(scene,time){
   scene.homeTreeButtonInside=homeInside;scene.homeTreeButtonPlot=plotReturn;syncHomeTreeAction(stage);
  }
  const allowed=!homeInside&&!plotReturn,near=allowed&&Math.abs(player.x-HOME_TREE_X)<780;
- t.plant.setVisible(near);t.shadow.setVisible(near&&stage==='mature'&&worldSceneLight?.isDay!==false);
- t.glow.setVisible(near&&stage==='soil'&&Math.abs(player.x-HOME_TREE_X)<245);
+ t.plant.setVisible(near&&(!land||!!land.tree));t.shadow.setVisible(near&&stage==='mature'&&worldSceneLight?.isDay!==false);
+ t.glow.setVisible(near&&!land&&stage==='soil'&&Math.abs(player.x-HOME_TREE_X)<245);
  if(t.glow.visible)t.glow.setAlpha(reduceWindMotion(scene)?.26:.20+(Math.sin(time/460)+1)*.075);
- if(t.hit.input)t.hit.input.enabled=near&&Math.abs(player.x-HOME_TREE_X)<=144;
+ if(t.hit.input)t.hit.input.enabled=near&&!land&&Math.abs(player.x-HOME_TREE_X)<=144;
 }
 function useHomeTree(scene=sceneRef){
  if(!scene?.homeTreeView||!player?.active||homeInside||plotReturn)return;
@@ -6987,13 +6988,48 @@ function confinePrivatePlotPlayer(scene,sprite){
 
 let worldMeetInvite=null,liveMeetVisit=null,liveMeetOrigin=null,dinoMeetFocus=null,onlineRosterNext=null,onlineRosterSig='',onlineRosterRequest=null,onlineMeetSig='';
 let neighborhood=null,neighborhoodLoading=null,neighborhoodLastGate=0,neighborhoodMailbox=null;
+function activeConnectedLand(){return liveMeetVisit&&!liveMeetVisit.pending?liveMeetVisit.terrain??null:null;}
+function connectedLandLook(raw){
+ return raw?.shelter?readShelter({type:raw.shelter,palette:raw.color,entry:raw.entry,decor:raw.decor}).appearance:null;
+}
+function snapshotRoad(path){
+ return {side:path.side,x:path.x,y:path.y,facing:path.facing,placement:path.placement,length:path.length,playerHomes:path.playerHomes,
+  houses:path.houses.map(({obj,spriteKey,...data})=>data),offered:new Set(path.offered)};
+}
+function mountNeighborhoodTravel(scene,path,x,facing){
+ neighborhood=path;path.started=scene.time.now;path.near=null;path.offered??=new Set();
+ mountNeighborhoodScene(scene,path);
+ player.body?.reset(x,OUTDOOR_SPAWN_Y);player.setPosition(x,OUTDOOR_SPAWN_Y);player.setFlipX(facing);scene.wasGrounded=false;
+ followDinoOutdoors(scene);scene.cameras.main.setBounds(0,0,path.length,GROUND_Y+180);
+ for(const p of Object.values(peerSprites)){p.sprite.setVisible(false);p.badge?.setVisible(false);p.bubble?.setVisible(false);}
+ $('#game').classList.add('on-neighbor-street');$('#neighborStreetPanel').hidden=false;
+ $('#zone').textContent='🏘️ Camino vecinal';$('#zone').disabled=true;
+ $('#gameBrand').textContent='🏘️ Camino vecinal';$('#neighborStreetGate').hidden=true;
+ notifyStreetPresence(true);syncStreetDoorControls(true);
+}
+function returnConnectedLand(edge=null){
+ const setup=liveMeetVisit?.terrain;if(!setup)return;
+ const path=setup.road,sign=path.side==='right'?1:-1;
+ const crossed=edge===(sign===1?'right':'left');
+ returnFromLiveMeet();
+ if(!sceneRef||!player?.active)return;
+ const x=Math.min(path.length-NEIGHBOR_SAFE_EDGE,Math.max(NEIGHBOR_SAFE_EDGE,setup.border+(crossed?sign:-sign)*110));
+ mountNeighborhoodTravel(sceneRef,path,x,crossed?sign<0:sign>0);
+}
+async function offerConnectedLand(neighbor,path){
+ if(neighborhood!==path||!neighbor||neighbor.local||path.opening||$('#plotVisitConfirm')?.hidden===false)return;
+ path.opening=true;player?.setVelocityX(0).setAccelerationX(0);touchDirection=0;resetEdgeSteering();
+ try{await requestPlotEntry({...neighbor,id:neighbor.key},{road:path,border:neighbor.x,neighbor});}
+ catch(e){if(neighborhood===path)streetNotice(streetError(e.message));}
+ finally{if(neighborhood===path)path.opening=false;}
+}
 const NEIGHBOR_LANE=[820,480],NEIGHBOR_SAFE_EDGE=140;
 const STREET_LOCALS=[
  {key:'local-trufa',name:'Trufa',shape:'frill',color:'#9b826b',accent:'#f2cf9a',shelter:'cabin',palette:'forest',x:340,local:true,hello:'Aquí las tardes saben a bellotas. ¿Echamos unos pases?'},
  {key:'local-ambar',name:'Ámbar',shape:'sail',color:'#b88752',accent:'#eed39b',shelter:'cave',palette:'sand',local:true,hello:'Se oye el valle desde este lado. ¿Jugamos a la pelota?'}
 ];
 function streetRouteHint(path){
- return path.playerHomes?'Pasea: acércate a una casa o juega con un vecino.':'Pasea: Trufa y Ámbar te esperan. No hay casas de jugadores disponibles ahora.';
+ return path.playerHomes?'Sigue el sendero hasta el límite de otra Tierra.':'Pasea: Trufa y Ámbar te esperan. Ahora no hay otras Tierras conectadas.';
 }
 function worldTrailEdge(x){return x<218?'left':x>WORLD_W-218?'right':null;}
 function normalizeStreetHouses(data){
@@ -7017,6 +7053,7 @@ function streetNotice(text=''){const e=$('#neighborStreetStatus');if(e&&e.textCo
 async function enterNeighborhood(side=worldTrailEdge(player?.x)){
  if(!side||neighborhood||neighborhoodLoading||!player?.active||!sceneRef||homeInside||plotReturn||!worldTrailEdge(player.x))return;
  if(isSleeping){neighborhoodLastGate=Date.now();toast('☀️ Despierta a '+petName+' para pasear.');return;}
+ if(activeConnectedLand()){returnConnectedLand(side);return;}
  if(liveMeetVisit){neighborhoodLastGate=Date.now();toast('🏡 Pulsa Volver de la visita para entrar al camino vecinal.');return;}
  const scene=sceneRef;neighborhoodLastGate=Date.now();stopToChangeRoom();setMapRoute(null);removeScooter(scene);player.setVelocity(0,0);player.setAcceleration(0,0);
  let streetTimer;
@@ -7030,17 +7067,8 @@ async function enterNeighborhood(side=worldTrailEdge(player?.x)){
   if(scene!==sceneRef||!player?.active||homeInside||isSleeping||plotReturn||liveMeetVisit||worldTrailEdge(player.x)!==side)return;
   const remote=normalizeStreetHouses(data?.ready===false?null:data),end=(remote.at(-1)?.x??380)+480,length=end+410;
   const houses=[{...STREET_LOCALS[0]},...remote,{...STREET_LOCALS[1],x:end}];
-  neighborhood={side,x:player.x,y:player.y,facing:player.flipX,placement:dinoPlacementSnapshot(),houses,length,playerHomes:remote.length,started:scene.time.now,near:null,socket:null,ball:null};
-  mountNeighborhoodScene(scene,neighborhood);
-  const x=side==='right'?NEIGHBOR_SAFE_EDGE:length-NEIGHBOR_SAFE_EDGE;
-  player.body?.reset(x,OUTDOOR_SPAWN_Y);player.setPosition(x,OUTDOOR_SPAWN_Y);player.setFlipX(side==='left');scene.wasGrounded=false;
-  followDinoOutdoors(scene);scene.cameras.main.setBounds(0,0,length,GROUND_Y+180);
-  for(const p of Object.values(peerSprites)){p.sprite.setVisible(false);p.badge?.setVisible(false);p.bubble?.setVisible(false);}
-  $('#game').classList.add('on-neighbor-street');$('#neighborStreetPanel').hidden=false;
-  $('#zone').textContent='🏘️ Camino vecinal';$('#zone').disabled=true;
-  $('#gameBrand').textContent='🏘️ Camino vecinal';$('#neighborStreetGate').hidden=true;
-  notifyStreetPresence(true);
-  syncStreetDoorControls(true);
+  const path={side,x:player.x,y:player.y,facing:player.flipX,placement:dinoPlacementSnapshot(),houses,length,playerHomes:remote.length,ball:null};
+  mountNeighborhoodTravel(scene,path,side==='right'?NEIGHBOR_SAFE_EDGE:length-NEIGHBOR_SAFE_EDGE,side==='left');
  }catch(_){toast('🌐 No se pudo abrir el camino vecinal. Vuelve a intentarlo.');}
  finally{clearTimeout(streetTimer);neighborhoodLoading=null;}
 }
@@ -7095,7 +7123,7 @@ function mountNeighborhoodScene(scene,path){
   add(scene.add.tileSprite(x+width/2,GROUND_Y+4,width,76,'dm-trail-'+biome).setTilePosition(x,0).setDepth(4.69).setName('street-valley-trail'));
  }
  for(let i=0,x=178;x<len-148;i++,x+=119){
-  const near=path.houses.some(h=>Math.abs(h.x-x)<155),y=GROUND_Y-21-(i%3)*3,scale=.48+(i%5)*.069;
+  const near=path.houses.some(h=>Math.abs(h.x-x)<(h.local?155:68)),y=GROUND_Y-21-(i%3)*3,scale=.48+(i%5)*.069;
   if(!near||i%4===0){
    const variant='dm-tree-'+i%3;
    add(scene.add.ellipse(x,y+3,68*scale,12*scale,0x283b30,.34).setDepth(4.694));
@@ -7116,6 +7144,7 @@ function mountNeighborhoodScene(scene,path){
  path.dusk=add(scene.add.rectangle(-840,-170,len+1680,GROUND_Y+470,0x111d42,0).setOrigin(0).setDepth(4.705).setName('street-dusk'));
  path.textures=new Set();
  for(const p of path.houses){
+  if(p.local){
   const entry=p.entry??'arch',decor=p.decor??'none',key='street-home-'+[p.shelter,p.palette,entry,decor].join('-');
   path.textures.add(key);
   if(!scene.textures.exists(key)){
@@ -7125,17 +7154,21 @@ function mountNeighborhoodScene(scene,path){
   }
   add(scene.add.ellipse(p.x,GROUND_Y-2,246,20,0x294239,.24).setDepth(4.708));
   path.tinted.push(add(scene.add.image(p.x,GROUND_Y-108,key).setScale(.90).setDepth(4.71)));
-  if(p.local){
-   const key='street-npc-'+p.key;
-   if(!scene.textures.exists(key))makeNewNeighborTexture(scene,key,p);
-   p.obj=add(scene.add.sprite(p.x+88,GROUND_Y-43,key,0).setDepth(4.88).setScale(1.02));path.tinted.push(p.obj);
-   p.obj.setFlipX(p.x>len/2);p.obj.anims.play(key+'-idle');p.spriteKey=key;
+   const npcKey='street-npc-'+p.key;
+   if(!scene.textures.exists(npcKey))makeNewNeighborTexture(scene,npcKey,p);
+   p.obj=add(scene.add.sprite(p.x+88,GROUND_Y-43,npcKey,0).setDepth(4.88).setScale(1.02));path.tinted.push(p.obj);
+   p.obj.setFlipX(p.x>len/2);p.obj.anims.play(npcKey+'-idle');p.spriteKey=npcKey;
    add(scene.add.ellipse(p.obj.x,GROUND_Y+1,60,10,0x243b35,.24).setDepth(4.85));
    ensureSoccerBallTexture(scene);
    add(scene.add.image(p.x+125,GROUND_Y-13,'soccer-ball').setDisplaySize(27,27).setDepth(4.9));
    continue;
   }
-  const bx=p.x+116,by=GROUND_Y-47,post=add(scene.add.graphics().setDepth(4.82));
+  const bx=p.x,by=GROUND_Y-47,post=add(scene.add.graphics().setDepth(4.82).setName('street-land-boundary'));
+  for(const dx of [-38,38]){
+   post.fillStyle(0x2d493c,.30);post.fillEllipse(bx+dx,GROUND_Y+3,32,8);
+   post.fillStyle(0x5b6250);post.fillRoundedRect(bx+dx-5,GROUND_Y-22,10,24,3);
+   post.fillStyle(0x94a687);post.fillRoundedRect(bx+dx-4,GROUND_Y-22,7,9,3);
+  }
   post.fillStyle(0x5e4436);post.fillRoundedRect(bx-4,by,9,47,3);
   post.fillStyle(0x315e5c);post.fillRoundedRect(bx-25,by-17,48,29,8);
   post.fillStyle(0x78a594);post.fillRoundedRect(bx-22,by-15,43,21,6);
@@ -7157,7 +7190,8 @@ function mountNeighborhoodScene(scene,path){
  scene.homeDoorHit?.disableInteractive();scene.nearbyInteraction?.arrow?.setVisible(false);
 }
 function streetNearbyHouse(){
- return neighborhood?.houses.filter(h=>Math.abs(h.x+75-player.x)<=160).sort((a,b)=>Math.abs(a.x+75-player.x)-Math.abs(b.x+75-player.x))[0]??null;
+ const gap=h=>Math.abs(h.x+(h.local?75:0)-player.x);
+ return neighborhood?.houses.filter(h=>gap(h)<=(h.local?160:175)).sort((a,b)=>gap(a)-gap(b))[0]??null;
 }
 function syncStreetDoorControls(force=false){
  if(!neighborhood)return;
@@ -7168,9 +7202,10 @@ function syncStreetDoorControls(force=false){
  $('#neighborStreetActions').classList.toggle('street-local-actions',!!room?.local);
  $('#streetMailboxOpen').hidden=!room||!!room.local;
  $('#streetVisit').hidden=!room||!!room.local;
+ if(room&&!room.local)$('#streetVisit').textContent='➡️ Cruzar · 1 💎';
  $('#streetBall').hidden=!room?.local;
  if(neighborhood.ball)return;
- streetNotice(room?.local?'🦕 '+room.name+' · Vecino del juego':room?'📫 '+socialPetLabel(room)+' · '+(room.verifiedLook?SHELTER_TYPES[room.shelter]:'Refugio en el camino'):streetRouteHint(neighborhood));
+ streetNotice(room?.local?'🦕 '+room.name+' · Vecino del juego':room?'🌿 El camino sigue por la Tierra de '+socialPetLabel(room):streetRouteHint(neighborhood));
 }
 function updateNeighborhoodWalk(scene,t,dt){
  const path=neighborhood;if(!path)return;
@@ -7178,7 +7213,7 @@ function updateNeighborhoodWalk(scene,t,dt){
  if(scene.streetCameraSize!==scene.scale.width+'x'+scene.scale.height){
   scene.streetCameraSize=scene.scale.width+'x'+scene.scale.height;followDinoOutdoors(scene);scene.cameras.main.setBounds(0,0,path.length,GROUND_Y+180);
  }
- const typing=dinoTextControl(document.activeElement)||neighborhoodMailbox||$('#plotVisitConfirm')?.hidden===false||plazaOpen||$('#privateChatOverlay')?.hidden===false;
+ const typing=path.opening||dinoTextControl(document.activeElement)||neighborhoodMailbox||$('#plotVisitConfirm')?.hidden===false||plazaOpen||$('#privateChatOverlay')?.hidden===false;
  const input=typing?0:steeringDirection()||Number(!!cursors?.right?.isDown||!!keys?.D?.isDown)-Number(!!cursors?.left?.isDown||!!keys?.A?.isDown);
  player.setX(Phaser.Math.Clamp(player.x,48,path.length-48));player.setMaxVelocity(205,900);
  if(input){player.setAccelerationX(input*950);player.setFlipX(input<0);}
@@ -7191,6 +7226,9 @@ function updateNeighborhoodWalk(scene,t,dt){
  const near=streetNearbyHouse();
  if(near?.local&&near.obj?.active&&!path.ball)near.obj.setFlipX(player.x<near.obj.x);
  syncStreetDoorControls();
+ if(near&&!near.local&&input===(path.side==='right'?1:-1)&&!path.offered.has(near.key)&&Math.abs(near.x-player.x)<32){
+  path.offered.add(near.key);void offerConnectedLand(near,path);
+ }
  if(t-(scene.streetHud??0)>1000){scene.streetHud=t;advanceDinoPassiveNeeds(meters,1,{walking:!!input});updateHud();}
  const outward=player.x<83&&input<0||player.x>path.length-83&&input>0;
  if(t-path.started>1500&&outward)leaveNeighborhood();
@@ -7279,7 +7317,7 @@ function sendShelterMessage(type,more={}){
 function syncLiveShelter(time){
  if(!liveRosterReady()||liveRoom!==WORLD_LIVE_REQUEST)return;
  if(guestShelter&&time>=nextShelterCheck){nextShelterCheck=time+10000;sendShelterMessage('shelter_check');}
- const look={...effectiveShelter(),items:homeDecor,positions:homeDecorPositions,finish:{...homeFinish,lampOn:homeFinish.lampOn&&(!!guestShelter||!isSleeping)},colors:furnitureColors,litter:poopCount};
+ const look={...effectiveShelter(),tree:homeTreeStage(careMemory.homeTreeAt),items:homeDecor,positions:homeDecorPositions,finish:{...homeFinish,lampOn:homeFinish.lampOn&&(!!guestShelter||!isSleeping)},colors:furnitureColors,litter:poopCount};
  const wire=JSON.stringify(look);
  if(wire!==ownShelterWire&&time>=(sceneRef?.nextShelterSync??0)&&sendShelterMessage('shelter_sync',{look})){
   ownShelterWire=wire;if(sceneRef)sceneRef.nextShelterSync=time+300;
@@ -7483,7 +7521,8 @@ function rememberLiveMeetOrigin(){
 }
 function returnFromLiveMeet(keepPanel=false){
  leaveGuestShelter();invitedShelter=false;resumeGuestShelter=false;
- const origin=liveMeetOrigin;liveMeetVisit=null;worldMeetInvite=null;liveMeetOrigin=null;dinoMeetFocus=null;
+ const origin=liveMeetOrigin,wasTerrain=!!liveMeetVisit?.terrain;liveMeetVisit=null;worldMeetInvite=null;liveMeetOrigin=null;dinoMeetFocus=null;
+ if(wasTerrain)refreshSceneShelter();
  updateDinoMeetStatus('');if(keepPanel!==true)closeSocialHub();
  if(origin&&player?.active){
   const keep=origin.placement,inside=keep.homeInside;
@@ -7494,13 +7533,14 @@ function returnFromLiveMeet(keepPanel=false){
  connectLive(WORLD_LIVE_REQUEST,true);
 }
 $('#returnOwnPublicWorld')?.addEventListener('click',returnFromLiveMeet);
-$('#dinoMeetReturn')?.addEventListener('click',returnFromLiveMeet);
+$('#dinoMeetReturn')?.addEventListener('click',()=>liveMeetVisit?.terrain?returnConnectedLand():returnFromLiveMeet());
 function updateDinoMeetStatus(line){
  const panel=$('#dinoMeetStatus');if(!panel)return;
  const prank=$('#liveVisitPrank');if(prank)prank.hidden=!(line&&liveMeetVisit&&!liveMeetVisit.pending&&liveSocket?.readyState===1);
  panel.hidden=!line;const text=$('#dinoMeetStatusText');if(text.textContent!==line)text.textContent=line;
 }
 function syncLiveMeetGuide(){
+ if(activeConnectedLand()&&!guestShelter&&player?.active){updateDinoMeetStatus('🌿 Tierra de '+activeConnectedLand().name+' · '+activeMapZone(player.x));return;}
  if(!dinoMeetFocus||!player?.active||guestShelter)return;
  const uid=dinoMeetFocus.uid,peer=livePeers[uid],name=dinoMeetFocus.name;
  if(!publicPeerOnTrail(peer,liveMapSeen.get(uid),performance.now())){
@@ -7523,6 +7563,18 @@ function applyDinoMeetSpot(m){
  if(!Number.isFinite(x)||x<0||x>100)return;
  if(liveMeetVisit)liveMeetVisit.pending=false;
  liveMeetOrigin.pending=false;resumeGuestShelter=false;
+ const land=activeConnectedLand();
+ if(land){
+  const exterior=m.meet.exterior;
+  land.look=connectedLandLook(exterior)??land.look;
+  land.tree=['soil','sapling','young','mature'].includes(exterior?.tree)?exterior.tree:null;
+  refreshSceneShelter();
+  if(fresh&&!shouldResume){
+   const toRight=land.road.side==='right',edge=toRight?NEIGHBOR_SAFE_EDGE:WORLD_W-NEIGHBOR_SAFE_EDGE;
+   setPlotScenePlacement(edge,OUTDOOR_SPAWN_Y,false);player.setFlipX(!toRight);
+   neighborhoodLastGate=Date.now();notePetInteraction();saveProgress();syncLiveMeetGuide();return;
+  }
+ }
  const near=indoor||shouldResume?HOME_DOOR_X:outdoorSpawnX(Math.max(80,Math.min(WORLD_W-80,x*WORLD_W/100+(x>96?-95:95))));
  setPlotScenePlacement(near,OUTDOOR_SPAWN_Y,false);
  notePetInteraction();saveProgress();
@@ -7569,19 +7621,22 @@ $('#visitSearch')?.addEventListener('submit',async event=>{
  }catch(err){if(run===dinoVisitSearchRun)visitSearchStatus('No pude buscar ahora. Vuelve a pulsar Buscar.');}
  finally{if(run===dinoVisitSearchRun)form.removeAttribute('aria-busy');}
 });
-async function requestPlotEntry(friend){
+async function requestPlotEntry(friend,gate=null){
  if(liveMeetVisit?.target===friend.id&&!liveMeetVisit.pending){toast('Ya estás de visita. Pulsa Volver antes de solicitar otra.');return;}
  const preview=await socialApi('/api/meet/visit?target='+encodeURIComponent(friend.id));
  const {owner,spot}=preview;const dialog=$('#plotVisitConfirm');
- $('#plotVisitDetails').textContent='Ir a donde está '+owner.name+' · '+(spot.inside?'Su refugio':activeMapZone(spot.x*WORLD_W/100))+' · 1 💎 del juego cuando conectes.';
+ if(gate&&neighborhood!==gate.road)return;
+ $('#plotVisitDetails').textContent=gate?'El sendero continúa por la Tierra de '+owner.name+'. Cruzar cuesta 1 💎 del juego al conectar.':'Ir a donde está '+owner.name+' · '+(spot.inside?'Su refugio':activeMapZone(spot.x*WORLD_W/100))+' · 1 💎 del juego cuando conectes.';
  const yes=$('#plotVisitYes'),no=$('#plotVisitNo');
  dialog.hidden=false;syncTelegramBackButton();yes.focus();
  no.onclick=closePlotConfirm;
  yes.onclick=()=>{
   if(dialog.hidden)return;
+  if(gate&&neighborhood!==gate.road){closePlotConfirm();return;}
+  const terrain=gate?{name:owner.name,look:gate.neighbor.verifiedLook?connectedLandLook(gate.neighbor):null,road:snapshotRoad(gate.road),border:gate.border}:null;
   closePlotConfirm();closeSocialHub();if(neighborhood)leaveNeighborhood();rememberLiveMeetOrigin();
   leaveGuestShelter();invitedShelter=false;resumeGuestShelter=false;worldMeetInvite=null;dinoMeetFocus=null;
-  liveMeetVisit={target:friend.id,entry:crypto.randomUUID(),pending:true};
+  liveMeetVisit={target:friend.id,entry:crypto.randomUUID(),pending:true,terrain};
   updateDinoMeetStatus('Buscando a '+owner.name+'…');
   connectLive(WORLD_LIVE_REQUEST,true);
  };
@@ -8314,7 +8369,7 @@ async function connectLive(roomName=WORLD_LIVE_REQUEST,force=false){
    }
    if(data.type==='plot_visit_denied'){
     toast(typeof data.message==='string'?data.message:'No pude abrir la visita.');
-    if(!data.retry){if(liveMeetVisit)returnFromLiveMeet();else connectLive(WORLD_LIVE_REQUEST,true);}
+    if(!data.retry){if(liveMeetVisit?.terrain)returnConnectedLand();else if(liveMeetVisit)returnFromLiveMeet();else connectLive(WORLD_LIVE_REQUEST,true);}
     return;
    }
    if(data.type==='welcome'&&data.self){clearTimeout(welcomeDeadline);dinoLinkProblem='';if(roomName.startsWith('plot:'))arriveInPlot(roomName);}
@@ -8347,12 +8402,12 @@ async function connectLive(roomName=WORLD_LIVE_REQUEST,force=false){
    liveSocket=null;resetLiveRoomPresentation(!liveReplaced&&event.code!==4003&&event.code!==4004);syncCountryChatSend();onlineCount();renderPlotVisitTools();
    if(liveReplaced){liveFeed('⚠️ Esta cuenta ya está abierta en otra sesión.');return;}
    if(hiddenAt)return;
-   if(event.code===4004&&paidEntry){if(liveMeetVisit)returnFromLiveMeet();else connectLive(WORLD_LIVE_REQUEST,true);return;}
+   if(event.code===4004&&paidEntry){if(liveMeetVisit?.terrain)returnConnectedLand();else if(liveMeetVisit)returnFromLiveMeet();else connectLive(WORLD_LIVE_REQUEST,true);return;}
    if(event.code===4003&&roomName.startsWith('plot:')){toast('🔒 Esa Tierra ha cambiado sus permisos. Volviendo a la plaza.');connectLive(WORLD_LIVE_REQUEST);return;}
    liveFeed('🔄 Reconectando…');retry(3000);
   };
   socket.onerror=()=>{try{socket.close();}catch(_){}};
- }catch(e){if(attempt===liveAttempt){if(e.visitRejected){toast(e.message);returnFromLiveMeet();return;}if(e.inviteExpired){worldMeetInvite=null;toast('Esa invitación caducó. Volviendo a tu mundo.');setTimeout(()=>{if(attempt===liveAttempt)connectLive(WORLD_LIVE_REQUEST,true);},0);return;}dinoLinkProblem=e.auth?'session':'retry';liveFeed('🌐 '+e.message);if(roomName.startsWith('plot:')){toast(e.message);if(e.noRetry)setTimeout(()=>{if(attempt===liveAttempt)connectLive(WORLD_LIVE_REQUEST);},0);}if(!e.noRetry)retry(4500);}}
+ }catch(e){if(attempt===liveAttempt){if(e.visitRejected){toast(e.message);if(liveMeetVisit?.terrain)returnConnectedLand();else returnFromLiveMeet();return;}if(e.inviteExpired){worldMeetInvite=null;toast('Esa invitación caducó. Volviendo a tu mundo.');setTimeout(()=>{if(attempt===liveAttempt)connectLive(WORLD_LIVE_REQUEST,true);},0);return;}dinoLinkProblem=e.auth?'session':'retry';liveFeed('🌐 '+e.message);if(roomName.startsWith('plot:')){toast(e.message);if(e.noRetry)setTimeout(()=>{if(attempt===liveAttempt)connectLive(WORLD_LIVE_REQUEST);},0);}if(!e.noRetry)retry(4500);}}
  finally{if(attempt===liveAttempt){liveConnectingRoom=null;onlineCount();}}
 }
 
@@ -8513,7 +8568,7 @@ class ValleyScene extends Phaser.Scene {
   this.homeDoorHit=this.add.zone(HOME_DOOR_X,GROUND_Y-56,102,102).setDepth(4.1).setInteractive({useHandCursor:true});
   if(homeInside)this.homeDoorHit.disableInteractive();
   this.homeDoorHit.on('pointerdown',(_ptr,_x,_y,event)=>event?.stopPropagation?.());
-  this.homeDoorHit.on('pointerup',(_ptr,_x,_y,event)=>{event?.stopPropagation?.();if(!homeInside){if(nearHomeDoor(player?.x))enterHome();else visitHomeDoor();}});
+  this.homeDoorHit.on('pointerup',(_ptr,_x,_y,event)=>{event?.stopPropagation?.();if(!homeInside&&!neighborhood){if(activeConnectedLand())useHomeButton();else if(nearHomeDoor(player?.x))enterHome();else visitHomeDoor();}});
   this.add.image(13520,GROUND_Y-125,'dm-overlook').setDisplaySize(1160,290).setDepth(-2);
   makeWorldTextures(this);this.createButterflies();
   const ground=this.physics.add.staticGroup();
@@ -9110,6 +9165,7 @@ $('#privateChatForm')?.addEventListener('submit',event=>{event.preventDefault();
 async function openOnlineShortcut(mode){
  if(mode==='invite'){openSocialHub('invite');return;}
  if(mode==='world'){
+  if(activeConnectedLand()){returnConnectedLand();return;}
   if(!liveRosterReady()||liveRoom!==WORLD_LIVE_REQUEST||liveMeetVisit||worldMeetInvite)openSocialHub('players','publicWorldEntry');
   await requestPublicWorldEntry();return;
  }
@@ -9150,7 +9206,7 @@ $('#streetMailboxClose')?.addEventListener('click',closeStreetMailbox);
 $('#streetMailboxForm')?.addEventListener('submit',e=>{e.preventDefault();sendStreetAction('note');});
 $('#streetVisit')?.addEventListener('click',async()=>{
  const p=streetNearbyHouse();if(!p||p.local)return;
- try{await requestPlotEntry({...p,id:p.key});}catch(e){toast(streetError(e.message));}
+ void offerConnectedLand(p,neighborhood);
 });
 
 // El salto es automático al cruzar el riachuelo; no hay botón dedicado.
