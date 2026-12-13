@@ -864,7 +864,7 @@ function dinoRainNow(weather){
  return !!weather&&((Number(weather.precipitation)||0)>0||[51,53,55,56,57,61,63,65,66,67,80,81,82].includes(Number(weather.weather_code)))&&
   ![71,73,75,77,85,86].includes(Number(weather.weather_code));
 }
-function rainHasWindow(type){return type==='house'||type==='cabin';}
+function rainHasWindow(type){return ['house','cabin','castle','chalet','garage'].includes(type);}
 function rainPlanLabel(type){
  return rainHasWindow(type)?DINO_PLAN_LABELS.rain:{icon:'🌧️',button:'Arroparnos',line:'Llueve fuera. ¿Nos arropamos un rato?'};
 }
@@ -1958,7 +1958,7 @@ function renderRoomDecorTools(){
   for(const [kind,label,title] of actions){const b=make(label,()=>decorateRoom(kind,roomSelection),false,title);b.dataset.roomAction=kind;b.disabled=!fixed&&!homeDecor[roomSelection];move.append(b);}
  }else{
   if(roomDecorTab==='curtain'&&!rainHasWindow(shelterAppearance.type)){
-   const note=document.createElement('span');note.textContent='Las cortinas se colocan en casas y cabañas.';area.append(note);return;
+   const note=document.createElement('span');note.textContent='Este refugio no tiene ventanas para poner cortinas.';area.append(note);return;
   }
   const catalog=roomDecorTab==='wall'?ROOM_PAINT:roomDecorTab==='floor'?ROOM_FLOORS:ROOM_CURTAINS;
   for(const [key,item] of Object.entries(catalog)){
@@ -2346,7 +2346,7 @@ function applyOfflineProgress(savedAt,now=Date.now()){
  // Being away changes physical needs, but doesn't take away the fun you shared.
  meters.energy=sleeping?Math.min(100,meters.energy+elapsed*.4):Math.max(0,meters.energy-elapsed*.038);
 }
-const SHELTER_TYPES={house:'Casa',cave:'Cueva',tent:'Tienda de campaña',cabin:'Cabaña'};
+const SHELTER_TYPES={house:'Casa',cave:'Cueva',tent:'Tienda de campaña',cabin:'Cabaña',castle:'Castillo',chalet:'Chalet',garage:'Garaje'};
 const SHELTER_PALETTES={forest:'Bosque',sand:'Arena',moon:'Luna'};
 const SHELTER_ENTRIES={arch:'Arco',square:'Recta',canopy:'Con alero'};
 const SHELTER_DECOR={
@@ -3219,6 +3219,95 @@ function shelterCanvasTools(c){
  const shine=(x,y,r,a,b='#fff0')=>{const g=c.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,a);g.addColorStop(1,b);return g;};
  return {curve,poly,oval,line,fade,shine};
 }
+function paintSpecialShelterOutside(c,look,p,window){
+ const {curve,poly,oval,line,fade}=shelterCanvasTools(c);
+ const gate=(x,y,w,h,metal=false)=>{
+  const radius=look.entry==='square'?4:Math.min(18,w*.25);
+  curve(x,y,w,h,radius,p.line);
+  curve(x+5,y+5,w-10,h-6,radius*.7,fade(p.shade,p.wall,h*2));
+  if(metal)for(let k=y+12;k<y+h-2;k+=8)line([[x+7,k],[x+w-7,k]],'#364745aa',2);
+  else for(let k=x+14;k<x+w-5;k+=10)line([[k,y+12],[k,y+h-5]],'#5f4e3a72',1.5);
+  oval(x+w*(metal?.5:.75),y+h*(metal?.72:.52),3,3,p.glow);
+  curve(x-6,y+h-2,w+12,6,2,p.panel);
+  if(look.entry==='canopy'){
+   poly([[x-12,y+7],[x+w/2,y-9],[x+w+12,y+7],[x+w+7,y+11],[x+w/2,y-2],[x-8,y+11]],p.roof);
+   line([[x-7,y+10],[x+w+7,y+10]],p.line,2);
+  }
+ };
+ if(look.type==='castle'){
+  const crenels=(x,y,w)=>{curve(x,y,w,14,2,p.line);for(let i=0;i<4;i++)curve(x+i*(w-13)/3,y-10,13,16,2,p.panel);line([[x+2,y+12],[x+w-2,y+12]],p.shade,3);};
+  curve(121,87,98,145,3,fade(p.panel,p.shade,220));
+  crenels(115,89,110);line([[170,83],[170,52]],p.line,2);
+  poly([[172,53],[207,55],[197,62],[207,69],[172,68]],p.roof);
+  for(const x of [55,232]){
+   curve(x,109,54,123,3,fade(p.panel,p.shade,230));crenels(x-3,108,60);
+   line([[x+10,127],[x+10,222]],'#ffefbb65',2);
+   curve(x+19,138,15,32,8,p.line);curve(x+23,142,7,23,4,p.glow);
+  }
+  curve(103,153,132,78,2,fade(p.wall,p.shade,240));crenels(102,154,136);
+  for(const [x,w,top] of [[60,44,174],[237,44,174],[106,128,171]]){
+   for(let y=top;y<224;y+=11){
+    line([[x,y],[x+w,y]],'#514b3d60',1.4);
+    for(let i=x+9+(y%3)*3;i<x+w;i+=19)line([[i,y],[i,y+9]],'#514b3d58',1.1);
+   }
+  }
+  gate(130,168,79,63);
+ }else if(look.type==='chalet'){
+  curve(72,147,198,84,5,fade(p.panel,p.shade,235));
+  poly([[60,156],[168,81],[284,156]],p.wall);
+  for(let i=0;i<5;i++)line([[121-i*8,115+i*8],[216+i*8,115+i*8]],'#6b594b68',2);
+  curve(228,87,24,52,4,p.shade);curve(224,83,32,8,2,p.panel);
+  poly([[43,155],[168,66],[298,154],[288,166],[168,87],[54,167]],fade(p.roof,p.line,170));
+  line([[54,154],[168,74],[288,153]],'#fbe5b85e',2);
+  window(79,170);window(223,170);
+  curve(145,111,46,30,4,p.line);curve(150,115,36,22,3,p.glow);
+  line([[168,115],[168,136]],p.shade,2);
+  line([[104,150],[236,150]],p.line,4);
+  for(let x=112;x<234;x+=15)line([[x,138],[x,149]],p.shade,3);
+  gate(143,173,54,57);
+ }else{
+  curve(49,135,237,95,5,fade(p.panel,p.shade,235));
+  poly([[41,133],[73,106],[269,106],[299,133],[290,142],[50,142]],fade(p.roof,p.line,155));
+  line([[58,132],[284,132]],'#fff2cc77',2);
+  for(const x of [69,236]){
+   curve(x,157,31,42,3,p.line);curve(x+4,161,23,34,2,p.glow);line([[x+15,162],[x+15,194]],p.shade,2);
+   curve(x-3,196,37,4,1,p.shade);
+  }
+  curve(123,143,93,15,3,p.panel);line([[143,151],[196,151]],p.shade,2);
+  gate(121,163,98,67,true);
+  curve(62,222,215,8,1,p.shade);line([[108,233],[232,233]],p.line,4);
+ }
+}
+function paintSpecialShelterWall(c,type,p,{curve,poly,oval,line,fade}){
+ if(type==='castle'){
+  c.fillStyle=fade(p.panel,p.shade,260);c.fillRect(0,0,660,261);
+  for(let y=11;y<258;y+=22){
+   line([[0,y],[660,y]],'#544e447d',2);
+   for(let x=24+(Math.floor(y/22)%2)*29;x<660;x+=58)line([[x,y],[x,y+21]],'#544e446d',2);
+  }
+  for(const x of [24,320,616]){curve(x,0,23,259,3,p.shade);line([[x+3,0],[x+3,253]],'#f8e6ae61',3);curve(x-5,245,34,13,3,p.wall);}
+  for(const x of [208,389]){poly([[x,32],[x+62,32],[x+62,128],[x+31,148],[x,128]],p.roof);line([[x-3,33],[x+65,33]],p.line,4);oval(x+31,87,9,13,p.glow);}
+ }else if(type==='chalet'){
+  for(let x=10;x<660;x+=29)line([[x,10],[x,261]],'#72564152',1.6);
+  for(const x of [15,319,627]){curve(x,0,19,261,4,p.line);line([[x+4,7],[x+4,250]],p.shade,2);}
+  line([[0,25],[660,25]],p.line,9);line([[0,218],[660,218]],p.shade,4);
+  for(const x of [197,404]){curve(x,175,59,46,5,p.wall);poly([[x+5,214],[x+23,188],[x+31,201],[x+41,192],[x+53,214]],p.roof);}
+ }else{
+  c.fillStyle=fade(p.panel,p.shade,261);c.fillRect(0,0,660,261);
+  for(let y=14;y<256;y+=18){
+   line([[0,y],[660,y]],'#43555355',1.5);
+   for(let x=12+(Math.floor(y/18)%2)*28;x<660;x+=57)line([[x,y],[x,y+17]],'#43555349',1.6);
+  }
+  c.fillStyle=p.roof;c.fillRect(0,155,660,12);
+  for(const x of [208,387]){
+   curve(x,52,62,69,4,p.shade);curve(x+3,55,56,63,4,p.wall);
+   for(let yy=62;yy<115;yy+=9)for(let xx=x+8;xx<x+56;xx+=9)oval(xx,yy,1,1,p.line);
+   line([[x+10,78],[x+23,94],[x+30,94]],p.line,3);
+   line([[x+33,71],[x+41,95]],p.line,3);oval(x+33,71,5,2,p.glow);
+  }
+ }
+}
+
 function paintShelterOutside(c,look,preview=false){
  const {curve,poly,oval,line,fade,shine}=shelterCanvasTools(c),p=shelterTones[look.palette]||shelterTones.forest;
  c.clearRect(0,0,340,270);
@@ -3249,6 +3338,8 @@ function paintShelterOutside(c,look,preview=false){
   line([[168,67],[214,70],[195,84],[168,75]],p.glow,4);
   if(look.entry==='square')curve(123,175,94,58,4,'#586650');
   if(look.entry==='canopy')poly([[113,165],[220,162],[240,185],[99,185]],p.glow);
+ }else if(['castle','chalet','garage'].includes(look.type)){
+  paintSpecialShelterOutside(c,look,p,window);
  }else{
   const cabin=look.type==='cabin';
   const w=cabin?211:202,x=(340-w)/2;
@@ -3362,8 +3453,14 @@ function paintShelterInside(c,look,sky='day',finish=readRoomFinish()){
   for(const x of [70,200,330,460,590])line([[x,0],[x+8,261]],'#7d6a5a55',3);
   oval(317,96,238,156,shine(317,96,250,'#fff7c77d'));
  }else{
-  for(let i=0;i<20;i++){const k=i*34;if(look.type==='cabin'){if(i<14)line([[0,12+i*18],[660,12+i*18]],'#81635464',2);}else line([[k,4],[k,268]],'#a5815866',1);}
-  for(const x of [70,474])paintShelterWindow(c,x,sky,tools);
+  const special=['castle','chalet','garage'].includes(look.type);
+  if(special)paintSpecialShelterWall(c,look.type,p,tools);
+  else for(let i=0;i<20;i++){const k=i*34;if(look.type==='cabin'){if(i<14)line([[0,12+i*18],[660,12+i*18]],'#81635464',2);}else line([[k,4],[k,268]],'#a5815866',1);}
+  for(const x of [70,474]){
+   paintShelterWindow(c,x,sky,tools);
+   if(look.type==='castle')line([[x-4,145],[x-4,57],[x+10,41],[x+58,30],[x+105,41],[x+120,57],[x+120,145]],'#5a5550',5);
+   if(look.type==='garage')for(const [dx,y] of [[4,55],[111,55],[4,146],[111,146]]){oval(x+dx,y,2,2,'#dde3dd');}
+  }
  }
  const paint=ROOM_PAINT[finish.wall];
  if(paint?.[1]){
@@ -3373,7 +3470,7 @@ function paintShelterInside(c,look,sky='day',finish=readRoomFinish()){
    for(const x of [70,474])c.rect(x,51,116,100);
    c.clip('evenodd');
   }
-  c.globalAlpha=look.type==='cave'?.52:.83;c.fillStyle=fade(paint[1],paint[2],261);c.fillRect(0,0,660,261);c.restore();
+  c.globalAlpha=['cave','castle','chalet','garage'].includes(look.type)?.50:.83;c.fillStyle=fade(paint[1],paint[2],261);c.fillRect(0,0,660,261);c.restore();
  }
  if(rainHasWindow(look.type))for(const x of [70,474])paintRoomCurtain(c,x,finish,tools);
  const [_,light,dark]=ROOM_FLOORS[finish.floor];
@@ -6054,9 +6151,6 @@ function renderPrivatePlotScene(scene,roomName){
  container.add([background,decor,house,special]);
  scene.privatePlotScene={stamp,container};
 }
-function refreshOwnPrivatePlotScene(scene){
- if(plotReturn?.room==='plot:mine'&&liveRoom==='plot:mine')renderPrivatePlotScene(scene,'plot:mine');
-}
 function confinePrivatePlotPlayer(scene,sprite){
  if(!scene?.privatePlotScene||!sprite?.body)return;
  const x=Math.max(DINO_PLOT_LEFT,Math.min(DINO_PLOT_RIGHT,sprite.x));
@@ -6081,6 +6175,8 @@ function normalizeStreetHouses(data){
   key:p.key,name:String(p.name||'Una mascota').slice(0,24),sex:p.sex,
   shelter:Object.hasOwn(SHELTER_TYPES,p.shelter)?p.shelter:'house',
   palette:Object.hasOwn(SHELTER_PALETTES,p.color)?p.color:'forest',
+  entry:Object.hasOwn(SHELTER_ENTRIES,p.entry)?p.entry:'arch',
+  decor:Object.hasOwn(SHELTER_DECOR,p.decor)?p.decor:'none',
   verifiedLook:!!p.shelter,x:NEIGHBOR_LANE[0]+i*NEIGHBOR_LANE[1]
  }));
 }
@@ -6128,6 +6224,7 @@ function leaveNeighborhood(){
  scene.streetCollider?.destroy();scene.streetCollider=null;
  scene.streetFloor?.destroy();scene.streetFloor=null;
  scene.streetGraphics?.forEach(o=>o.destroy());scene.streetGraphics=null;
+ for(const key of path.textures??[])if(scene.textures.exists(key))scene.textures.remove(key);
  $('#game').classList.remove('on-neighbor-street');$('#neighborStreetPanel').hidden=true;
  const {placement}=path;({placeChangedAt,insideWorldX,homeReturnX}=placement);savedWorldX=placement.worldX;
  setPlotScenePlacement(path.x,OUTDOOR_SPAWN_Y,false,placement.isSleeping);player.setFlipX(path.facing);
@@ -6149,11 +6246,13 @@ function mountNeighborhoodScene(scene,path){
   g.fillStyle(i%3?0xd4b687:0x6b8655,.46);g.fillEllipse(i,GROUND_Y+6+(i%29),14+(i%23),2+(i%4));
   g.fillStyle(0x4d704e,.82);g.fillTriangle(i,GROUND_Y-2,i+4,GROUND_Y-(9+i%9),i+10,GROUND_Y-2);
  }
+ path.textures=new Set();
  for(const p of path.houses){
-  const key='street-home-'+p.shelter+'-'+p.palette;
+  const entry=p.entry??'arch',decor=p.decor??'none',key='street-home-'+[p.shelter,p.palette,entry,decor].join('-');
+  path.textures.add(key);
   if(!scene.textures.exists(key)){
    const t=scene.textures.createCanvas(key,340,270);
-   paintShelterOutside(t.getContext(),{type:p.shelter,palette:p.palette,entry:'arch',decor:'none'});
+   paintShelterOutside(t.getContext(),{type:p.shelter,palette:p.palette,entry,decor});
    t.refresh();
   }
   add(scene.add.image(p.x,GROUND_Y-108,key).setScale(.90).setDepth(4.71));
@@ -6923,28 +7022,8 @@ async function copyDinoInvite(){
 }
 
 
-const LAND_KEY='dinomundo-land-v1:'+String(window.Telegram?.WebApp?.initDataUnsafe?.user?.id||'local');
-let landDesign={home:'🏡',decor:'🌳',water:'💧'};
-async function loadLandDesign(){
- try{const d=JSON.parse(localStorage.getItem(LAND_KEY)||'null');if(d)landDesign={...landDesign,...d};}catch(_){}
- renderLandDesign();
- const status=$('#landStatus');
- try{const r=await fetch('/api/plot',{headers:apiHeaders()});if(r.ok){const d=await r.json();if(d.plot&&typeof d.plot==='object'){landDesign={...landDesign,...d.plot};try{localStorage.setItem(LAND_KEY,JSON.stringify(landDesign));}catch(_){}renderLandDesign();if(status)status.textContent='✓ Tu parcela privada está guardada en el servidor.';return;}}}catch(e){console.warn('No se pudo recuperar la parcela del servidor',e);}
- if(telegramCloud()?.getItem){try{cloudGet('dinomundo-land-v1',(err,value)=>{if(err||!value){if(status)status.textContent='Parcela local; servidor no disponible.';return;}try{const remote=JSON.parse(value);if(remote&&typeof remote==='object'){landDesign={...landDesign,...remote};try{localStorage.setItem(LAND_KEY,JSON.stringify(landDesign));}catch(_){}renderLandDesign();if(status)status.textContent='Diseño recuperado de Telegram (copia de seguridad).';}}catch(e){console.warn('Diseño de terreno no válido',e);}});}catch(e){console.warn('No se pudo leer el terreno de Telegram',e);}}
-}
-function renderLandDesign(){
- const set=(id,value)=>{const el=$(id);if(el)el.textContent=value;};
- set('#landHome',landDesign.home);set('#landTree',landDesign.decor);set('#landWater',landDesign.water);set('#landName',(petName||'Mi mascota')+' · mi rincón');
- document.querySelectorAll('[data-land-home]').forEach(b=>b.classList.toggle('selected',b.dataset.landHome===landDesign.home));
- document.querySelectorAll('[data-land-decor]').forEach(b=>b.classList.toggle('selected',b.dataset.landDecor===landDesign.decor));
- document.querySelectorAll('[data-land-water]').forEach(b=>b.classList.toggle('selected',b.dataset.landWater===landDesign.water));
- refreshOwnPrivatePlotScene(sceneRef);
-}
-function chooseLandPart(kind,value){
- landDesign[kind]=value;let localSaved=false;try{localStorage.setItem(LAND_KEY,JSON.stringify(landDesign));localSaved=true;}catch(_){}renderLandDesign();
- const status=$('#landStatus');if(status)status.textContent='Guardando tu parcela privada…';
- fetch('/api/plot',{method:'POST',headers:apiHeaders(),body:JSON.stringify(landDesign)}).then(async r=>{const d=await r.json();if(!r.ok)throw Error(d.error||'No se pudo guardar en el servidor.');if(status)status.textContent='✓ Parcela privada guardada en tu cuenta.';if(telegramCloud()?.setItem)cloudSet('dinomundo-land-v1',JSON.stringify(landDesign));}).catch(e=>{console.warn('No se pudo guardar la parcela online',e);if(telegramCloud()?.setItem)cloudSet('dinomundo-land-v1',JSON.stringify(landDesign));if(status)status.textContent=localSaved?'Guardado en este móvil; servidor no disponible.':'No se pudo guardar el diseño.';});
-}
+// Compatibility renderer only: there is no separate plot editor or style selector.
+const landDesign=Object.freeze({home:'🏡',decor:'🌳',water:'💧'});
 
 function chatPetAvatar(value){
  const normalized=String(value??'').trim().toLowerCase();
@@ -8753,7 +8832,7 @@ function routeDecision(x,target,manual=false,reach=32){
  return {direction:Math.abs(dx)<reach?0:Math.sign(dx),finish:Math.abs(dx)<reach,cancel:false};
 }
 function activeMapZone(x,inside=false,type='house'){
- if(inside)return ({cabin:'🪵 Mi cabaña',cave:'🪨 Mi cueva',tent:'⛺ Mi tienda'})[type]||'🏡 Mi casa';
+ if(inside)return ({cabin:'🪵 Mi cabaña',cave:'🪨 Mi cueva',tent:'⛺ Mi tienda',castle:'🏰 Mi castillo',chalet:'🏠 Mi chalet',garage:'🔧 Mi garaje'})[type]||'🏡 Mi casa';
  if(onSharedPlaza(x))return '🌍 Plaza del Valle';
  if(x>=3900&&x<=4320)return '💧 Riachuelo';
  return x>LAVA_EXIT_X?'💎 Grutas Cristalinas':x>=LAVA_MOUTH_X?'🔥 Cueva de Lava':x>=LAVA_ZONE_START?'🌋 Mirador del Volcán':x>8500?'🪨 Cañón Rojo':x>4320?'🌲 Bosque Antiguo':x>530&&x<1170?'🏞️ Lago de los Juncos':x>2500?'🌄 Colinas Doradas':'🌳 Valle Verde';
@@ -9153,9 +9232,6 @@ $('#social').addEventListener('click',()=>openOnlineShortcut('friends'));
 $('#socialWorld')?.addEventListener('click',()=>openOnlineShortcut('world'));
 $('#socialInvite')?.addEventListener('click',()=>openOnlineShortcut('invite'));
 $('#socialClose').addEventListener('click',closeSocialHub);$('#plazaClose').addEventListener('click',closePlazaChat);$('#useRoomSofa')?.addEventListener('click',useRoomSofa);$('#useRoomLamp')?.addEventListener('click',toggleRoomLamp);$('#homeDecorToggle').addEventListener('click',openRoomDecor);$('#homeDecorClose').addEventListener('click',closeRoomDecor);$('#roomDecorUndo').addEventListener('click',()=>decorateRoom('undo'));for(const button of document.querySelectorAll('[data-room-decor-tab]'))button.addEventListener('click',()=>{roomDecorTab=button.dataset.roomDecorTab;roomColorPicker=false;roomSlotReplace=-1;roomSlotStatus='';if(roomDecorTab==='designs')loadRoomSlots();$('#roomDecorChoices').scrollLeft=0;renderRoomDecorTools();});
-document.querySelectorAll('[data-land-home]').forEach(b=>b.addEventListener('click',()=>chooseLandPart('home',b.dataset.landHome)));
-document.querySelectorAll('[data-land-decor]').forEach(b=>b.addEventListener('click',()=>chooseLandPart('decor',b.dataset.landDecor)));
-document.querySelectorAll('[data-land-water]').forEach(b=>b.addEventListener('click',()=>chooseLandPart('water',b.dataset.landWater)));
 $('#enterMyPlot').addEventListener('click',()=>openOnlineShortcut('friends'));
 
 document.querySelectorAll('[data-social-tab]').forEach(b=>b.addEventListener('click',()=>{switchSocialTab(b.dataset.socialTab);if(b.dataset.socialTab==='players')loadFriends();if(b.dataset.socialTab==='pet')loadPetChat();}));
