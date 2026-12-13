@@ -61,7 +61,7 @@ export async function readBrowserSession(req,env,now=Math.floor(Date.now()/1000)
 }
 const esc=s=>String(s).replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[x]);
 function page({title,note,body='',status=200,cookies=[]}){
- const headers=new Headers({...baseHeaders,'Content-Type':'text/html; charset=utf-8'});for(const value of cookies)headers.append('Set-Cookie',value);
+ const headers=new Headers({...baseHeaders,'Referrer-Policy':'same-origin','Content-Type':'text/html; charset=utf-8'});for(const value of cookies)headers.append('Set-Cookie',value);
  return new Response(`<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#17253a"><title>CapuRex · Cuenta web</title><style>:root{color-scheme:dark;font:16px/1.5 system-ui;background:#17253a;color:#fff4d8}body{margin:0;min-height:100dvh;display:grid;place-items:center}main{box-sizing:border-box;width:min(93vw,29rem);padding:2rem 1.4rem;background:#22334a;border:1px solid #536e79;border-radius:20px}h1{font-size:clamp(1.7rem,8vw,2.4rem);line-height:1.04;margin:.7rem 0}small{color:#8fddc2;font-weight:800;letter-spacing:.08em}p{color:#d9e8e5}button{background:#96e0c3;color:#132b2c;padding:.85rem 1rem;min-height:48px;width:100%;border:0;border-radius:10px;font:700 1rem system-ui;cursor:pointer}a{color:#a7e8d4}form{margin:1rem 0 0}</style><main><small>CAPUREX · ACCESO WEB</small><h1>${esc(title)}</h1><p>${esc(note)}</p>${body}</main></html>`,{status,headers});
 }
 export async function approveBrowserPair(env,owner,text,now=Math.floor(Date.now()/1000)){
@@ -82,7 +82,11 @@ export async function browserAuthRoute(req,env,{fetcher=fetch,pilotRead=null,pil
  const u=new URL(req.url),method=methods.get(u.pathname);
  if(!method)return null;
  if(req.method!==method)return new Response('Método no permitido',{status:405,headers:{...baseHeaders,Allow:method}});
- if(req.method==='POST'&&req.headers.get('origin')!==origin)return new Response('Origen no permitido',{status:403,headers:baseHeaders});
+ if(req.method==='POST'){
+  const supplied=req.headers.get('origin');
+  const sameBrowserForm=(supplied===null||supplied==='null')&&req.headers.get('sec-fetch-site')==='same-origin'&&req.headers.get('sec-fetch-mode')==='navigate';
+  if(supplied!==origin&&!sameBrowserForm)return new Response('Origen no permitido',{status:403,headers:baseHeaders});
+ }
  const ready=config(env)&&env.DB;const clearTx=cookie(txCookie,'',0);
  if(!ready)return u.pathname===base?landing(false):page({title:'Acceso no disponible',note:'Todavía no está habilitado el acceso web.',status:503});
  try{
