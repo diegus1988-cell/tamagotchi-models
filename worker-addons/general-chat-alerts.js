@@ -43,7 +43,7 @@ async function dinoPrivateTelegramNotice(env,recipient,now=Date.now()){
  if(!take.meta?.changes)return;
  const result=await fetch('https://api.telegram.org/bot'+env.BOT_TOKEN+'/sendMessage',{
   method:'POST',headers:{'content-type':'application/json'},signal:AbortSignal.timeout(6000),
-  body:JSON.stringify({chat_id:recipient,text:'🔒 Tienes un mensaje privado nuevo en Tamagotchi.',
+  body:JSON.stringify({chat_id:recipient,text:'🔒 Tienes un mensaje privado nuevo en CapuRex.',
    reply_markup:{inline_keyboard:[[{text:'Abrir chat privado',web_app:{url:'https://tamagotchi-3d.lalibertadmovil.workers.dev/game?private=1'}}]]}})
  });
  if(!result.ok)console.warn('private_chat_notice_unavailable',result.status);
@@ -80,7 +80,7 @@ async function dinoCountryChatAlarm(room){
   const recipients=results||[];count=recipients.length;
   await Promise.allSettled(recipients.map(({owner_id})=>fetch('https://api.telegram.org/bot'+room.env.BOT_TOKEN+'/sendMessage',{
    method:'POST',headers:{'content-type':'application/json'},signal:AbortSignal.timeout(6000),
-   body:JSON.stringify({chat_id:owner_id,text:'💬 Hay actividad nueva en el chat general de tu mundo en Tamagotchi.',
+   body:JSON.stringify({chat_id:owner_id,text:'💬 Hay actividad nueva en el chat general de tu mundo en CapuRex.',
     reply_markup:{inline_keyboard:[[{text:'💬 Abrir chat general',web_app:{url:'https://tamagotchi-3d.lalibertadmovil.workers.dev/game?chat=1'}}]]}})
   })));
  }

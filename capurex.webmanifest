@@ -1,0 +1,25 @@
+{
+  "name": "CapuRex",
+  "short_name": "CapuRex",
+  "id": "/acceso",
+  "start_url": "/acceso",
+  "scope": "/",
+  "lang": "es",
+  "display": "standalone",
+  "background_color": "#e9f4dc",
+  "theme_color": "#e9f4dc",
+  "icons": [
+    {
+      "src": "/art/brand/capurex-192.png",
+      "type": "image/png",
+      "sizes": "192x192",
+      "purpose": "any"
+    },
+    {
+      "src": "/art/brand/capurex-512.png",
+      "type": "image/png",
+      "sizes": "512x512",
+      "purpose": "any"
+    }
+  ]
+}

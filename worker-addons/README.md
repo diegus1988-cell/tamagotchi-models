@@ -1,6 +1,6 @@
 # Tienda de refugios (Telegram Stars)
 
-La versión visible de Tamagotchi permite elegir gratis Casa, Cabaña, Cueva o Tienda, personalizar el exterior y descubrir adornos gratuitos. No cobra si el servicio de tienda no está activo.
+La versión visible de CapuRex permite elegir gratis Casa, Cabaña, Cueva o Tienda, personalizar el exterior y descubrir adornos gratuitos. No cobra si el servicio de tienda no está activo.
 
 ## Integración del Worker
 - Incluir `shelter-stars.js` como parte de `worker.js`. En el manejador `fetch`, tras crear la URL, consultar `const shop=await shelterShopRoute(r,e,u);if(shop)return shop;`.

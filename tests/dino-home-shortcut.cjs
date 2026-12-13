@@ -28,7 +28,7 @@ assert.equal(opened,'https://example.test/acceso');assert.equal(prevented,true);
 tg.initData='';sync();assert.match(state(),/Chrome o Safari/);
 assert.equal(nodes.welcomeHomeShortcut.hidden,true);assert.equal(nodes.welcomeShortcutGuide.hidden,false);
 const page=fs.readFileSync('acceso.html','utf8');
-assert.match(page,/https:\/\/t\.me\/Tamagotchi3D_bot\?start=dinomundo/);
+assert.match(page,/href="\/ir-a-telegram"/);
 assert.match(page,/Android · Chrome/);assert.match(page,/iPhone · Safari/);
 new vm.Script(page.match(/<script>([\s\S]*?)<\/script>/)[1]);
 console.log('✓ Telegram distingue confirmación, fallo y silencio. El acceso alternativo conserva la entrada por el bot.');

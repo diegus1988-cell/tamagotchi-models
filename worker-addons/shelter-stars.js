@@ -1,5 +1,5 @@
 /*
- * Tamagotchi's opt-in Telegram Stars store. Insert in worker.js and wire the two
+ * CapuRex's opt-in Telegram Stars store. Insert in worker.js and wire the two
  * functions as documented. Disabled unless merchant support and webhook are ready.
  */
 const SHELTER_TERMS='refugios-v1';
@@ -59,7 +59,7 @@ async function shelterShopRoute(r,e,u){
  const path=u.pathname;if(path!=='/api/shelter-shop'&&path!=='/api/shelter-shop/invoice')return null;
  const list=path==='/api/shelter-shop'&&r.method==='GET',buy=path==='/api/shelter-shop/invoice'&&r.method==='POST';
  if(!list&&!buy)return J({ok:false,error:'Método no permitido'},405);
- const user=await shelterAuth(r,e);if(!user)return J({ok:false,enabled:false,error:'Abre Tamagotchi dentro de Telegram.'},401);
+ const user=await shelterAuth(r,e);if(!user)return J({ok:false,enabled:false,error:'Abre CapuRex dentro de Telegram.'},401);
  try{
   const enabled=await shelterReady(e);
   if(list){
@@ -100,7 +100,7 @@ async function shelterStarsWebhook(payload,e,r){
    if(command==='/paysupport'&&owner){
     try{await shelterShopSchema(e.DB);review=!!await e.DB.prepare("SELECT 1 AS pending FROM shelter_star_receipts WHERE owner_id=? AND state='duplicate' LIMIT 1").bind(owner).first();}catch(_){}
    }
-   await shelterBot(e,'sendMessage',{chat_id:m.chat.id,text:command==='/terms'?shelterTerms(e):support?(review?'Tenemos registrado un cargo duplicado pendiente de revisión. ':'')+'Para ayuda con los pagos de Tamagotchi, escribe a '+support+' con el nombre del adorno y la fecha del recibo. No envíes contraseñas ni códigos.':'Los cobros del refugio aún no están activos.'});
+   await shelterBot(e,'sendMessage',{chat_id:m.chat.id,text:command==='/terms'?shelterTerms(e):support?(review?'Tenemos registrado un cargo duplicado pendiente de revisión. ':'')+'Para ayuda con los pagos de CapuRex, escribe a '+support+' con el nombre del adorno y la fecha del recibo. No envíes contraseñas ni códigos.':'Los cobros del refugio aún no están activos.'});
    return J({ok:true});
   }catch(_){return J({ok:false},503);}
  }

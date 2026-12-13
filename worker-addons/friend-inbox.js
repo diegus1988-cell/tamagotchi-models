@@ -23,7 +23,7 @@ async function dinoFriendTelegramNotice(env,sender,recipient,name,now=Date.now()
  const pet=String(name||'Otra mascota').replace(/[\r\n\t]/g,' ').slice(0,40);
  const res=await fetch('https://api.telegram.org/bot'+env.BOT_TOKEN+'/sendMessage',{
   method:'POST',headers:{'content-type':'application/json'},signal:AbortSignal.timeout(8500),
-  body:JSON.stringify({chat_id:recipient,text:'🤝 '+pet+' quiere ser tu amigo en Tamagotchi.',
+  body:JSON.stringify({chat_id:recipient,text:'🤝 '+pet+' quiere ser tu amigo en CapuRex.',
    reply_markup:{inline_keyboard:[[{text:'🔔 Ver solicitud',web_app:{url:'https://tamagotchi-3d.lalibertadmovil.workers.dev/game?inbox=1'}}]]}})
  });
  if(!res.ok)console.warn('friend_notice_unavailable',res.status);

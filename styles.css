@@ -77,11 +77,12 @@ header>div:first-child{min-width:0;flex:1 1 125px}
 .home-mode .verbs button{min-height:36px;padding:6px 3px;white-space:normal;line-height:1.15;}
 
 
-/* Nueva identidad visual de Tamagotchi: pantalla de bienvenida */
+/* Nueva identidad visual de CapuRex: pantalla de bienvenida */
 #creation{min-height:100dvh;height:100dvh;overflow-y:auto;justify-content:flex-start;gap:0;padding:calc(18px + env(safe-area-inset-top)) 20px calc(16px + env(safe-area-inset-bottom));background:radial-gradient(ellipse at 50% 12%,#f8ffe9 0,#e5f4d9 42%,#c2e3c2 100%);color:#244b37}
 .start-brand{width:min(100%,430px);display:flex;align-items:center;justify-content:center;gap:11px;margin:2px auto 10px}
 .brand-mark{width:43px;height:43px;border-radius:15px;display:grid;place-items:center;background:linear-gradient(145deg,#fff,#e0f4dc);box-shadow:0 5px 15px #426e3822;font-size:25px}
 .brand{font-size:21px;font-weight:1000;letter-spacing:3.5px;color:#276b48;line-height:1.2}
+.start-brand img.brand-mark{object-fit:cover;flex:none}
 .start-brand small{display:block;font-size:8px;letter-spacing:1.5px;font-weight:900;color:#75957b;margin-top:3px}
 .start-hero{position:relative;width:min(100%,430px);height:clamp(142px,22vh,190px);margin:0 auto 10px;border-radius:28px;overflow:hidden;display:grid;place-items:center;background:linear-gradient(155deg,#a8d9ba,#d7efc5 62%,#f3edc8);box-shadow:inset 0 0 0 1px #ffffffa8,0 9px 22px #3f70401c}
 .hero-pet{position:relative;z-index:2;font-size:clamp(82px,22vw,118px);line-height:1;filter:drop-shadow(0 10px 4px #315d3b48);animation:welcomePet 2.8s ease-in-out infinite}
