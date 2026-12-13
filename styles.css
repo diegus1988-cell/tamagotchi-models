@@ -954,7 +954,7 @@ header>div:first-child{min-width:0;flex:1 1 125px}
 .rex-rally header{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;gap:12px}
 .rex-rally header small{font-weight:750;letter-spacing:.11em;color:#e4bb83;font-size:10px}
 .rex-rally h2{margin:0;font-size:clamp(20px,5vw,28px);line-height:1.15}
-.rex-rally canvas{display:block;width:100%;height:auto;max-height:50dvh;object-fit:contain;background:#1f413e;border-radius:12px;aspect-ratio:9/5}
+.rex-rally canvas{display:block;width:100%;height:auto;max-height:60dvh;object-fit:contain;background:#324e48;border-radius:12px;aspect-ratio:36/23}
 .rex-rally button{font:700 14px system-ui;min-height:44px;background:#38594a;color:#fff4db;border:1px solid #6c866e;border-radius:11px;padding:8px 11px;cursor:pointer}
 .rex-rally button:last-child{background:#75603d;border-color:#a78453}
 .rex-rally button:focus-visible{outline:2px solid #ffdc92;outline-offset:2px}
