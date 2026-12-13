@@ -765,3 +765,9 @@ header>div:first-child{min-width:0;flex:1 1 125px}
 #game .street-mail-form textarea{width:100%;font-size:16px;box-sizing:border-box;padding:8px;border:1px solid #aebf9e;border-radius:9px;resize:vertical}
 #game .street-mail-form button{min-height:44px;border-radius:10px;background:#3a6e54;color:#fff9e8;font-weight:800}
 #game #streetMailbox:not([hidden]){margin-bottom:var(--dino-keyboard-overlap,0px)}
+#game .neighbor-street-panel p{min-height:2.5em;line-height:1.25}
+#game #neighborStreetActions{min-height:44px}
+#game #neighborStreetActions[hidden]{display:grid!important;visibility:hidden}
+#game #neighborStreetActions.street-local-actions{grid-template-columns:repeat(2,minmax(0,1fr))}
+#game #neighborStreetActions button[hidden]{display:none!important}
+#game #neighborStreetActions button:disabled{opacity:.62}
