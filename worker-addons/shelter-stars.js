@@ -111,9 +111,9 @@ async function shelterStarsWebhook(payload,e,r){
     await shelterShopSchema(e.DB);
     const now=Date.now(),owner=shelterUserId(pc.from.id);
     // Single conditional SQL write: concurrent invoices cannot approve during the live lease.
-    await e.DB.prepare("UPDATE shelter_star_orders SET state='checking',checkout_id=? WHERE payload=? AND owner_id=? AND stars=? AND expires_at>=? AND state='pending' AND NOT EXISTS(SELECT 1 FROM shelter_star_orders held WHERE held.owner_id=shelter_star_orders.owner_id AND held.sku=shelter_star_orders.sku AND (held.state='paid' OR (held.state='checking' AND held.expires_at>=?))) AND NOT EXISTS(SELECT 1 FROM shelter_star_receipts held WHERE held.owner_id=shelter_star_orders.owner_id AND held.sku=shelter_star_orders.sku AND held.state='duplicate')").bind(pc.id,key,owner,pc.total_amount,now,now-SHELTER_CHECKOUT_GRACE).run();
-    const row=await e.DB.prepare("SELECT owner_id,stars,checkout_id,state,expires_at,EXISTS(SELECT 1 FROM shelter_star_orders h WHERE h.owner_id=o.owner_id AND h.sku=o.sku AND h.state='paid') AS already_paid FROM shelter_star_orders o WHERE o.payload=?").bind(key).first();
-    ok=row?.state==='checking'&&!row.already_paid&&row.expires_at+SHELTER_CHECKOUT_GRACE>=now&&row.checkout_id===pc.id&&row.owner_id===owner&&row.stars===pc.total_amount;
+    await e.DB.prepare("UPDATE shelter_star_orders SET state='checking',checkout_id=? WHERE payload=? AND owner_id=? AND stars=? AND expires_at>=? AND state='pending' AND sku<>'tomatoes_pack' AND NOT EXISTS(SELECT 1 FROM shelter_star_orders held WHERE held.owner_id=shelter_star_orders.owner_id AND held.sku=shelter_star_orders.sku AND (held.state='paid' OR (held.state='checking' AND held.expires_at>=?))) AND NOT EXISTS(SELECT 1 FROM shelter_star_receipts held WHERE held.owner_id=shelter_star_orders.owner_id AND held.sku=shelter_star_orders.sku AND held.state='duplicate')").bind(pc.id,key,owner,pc.total_amount,now,now-SHELTER_CHECKOUT_GRACE).run();
+    const row=await e.DB.prepare("SELECT owner_id,sku,stars,checkout_id,state,expires_at,EXISTS(SELECT 1 FROM shelter_star_orders h WHERE h.owner_id=o.owner_id AND h.sku=o.sku AND h.state='paid') AS already_paid FROM shelter_star_orders o WHERE o.payload=?").bind(key).first();
+    ok=row?.state==='checking'&&row.sku!=='tomatoes_pack'&&!row.already_paid&&row.expires_at+SHELTER_CHECKOUT_GRACE>=now&&row.checkout_id===pc.id&&row.owner_id===owner&&row.stars===pc.total_amount;
    }
   }catch(_){}
   try{

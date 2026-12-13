@@ -18,7 +18,7 @@ async function plotActivityRoute(request,env,owner){
  WITH entries AS (
   SELECT actor_id,created_ms,'entry' AS kind,'' AS body FROM pet_plot_arrivals WHERE owner_id=?1 AND created_ms>=?2
   UNION ALL SELECT actor_id,created_ms,kind,body FROM pet_plot_guest_notes WHERE owner_id=?1 AND created_ms>=?2
-  UNION ALL SELECT actor_id,created_ms,kind,'' FROM pet_plot_spends WHERE target_id=?1 AND created_ms>=?2 AND kind<>'entry'
+  UNION ALL SELECT actor_id,created_ms,kind,'' FROM pet_plot_spends WHERE target_id=?1 AND created_ms>=?2 AND kind NOT IN ('entry','tomato')
  ), recent AS (SELECT * FROM entries ORDER BY created_ms DESC LIMIT 40)
  SELECT r.created_ms,r.kind,r.body,p.name FROM recent r LEFT JOIN pets p ON p.telegram_id=r.actor_id ORDER BY r.created_ms DESC
  `;

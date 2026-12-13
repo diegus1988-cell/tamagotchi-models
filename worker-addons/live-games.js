@@ -4,13 +4,13 @@ const DINO_LIVE_GAMES=Object.freeze({
  jumps:{label:'Saltos por turnos',actions:['jump']},
  rhythm:{label:'Imita el gesto',actions:['paw','jump','turn']},
  rps:{label:'Piedra, papel o tijera',actions:['rock','paper','scissors']},
- tomato:{label:'Broma del tomate',actions:[]},
+ muck:{label:'Tirar caca',actions:[]},
  tease:{label:'Hacer muecas',actions:[]},
  prank:{label:'Broma de confeti',actions:[]},
  kiss:{label:'Besito',actions:[]},
  wave:{label:'Saludar',actions:[]}
 });
-const DINO_PRANK_GESTURES=new Set(['tomato','tease','prank']);
+const DINO_PRANK_GESTURES=new Set(['muck','tease','prank']);
 const DINO_QUICK_GESTURES=new Set([...DINO_PRANK_GESTURES,'kiss','wave']);
 function dinoSocialTapWindow(raw,now){
  return (Array.isArray(raw)?raw:[]).filter(t=>Number.isFinite(t)&&t>now-4000).slice(-12);
@@ -137,12 +137,13 @@ async function dinoHandleGame(room,ws,me,packet){
   return;
  }
  const g=list.get(packet.id),index=g?.players.indexOf(me.uid)??-1;
+ if(g&&!Object.hasOwn(DINO_LIVE_GAMES,g.mode)){dinoRemoveGame(room,list,g);return;}
  if(!g){if(dinoSocialCallId(packet.id))dinoGameSend(ws,{type:'pet_game_end',id:packet.id,notice:'Esa partida ya ha terminado. Puedes enviar otra invitación.'});return;}
  if(index<0)return;
  if(packet.type==='pet_game_cancel'){list.delete(g.id);dinoGameMessage(room,g,{type:'pet_game_end',notice:g.mode==='fossils'&&!g.active?'La invitación a excavar se canceló.':'La invitación o el juego se ha cerrado.'});return;}
  if(packet.type==='pet_game_answer'&&!g.active&&index===1){
   if(packet.accept!==true){list.delete(g.id);dinoGameMessage(room,g,{type:'pet_game_end',notice:'La invitación no se aceptó.'});return;}
-  if(g.mode==='tomato'||g.mode==='tease'){
+  if(g.mode==='muck'||g.mode==='tease'){
    list.delete(g.id);
    dinoGameMessage(room,g,{type:'pet_game_effect',mode:g.mode,from:g.players[0],to:g.players[1],action:g.mode});
    dinoGameMessage(room,g,{type:'pet_game_end',notice:'¡Broma entre amigos, aceptada por los dos!'});

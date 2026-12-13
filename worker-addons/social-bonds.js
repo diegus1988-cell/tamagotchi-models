@@ -48,15 +48,14 @@ async function dinoSocialRoute(req,env,id,path){
   const out=await dinoFamily(db,id,target.owner_id,input.action,input.request_id);
   return out.status===200?dinoSocialJson(out.family):dinoSocialError(out.error,out.status);
  }
- if(!['/api/social/bonds','/api/social/care-friend','/api/social/tomato-gift','/api/social/effects'].includes(path))return null;
+ if(!['/api/social/bonds','/api/social/care-friend','/api/social/effects'].includes(path))return null;
  const db=env.DB;await dinoSocialDb(db);await socialSchema(db);
  if(req.method==='GET'&&path==='/api/social/bonds'){
   const rows=await db.prepare("SELECT f.*,i.public_id,p.name,p.sex FROM pet_friendship f JOIN pet_social_identity i ON i.owner_id=CASE WHEN f.id_a=?1 THEN f.id_b ELSE f.id_a END JOIN pets p ON p.telegram_id=i.owner_id WHERE (f.id_a=?1 OR f.id_b=?1) AND p.birth_at IS NOT NULL ORDER BY f.updated_at DESC LIMIT 100").bind(id).all();
-  const tomatoes=await db.prepare('SELECT amount FROM pet_tomatoes WHERE owner_id=?').bind(id).first();
-  return dinoSocialJson({bonds:(rows.results||[]).map(r=>({target:r.public_id,name:r.name,sex:r.sex,...dinoRelationshipState(r,id)})),tomatoes:tomatoes?.amount||0});
+  return dinoSocialJson({bonds:(rows.results||[]).map(r=>({target:r.public_id,name:r.name,sex:r.sex,...dinoRelationshipState(r,id)}))});
  }
  if(req.method==='GET'&&path==='/api/social/effects'){
-  const rows=await db.prepare("SELECT e.id,e.action,p.name FROM pet_social_events e LEFT JOIN pets p ON p.telegram_id=e.actor_id WHERE e.owner_id=? AND e.created_at>=datetime('now','-7 days') AND e.action IN ('social_food','social_water','social_play','social_wash','social_clean','social_comfort','social_tomato_gift','social_mess','social_scare','social_tomato') ORDER BY e.id DESC LIMIT 50").bind(id).all();
+  const rows=await db.prepare("SELECT e.id,e.action,p.name FROM pet_social_events e LEFT JOIN pets p ON p.telegram_id=e.actor_id WHERE e.owner_id=? AND e.created_at>=datetime('now','-7 days') AND e.action IN ('social_food','social_water','social_play','social_wash','social_clean','social_comfort','social_mess','social_scare') ORDER BY e.id DESC LIMIT 50").bind(id).all();
   return dinoSocialJson({effects:(rows.results||[]).reverse()});
  }
  if(req.method!=='POST')return dinoSocialError('Método no permitido.',405);
@@ -100,14 +99,6 @@ async function dinoSocialRoute(req,env,id,path){
  if(access?.allow_visits===0)return dinoSocialError('Esta mascota ha cerrado las interacciones.',403);
  const request=body?.request;
  if(!dinoSocialCallId(request))return dinoSocialError('Solicitud no válida.');
- if(path==='/api/social/tomato-gift'){
-  const insert=db.prepare("INSERT INTO pet_tomato_transfers(request_id,actor,target,created_ms) SELECT ?1,?2,?3,?4 WHERE EXISTS(SELECT 1 FROM pet_tomatoes WHERE owner_id=?2 AND amount>0) AND EXISTS(SELECT 1 FROM pet_friendship WHERE id_a=MIN(?2,?3) AND id_b=MAX(?2,?3) AND status='accepted') ON CONFLICT(request_id) DO NOTHING").bind(request,id,other,now);
-  const event=db.prepare("INSERT INTO pet_social_events(owner_id,actor_id,action,message) SELECT ?,?,'social_tomato_gift',? WHERE changes()=1").bind(other,id,actor.name+' te ha regalado un tomate.');
-  await db.batch([insert,event]);
-  const sent=await db.prepare('SELECT 1 AS ok FROM pet_tomato_transfers WHERE request_id=? AND actor=? AND target=?').bind(request,id,other).first();
-  if(!sent?.ok)return dinoSocialError('Necesitas un tomate. Puedes ganarlo jugando en la plaza.',409);
-  return dinoSocialJson({ok:true,message:'🍅 Tomate regalado.'});
- }
  const care=body?.kind;if(!Object.hasOwn(dinoCareText,care))return dinoSocialError('Ese cuidado no existe.');
  const event=await db.prepare("INSERT INTO pet_social_events(owner_id,actor_id,action,message) SELECT ?1,?2,?3,?4 WHERE EXISTS(SELECT 1 FROM pet_friendship WHERE id_a=MIN(?1,?2) AND id_b=MAX(?1,?2) AND status='accepted') AND NOT EXISTS(SELECT 1 FROM pet_social_events WHERE owner_id=?1 AND actor_id=?2 AND action=?3 AND created_at>=datetime('now','-10 minutes'))").bind(other,id,'social_'+care,actor.name+' '+dinoCareText[care]+'.').run();
  if(!event.meta?.changes)return dinoSocialError('Ya le has dado ese cuidado hace poco.',409);
@@ -120,6 +111,6 @@ async function dinoAwardGame(db,game,players,now=Date.now()){
  const checks="(SELECT COUNT(*) FROM pet_game_rewards WHERE day=?5 AND (id_a=?3 OR id_b=?3))<5 AND (SELECT COUNT(*) FROM pet_game_rewards WHERE day=?5 AND (id_a=?4 OR id_b=?4))<5";
  const insert=db.prepare("INSERT INTO pet_game_rewards(match_id,settle_id,id_a,id_b,day,mode) SELECT ?1,?2,?3,?4,?5,?6 WHERE "+checks+" ON CONFLICT DO NOTHING").bind(game.id,settle,a,b,day,game.mode);
  const award=(table,col,id)=>db.prepare("INSERT INTO "+table+"(owner_id,"+col+") SELECT ?1,1 FROM pet_game_rewards WHERE settle_id=?2 ON CONFLICT(owner_id) DO UPDATE SET "+col+"="+col+"+1").bind(id,settle);
- const result=await db.batch([insert,award('pet_wallets','stars',a),award('pet_wallets','stars',b),award('pet_tomatoes','amount',a),award('pet_tomatoes','amount',b)]);
+ const result=await db.batch([insert,award('pet_wallets','stars',a),award('pet_wallets','stars',b)]);
  return !!result[0].meta?.changes;
 }

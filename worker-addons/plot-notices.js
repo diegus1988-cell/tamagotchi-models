@@ -1,6 +1,6 @@
 const plotNoticeInit=new WeakMap();
 const PLOT_NOTE_PRESET=Object.freeze({compliment:'¡Tu Tierra es preciosa! ✨',affection:'Te dejo un abrazo enorme. 💚'});
-const PLOT_ACTION_TEXT=Object.freeze({entry:'ha visitado tu Tierra',mess:'ha dejado una caca',scare:'ha gastado una broma',tomato:'ha lanzado un tomate',note:'te ha dejado una nota',compliment:'te ha dejado un piropo',affection:'te ha dejado una muestra de cariño'});
+const PLOT_ACTION_TEXT=Object.freeze({entry:'ha visitado tu Tierra',mess:'ha dejado una caca',scare:'ha gastado una broma',note:'te ha dejado una nota',compliment:'te ha dejado un piropo',affection:'te ha dejado una muestra de cariño'});
 async function plotNoticeSchema(db){
  if(!plotNoticeInit.has(db)){const p=(async()=>{await dinoPlotSchema(db);await db.batch([
  db.prepare('CREATE TABLE IF NOT EXISTS pet_plot_notice_settings(owner_id TEXT PRIMARY KEY,enabled INTEGER NOT NULL CHECK(enabled IN(0,1)))'),
@@ -67,7 +67,7 @@ async function plotDrainOwnerNotices(env,send=fetch){
  const db=env.DB;await plotNoticeSchema(db);const now=Date.now();
  await db.prepare("DELETE FROM pet_plot_notice_outbox WHERE id IN (SELECT id FROM pet_plot_notice_outbox WHERE created_ms<=? LIMIT 100)").bind(now-PLOT_NOTICE_TTL).run();
  if(await db.prepare("SELECT 1 FROM pet_plot_notice_pause WHERE id=1 AND until_ms>?").bind(now).first())return;
- const results=(await db.prepare("SELECT id,owner_id,actor_id,entry_id,created_ms,attempt,body FROM pet_plot_notice_outbox WHERE state='queued' AND due_ms<=? ORDER BY due_ms LIMIT 5").bind(now).all()).results||[];
+ const results=(await db.prepare("SELECT id,owner_id,actor_id,entry_id,created_ms,attempt,body FROM pet_plot_notice_outbox WHERE state='queued' AND kind<>'tomato' AND due_ms<=? ORDER BY due_ms LIMIT 5").bind(now).all()).results||[];
  for(const row of results){
   try{if(await plotTryOwnerNotice(env,row,send)==='limited')break;}catch(_){/* Keep cron independent of care, never log note bodies. */}
  }
