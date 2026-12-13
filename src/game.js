@@ -9083,7 +9083,7 @@ function rexRallyStep(p,dt,elapsed){
 }
 
 const rexRallyUi=(()=>{
- let panel,canvas,paint,controls,info,list,practice,join,close,frame,clock,mode='',race,at=0,last=0,steps=0,turn=0,opening,keys=new Set(),pointers=new Map(),sample=0;
+ let panel,canvas,paint,retro,controls,info,list,practice,join,close,frame,clock,mode='',race,at=0,last=0,steps=0,turn=0,opening,keys=new Set(),pointers=new Map(),sample=0;
  const colors=['#8de46d','#66dffc','#ffc16d','#dfa1ff'];
  const send=(type,extra={})=>{
   if(liveRoom!==WORLD_LIVE_REQUEST||!liveRosterReady())return false;
@@ -9196,11 +9196,287 @@ const rexRallyUi=(()=>{
   const g=c.createRadialGradient(57,62,6,65,68,31);g.addColorStop(0,color);g.addColorStop(1,'#274f47');ellipse(c,g,64,78,27,32);
   poly(c,'#d7b289',55,23,63,11,70,25,75,20,81,35,68,46,53,39);
   const h=c.createRadialGradient(56,38,5,64,47,32);h.addColorStop(0,color);h.addColorStop(1,'#335b49');ellipse(c,h,63,51,31,24);
-  ellipse(c,'#e0e9b957',54,43,13,7);ellipse(c,'#18352e',42,53,4,5);ellipse(c,'#fff3c8',41,52,1.3,1.3);
-  c.strokeStyle='#2d5849';c.lineWidth=13;c.beginPath();c.moveTo(58,81);c.quadraticCurveTo(51,95,24,106);c.stroke();
-  c.strokeStyle=color;c.lineWidth=7;c.beginPath();c.moveTo(56,83);c.quadraticCurveTo(50,96,24,106);c.stroke();
+  poly(c,'#487253',47,40,36,37,23,41,20,49,26,57,38,57,49,53);
+  poly(c,'#a1be73',43,40,34,37,25,41,22,47,38,48);
+  poly(c,'#ddc794',23,49,38,51,43,49,41,55,26,57,20,52);
+  ellipse(c,'#e0e9b957',53,43,11,6);ellipse(c,'#18352e',42,46,3.8,4.6);ellipse(c,'#fff3c8',41,44,1.3,1.3);
+  c.strokeStyle='#2d5849';c.lineWidth=13;c.beginPath();c.moveTo(58,81);c.quadraticCurveTo(49,101,15,114);c.stroke();
+  c.strokeStyle=color;c.lineWidth=7;c.beginPath();c.moveTo(56,83);c.quadraticCurveTo(47,102,15,114);c.stroke();
   for(const [x,y,r] of [[67,67,4],[72,75,4],[70,86,3]])ellipse(c,'#283d34a0',x,y,r,r*.58);
  });}
+ // Native low-poly chase view. One static mesh for the entire course, then one
+ // small mesh per racer. The existing Canvas renderer is the automatic fallback.
+ function rexRallyRetro(screen){
+  const view=document.createElement('canvas');view.className='rally-retro-world';view.width=656;view.height=420;view.setAttribute('aria-hidden','true');
+  const g=view.getContext('webgl',{alpha:true,antialias:false,depth:true,powerPreference:'low-power'});
+  if(!g)return null;
+  let lost=false;
+  view.addEventListener('webglcontextlost',event=>{event.preventDefault();lost=true;view.hidden=true;});
+  // Do not repeatedly rebuild a lost GPU context mid-race.
+  const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],
+   sub=(a,b)=>a.map((v,i)=>v-b[i]),norm=a=>{const d=Math.hypot(...a)||1;return a.map(v=>v/d);},
+   dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+  const rgb=h=>[parseInt(h.slice(1,3),16)/255,parseInt(h.slice(3,5),16)/255,parseInt(h.slice(5,7),16)/255];
+  const total=rexRallyCourse.total,light=norm([-.39,.87,-.44]);
+  const shaders=[
+   `precision mediump float;attribute vec3 v;attribute vec3 c;attribute float m;
+   uniform vec3 cam,side,up,forward,pos;
+   uniform float yaw,roll;
+   varying vec3 color;varying float fog;varying vec3 world;varying float mat;
+   void main(){
+    float cs=cos(roll),sn=sin(roll),cy=cos(yaw),sy=sin(yaw);
+    vec3 n=vec3(v.x*cs-v.y*sn,v.x*sn+v.y*cs,v.z);
+    world=vec3(n.x*cy+n.z*sy,n.y,n.z*cy-n.x*sy)+pos;
+    vec3 r=world-cam;float z=dot(r,forward);
+    gl_Position=vec4(dot(r,side)*1.24,dot(r,up)*1.94,z*1.0043-4.01,z);
+    color=c;fog=smoothstep(130.0,720.0,z);mat=m;
+   }`,
+   `precision mediump float;varying vec3 color;varying float fog;varying vec3 world;varying float mat;
+   void main(){
+    vec3 col=color;
+    if(mat>0.5){vec2 t=floor(world.xz*mat);float d=fract(sin(dot(mod(t,vec2(71.0)),vec2(9.12,78.47)))*173.32);col*=.91+d*.17;}
+    col=mix(col,vec3(.62,.75,.70),fog*.91);
+    gl_FragColor=vec4(col,1.0);
+   }`
+  ];
+  const program=g.createProgram();
+  for(const [i,src] of shaders.entries()){
+   const shader=g.createShader(i===0?g.VERTEX_SHADER:g.FRAGMENT_SHADER);g.shaderSource(shader,src);g.compileShader(shader);
+   if(!g.getShaderParameter(shader,g.COMPILE_STATUS))return null;
+   g.attachShader(program,shader);g.deleteShader(shader);
+  }
+  g.linkProgram(program);if(!g.getProgramParameter(program,g.LINK_STATUS))return null;
+  g.useProgram(program);
+  const a=Object.fromEntries(['v','c','m'].map(k=>[k,g.getAttribLocation(program,k)]));
+  const u=Object.fromEntries(['cam','side','up','forward','pos','yaw','roll'].map(k=>[k,g.getUniformLocation(program,k)]));
+  function mesh(arr){
+   const b=g.createBuffer();g.bindBuffer(g.ARRAY_BUFFER,b);g.bufferData(g.ARRAY_BUFFER,new Float32Array(arr),g.STATIC_DRAW);return {b,n:arr.length/7};
+  }
+  function draw(model,pos=[0,0,0],yaw=0,roll=0){
+   g.bindBuffer(g.ARRAY_BUFFER,model.b);
+   for(const [key,n,off] of [['v',3,0],['c',3,12],['m',1,24]]){g.enableVertexAttribArray(a[key]);g.vertexAttribPointer(a[key],n,g.FLOAT,false,28,off);}
+   g.uniform3fv(u.pos,pos);g.uniform1f(u.yaw,yaw);g.uniform1f(u.roll,roll);
+   g.drawArrays(g.TRIANGLES,0,model.n);
+  }
+  function tri(dst,a,b,c,color,mat=0,bright=0){
+   const n=norm(cross(sub(b,a),sub(c,a))),d=bright?1:.59+.41*Math.abs(dot(n,light));
+   const col=(typeof color==='string'?rgb(color):color).map(x=>x*d);
+   for(const v of [a,b,c])dst.push(...v,...col,mat);
+  }
+  function face(dst,a,b,c,d,h,m=0,bright=0){tri(dst,a,b,c,h,m,bright);tri(dst,a,c,d,h,m,bright);}
+  function oval(dst,at,s,h,faces=9,rings=5,twist=0){
+   const pt=(i,j)=>{
+    const a=2*Math.PI*i/faces,b=Math.PI*j/rings;
+    const x=s[0]*Math.cos(a)*Math.sin(b),y=-s[1]*Math.cos(b),z=s[2]*Math.sin(a)*Math.sin(b);
+    return [at[0]+x,at[1]+y*Math.cos(twist)-z*Math.sin(twist),at[2]+z*Math.cos(twist)+y*Math.sin(twist)];
+   };
+   for(let j=0;j<rings;j++)for(let i=0;i<faces;i++){
+    const c=typeof h==='function'?h(j,i):h;
+    if(j>0)tri(dst,pt(i,j),pt(i+1,j),pt(i+1,j+1),c);
+    if(j+1<rings)tri(dst,pt(i,j),pt(i+1,j+1),pt(i,j+1),c);
+   }
+  }
+  function tube(dst,a,b,w1,w2,c,n=7,c2=c){
+   const v=norm(sub(b,a)),side=norm(cross(v,Math.abs(v[1])<.9?[0,1,0]:[1,0,0])),up=cross(v,side);
+   const p=(base,r,i)=>base.map((x,j)=>x+r*(side[j]*Math.cos(i*Math.PI*2/n)+up[j]*Math.sin(i*Math.PI*2/n)));
+   for(let i=0;i<n;i++){
+    const v1=p(a,w1,i),v2=p(a,w1,i+1),v3=p(b,w2,i+1),v4=p(b,w2,i);
+    face(dst,v1,v2,v3,v4,i%3===0?c2:c);tri(dst,a,v2,v1,c);tri(dst,b,v4,v3,c);
+   }
+  }
+  function box(dst,t,s,h,end=h){
+   const [x,y,z]=t,[i,j,k]=s;
+   const p=[[x-i,y-j,z-k],[x+i,y-j,z-k],[x+i,y+j,z-k],[x-i,y+j,z-k],[x-i,y-j,z+k],[x+i,y-j,z+k],[x+i,y+j,z+k],[x-i,y+j,z+k]];
+   for(const [n,f] of [[0,[0,1,2,3]],[1,[1,5,6,2]],[2,[5,4,7,6]],[3,[4,0,3,7]],[4,[3,2,6,7]],[5,[4,5,1,0]]])face(dst,...f.map(i=>p[i]),n===0||n===4?end:h);
+  }
+  function rider(skin,stage,female){
+   const d=[],base=rgb(skin),tone=(k,h=0)=>base.map((c,i)=>Math.min(1,c*k+[.20,.17,.08][i]*h));
+   const back=tone(.72),flank=tone(.92),lit=tone(1.16,.52),belly='#e4c197',ridge=female?'#c5aa83':tone(.78,.32);
+   // Wide hips, long counterbalancing tail, heavy head with separate jaw.
+   for(const [a,b,x,y] of [
+    [[0,12,-4],[-1,11,-12],4.8,3.8],[[-1,11,-12],[-4,8,-20],3.8,2.4],
+    [[-4,8,-20],[-7,6,-29],2.4,1.3],[[-7,6,-29],[-8,7,-34],1.3,.24]
+   ])tube(d,a,b,x,y,flank,7,back);
+   oval(d,[0,14,-1],[6.8,8.6,8.8],(j,i)=>j<2?belly:(i===2||i===6?back:flank),11,7,-.22);
+   oval(d,[0,21,3.5],[5.3,6.6,5.6],flank,8,6,-.36);
+   oval(d,[.4,28,7.5],[7.3,6.15,8.6],(j,i)=>j>=4?back:lit,10,6,.05);
+   oval(d,[.65,26.8,13.4],[6.4,4.35,6.75],(j,i)=>j<2?flank:lit,10,5,-.05);
+   oval(d,[.6,23.2,12.4],[6.0,1.9,6.75],belly,9,5,.02);
+   tube(d,[-4.8,25,11],[-4.8,24.8,17],.34,.23,'#3b3d34',5);
+   tube(d,[5.6,25,11],[5.7,24.8,17],.34,.23,'#3b3d34',5);
+   for(const sign of [-1,1]){
+    for(let i=0;i<3;i++){const z=12.4+i*1.35;tube(d,[sign*5.7,24.8,z],[sign*5.6,23.9,z+.2],.54,.06,'#eadbbb',4);}
+    oval(d,[sign*6.25,28.8,10.2],[1.6,2.6,2.2],back,8,6,.12);
+    oval(d,[sign*7.10,28.8,10.6],[.72,1.74,1.63],'#fae2ad',8,6);
+    oval(d,[sign*7.68,28.8,10.77],[.36,1.33,.99],'#3b3027',8,6);
+    oval(d,[sign*7.95,29.3,10.44],[.10,.42,.34],'#fff4d5',6,4);
+    for(const [x,y,z] of [[6.92,26.24,8],[6.79,25.9,6.7],[6.65,26.4,9.3],[6.55,25.8,11.0],[6.3,26.3,12.2]]){
+     oval(d,[sign*x,y,z],[.19,.33,.32],back,5,3);
+    }
+    oval(d,[sign*5,27.8,18],[.77,.52,.76],'#48533c',7,4);
+    tube(d,[sign*5.6,20,5],[sign*8.15,16.9,9],2.05,1.38,flank,7,back);
+    tube(d,[sign*8.15,16.9,9],[sign*6.1,17.4,14],1.38,1.05,belly,6,flank);
+    oval(d,[sign*6.1,17.4,14],[1.5,1.3,1.4],flank,7,5);
+    oval(d,[sign*4.65,11,-2],[3.6,6.2,4.3],flank,8,6,.34);
+    tube(d,[sign*6.0,9,-.3],[sign*4.2,4,-2],2.42,1.55,flank,6,back);
+    oval(d,[sign*4.0,3.65,0],[2.5,1.6,3.9],belly,8,5);
+   }
+   oval(d,[0,20.2,-4.9],[3.1,2.5,4.7],ridge,8,5,-.4);
+   oval(d,[0,16.3,-9.6],[2.5,1.9,3.8],ridge,8,5,-.55);
+   if(stage===0||stage===1)for(let i=0;i<d.length;i+=7){
+    const y=d[i+1],z=d[i+2];
+    if(y>=22){d[i]*=1.12;d[i+2]=(z-6)*1.12+6;}
+    if(y>4)d[i+1]=4+(y-4)*(stage===0?.91:.96);
+    if(z<-10)d[i+2]=-10+(z+10)*(stage===0?.76:.88);
+   }
+   // Scooter: rolled deck, front fork, rear fender and a visible pair of wheels.
+   const trim='#edab54',dark='#343e46',metal='#86a19d',rubber='#242c38';
+   box(d,[0,2.85,1],[5,1.05,12],dark,trim);box(d,[0,3.95,.2],[3.65,.16,9.3],'#53635b');
+   for(const z of [-11.5,14.4]){
+    tube(d,[-1.85,2.4,z],[1.85,2.4,z],2.8,2.8,rubber,10);
+    tube(d,[-2.0,2.4,z],[2.0,2.4,z],1.10,1.10,metal,8);
+   }
+   tube(d,[0,2.9,13.0],[0,17.5,15],1.06,1.10,metal,7,trim);
+   tube(d,[-8,17.5,15],[8,17.5,15],.81,.81,metal,7);
+   for(const sign of [-1,1])tube(d,[sign*5,17.5,15],[sign*8.2,17.5,15],1.02,1.02,rubber,7);
+   box(d,[0,5.0,-11],[3.0,.62,3.7],dark,trim);
+   box(d,[0,4.85,-14.5],[2.1,.65,.25],'#a44b43','#ec7963');
+   return mesh(d);
+  }
+  const geo=[],roadR=35.5,samples=rexRallyCourse.points;
+  const offset=(s,w,y=0)=>{const a=rexRallyPoint(s);return [a.x-a.dy*w,hill(s)+y,a.y+a.dx*w];};
+  const shade=['#ba9267','#b08b65','#b58f67','#c09970','#ac865f','#b18b67'];
+  for(let i=0;i<samples.length;i++){
+   const s=samples[i].s,t=i+1<samples.length?samples[i+1].s:total;
+   const row=(l,r,h,m=0,y=0,e=0)=>face(geo,offset(s,l,y),offset(s,r,e),offset(t,r,e),offset(t,l,y),h,m);
+   const outer=(u,x)=>{const a=offset(u,x);a[1]=-13.04;return a;};
+   face(geo,outer(s,-90),offset(s,-42,-.31),offset(t,-42,-.31),outer(t,-90),'#607e52',.8);
+   face(geo,offset(s,42,-.31),outer(s,90),outer(t,90),offset(t,42,-.31),'#607e52',.8);
+   row(-42,-roadR,i%4<2?'#dec69e':'#a35c49',.31,-.23,-.01);
+   row(roadR,42,i%4<2?'#dec69e':'#a35c49',.31,-.01,-.23);
+   row(-roadR,roadR,shade[Math.floor(i/17)%shade.length],1.4);
+   row(-34,-32,'#dec392',.31,.10,.10);row(32,34,'#dec392',.31,.10,.10);
+   if(i<2)for(let k=0;k<8;k++){const l=-35+8.75*k;row(l,l+8.75,(i+k)%2?'#f7e8c1':'#394b4b',0,.17,.17);}
+   if(i%10>7)row(-.32,.32,'#d7b58b',.3,.10,.10);
+  }
+  const flat=-13;
+  for(let x=-600;x<1050;x+=65)for(let z=-640;z<940;z+=65){
+   const v=Math.abs(Math.sin(x*11+z*.51)),color=v>.71?'#617e58':v>.45?'#6c845c':'#648059';
+   face(geo,[x,flat,z],[x+65,flat,z],[x+65,flat,z+65],[x,flat,z+65],color,.64);
+  }
+  let seed=127;
+  const rand=()=>{seed=(seed*48271)%2147483647;return seed/2147483647;};
+  for(let i=0;i<118;i++){
+   const s=randomS(i),sign=i%2?1:-1,loc=offset(s,sign*(50+rand()*74));
+   if(samples.some(p=>Math.hypot(p.x-loc[0],p.y-loc[2])<47))continue;
+   const [x,y,z]=loc,h=10+rand()*23;
+   if(i%4===0){
+    oval(geo,[x,y+1,z],[5+h*.35,h*.30,5+h*.33],(j,i)=>i%3===0?'#687a73':'#475955',6,4);continue;
+   }
+   tube(geo,[x,y-4,z],[x+1,y+h,z],h*.11,h*.054,'#6f5541',5,'#aa8b65');
+   if(i%3===0){
+    for(let j=0;j<5;j++){
+     const a=j*6.283/5,ex=x+Math.sin(a)*h*.6,ez=z+Math.cos(a)*h*.6;
+     tube(geo,[x,y+h,z],[ex,y+h*.94,ez],3.2,1.35,'#477a61',5,'#70a578');
+     const l=[ex+Math.cos(a)*4,y+h*.86,ez-Math.sin(a)*4],r=[ex-Math.cos(a)*4,y+h*.86,ez+Math.sin(a)*4];
+     tri(geo,[x,y+h+1,z],l,[ex,y+h*.56,ez],'#729873');
+     tri(geo,[x,y+h+1,z],[ex,y+h*.56,ez],r,'#567f66');
+    }
+   }else{
+    oval(geo,[x,y+h,z],[h*.52,h*.48,h*.53],(j,i)=>j<2?'#326459':i%3===0?'#74a475':'#518967',7,4);
+    oval(geo,[x-h*.28,y+h*.83,z+1],[h*.35,h*.32,h*.35],'#4c7c62',7,4);
+   }
+  }
+  function randomS(i){return (i*37.7+rand()*16)%total;}
+  for(let i=0;i<47;i++){
+   const x=-240+rand()*1120,z=-340+rand()*910;
+   if(samples.some(p=>Math.hypot(p.x-x,p.y-z)<106))continue;
+   const h=12+rand()*47;oval(geo,[x,-6,z],[h*.7,h*.52,h*.68],i%2?'#4c6b65':'#668479',6,3);
+  }
+  function cone(x,z,base,top,h,palette){
+   const n=13;
+   for(let i=0;i<n;i++){
+    const a=i*Math.PI*2/n,b=(i+1)*Math.PI*2/n;
+    const pt=(v,r,y)=>[x+Math.cos(v)*r,y,z+Math.sin(v)*r];
+    face(geo,pt(a,base,-8),pt(b,base,-8),pt(b,top,h+(((i+1)%n)%3)*3),pt(a,top,h+(i%3)*3),palette[i%palette.length],.18);
+   }
+  }
+  cone(-182,-196,183,25,149,['#485b63','#596465','#647071','#655b5b']);
+  cone(155,-365,168,12,126,['#627875','#5a706f','#6c8780']);
+  cone(486,-365,183,15,113,['#647d76','#6c8985','#536d73']);
+  const vent=[-177,150,-171];
+  for(let i=0;i<6;i++)oval(geo,[vent[0]+6+i*5,vent[1]+11+i*7,vent[2]-i*5],[9+i*2,4+i*1.25,10+i*2],i%2?'#c3c4ae':'#b0bcb2',7,4);
+  tri(geo,[-168,151,-179],[-188,155,-171],[-178,122,-138],'#eaa663',.3,1);
+  tri(geo,[-183,148,-174],[-187,117,-136],[-178,122,-138],'#c97a50',.2,1);
+  for(const [kind,styles] of [['wet',rexRallyCourse.puddles],['ramp',rexRallyCourse.ramps]]){
+   for(const [at,lane] of styles){
+    const s=at*total,e=s+(kind==='wet'?38:24),m=s+6;
+    if(kind==='wet'){
+     face(geo,offset(s,lane-6,.24),offset(m,lane+10,.24),offset(e,lane+11,.24),offset(e-6,lane-12,.24),'#5f8380',.7,1);
+     face(geo,offset(s+4,lane-2,.26),offset(m,lane+6,.26),offset(s+13,lane+7,.26),offset(s+12,lane+1,.26),'#a6bbb0',.4,1);
+    }else{
+     const a=offset(s,lane-12,.18),b=offset(s,lane+12,.18),c=offset(e,lane+12,3.6),d=offset(e,lane-12,3.6);
+     face(geo,a,b,c,d,'#e4a95c',.48);
+     tri(geo,a,d,offset(e,lane-12,.2),'#885345');tri(geo,b,c,offset(e,lane+12,.2),'#885345');
+     const l=offset(s+7,lane-9,1.41),p=offset(s+17,lane,2.8),r=offset(s+7,lane+9,1.41),b0=offset(s+5,lane,1.0);
+     face(geo,l,p,r,b0,'#ffecb3',0,1);
+    }
+   }
+  }
+  for(const a of [-41,41]){
+   const pos=offset(8,a,-.6);
+   tube(geo,pos,[pos[0],pos[1]+37,pos[2]],3.2,2.5,'#77624f',6,'#a99566');
+   oval(geo,[pos[0],pos[1]+37,pos[2]],[4.2,4.2,4.2],'#eed19c',7,4);
+  }
+  face(geo,offset(8,-43,32),offset(8,43,32),offset(8,43,40),offset(8,-43,40),'#315a50',.3);
+  face(geo,offset(8,-43,38),offset(8,43,38),offset(8,43,40.5),offset(8,-43,40.5),'#d5a866',0,1);
+  const landscape=mesh(geo),models=new Map(),rest={s:0,lane:0,speed:0},shadow=[];
+  for(let i=0;i<16;i++){
+   const circle=j=>[9*Math.cos(j*Math.PI/8),0,18*Math.sin(j*Math.PI/8)];
+   tri(shadow,[0,0,0],circle(i),circle(i+1),'#685947',0,1);
+  }
+  const shadeMesh=mesh(shadow);
+  g.enable(g.DEPTH_TEST);g.depthFunc(g.LEQUAL);g.clearColor(0,0,0,0);
+  screen.prepend(view);
+  const racerLook=(p,i)=>{
+   const peer=p.self?null:livePeers[p.uid],selected=p.self?color:peer?.color;
+   const rawStage=p.self?ageInfo().stage:peer?.stage;
+   return {skin:/^#[0-9a-f]{6}$/i.test(selected??'')?selected:colors[i%colors.length],stage:Math.max(0,['Bebé','Joven','Adulto','Anciano'].indexOf(rawStage)),female:p.self?sex==='hembra':['female','hembra'].includes(peer?.sex)};
+  };
+  function resize(){
+   const w=screen.clientWidth;
+   if(!w)return;const next=Math.max(480,Math.min(752,Math.round(w*1.65)));
+   if(next!==view.width){view.width=next;view.height=Math.round(next/720*460);}
+  }
+  function display(players,own,steer,time,dt,active){
+   if(lost||g.isContextLost())return false;
+   resize();g.viewport(0,0,view.width,view.height);g.clear(g.COLOR_BUFFER_BIT|g.DEPTH_BUFFER_BIT);g.useProgram(program);
+   const ownPos=own??rest,s=ownPos.showS??ownPos.s,lane=ownPos.showLane??ownPos.lane;
+   const q=rexRallyPoint(s),q1=rexRallyPoint(s+28);
+   camLane+=(lane*.79-camLane)*Math.min(1,dt*7);
+   const far=58+Math.min(135,ownPos.speed??0)*.09,hillY=hill(s);
+   const eye=[q.x-q.dx*far-q.dy*(camLane-24),hillY+40,q.y-q.dy*far+q.dx*(camLane-24)];
+   const aim=[q1.x-q1.dy*lane*.54,hillY+11,q1.y+q1.dx*lane*.54];
+   const front=norm(sub(aim,eye)),right=norm(cross(front,[0,1,0])),up=cross(right,front);
+   const bank=steer*.032,cs=Math.cos(bank),sn=Math.sin(bank);
+   g.uniform3fv(u.cam,eye);g.uniform3fv(u.forward,front);
+   g.uniform3fv(u.side,right.map((v,i)=>v*cs+up[i]*sn));g.uniform3fv(u.up,up.map((v,i)=>v*cs-right[i]*sn));
+   draw(landscape);
+   const cars=own?players:[{uid:'preview',self:true,...rest}];
+   for(const [i,p] of cars.entries()){
+    const ss=p.showS??p.s,l=p.showLane??p.lane,a=rexRallyPoint(ss),self=p===own||p.self;
+    const x=a.x-a.dy*l,z=a.y+a.dx*l,y=hill(ss),yaw=Math.atan2(a.dx,a.dy);
+    const jump=active&&p.boost>.26?Math.sin(Math.PI*rexRallyClamp((.77-p.boost)/.51,0,1))*9:0;
+    draw(shadeMesh,[x,y+.32,z],yaw);
+    const {skin,stage,female}=racerLook({...p,self},i),key=skin+'/'+stage+'/'+female;
+    if(!models.has(key)){if(models.size===12){const [k,v]=models.entries().next().value;g.deleteBuffer(v.b);models.delete(k);}models.set(key,rider(skin,stage,female));}
+    const bob=active&&p.speed>25?Math.sin(ss*.71)*.4:Math.sin(time/460)*.22;
+    draw(models.get(key),[x,y+1.25+jump+bob,z],yaw+(self?steer*.20:0),self?steer*.17:0);
+   }
+   view.hidden=false;return true;
+  }
+  return {display};
+ }
  let background,scenery,racers,road=[],lookAhead=0,camLane=0,lastDirt=0,particles=[],preview,flashAt=0,lastLap=0,horizonGlide=166;
  function resetChase(){camLane=0;lookAhead=0;lastDirt=0;particles=[];preview=null;flashAt=0;lastLap=0;horizonGlide=166;}
  function rearScene(now,dt,players,me,turning,counter,active){
@@ -9387,7 +9663,11 @@ const rexRallyUi=(()=>{
     p.showLane=mode==='online'?(p.showLane??p.lane)+(p.lane-(p.showLane??p.lane))*mix:p.lane;
    }
   }
-  rearScene(now,dt,show,own,turn,counter,!!mode);
+  paint.clearRect(0,0,rearWidth,rearHeight);
+  let in3d=false;
+  try{in3d=!!retro?.display(show,own,turn,now,dt,!!mode&&!counter);}catch(_){panel.querySelector('.rally-retro-world')?.setAttribute('hidden','');retro=null;}
+  canvas.dataset.rallyView=in3d?'3d':'canvas';
+  if(!in3d)rearScene(now,dt,show,own,turn,counter,!!mode);
   paint.fillStyle='#182a2be8';paint.beginPath();paint.roundRect(14,14,350,48,13);paint.fill();
   paint.font='800 24px system-ui';paint.fillStyle='#fff0cc';paint.fillText(label,29,46);
   if(own&&mode){paint.fillStyle='#182a2be8';paint.beginPath();paint.roundRect(570,14,136,48,13);paint.fill();
@@ -9398,8 +9678,8 @@ const rexRallyUi=(()=>{
  function open(){
   if(!panel){
    panel=document.createElement('dialog');panel.className='rex-rally';panel.ariaLabelledBy='rexRallyTitle';
-   panel.innerHTML='<header><div><small>CIRCUITO DEL VOLCÁN</small><h2 id="rexRallyTitle">🛴 Rex Rally</h2></div><button type="button" class="rex-rally-close" aria-label="Salir de Rex Rally">×</button></header><canvas width="720" height="460" aria-label="Circuito del volcán visto desde detrás de tu patinete"></canvas><p class="rex-rally-info" role="status"></p><ol aria-label="Resultados"></ol><div class="rex-rally-menu"><button type="button">Practicar</button><button type="button">Buscar carrera online</button></div><div class="rex-rally-controls" hidden><button type="button" aria-label="Girar a la izquierda">◀</button><span>Gira con las flechas</span><button type="button" aria-label="Girar a la derecha">▶</button></div>';
-   document.body.append(panel);canvas=panel.querySelector('canvas');paint=canvas.getContext('2d');background=skyArt();scenery=[0,1,2].map(fernArt);racers=colors.map(racerArt);
+   panel.innerHTML='<header><div><small>CIRCUITO DEL VOLCÁN</small><h2 id="rexRallyTitle">🛴 Rex Rally</h2></div><button type="button" class="rex-rally-close" aria-label="Salir de Rex Rally">×</button></header><div class="rex-rally-screen"><canvas class="rally-hud" width="720" height="460" aria-label="Circuito del volcán visto desde detrás de tu patinete"></canvas></div><p class="rex-rally-info" role="status"></p><ol aria-label="Resultados"></ol><div class="rex-rally-menu"><button type="button">Practicar</button><button type="button">Buscar carrera online</button></div><div class="rex-rally-controls" hidden><button type="button" aria-label="Girar a la izquierda">◀</button><span>Gira con las flechas</span><button type="button" aria-label="Girar a la derecha">▶</button></div>';
+   document.body.append(panel);canvas=panel.querySelector('.rally-hud');paint=canvas.getContext('2d');try{retro=rexRallyRetro(panel.querySelector('.rex-rally-screen'));}catch(_){retro=null;}background=skyArt();scenery=[0,1,2].map(fernArt);racers=colors.map(racerArt);
    info=panel.querySelector('p');list=panel.querySelector('ol');controls=panel.querySelector('.rex-rally-controls');
    [practice,join]=panel.querySelectorAll('.rex-rally-menu button');close=panel.querySelector('.rex-rally-close');
    practice.onclick=()=>start('practice');join.onclick=()=>start('online');close.onclick=dismiss;

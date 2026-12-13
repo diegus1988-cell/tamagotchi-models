@@ -954,7 +954,10 @@ header>div:first-child{min-width:0;flex:1 1 125px}
 .rex-rally header{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;gap:12px}
 .rex-rally header small{font-weight:750;letter-spacing:.11em;color:#e4bb83;font-size:10px}
 .rex-rally h2{margin:0;font-size:clamp(20px,5vw,28px);line-height:1.15}
-.rex-rally canvas{display:block;width:100%;height:auto;max-height:60dvh;object-fit:contain;background:#324e48;border-radius:12px;aspect-ratio:36/23}
+.rex-rally-screen{isolation:isolate;position:relative;overflow:hidden;width:100%;max-height:60dvh;aspect-ratio:36/23;border-radius:12px;background:linear-gradient(180deg,#659cae 0%,#a1c8b9 42%,#ead1a0 70%,#667e58 100%)}
+.rex-rally-screen canvas{display:block;position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.rex-rally-screen .rally-retro-world[hidden]{display:none}
+.rex-rally-screen .rally-hud{pointer-events:none}
 .rex-rally button{font:700 14px system-ui;min-height:44px;background:#38594a;color:#fff4db;border:1px solid #6c866e;border-radius:11px;padding:8px 11px;cursor:pointer}
 .rex-rally button:last-child{background:#75603d;border-color:#a78453}
 .rex-rally button:focus-visible{outline:2px solid #ffdc92;outline-offset:2px}
