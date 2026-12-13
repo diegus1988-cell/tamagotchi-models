@@ -2697,7 +2697,7 @@ function goToTreeMission(){
  travelToDinoSpot({key:'home-tree',x:HOME_TREE_X,reach:35},'el jardín del refugio');
 }
 function updateDaily(){
- const online=!!window.Telegram?.WebApp?.initData,q=online?onlineDaily:dailyQuest;
+ const online=capuOnlineAccount(),q=online?onlineDaily:dailyQuest;
  const text=q?(q.claimed?'🏆 Misión diaria completada · +5 💎':('🎯 '+q.title+' · '+q.progress+'/'+q.target+' · Premio: 5 💎')):online?'🎯 Misión diaria · esperando conexión':'🎯 Misión diaria';
  for(const id of ['#daily','#dailyStatus']){const el=$(id);if(el&&el.textContent!==text)el.textContent=text;}
  renderTreeMission();
@@ -2719,7 +2719,7 @@ function loadOnlineDaily(){
  return onlineDailyLoading;
 }
 function progressDaily(kind,evidence={}){
- if(window.Telegram?.WebApp?.initData){
+ if(capuOnlineAccount()){
   if(plotReturn||homeInside||isSleeping||liveRoom!==WORLD_LIVE_REQUEST||liveSocket?.readyState!==1||!onlineDaily||onlineDaily.claimed||onlineDaily.kind!==kind)return;
   try{liveSocket.send(JSON.stringify({type:'pet_daily_progress',kind,...evidence}));}catch(_){}
   return;
@@ -2731,7 +2731,7 @@ function progressDaily(kind,evidence={}){
 }
 function updateExplorerQuest(zone){
  if(plotReturn||homeInside)return;
- if(window.Telegram?.WebApp?.initData){
+ if(capuOnlineAccount()){
   if(liveRoom!==WORLD_LIVE_REQUEST||liveSocket?.readyState!==1||isSleeping||onlineDaily?.kind!=='explore'||onlineDaily.claimed)return;
   const now=Date.now();if(zone===lastDailyZone&&now-lastDailyZoneAt<12000)return;
   lastDailyZone=zone;lastDailyZoneAt=now;progressDaily('explore');return;
@@ -8139,7 +8139,7 @@ function streetInviteQuery(){
  return typeof worldMeetInvite==='string'&&worldMeetInvite?'?world_invite='+encodeURIComponent(worldMeetInvite):'';
 }
 function loadStreetNeighbors(scene,path){
- if(!window.Telegram?.WebApp?.initData||path.loading||Date.now()<(path.nextRefresh??0))return;
+ if(!capuOnlineAccount()||path.loading||Date.now()<(path.nextRefresh??0))return;
  path.nextRefresh=Date.now()+12000;
  path.loading=socialApi('/api/world/neighborhood'+streetInviteQuery()).then(data=>{
   if(scene!==sceneRef||liveMeetVisit)return;
@@ -8699,7 +8699,7 @@ $('#visitSearch')?.addEventListener('submit',async event=>{
  const form=event.currentTarget,input=$('#visitSearchName'),box=$('#visitSearchResults');
  const name=input?.value.trim();
  if(!name||!box)return;
- if(!window.Telegram?.WebApp?.initData){visitSearchStatus('Abre CapuRex desde el bot para visitar otras Tierras.');return;}
+ if(!capuOnlineAccount()){visitSearchStatus('Conecta tu cuenta de CapuRex para visitar otras Tierras.');return;}
  const run=++dinoVisitSearchRun;
  form.setAttribute('aria-busy','true');box.replaceChildren();visitSearchStatus('Buscando…');
  input.blur();
@@ -8785,7 +8785,7 @@ async function sendGuestNote(kind){
 }
 const plotLogVerbs={greet:'te saludó desde el camino vecinal',entry:'visitó tu Tierra',mess:'dejó una caca',scare:'gastó una broma',note:'dejó una nota',compliment:'dejó un piropo',affection:'te mandó cariño'};
 async function loadMyPlotNotes(){
- const list=$('#plotMyNotes');if(!list||!window.Telegram?.WebApp?.initData)return;
+ const list=$('#plotMyNotes');if(!list||!capuOnlineAccount())return;
  try{
   const result=await socialApi('/api/plot/activity');list.replaceChildren();
   const clock=new Intl.DateTimeFormat('es',{dateStyle:'short',timeStyle:'short'});
@@ -12180,11 +12180,11 @@ $('#visit').addEventListener('click',()=>startSocialOrNeighborGame('wave'));
 $('#chat').addEventListener('click',()=>openPlazaChat());
 
 let plazaOpen=false,backButtonBound=false;
-const shelterApi=()=>({'content-type':'application/json','x-telegram-init-data':window.Telegram?.WebApp?.initData||''});
+const shelterApi=()=>apiHeaders();
 function setShelterStatus(value){const node=$('#shelterNotice');if(node)node.textContent=value;}
 async function loadShelterShop(){
  if(shelterShopLoading)return shelterShopLoading;
- if(!window.Telegram?.WebApp?.initData){shelterShop={enabled:false,items:[]};return shelterShop;}
+ if(!capuOnlineAccount()){shelterShop={enabled:false,items:[]};return shelterShop;}
  shelterShopLoading=(async()=>{
   try{
    const r=await fetch('/api/shelter-shop',{headers:shelterApi(),cache:'no-store',signal:globalThis.AbortSignal?.timeout?.(8500)});
@@ -12216,7 +12216,7 @@ function renderDinoOrderList(rows){
 async function loadDinoOrderHistory(){
  const list=$('#shelterOrderList'),status=$('#shelterOrdersStatus'),refresh=$('#shelterOrdersRefresh');
  const current=++dinoOrdersRequest;
- if(!window.Telegram?.WebApp?.initData){list.replaceChildren();status.textContent='Abre el juego desde el bot para ver tus compras.';refresh.disabled=true;return;}
+ if(!capuOnlineAccount()){list.replaceChildren();status.textContent='Conecta tu cuenta de CapuRex para ver tus compras.';refresh.disabled=true;return;}
  refresh.disabled=true;status.textContent='Consultando tus compras…';
  try{
   const result=await socialApi('/api/shelter-shop/history');
