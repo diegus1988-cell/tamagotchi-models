@@ -8142,7 +8142,7 @@ function loadStreetNeighbors(scene,path){
  if(!capuOnlineAccount()||path.loading||Date.now()<(path.nextRefresh??0))return;
  path.nextRefresh=Date.now()+12000;
  path.loading=socialApi('/api/world/neighborhood'+streetInviteQuery()).then(data=>{
-  if(scene!==sceneRef||liveMeetVisit)return;
+  if(scene!==sceneRef||liveMeetVisit&&!liveMeetVisit.roadAccess)return;
   if(data?.ready===false){path.nextRefresh=Date.now()+2400;return;}
   // Do not move signposts out from under the player during a conversation or a quote.
   if(path.opening||$('#plotVisitConfirm')?.hidden===false||neighborhoodMailbox){path.nextRefresh=Date.now()+3500;return;}
@@ -8167,8 +8167,8 @@ function syncWalkingRoad(scene){
  if(liveMeetVisit){
   if(liveMeetVisit.pending)return;
   if(activeConnectedLand()&&roadDistance(side,x)>26){returnConnectedLand(side);return;}
-  if(!activeConnectedLand()){const edge=roadX(side,-1);player.setX(edge).setVelocityX(0).setAccelerationX(0);if(player.body)player.body.position.x+=edge-x;}
-  return;
+  if(!activeConnectedLand()&&!liveMeetVisit.roadAccess){const edge=roadX(side,-1);player.setX(edge).setVelocityX(0).setAccelerationX(0);if(player.body)player.body.position.x+=edge-x;}
+  if(!liveMeetVisit.roadAccess)return;
  }
  if(neighborhood?.side===side)return;
  if(neighborhood)leaveNeighborhood();
@@ -8747,10 +8747,10 @@ function syncLiveMeetGuide(){
  if(activeConnectedLand()&&!guestShelter&&player?.active){updateDinoMeetStatus('🌿 Tierra de '+activeConnectedLand().name+' · '+activeMapZone(player.x));return;}
  if(!dinoMeetFocus||!player?.active||guestShelter)return;
  const uid=dinoMeetFocus.uid,peer=livePeers[uid],name=dinoMeetFocus.name;
- if(!publicPeerOnTrail(peer,liveMapSeen.get(uid),performance.now())){
+ if(!livePeerVisible(peer,uid,performance.now())){
   updateDinoMeetStatus(canEnterGuestShelter()?'🏡 Pulsa «Entrar a su refugio» para entrar.':'📍 '+name+' no está en el camino ahora.');return;
  }
- const x=peer.x*WORLD_W/100,delta=x-player.x,zone=activeMapZone(x);
+ const x=livePeerSceneX(peer),delta=x-player.x,zone=roadSide(x)?'Camino vecinal':activeMapZone(x);
  updateDinoMeetStatus((Math.abs(delta)<175?'📍 Cerca de ':delta<0?'⬅️ ':'➡️ ')+name+' · '+zone);
 }
 function applyDinoMeetSpot(m,instant=false){
@@ -8764,6 +8764,7 @@ function applyDinoMeetSpot(m,instant=false){
   return;
  }
  const x=indoor?HOME_DOOR_X/WORLD_W*100:Number(m.meet.x);
+ const road=!indoor&&Number.isFinite(m.meet.road)&&Math.abs(m.meet.road)<=WORLD_W+ROAD_WORLD_LIMIT&&roadSide(m.meet.road)?m.meet.road:null;
  if(!Number.isFinite(x)||x<0||x>100)return;
  if(!instant&&liveMeetVisit?.terrain&&liveMeetVisit.pending&&!shouldResume){
   const visit=liveMeetVisit;if(visit.rollingIn)return;visit.rollingIn=true;
@@ -8771,6 +8772,14 @@ function applyDinoMeetSpot(m,instant=false){
  }
  if(liveMeetVisit)liveMeetVisit.pending=false;
  liveMeetOrigin.pending=false;resumeGuestShelter=false;
+ if(road!==null&&!shouldResume){
+  if(liveMeetVisit){liveMeetVisit.roadAccess=true;liveMeetVisit.terrain=null;}
+  const side=roadSide(road),direction=roadSign(side),near=roadX(side,Math.max(20,roadDistance(side,road)-85));
+  leaveNeighborhood();mountStreetScenery(sceneRef,near,true);setPlotScenePlacement(near,OUTDOOR_SPAWN_Y,false);
+  player.setFlipX(direction<0);syncWalkingRoad(sceneRef);
+  if(typeof m.meet.uid==='string')dinoMeetFocus={uid:m.meet.uid,name:m.meet.name};
+  notePetInteraction();saveProgress();syncLiveMeetGuide();return;
+ }
  const land=activeConnectedLand();
  if(land){
   const exterior=m.meet.exterior;
@@ -8836,7 +8845,7 @@ async function requestPlotEntry(friend,gate=null){
  const {owner,spot}=preview,price=preview.price===0?0:1;const dialog=$('#plotVisitConfirm');
  if(gate&&neighborhood!==gate.road)return;
  const cost=price===0?'Gratis entre amigos.':'1 💎 del juego al conectar.';
- $('#plotVisitDetails').textContent=(gate?'El sendero continúa por la Tierra de '+owner.name+'. ':'Ir a donde está '+owner.name+' · '+(spot.inside?'Su refugio':activeMapZone(spot.x*WORLD_W/100))+' · ')+cost;
+ $('#plotVisitDetails').textContent=(gate?'El sendero continúa por la Tierra de '+owner.name+'. ':'Ir a donde está '+owner.name+' · '+(spot.inside?'Su refugio':Number.isFinite(spot.road)?'Camino vecinal':activeMapZone(spot.x*WORLD_W/100))+' · ')+cost;
  const yes=$('#plotVisitYes'),no=$('#plotVisitNo');
  dialog.hidden=false;syncTelegramBackButton();yes.focus();
  no.onclick=closePlotConfirm;
