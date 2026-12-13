@@ -692,3 +692,6 @@ header>div:first-child{min-width:0;flex:1 1 125px}
 
 #game.dino-short:not(.home-mode) #gameControls .action-drawer:has(#socialActions:not([hidden])){height:auto;overflow:visible}
 #game.dino-short #socialActions:not([hidden]){grid-auto-flow:row;grid-template-columns:repeat(4,minmax(0,1fr));min-width:0}
+
+.country-chat-status:not(:empty){display:block;padding:2px 10px 4px;color:#edddad;font-size:.79rem;}
+.country-chat-status:empty{display:none;}
