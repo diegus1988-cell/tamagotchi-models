@@ -671,3 +671,9 @@ header>div:first-child{min-width:0;flex:1 1 125px}
 #game .inbox-intro button{min-height:44px;background:#fff6dd;color:#264737;border:1px solid #ccddbf;border-radius:10px;padding:0 10px}
 #game #friendInboxStatus{margin:0;color:#315d3d}
 @media(min-width:431px){#game .social-tabs{grid-template-columns:repeat(6,minmax(0,1fr))}}
+
+#game .public-world-entry{display:grid;gap:8px;scroll-margin-block:4px;padding:12px;border:1px solid #adca9d;border-radius:14px;background:#f3f9e4}
+#game .public-world-entry>div{display:flex;justify-content:space-between;align-items:center;gap:8px}
+#game .public-world-entry>div span{padding:3px 7px;border-radius:9px;background:#e0edc5;color:#2d582e;font-size:11px;font-weight:850}
+#game #publicWorldEntryStatus{font-size:12px;margin:0;color:#315d3d}
+#game #enterPublicWorld{min-height:44px;border-radius:11px;font-size:14px}
