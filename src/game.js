@@ -6982,7 +6982,7 @@ async function requestPlotEntry(friend){
  if(liveMeetVisit?.target===friend.id&&!liveMeetVisit.pending){toast('Ya estás de visita. Pulsa Volver antes de solicitar otra.');return;}
  const preview=await socialApi('/api/meet/visit?target='+encodeURIComponent(friend.id));
  const {owner,spot}=preview;const dialog=$('#plotVisitConfirm');
- $('#plotVisitDetails').textContent='Ir a donde está '+owner.name+' · '+(spot.inside?'Su refugio':activeMapZone(spot.x*WORLD_W/100))+' · 1 💎 del juego.';
+ $('#plotVisitDetails').textContent='Ir a donde está '+owner.name+' · '+(spot.inside?'Su refugio':activeMapZone(spot.x*WORLD_W/100))+' · 1 💎 del juego cuando conectes.';
  const yes=$('#plotVisitYes'),no=$('#plotVisitNo');
  dialog.hidden=false;syncTelegramBackButton();yes.focus();
  no.onclick=closePlotConfirm;
@@ -7659,6 +7659,7 @@ async function connectLive(roomName=WORLD_LIVE_REQUEST,force=false){
  if(!onlineRegistered||hiddenAt||liveReplaced)return;
  if(!force&&liveRoom===roomName&&(liveConnectingRoom===roomName||liveSocket?.readyState<2))return;
  const previous=liveRoom,attempt=++liveAttempt;
+ const paidEntry=roomName===WORLD_LIVE_REQUEST?liveMeetVisit?.entry:roomName.startsWith('plot:')&&roomName!=='plot:mine'?liveEntryId:null;
  dinoLinkProblem='';liveConnectingRoom=roomName;liveRoom=roomName;
  if(previous!==roomName||force){
   clearPrivatePlotScene(sceneRef);
@@ -7677,7 +7678,7 @@ async function connectLive(roomName=WORLD_LIVE_REQUEST,force=false){
   liveRetry=setTimeout(()=>{if(attempt===liveAttempt)connectLive(roomName);},ms);
  };
  try{
-  const res=await fetch('/api/live-ticket',{method:'POST',headers:apiHeaders(),signal:globalThis.AbortSignal?.timeout?.(8500),body:JSON.stringify({room:roomName,entry_id:roomName===WORLD_LIVE_REQUEST&&liveMeetVisit?liveMeetVisit.entry:liveEntryId,world_invite:roomName===WORLD_LIVE_REQUEST?worldMeetInvite:null,live_visit:roomName===WORLD_LIVE_REQUEST?liveMeetVisit?.target:null})});
+  const res=await fetch('/api/live-ticket',{method:'POST',headers:apiHeaders(),signal:globalThis.AbortSignal?.timeout?.(8500),body:JSON.stringify({room:roomName,entry_id:paidEntry,visit_ack:1,world_invite:roomName===WORLD_LIVE_REQUEST?worldMeetInvite:null,live_visit:roomName===WORLD_LIVE_REQUEST?liveMeetVisit?.target:null})});
   if(!res.ok){const err=await res.json().catch(()=>({}));const failure=Error(err.error||'No se pudo validar la sesión');failure.noRetry=res.status<500&&res.status!==408&&res.status!==429;failure.inviteExpired=err.code==='world_invite_expired';failure.auth=res.status===401;failure.visitRejected=err.code==='live_visit_unavailable';throw failure;}
   const data=await res.json();
   if(attempt!==liveAttempt||hiddenAt)return;
@@ -7698,15 +7699,24 @@ async function connectLive(roomName=WORLD_LIVE_REQUEST,force=false){
   socket.onopen=()=>{
    if(attempt!==liveAttempt||liveSocket!==socket||hiddenAt){socket.close();return;}
    lastNetX=-1;lastNetY=-1;lastNetState='';lastNetFacing=null;lastNetCrouching=null;
-   if(roomName.startsWith('plot:'))arriveInPlot(roomName);
-   renderPlotVisitTools();syncTelegramBackButton();
-   onlineCount();updatePublicWorldBadge();loadCareRequests();loadWallet();if(roomName===WORLD_LIVE_REQUEST){lastDailyZone=null;loadOnlineDaily();}
+   onlineCount();
   };
   socket.onmessage=e=>{if(attempt===liveAttempt&&liveSocket===socket&&!hiddenAt){try{
    const data=JSON.parse(e.data);
-   if(data.type==='welcome'&&data.self){clearTimeout(welcomeDeadline);dinoLinkProblem='';}
-   handleLiveMessage(data);if(data.type==='welcome'){
+   if(data.type==='plot_visit_ready'){
+    if(paidEntry&&data.entry===paidEntry&&player?.active&&sceneRef)socket.send(JSON.stringify({type:'plot_visit_enter',entry:paidEntry}));
+    return;
+   }
+   if(data.type==='plot_visit_denied'){
+    toast(typeof data.message==='string'?data.message:'No pude abrir la visita.');
+    if(!data.retry){if(liveMeetVisit)returnFromLiveMeet();else connectLive(WORLD_LIVE_REQUEST,true);}
+    return;
+   }
+   if(data.type==='welcome'&&data.self){clearTimeout(welcomeDeadline);dinoLinkProblem='';if(roomName.startsWith('plot:'))arriveInPlot(roomName);}
+   handleLiveMessage(data);if(data.type==='welcome'&&data.self){
     applyDinoMeetSpot(data);
+    renderPlotVisitTools();syncTelegramBackButton();updatePublicWorldBadge();loadCareRequests();loadWallet();
+    if(roomName===WORLD_LIVE_REQUEST){lastDailyZone=null;loadOnlineDaily();}
     if(publicPlazaRetry&&roomName===WORLD_LIVE_REQUEST&&!worldMeetInvite&&!liveMeetVisit){
      const fallback=publicPlazaRetry;publicPlazaRetry=null;
      if(Date.now()<=fallback.expires){
@@ -7725,6 +7735,7 @@ async function connectLive(roomName=WORLD_LIVE_REQUEST,force=false){
    liveSocket=null;resetLiveRoomPresentation();syncCountryChatSend();onlineCount();renderPlotVisitTools();
    if(liveReplaced){liveFeed('⚠️ Esta cuenta ya está abierta en otra sesión.');return;}
    if(hiddenAt)return;
+   if(event.code===4004&&paidEntry){if(liveMeetVisit)returnFromLiveMeet();else connectLive(WORLD_LIVE_REQUEST,true);return;}
    if(event.code===4003&&roomName.startsWith('plot:')){toast('🔒 Esa Tierra ha cambiado sus permisos. Volviendo a la plaza.');connectLive(WORLD_LIVE_REQUEST);return;}
    liveFeed('🔄 Reconectando…');retry(3000);
   };
