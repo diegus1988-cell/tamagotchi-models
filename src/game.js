@@ -4882,14 +4882,14 @@ function syncWhisperTargets(force=false){
 function openPrivateChat(preferred=null){
  if(!player||liveRoom!==WORLD_LIVE_REQUEST&&!plotReturn){toast('🌿 Conéctate a tu mundo para hablar en privado.');return;}
  closeSocialHub();closePlazaChat();
- const panel=$('#privateChatOverlay');panel.hidden=false;if(typeof preferred==='string')whisperPartner=preferred;else if(lastWhisperFrom)whisperPartner=lastWhisperFrom;
+ const panel=$('#privateChatOverlay');showDinoChat(panel);if(typeof preferred==='string')whisperPartner=preferred;else if(lastWhisperFrom)whisperPartner=lastWhisperFrom;
  privateStatus(liveRosterReady()?'':'Conectando…');nextWhisperDirectory=0;
  if(!liveRosterReady())connectLive(liveRoom);
  if(liveRoom===WORLD_LIVE_REQUEST)loadFriends().then(()=>syncWhisperTargets(true));
  syncWhisperTargets(true);syncTelegramBackButton();
 }
 function closePrivateChat(){
- const p=$('#privateChatOverlay');if(!p||p.hidden)return;p.hidden=true;syncTelegramBackButton();
+ const p=$('#privateChatOverlay');if(!p||p.hidden)return;hideDinoChat(p);syncTelegramBackButton();
 }
 function handleWhisperMessage(m){
  if(m.type==='pet_whisper_directory'){if(Array.isArray(m.peers))serverWhisperPeers=m.peers;syncWhisperTargets(true);return;}
@@ -7027,6 +7027,24 @@ window.addEventListener('online',()=>{if(!gameStarted||hiddenAt)return;if(online
 async function registerOnlinePet(){const tg=window.Telegram?.WebApp;if(!tg?.initData)return false;const response=await fetch('/api/setup',{method:'POST',headers:{'content-type':'application/json','x-telegram-init-data':tg.initData},signal:globalThis.AbortSignal?.timeout?.(8500),body:JSON.stringify({name:petName,species:'Dinosaurio',sex:sex==='macho'?'male':'female',color})});if(!response.ok){let detail='No se pudo registrar la mascota online.';try{const data=await response.json();detail=data.error||detail;}catch(_){}throw Object.assign(new Error(detail),{status:response.status});}return true;}
 let dinoViewportBound=false,dinoViewportHeight=0,dinoLegacyViewport=null;
 function validDinoHeight(value){return Number.isFinite(value)&&value>100?value:null;}
+function layoutDinoChat(){
+ const vv=window.visualViewport,tg=window.Telegram?.WebApp;
+ const width=Math.max(1,Math.floor(vv?.width||window.innerWidth));
+ const height=Math.max(1,Math.floor(Math.min(validDinoHeight(vv?.height)??window.innerHeight,validDinoHeight(tg?.viewportHeight)??Infinity)));
+ const screen=$('#dinoChatScreen');if(!screen)return;
+ screen.style.cssText='--chat-vw:'+width+'px;--chat-vh:'+height+'px;--chat-vleft:'+Math.max(0,Math.floor(vv?.offsetLeft||0))+'px;--chat-vtop:'+Math.max(0,Math.floor(vv?.offsetTop||0))+'px;';
+ screen.classList.toggle('chat-compact',height<435);
+ screen.classList.toggle('chat-very-short',height<250);
+}
+function showDinoChat(panel){
+ const screen=$('#dinoChatScreen');layoutDinoChat();screen.hidden=false;panel.hidden=false;
+}
+function hideDinoChat(panel){
+ if(!panel||panel.hidden)return;
+ if(panel.contains(document.activeElement))document.activeElement.blur();
+ panel.hidden=true;
+ if($('#plazaChatOverlay').hidden&&$('#privateChatOverlay').hidden)$('#dinoChatScreen').hidden=true;
+}
 function syncDinoViewport(stableCommit=false){
  const tg=window.Telegram?.WebApp,editing=dinoTextControl(document.activeElement);
  const stable=validDinoHeight(tg?.viewportStableHeight),reported=validDinoHeight(tg?.viewportHeight);
@@ -7042,6 +7060,7 @@ function syncDinoViewport(stableCommit=false){
  }
  const visible=Math.min(height,validDinoHeight(window.visualViewport?.height)??height,reported??height);
  root.style.setProperty('--dino-keyboard-overlap',(editing?Math.max(0,Math.floor(height-visible)):0)+'px');
+ if(!$('#dinoChatScreen')?.hidden)layoutDinoChat();
 }
 function bindDinoViewport(){
  if(dinoViewportBound)return;dinoViewportBound=true;
@@ -7057,6 +7076,7 @@ function bindDinoViewport(){
  const observe=()=>resize();
  if(typeof ResizeObserver==='function'){const observer=new ResizeObserver(observe);observer.observe($('#scene'));}
  window.visualViewport?.addEventListener('resize',observe);
+ window.visualViewport?.addEventListener('scroll',observe);
  window.addEventListener('resize',observe);
  document.addEventListener('focusin',observe);
  document.addEventListener('focusout',()=>queueMicrotask(observe));
@@ -7124,7 +7144,7 @@ async function openOnlineShortcut(mode){
   if(!ready){toast(registrationNeedsReopen?'🌐 Sesión caducada. Abre Tamagotchi desde el bot.':'🌐 Aún sin conexión. El juego volverá a intentarlo.');return;}
  }
  if(liveReplaced){liveReplaced=false;connectLive(liveRoom);}
- if(mode==='chat'){openPlazaChat();$('#liveText')?.focus();return;}
+ if(mode==='chat'){openPlazaChat();return;}
  if(mode==='games'){openSocialHub('players','socialGamesArea');return;}
  openSocialHub('players','publicWorldEntry');
 }
@@ -8104,16 +8124,16 @@ for(const [id,key] of Object.entries(chatNoticeControls))$('#'+id)?.addEventList
 function requestCountryChatHistory(){
  if(liveRoom===WORLD_LIVE_REQUEST&&liveRosterReady())sendPlazaGame({type:'country_chat_history'});
 }
-function openPlazaChat(focus=true){
+function openPlazaChat(){
  closePrivateChat();
  const overlay=$('#plazaChatOverlay');closeSocialHub();if(!overlay)return;
- plazaOpen=true;overlay.hidden=false;countryChatStatus('');syncCountryChatSend();$('#chatLog')?.classList.add('visible');loadChatAlerts();requestCountryChatHistory();
+ plazaOpen=true;showDinoChat(overlay);countryChatStatus('');syncCountryChatSend();$('#chatLog')?.classList.add('visible');loadChatAlerts();requestCountryChatHistory();
  if(liveRoom!=='world:dinomundo'||liveSocket?.readyState!==1){connectLive('world:dinomundo');}
- syncTelegramBackButton();if(focus)setTimeout(()=>{if(plazaOpen)$('#liveText')?.focus();},80);
+ syncTelegramBackButton();
 }
 setInterval(()=>{if(plazaOpen&&liveRosterReady())requestCountryChatHistory();},12000);
 function closePlazaChat(){
- const overlay=$('#plazaChatOverlay');if(overlay)overlay.hidden=true;plazaOpen=false;syncTelegramBackButton();
+ const overlay=$('#plazaChatOverlay');hideDinoChat(overlay);plazaOpen=false;syncTelegramBackButton();
 }
 function closeSocialHub(){requestedPublicEntry=false;const hub=$('#socialHub');if(hub)hub.hidden=true;dockSocialGameBar();syncTelegramBackButton();}
 function handleAppBack(){

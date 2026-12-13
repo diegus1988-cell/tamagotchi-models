@@ -701,3 +701,22 @@ header>div:first-child{min-width:0;flex:1 1 125px}
 #game .plaza-chat-overlay .chat-log{background:#e4efdf}
 #game .plaza-chat-overlay .live-chat-panel input{background:#fff}
 .country-chat-status:not(:empty){color:#365141}
+
+/* The on-screen keyboard resizes the chat, never the map or the chat's parent. */
+#dinoChatScreen[hidden],#dinoChatScreen .plaza-chat-overlay[hidden]{display:none!important}
+#dinoChatScreen{position:fixed;z-index:1000;left:var(--chat-vleft,0px);top:var(--chat-vtop,0px);width:var(--chat-vw,100vw);height:var(--chat-vh,100dvh);display:flex;justify-content:center;align-items:stretch;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);background:#dcebd4;overflow:hidden;isolation:isolate}
+#dinoChatScreen .plaza-chat-overlay{position:relative;inset:auto;width:min(100%,700px);height:100%;margin:0;padding:12px;gap:8px;min-height:0;background:#f4faef;border:0;border-radius:0;box-shadow:none;overflow:hidden;opacity:1;animation:none;transition:none}
+#dinoChatScreen .plaza-chat-head,#dinoChatScreen .live-chat-panel,#dinoChatScreen .chat-alert-options,#dinoChatScreen #privateChatTarget{flex:0 0 auto}
+#dinoChatScreen .plaza-chat-head button,#dinoChatScreen .live-chat-panel button{min-width:44px;min-height:44px}
+#dinoChatScreen .chat-log{min-height:0;flex:1 1 0;overscroll-behavior:contain}
+#dinoChatScreen .chat-log .chat-line{flex:0 0 auto;background:#21483e}
+#dinoChatScreen input:not([type=checkbox]){min-height:44px;font-size:16px;background:#fff}
+#dinoChatScreen #privateChatTarget{width:100%;min-height:44px;border:1px solid #b5cbb0;border-radius:10px;padding:4px 8px;background:#fff;color:#214533;font-size:16px}
+#dinoChatScreen #privateChatLog:empty:after{content:'Solo las dos mascotas pueden leer esta conversación.'}
+#dinoChatScreen .chat-alert-options{padding:0 6px;color:#365d47}
+#dinoChatScreen .chat-alert-options label{display:flex;align-items:center;gap:6px;min-height:34px;font-size:12px;font-weight:850}
+#dinoChatScreen .chat-alert-options input{width:18px;height:18px;accent-color:#28794a}
+#dinoChatScreen .chat-alert-options small{display:block;font-size:10px;line-height:1.2}
+#dinoChatScreen.chat-compact{padding:0}
+#dinoChatScreen.chat-compact .plaza-chat-overlay{padding:6px 8px;gap:5px}
+#dinoChatScreen.chat-compact .chat-alert-options small,#dinoChatScreen.chat-very-short .chat-alert-options{display:none}
