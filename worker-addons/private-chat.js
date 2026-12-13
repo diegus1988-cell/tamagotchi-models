@@ -31,4 +31,5 @@ async function dinoHandleWhisper(room,ws,me,packet){
  const who=p=>({uid:p.uid,name:p.name,sex:p.sex});
  const event={type:'pet_whisper',id:crypto.randomUUID(),from:who(a.p),to:who(b.p),text,at:tick};
  dinoGameSend(b.ws,event);dinoGameSend(a.ws,event);
+ await plotMaybeAwait(room.ctx,dinoPrivateTelegramNotice(room.env,b.p._id,tick));
 }

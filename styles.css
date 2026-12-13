@@ -686,3 +686,6 @@ header>div:first-child{min-width:0;flex:1 1 125px}
 #game .online-shortcuts{grid-template-columns:repeat(5,minmax(0,1fr))}
 #game .online-shortcuts button{font-size:clamp(10px,2.7vw,13px)}
 #game #socialActions .social-travel{background:linear-gradient(180deg,#f9ffe9,#e9f4d8);border-color:#b4cf9f}
+
+#game #privacySocialPanel:not([hidden]){overflow:auto;overscroll-behavior:contain;touch-action:pan-y;padding:0 2px 6px}
+#game #privacySocialPanel>.privacy-row{flex:none}

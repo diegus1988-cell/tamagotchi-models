@@ -4646,7 +4646,7 @@ function addPetChatMessage(role,content){const log=$('#petChatLog');if(!log)retu
 async function loadPetChat(){const log=$('#petChatLog');if(!log||log.dataset.loaded==='1')return;log.innerHTML='<div class="pet-chat-empty">💚 Recuperando vuestra conversación…</div>';try{const r=await fetch('/api/chat/history',{headers:apiHeaders()});if(!r.ok)throw Error('No se pudo recuperar el historial.');const d=await r.json();log.innerHTML='';(d.messages||[]).forEach(m=>addPetChatMessage(m.role,m.content));if(!log.children.length){const empty=document.createElement('div');empty.className='pet-chat-empty';empty.textContent='💚 Aquí empieza vuestra conversación.';log.append(empty);}log.dataset.loaded='1';}catch(e){log.innerHTML='<div class="pet-chat-empty">No se pudo cargar el chat. Ábrelo desde Telegram y vuelve a intentarlo.</div>';}}
 async function sendPetChat(){const input=$('#petChatText'),send=$('#petChatSend'),message=input?.value.trim();if(!message||send?.disabled)return;if(!window.Telegram?.WebApp?.initData){toast('Abre Tamagotchi desde Telegram para hablar con tu mascota.');return;}input.value='';send.disabled=true;addPetChatMessage('user',message);const log=$('#petChatLog'),typing=document.createElement('div');typing.className='pet-chat-typing';typing.textContent='🦖 '+petName+' está pensando…';log.append(typing);log.scrollTop=log.scrollHeight;try{const r=await fetch('/api/chat',{method:'POST',headers:apiHeaders(),body:JSON.stringify({message,memory:dinoConversationMemory()})});const d=await r.json();if(!r.ok)throw Error(d.error||'No se pudo enviar el mensaje.');typing.remove();addPetChatMessage('assistant',d.reply||'¡Estoy aquí contigo! 💚');meters.happiness=Math.min(100,meters.happiness+2);refreshMood();saveProgress();}catch(e){typing.remove();addPetChatMessage('assistant','Uy, he perdido un momento la conexión. ¿Me lo repites? 💚');}finally{send.disabled=false;input.focus();}}
 function openSocialHub(tab='players',focusTo=''){closePrivateChat();const hub=$('#socialHub');if(!hub)return;closePlazaChat();hub.hidden=false;switchSocialTab(tab);syncTelegramBackButton();if(focusTo)requestAnimationFrame(()=>$('#'+focusTo)?.scrollIntoView?.({block:'start'}));if(tab==='pet'){ $('#petChatName').textContent=petName;loadPetChat();$('#petChatText').focus();}}
-function switchSocialTab(tab){document.querySelectorAll('[data-social-tab]').forEach(b=>b.classList.toggle('active',b.dataset.socialTab===tab));$('#socialInboxPanel').hidden=tab!=='inbox';if(tab==='inbox'){loadFriendInbox(true);loadOnlineMeetInbox(true);}$('#petSocialPanel').hidden=tab!=='pet';$('#playersSocialPanel').hidden=tab!=='players';$('#inviteSocialPanel').hidden=tab!=='invite';$('#privacySocialPanel').hidden=tab!=='privacy';$('#landSocialPanel').hidden=tab!=='land';if(tab==='privacy')loadSocialSettings();if(tab==='land')loadMyPlotNotes();if(tab==='players'){renderPublicWorldEntry();loadFriends();loadOnlinePlayers();loadOnlineMeetInbox(true);$('#returnOwnPublicWorld').hidden=!worldMeetInvite;}if(tab==='invite')prepareDinoInvite();dockSocialGameBar();}
+function switchSocialTab(tab){document.querySelectorAll('[data-social-tab]').forEach(b=>b.classList.toggle('active',b.dataset.socialTab===tab));$('#socialInboxPanel').hidden=tab!=='inbox';if(tab==='inbox'){loadFriendInbox(true);loadOnlineMeetInbox(true);}$('#petSocialPanel').hidden=tab!=='pet';$('#playersSocialPanel').hidden=tab!=='players';$('#inviteSocialPanel').hidden=tab!=='invite';$('#privacySocialPanel').hidden=tab!=='privacy';$('#landSocialPanel').hidden=tab!=='land';if(tab==='privacy'){loadSocialSettings();loadChatAlerts();}if(tab==='land')loadMyPlotNotes();if(tab==='players'){renderPublicWorldEntry();loadFriends();loadOnlinePlayers();loadOnlineMeetInbox(true);$('#returnOwnPublicWorld').hidden=!worldMeetInvite;}if(tab==='invite')prepareDinoInvite();dockSocialGameBar();}
 
 let walletBalance={apples:0,diamonds:0,stars:0},walletFresh=false,seenCareRequests=new Set(),careRequestsInitialized=false;
 function pickupStorageKey(){
@@ -5351,6 +5351,7 @@ async function loadOnlineMeetInbox(force=false){
 }
 const bootToFriendInbox=new URLSearchParams(location.search).get('inbox')==='1';
 const bootToGeneralChat=new URLSearchParams(location.search).get('chat')==='1';
+let bootToPrivateChat=new URLSearchParams(location.search).get('private')==='1';
 let friendInboxPending=null,friendInboxSig='',friendInboxCount=0,friendInboxSeen=null,friendInboxResponse=null,friendInboxWrite=false,friendInboxRevision=0;
 function friendInboxOpen(){return !$('#socialHub')?.hidden&&!$('#socialInboxPanel')?.hidden;}
 function updateFriendInboxBell(){
@@ -6169,7 +6170,7 @@ async function connectLive(roomName=WORLD_LIVE_REQUEST,force=false){
   socket.onmessage=e=>{if(attempt===liveAttempt&&liveSocket===socket&&!hiddenAt){try{
    const data=JSON.parse(e.data);
    if(data.type==='welcome'&&data.self){clearTimeout(welcomeDeadline);dinoLinkProblem='';}
-   handleLiveMessage(data);if(data.type==='welcome'){applyDinoMeetSpot(data);completePublicWorldEntry();if(plazaOpen)requestCountryChatHistory();}
+   handleLiveMessage(data);if(data.type==='welcome'){applyDinoMeetSpot(data);completePublicWorldEntry();if(plazaOpen)requestCountryChatHistory();if(bootToPrivateChat){bootToPrivateChat=false;openPrivateChat();}}
   }catch(_){}}};
   socket.onclose=event=>{
    clearTimeout(welcomeDeadline);
@@ -6681,7 +6682,7 @@ function ensureOnlineRegistration(manual=false){
  dinoLinkProblem='';liveFeed('🌐 Conectando tu dinosaurio a la plaza…');
  registrationPending=registerOnlinePet().then(ok=>{
   if(!ok)return false;
-  onlineRegistered=true;registrationFailures=0;loadFriendInbox();
+  onlineRegistered=true;registrationFailures=0;loadFriendInbox();loadChatAlerts();
   if(!hiddenAt){reportPetSnapshot(true);if(sceneRef)connectLive(liveRoom);syncFriendEffects();flushPickupQueue();}
   if(!friendEffectsTimer)friendEffectsTimer=setInterval(syncFriendEffects,20000);
   return true;
@@ -7754,24 +7755,33 @@ function syncTelegramBackButton(){
  if(!backButtonBound){back.onClick(handleAppBack);backButtonBound=true;}
 }
 let chatNoticeOp=null,chatNoticeValue=null;
+const chatNoticeControls={chatBotAlerts:'enabled',generalChatNotices:'enabled',privateChatNotices:'private_enabled'};
 function setChatAlertUI(value,status){
- const el=$('#chatBotAlerts'),note=$('#chatBotAlertStatus');if(!el||!note)return;
- if(value){chatNoticeValue=value;el.checked=value.enabled===true;}
- note.textContent=status||(value?.enabled?'Activado · '+countryWorldName(value.country)+' · máximo 1 cada 10 min.':'Un aviso como máximo cada 10 minutos.');
+ if(value)chatNoticeValue=value;
+ const options=$('#chatNoticesOptionsStatus'),note=$('#chatBotAlertStatus');
+ for(const [id,key] of Object.entries(chatNoticeControls)){
+  const input=$('#'+id);if(input&&chatNoticeValue)input.checked=chatNoticeValue[key]===true;
+ }
+ if(note)note.textContent=status||(chatNoticeValue?.enabled?'Activado · '+countryWorldName(chatNoticeValue.country)+' · máximo 1 cada 10 min.':'Un aviso como máximo cada 10 minutos.');
+ if(options)options.textContent=status||'Puedes desactivar cada aviso por separado.';
+}
+function setChatNoticeControls(enabled){
+ for(const id of Object.keys(chatNoticeControls)){const input=$('#'+id);if(input)input.disabled=!enabled;}
 }
 function loadChatAlerts(){
- const el=$('#chatBotAlerts');if(!el||chatNoticeOp)return;
- if(!window.Telegram?.WebApp?.initData){setChatAlertUI(null,'Abre desde el bot para activar los avisos.');return;}
- el.disabled=true;
- chatNoticeOp=socialApi('/api/social/chat-alerts').then(value=>{setChatAlertUI(value);el.disabled=false;})
-  .catch(()=>setChatAlertUI(null,'No pude cargar el ajuste. Cierra y vuelve a abrir el chat.')).finally(()=>{chatNoticeOp=null;});
+ if(chatNoticeOp)return;
+ if(!window.Telegram?.WebApp?.initData){setChatAlertUI(null,'Abre desde el bot para gestionar los avisos.');return;}
+ setChatNoticeControls(false);
+ chatNoticeOp=socialApi('/api/social/chat-alerts').then(value=>{setChatAlertUI(value);})
+  .catch(()=>setChatAlertUI(null,'No pude cargar los avisos. Vuelve a abrir este menú.'))
+  .finally(()=>{chatNoticeOp=null;setChatNoticeControls(!!chatNoticeValue);});
 }
-$('#chatBotAlerts')?.addEventListener('change',event=>{
- const el=event.target;if(chatNoticeOp||!chatNoticeValue)return;
- el.disabled=true;const wanted=el.checked;
- chatNoticeOp=socialApi('/api/social/chat-alerts',{enabled:wanted}).then(value=>setChatAlertUI(value))
+for(const [id,key] of Object.entries(chatNoticeControls))$('#'+id)?.addEventListener('change',event=>{
+ if(chatNoticeOp||!chatNoticeValue)return;
+ setChatNoticeControls(false);const wanted=event.target.checked;
+ chatNoticeOp=socialApi('/api/social/chat-alerts',{[key]:wanted}).then(value=>setChatAlertUI(value))
  .catch(()=>setChatAlertUI(chatNoticeValue,'No se guardó el cambio. Vuelve a intentarlo.'))
- .finally(()=>{el.disabled=false;chatNoticeOp=null;});
+ .finally(()=>{setChatNoticeControls(true);chatNoticeOp=null;});
 });
 function requestCountryChatHistory(){
  if(liveRoom===WORLD_LIVE_REQUEST&&liveRosterReady())sendPlazaGame({type:'country_chat_history'});
@@ -7929,7 +7939,7 @@ function restoreCloudProgress(){
  });
 }
 function maybeBootToFriendInbox(){
- if((bootToFriendInbox||bootToGeneralChat)&&window.Telegram?.WebApp?.initData&&!cloudRestorePending&&localProgressLoaded&&!cloudSaveUnverified)void startGame();
+ if((bootToFriendInbox||bootToGeneralChat||bootToPrivateChat)&&window.Telegram?.WebApp?.initData&&!cloudRestorePending&&localProgressLoaded&&!cloudSaveUnverified)void startGame();
 }
 function suspendProgress(){
  stopGardenNook();stopMudTrail();stopPteroTrail();stopLakeHerdWatch();stopDinoThermalProp();
@@ -7946,7 +7956,7 @@ function renewPublicWorldPresence(){
  try{old.close(1000,'Volver al mundo');}catch(_){}
 }
 function resumeProgress(){
- if(hiddenAt){const since=hiddenAt;hiddenAt=0;if(gameStarted){notePetInteraction();fetchSharedWeather();syncFestivalBadge();loadFestivalCalendar();if(onlineRegistered){renewPublicWorldPresence();connectLive(liveRoom);syncFriendEffects();loadFriendInbox();loadOnlineDaily();flushPickupQueue();}else ensureOnlineRegistration(true);}applyOfflineProgress(since);if(gameStarted)queueDinoReunion(sceneRef,Math.max(0,Date.now()-since));resumeClock=true;refreshMood();updateHud();if(gameStarted||localProgressLoaded)saveProgress();}
+ if(hiddenAt){const since=hiddenAt;hiddenAt=0;if(gameStarted){notePetInteraction();fetchSharedWeather();syncFestivalBadge();loadFestivalCalendar();if(onlineRegistered){renewPublicWorldPresence();connectLive(liveRoom);syncFriendEffects();loadFriendInbox();if(!chatNoticeValue)loadChatAlerts();loadOnlineDaily();flushPickupQueue();}else ensureOnlineRegistration(true);}applyOfflineProgress(since);if(gameStarted)queueDinoReunion(sceneRef,Math.max(0,Date.now()-since));resumeClock=true;refreshMood();updateHud();if(gameStarted||localProgressLoaded)saveProgress();}
 }
 window.addEventListener('pagehide',()=>{suspendProgress();try{liveSocket?.close();}catch(_){}});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)suspendProgress();else resumeProgress();});
