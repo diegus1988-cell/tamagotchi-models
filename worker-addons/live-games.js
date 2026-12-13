@@ -50,8 +50,8 @@ function dinoGameView(room,game,notice=''){
  for(const [index,uid] of game.players.entries()){
   const action=DINO_LIVE_GAMES[game.mode].actions.filter((_,i)=>game.mode!=='fossils'||game.tiles[i].brushed<2);const other=dinoSocketPeer(room,game.players[1-index])?.p.name||'tu amigo';
   const enabled=game.mode==='rps'?!game.picks.has(uid):index===game.turn;
-  dinoGameSend(dinoSocketPeer(room,uid)?.ws,{type:'pet_game_state',id:game.id,mode:game.mode,other,stage:game.stage,remainingMs:Math.max(0,game.expires-Date.now()),actions:enabled?action:[],cue:game.mode==='rhythm'?game.cues[game.stage]:null,
-    ...(game.mode==='fossils'?{tiles:dinoCoopFossilView(game),otherUid:game.players[1-index]}:{}),notice:notice||(enabled?'Te toca':'Turno de '+other),score:game.mode==='rps'?[game.scores[index],game.scores[1-index]]:null});
+  dinoGameSend(dinoSocketPeer(room,uid)?.ws,{type:'pet_game_state',id:game.id,mode:game.mode,other,otherUid:game.players[1-index],suggested:game.mode==='fossils'&&index===1,stage:game.stage,remainingMs:Math.max(0,game.expires-Date.now()),actions:enabled?action:[],cue:game.mode==='rhythm'?game.cues[game.stage]:null,
+    ...(game.mode==='fossils'?{tiles:dinoCoopFossilView(game),otherUid:game.players[1-index]}:{}),notice:notice||(game.mode==='ball'?(enabled?'⚽ Te llegó la pelota. Devuélvela si quieres.':'⚽ Pelota lanzada. Esperando el pase de '+other+'.'):(enabled?'Te toca':'Turno de '+other)),score:game.mode==='rps'?[game.scores[index],game.scores[1-index]]:null});
  }
 }
 function dinoGameOutcome(a,b){
@@ -61,11 +61,25 @@ function dinoGameOutcome(a,b){
 function dinoActiveGames(room,now){
  const list=room.dinoGames??(room.dinoGames=new Map());
  for(const [key,g] of list)if(g.expires<=now||g.players.some(u=>!dinoSocketPeer(room,u))){
-  if(g.active)dinoGameMessage(room,g,{type:'pet_game_end',notice:'El juego ha terminado por desconexión o inactividad.'});
+  if(g.active)dinoGameMessage(room,g,{type:'pet_game_end',notice:g.mode==='ball'&&g.stage===1?'':'El juego ha terminado por desconexión o inactividad.'});
   else if(g.mode==='fossils')dinoGameMessage(room,g,{type:'pet_game_end',notice:'La invitación a excavar ya no está disponible.'});
   list.delete(key);
  }
  return list;
+}
+function dinoSharedPlayNear(a,b,mode,now){
+ if(mode==='fossils')return dinoFossilAtSite(a,now)&&dinoFossilAtSite(b,now);
+ return !!dinoWhisperZone(a,now)&&!!dinoWhisperZone(b,now)&&Math.abs(a.x-b.x)<=3.2;
+}
+function dinoEndIfPlayersWalkAway(room,me,now=Date.now()){
+ const list=room.dinoGames;if(!list?.size)return;
+ for(const [id,g] of list){
+  if(!g.active||!g.players.includes(me.uid))continue;
+  const [a,b]=g.players.map(uid=>dinoSocketPeer(room,uid)?.p);
+  if(dinoSharedPlayNear(a,b,g.mode,now))continue;
+  list.delete(id);
+  dinoGameMessage(room,g,{type:'pet_game_end',notice:'El juego terminó al separaros. Podéis volver a jugar cuando estéis cerca.'});
+ }
 }
 async function dinoHandleGame(room,ws,me,packet){
  const now=Date.now(),list=dinoActiveGames(room,now);
@@ -95,17 +109,21 @@ async function dinoHandleGame(room,ws,me,packet){
    dinoGameSend(ws,effect);dinoGameSend(b.ws,effect);
    return;
   }
+  if(!dinoSharedPlayNear(me,target.p,mode,now)){dinoGameSend(ws,{type:'pet_game_notice',notice:'Acércate a '+target.p.name+' para jugar. Puedes usar «Ir con esta mascota».'});return;}
   me.lastGameInvite=now;ws.serializeAttachment(me);
   const permissions=await room.env.DB.prepare('SELECT allow_invites FROM pet_social_settings WHERE owner_id=?').bind(target.p._id).first();
   if(permissions?.allow_invites===0){dinoGameSend(ws,{type:'pet_game_notice',notice:'Esa mascota no acepta invitaciones.'});return;}
+  const current=dinoSocketPeer(room,me.uid),peer=dinoSocketPeer(room,target.p.uid),tick=Date.now();
+  if(current?.ws!==ws||peer?.ws!==target.ws||!dinoSharedPlayNear(current.p,peer.p,mode,tick)){dinoGameSend(ws,{type:'pet_game_notice',notice:'La otra mascota se ha alejado.'});return;}
   if(list.size>=60||[...list.values()].some(g=>g.players.includes(me.uid)||g.players.includes(target.p.uid))){
-   dinoGameSend(ws,{type:'pet_game_notice',notice:'Hay una invitación o un juego pendiente.'});return;
+   dinoGameSend(ws,{type:'pet_game_notice',notice:'Ya hay un juego en curso. Podéis cerrarlo o alejaros para jugar a otra cosa.'});return;
   }
-  const game={id:crypto.randomUUID(),mode,players:[me.uid,target.p.uid],owners:[me._id,target.p._id],active:false,expires:now+30000,stage:0,turn:0,picks:new Map(),scores:[0,0],cues:['paw','jump','turn','jump']};
+  const game={id:crypto.randomUUID(),mode,players:[me.uid,target.p.uid],owners:[me._id,target.p._id],active:true,expires:tick+(mode==='fossils'?120000:22000),stage:0,turn:0,picks:new Map(),scores:[0,0],cues:['paw','jump','turn','jump']};
   list.set(game.id,game);
-  dinoGameSend(target.ws,{type:'pet_game_invitation',id:game.id,mode,from:me.name});
-  if(mode==='fossils')dinoGameSend(ws,{type:'pet_game_waiting',id:game.id,mode,other:target.p.name,otherUid:target.p.uid,remainingMs:Math.max(0,game.expires-Date.now())});
-  else dinoGameSend(ws,{type:'pet_game_notice',notice:'Invitación enviada a '+target.p.name+'.'});
+  if(mode==='fossils')game.tiles=makeDinoCoopFossils();
+  if(mode==='ball'){game.stage=1;game.turn=1;game.lastActionAt=tick;}
+  dinoGameView(room,game);
+  if(mode==='ball')dinoGameMessage(room,game,{type:'pet_game_effect',mode,from:me.uid,to:target.p.uid,action:'pass'});
   return;
  }
  const g=list.get(packet.id),index=g?.players.indexOf(me.uid)??-1;
@@ -128,7 +146,10 @@ async function dinoHandleGame(room,ws,me,packet){
   }
   g.active=true;g.expires=now+(g.mode==='fossils'?120000:80000);dinoGameView(room,g);return;
  }
- if(packet.type!=='pet_game_move'||!g.active||packet.stage!==g.stage||!DINO_LIVE_GAMES[g.mode].actions.includes(packet.action)||g.mode!=='rps'&&now-(g.lastActionAt||0)<350)return;
+ if(packet.type!=='pet_game_move'||!g.active||packet.stage!==g.stage||!DINO_LIVE_GAMES[g.mode].actions.includes(packet.action)||g.mode!=='rps'&&g.mode!=='ball'&&now-(g.lastActionAt||0)<350)return;
+ const [a,b]=g.players.map(uid=>dinoSocketPeer(room,uid)?.p);
+ if(!dinoSharedPlayNear(a,b,g.mode,now)){dinoEndIfPlayersWalkAway(room,me,now);return;}
+ g.expires=now+(g.mode==='fossils'?120000:30000);
  if(g.mode==='fossils'){
   if(!g.players.every(uid=>dinoFossilAtSite(dinoSocketPeer(room,uid)?.p,now))){
    list.delete(g.id);dinoGameMessage(room,g,{type:'pet_game_end',notice:'La excavación se cerró porque una mascota ya no está en el lugar.'});return;
