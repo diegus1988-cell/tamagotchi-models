@@ -6600,7 +6600,7 @@ function renderPlazaGames(){
   await socialApi('/api/social/bonds',{target:peer.friendId,kind:'friend_request'});toast('🤝 Solicitud enviada.');await loadFriends();
  }));
  if(inWorld){
-  const visit=makeSocialButton('🏡 Visitar su Tierra · 1 💎',async()=>{
+  const visit=makeSocialButton('🏡 Visitar su Tierra',async()=>{
    const peer=publicLivePlotPeers().find(p=>String(p.uid)===picker.value);
    if(!peer)throw Error('Esta mascota ya no está disponible en la sala.');
    await requestPlotEntry(peer);
@@ -7202,7 +7202,7 @@ function syncStreetDoorControls(force=false){
  $('#neighborStreetActions').classList.toggle('street-local-actions',!!room?.local);
  $('#streetMailboxOpen').hidden=!room||!!room.local;
  $('#streetVisit').hidden=!room||!!room.local;
- if(room&&!room.local)$('#streetVisit').textContent='➡️ Cruzar · 1 💎';
+ if(room&&!room.local)$('#streetVisit').textContent='➡️ Cruzar a su Tierra';
  $('#streetBall').hidden=!room?.local;
  if(neighborhood.ball)return;
  streetNotice(room?.local?'🦕 '+room.name+' · Vecino del juego':room?'🌿 El camino sigue por la Tierra de '+socialPetLabel(room):streetRouteHint(neighborhood));
@@ -7404,7 +7404,7 @@ async function loadOnlinePlayers(more=false){
    if(!/^[a-f0-9]{20}$/i.test(p.id??'')||seen.has(p.id))continue;
    seen.add(p.id);const buttons=[];
    if(p.canInvite)buttons.push(makeSocialButton('Invitar a donde estoy',()=>sendOnlineMeeting(p,'world')));
-   if(p.visit==='visit')buttons.push(makeSocialButton('Visitar · 1 💎',async()=>{
+   if(p.visit==='visit')buttons.push(makeSocialButton('Visitar',async()=>{
     try{await requestPlotEntry(p);}catch(e){onlineMeetNotice(e.message);}
    }));
    if(p.visit==='request')buttons.push(makeSocialButton('Solicitar visita',()=>sendOnlineMeeting(p,'visit')));
@@ -7445,7 +7445,7 @@ async function loadOnlineMeetInbox(force=false){
   for(const invite of rows){
    const pet=invite.pet;
    const title=invite.accepted?pet.name+' te permite visitar':invite.kind==='world'?pet.name+' te invita a '+countryWorldName(invite.country):pet.name+' quiere visitar tu Tierra';
-   const addTo=node=>{if(!node)return;const accept=invite.accepted?makeSocialButton('Visitar · 1 💎',async()=>{
+   const addTo=node=>{if(!node)return;const accept=invite.accepted?makeSocialButton('Visitar',async()=>{
     try{await requestPlotEntry(pet);}catch(e){onlineMeetNotice(e.message);if(friendInboxOpen())$('#friendInboxStatus').textContent=e.message;}
    }):makeSocialButton(invite.kind==='world'?'Entrar gratis':'Permitir 30 min',()=>answerOnlineMeeting(invite,'accept'));
    node.append(onlinePetCard({name:title},invite.accepted?[accept]:[accept,makeSocialButton('Ahora no',()=>answerOnlineMeeting(invite,'decline'))]));};addTo(box);addTo(extra);
@@ -7611,11 +7611,11 @@ $('#visitSearch')?.addEventListener('submit',async event=>{
    const item=document.createElement('article'),description=document.createElement('div'),title=document.createElement('b'),detail=document.createElement('small');
    title.textContent=socialPetLabel(pet);detail.textContent=[pet.species,pet.stage].filter(Boolean).join(' · ');
    description.append(title,detail);
-   const visit=makeSocialButton('Visitar · 1 💎',async()=>{
+   const visit=makeSocialButton('Visitar',async()=>{
     visitSearchStatus('');
     try{await requestPlotEntry(pet);}catch(err){visitSearchStatus(err.message);}
    });
-   visit.setAttribute('aria-label','Visitar a '+socialPetLabel(pet)+(detail.textContent?', '+detail.textContent:'')+' · 1 diamante');
+   visit.setAttribute('aria-label','Visitar a '+socialPetLabel(pet)+(detail.textContent?', '+detail.textContent:''));
    item.append(description,visit);box.append(item);
   }
  }catch(err){if(run===dinoVisitSearchRun)visitSearchStatus('No pude buscar ahora. Vuelve a pulsar Buscar.');}
@@ -7624,9 +7624,10 @@ $('#visitSearch')?.addEventListener('submit',async event=>{
 async function requestPlotEntry(friend,gate=null){
  if(liveMeetVisit?.target===friend.id&&!liveMeetVisit.pending){toast('Ya estás de visita. Pulsa Volver antes de solicitar otra.');return;}
  const preview=await socialApi('/api/meet/visit?target='+encodeURIComponent(friend.id));
- const {owner,spot}=preview;const dialog=$('#plotVisitConfirm');
+ const {owner,spot}=preview,price=preview.price===0?0:1;const dialog=$('#plotVisitConfirm');
  if(gate&&neighborhood!==gate.road)return;
- $('#plotVisitDetails').textContent=gate?'El sendero continúa por la Tierra de '+owner.name+'. Cruzar cuesta 1 💎 del juego al conectar.':'Ir a donde está '+owner.name+' · '+(spot.inside?'Su refugio':activeMapZone(spot.x*WORLD_W/100))+' · 1 💎 del juego cuando conectes.';
+ const cost=price===0?'Gratis entre amigos.':'1 💎 del juego al conectar.';
+ $('#plotVisitDetails').textContent=(gate?'El sendero continúa por la Tierra de '+owner.name+'. ':'Ir a donde está '+owner.name+' · '+(spot.inside?'Su refugio':activeMapZone(spot.x*WORLD_W/100))+' · ')+cost;
  const yes=$('#plotVisitYes'),no=$('#plotVisitNo');
  dialog.hidden=false;syncTelegramBackButton();yes.focus();
  no.onclick=closePlotConfirm;
@@ -7636,7 +7637,7 @@ async function requestPlotEntry(friend,gate=null){
   const terrain=gate?{name:owner.name,look:gate.neighbor.verifiedLook?connectedLandLook(gate.neighbor):null,road:snapshotRoad(gate.road),border:gate.border}:null;
   closePlotConfirm();closeSocialHub();if(neighborhood)leaveNeighborhood();rememberLiveMeetOrigin();
   leaveGuestShelter();invitedShelter=false;resumeGuestShelter=false;worldMeetInvite=null;dinoMeetFocus=null;
-  liveMeetVisit={target:friend.id,entry:crypto.randomUUID(),pending:true,terrain};
+  liveMeetVisit={target:friend.id,entry:crypto.randomUUID(),pending:true,terrain,price};
   updateDinoMeetStatus('Buscando a '+owner.name+'…');
   connectLive(WORLD_LIVE_REQUEST,true);
  };
@@ -7744,7 +7745,7 @@ async function loadFriends(){
    if(state.friend==='none')row.append(makeSocialButton('Solicitar amistad',()=>bond('friend_request')));
    if(state.friend==='incoming')row.append(makeSocialButton('Aceptar amistad',()=>bond('friend_accept')),makeSocialButton('Rechazar',()=>bond('friend_remove')));
    if(state.friend==='outgoing')row.append(makeSocialButton('Cancelar solicitud',()=>bond('friend_remove')));
-   row.append(makeSocialButton('🏡 Visitar · 1 💎',()=>requestPlotEntry(f)));
+   row.append(makeSocialButton('🏡 Visitar',()=>requestPlotEntry(f)));
    row.append(makeSocialButton('👋 Saludar',async()=>{const out=await socialApi('/api/visit',{target:f.id,action:'hello'});toast(out.message||'👋 Saludo enviado.');}));
    if(state.friend==='friends'){
     const more=document.createElement('details'),caption=document.createElement('summary');caption.textContent='Cuidar, regalar y relación';
@@ -8338,7 +8339,7 @@ async function connectLive(roomName=WORLD_LIVE_REQUEST,force=false){
   liveRetry=setTimeout(()=>{if(attempt===liveAttempt)connectLive(roomName);},ms);
  };
  try{
-  const res=await fetch('/api/live-ticket',{method:'POST',headers:apiHeaders(),signal:globalThis.AbortSignal?.timeout?.(8500),body:JSON.stringify({room:roomName,entry_id:paidEntry,visit_ack:1,world_invite:roomName===WORLD_LIVE_REQUEST?worldMeetInvite:null,live_visit:roomName===WORLD_LIVE_REQUEST?liveMeetVisit?.target:null})});
+  const res=await fetch('/api/live-ticket',{method:'POST',headers:apiHeaders(),signal:globalThis.AbortSignal?.timeout?.(8500),body:JSON.stringify({room:roomName,entry_id:paidEntry,visit_ack:1,world_invite:roomName===WORLD_LIVE_REQUEST?worldMeetInvite:null,live_visit:roomName===WORLD_LIVE_REQUEST?liveMeetVisit?.target:null,visit_price:roomName===WORLD_LIVE_REQUEST?liveMeetVisit?.price:null})});
   if(!res.ok){const err=await res.json().catch(()=>({}));const failure=Error(err.error||'No se pudo validar la sesión');failure.noRetry=res.status<500&&res.status!==408&&res.status!==429;failure.inviteExpired=err.code==='world_invite_expired';failure.auth=res.status===401;failure.visitRejected=err.code==='live_visit_unavailable';throw failure;}
   const data=await res.json();
   if(attempt!==liveAttempt||hiddenAt)return;
