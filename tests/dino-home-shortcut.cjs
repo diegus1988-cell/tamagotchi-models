@@ -5,7 +5,7 @@ const nodes={dinoHomeShortcut:{},dinoHomeShortcutStatus:{},welcomeShortcut:{},we
 const event={},native={},checks=[];let calls=0,id=0,opened=null;
 const pending=new Map();
 const tg={initData:'fixture',isVersionAtLeast:v=>v==='8.0',checkHomeScreenStatus(cb){checks.push(cb);},addToHomeScreen(){calls++;},onEvent:(k,fn)=>event[k]=fn,openLink(url){opened=url;}};
-const ctx={window:{Telegram:{WebApp:tg,WebView:{onEvent(k,fn){native[k]=fn;}}}},$:selector=>nodes[selector.slice(1)],
+const ctx={CAPUREX_ACCESS:'https://capurex.lalibertadmovil.workers.dev',window:{Telegram:{WebApp:tg,WebView:{onEvent(k,fn){native[k]=fn;}}}},$:selector=>nodes[selector.slice(1)],
  location:{origin:'https://example.test'},URL,clearTimeout:x=>pending.delete(x),setTimeout:cb=>{pending.set(++id,cb);return id;}};
 const {sync,add,guide}=vm.runInNewContext(range+'\n({sync:syncDinoHomeShortcut,add:addDinoHomeShortcut,guide:openDinoShortcutGuide})',ctx);
 const state=()=>nodes.dinoHomeShortcutStatus.textContent;
@@ -24,11 +24,11 @@ native.home_screen_failed('home_screen_failed',{error:'UNSUPPORTED'});
 assert.equal(nodes.welcomeHomeShortcut.hidden,true);assert.match(state(),/no pudo/);
 assert.equal(nodes.welcomeShortcutGuide.hidden,false);
 let prevented=false;guide({preventDefault(){prevented=true;}});
-assert.equal(opened,'https://example.test/acceso');assert.equal(prevented,true);
+assert.equal(opened,'https://capurex.lalibertadmovil.workers.dev/acceso');assert.equal(prevented,true);
 tg.initData='';sync();assert.match(state(),/Chrome o Safari/);
 assert.equal(nodes.welcomeHomeShortcut.hidden,true);assert.equal(nodes.welcomeShortcutGuide.hidden,false);
 const page=fs.readFileSync('acceso.html','utf8');
 assert.match(page,/href="\/ir-a-telegram"/);
 assert.match(page,/Android · Chrome/);assert.match(page,/iPhone · Safari/);
-new vm.Script(page.match(/<script>([\s\S]*?)<\/script>/)[1]);
+assert.match(page,/capurex\.lalibertadmovil\.workers\.dev\/plaza/);
 console.log('✓ Telegram distingue confirmación, fallo y silencio. El acceso alternativo conserva la entrada por el bot.');

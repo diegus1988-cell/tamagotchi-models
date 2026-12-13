@@ -90,3 +90,12 @@ Las plazas en directo se asignan por el país estimado de la conexión, sin pedi
 La plaza de cada país ofrece chat general con nombre y sexo del avatar, y chat privado entre mascotas presentes en la misma zona. Los mensajes privados se entregan solo a la pareja de sockets y no se guardan en la base de datos. Pelota, saltos, imitación y piedra, papel o tijera son partidas de dos con invitación y turnos. Las recompensas de juego tienen límites por jugador, pareja, modo y día. Las estrellas de juego son un saldo diferente de Telegram Stars.
 
 Una visita confirmada a una Tierra ajena cuesta un diamante del juego; la vista previa y la reconexión de la misma visita no vuelven a cobrar. Una broma en la Tierra cuesta una estrella ganada jugando. Se puede desactivar, y las visitas admiten todos, solo amigos o nadie. Las ayudas y los tomates regalados requieren amistad aceptada. Las parejas son mutuas; jugar juntos suma cariño y cada bebé requiere una nueva aceptación de los dos. La familia compartida es privada.
+
+### Accesos públicos de CapuRex
+
+- Acceso e instalación: https://capurex.lalibertadmovil.workers.dev/acceso
+- Invitación al bot: https://capurex.lalibertadmovil.workers.dev/invitar
+- Plaza online: https://capurex.lalibertadmovil.workers.dev/plaza
+- Navegador: https://capurex.lalibertadmovil.workers.dev/jugar
+
+La puerta pública solo sirve la página e iconos y redirige a la entrada vigente. La partida conserva su origen anterior para mantener los datos locales de los accesos ya instalados. El módulo `worker-addons/capurex-access.mjs` se despliega como un Worker sin secretos, con el enlace de servicio `GAME` al Worker de juego.

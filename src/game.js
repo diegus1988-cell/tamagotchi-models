@@ -8198,8 +8198,9 @@ async function saveSocialSettings(event){
  }catch(_){feedback.textContent='No se pudo confirmar el cambio. Vuelve a cargar los ajustes.';privacyReady=false;$('#retryPrivacy').hidden=false;}
  finally{privacyWriting=false;setPrivacyEditable(succeeded&&privacyReady);}
 }
+const CAPUREX_ACCESS='https://capurex.lalibertadmovil.workers.dev';
 const dinoInviteText='¡Ven a jugar conmigo a CapuRex! Abre el bot y crea tu dinosaurio 🦕';
-let dinoInviteLink='',dinoInviteLoading=null;
+let dinoInviteLink='';
 function dinoInvitePayload(url){
  const t=encodeURIComponent(dinoInviteText),shareText=encodeURIComponent(dinoInviteText+'\n'+url);
  return {url,text:dinoInviteText,telegram:'https://t.me/share/url?url='+encodeURIComponent(url)+'&text='+t,
@@ -8210,7 +8211,7 @@ function syncDinoInviteUI(){
  if(value)value.value=dinoInviteLink;
  const ready=!!dinoInviteLink;
  for(const id of ['shareInvite','shareInviteOther','copyInvite']){const btn=$('#'+id);if(btn)btn.disabled=!ready;}
- const retry=$('#inviteRetry');if(retry)retry.hidden=ready||!!dinoInviteLoading;
+ const retry=$('#inviteRetry');if(retry)retry.hidden=ready;
  const others=$('#inviteFallback');
  if(ready&&others){
   const u=dinoInvitePayload(dinoInviteLink);$('#inviteWhatsApp').href=u.whatsapp;$('#inviteMail').href=u.mail;
@@ -8285,22 +8286,13 @@ function addDinoHomeShortcut(){
 function openDinoShortcutGuide(event){
  const tg=window.Telegram?.WebApp;
  if(!tg?.initData||typeof tg.openLink!=='function')return;
- try{tg.openLink(new URL('/acceso',location.origin).href);event.preventDefault();}catch(_){}
+ try{tg.openLink(CAPUREX_ACCESS+'/acceso');event.preventDefault();}catch(_){}
 }
 function prepareDinoInvite(){
  syncDinoHomeShortcut();
- if(dinoInviteLink){syncDinoInviteUI();return Promise.resolve(dinoInviteLink);}
- if(dinoInviteLoading)return dinoInviteLoading;
- const note=$('#inviteStatus');if(note)note.textContent='Preparando el enlace…';
- dinoInviteLoading=(async()=>{
-  try{
-   const result=await fetch('/api/game/bot-launch'),data=await result.json();
-   if(!result.ok||!/^https:\/\/t\.me\/[a-zA-Z0-9_]{5,32}\?start=(?:capurex|dinomundo)$/.test(data.url||''))throw Error('No se pudo encontrar el enlace del bot.');
-   dinoInviteLink=data.url;return data.url;
-  }catch(e){if(note)note.textContent='No he podido cargar el enlace. Pulsa Reintentar.';return '';}
-  finally{dinoInviteLoading=null;syncDinoInviteUI();}
- })();
- syncDinoInviteUI();return dinoInviteLoading;
+ dinoInviteLink=CAPUREX_ACCESS+'/invitar';
+ syncDinoInviteUI();
+ return Promise.resolve(dinoInviteLink);
 }
 function shareDinomundoTelegram(){
  if(!dinoInviteLink)return;

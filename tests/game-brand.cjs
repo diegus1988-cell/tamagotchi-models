@@ -4,6 +4,7 @@ for(const s of [home,shortcut,client])assert.doesNotMatch(s,/\b(?:Dinomundo|DINO
 assert.match(home,/<title>CapuRex<\/title>/);
 assert.match(shortcut,/<meta name="apple-mobile-web-app-title" content="CapuRex">/);
 assert.match(shortcut,/href="\/ir-a-telegram"/);
+assert.match(client,/CAPUREX_ACCESS/);
 assert.match(client,/const SAVE_KEY='dinomundo-save-v5'/);
 assert.match(client,/WORLD_LIVE_REQUEST='world:dinomundo'/);
 console.log('✓ Nombre CapuRex en la bienvenida, el acceso y el juego; no cambian enlaces, partidas ni salas.');
