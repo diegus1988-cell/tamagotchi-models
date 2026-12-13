@@ -932,3 +932,13 @@ header>div:first-child{min-width:0;flex:1 1 125px}
 .with-capu-mark{padding-inline-start:1.55em;background:url("/art/brand/capurex-192.png?v=109") left center / 1.25em 1.25em no-repeat}
 
 .capurex-transfer:not([hidden]){margin:9px 0;padding:10px;border:1px solid #d5c6e7;border-radius:12px;background:#f8f1ff;color:#3e2661;font-size:12px}.capurex-transfer p{margin:0}.capurex-transfer a{display:block;margin-top:8px;color:#562680;font-weight:800}.capurex-transfer a[hidden]{display:none}
+
+#scene{position:relative}
+#game #scene>canvas:not(.road-handoff-frame){position:absolute;inset:0;width:100%!important;height:100%!important;margin:0!important}
+/* Let the game palette fill the safe areas in Android and Telegram dark mode. */
+:root{color-scheme:light}
+#scene.image-unavailable{background:linear-gradient(#8ed0e9,#e4f2c9 72%,#7dbb69)}
+#game.home-mode #scene.image-unavailable{background:#a68d69}
+#scene.image-unavailable canvas{visibility:hidden}
+#dinoRenderWarning:not([hidden]){position:absolute;inset:0;z-index:6;display:grid;place-content:center;justify-items:center;gap:8px;padding:12px;text-align:center;background:#eef6e6;color:#274730;font-size:12px;font-weight:800}
+#dinoRenderWarning button{min-height:44px;padding:7px 12px;color:#fff;background:#2d6849;border-radius:12px}
