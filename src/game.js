@@ -1532,6 +1532,74 @@ function roomColorTone(color,fallback,shade=0){
 }
 let homeFinish={wall:'original',floor:'wood',curtain:'none',length:'long',open:true};
 let homeDecorEditedAt=0,homeDecorHistory=[],roomSelection='bed',roomDecorTab='furniture';
+const ROOM_DESIGNS={
+ forest:{label:'🌿 Bosque',finish:{wall:'sage',floor:'dark',curtain:'linen',length:'long',open:true},items:{sofa:true,basket:true,picture:true},colors:{sofa:'mint',rug:'fawn',bed:'teal',plant:'gold'},positions:{sofa:{x:1610,y:393},basket:{x:1865,y:407},picture:{x:1600,y:232}}},
+ coast:{label:'🌊 Costa',finish:{wall:'sky',floor:'tile',curtain:'blue',length:'short',open:true},items:{chair:true,table:true,clock:true},colors:{bed:'blue',chair:'teal',table:'fawn',rug:'blue'},positions:{table:{x:1620,y:398},chair:{x:1705,y:389},clock:{x:1600,y:230}}}
+};
+const ROOM_DEFAULT_ITEMS=['rug','plant','lamp','toy','shelf'];
+const roomSlots=[null,null,null];
+let roomSlotIndex=0,roomSlotReplace=-1,roomSlotsLoading=false,roomSlotsLoaded=false,roomSlotStatus='';
+const roomSlotKey=i=>'dinomundo-room-design-v1-'+(i+1);
+function readRoomSlot(raw){
+ try{const item=JSON.parse(raw||'null');return item?.layout?.items&&item.layout.finish&&Number.isFinite(item.at)?item:null;}catch(_){return null;}
+}
+function loadRoomSlots(){
+ if(roomSlotsLoaded)return;
+ roomSlotsLoaded=true;
+ for(let i=0;i<3;i++){try{roomSlots[i]=readRoomSlot(localStorage.getItem(roomSlotKey(i)));}catch(_){}}
+ if(!telegramCloud()?.getItem)return;
+ roomSlotsLoading=true;let pending=3;
+ for(let i=0;i<3;i++)boundedCloudCall(done=>cloudGet(roomSlotKey(i),done),(err,raw)=>{
+  const remote=!err&&readRoomSlot(raw);
+  if(remote&&(!roomSlots[i]||remote.at>roomSlots[i].at)){
+   roomSlots[i]=remote;try{localStorage.setItem(roomSlotKey(i),raw);}catch(_){}
+  }
+  if(--pending<=0){roomSlotsLoading=false;if(decorMode()&&roomDecorTab==='designs')renderRoomDecorTools();}
+ });
+}
+function storeRoomSlot(){
+ if(!decorMode()||roomSlotsLoading)return;
+ const i=roomSlotIndex;
+ if(roomSlots[i]&&roomSlotReplace!==i){roomSlotReplace=i;roomSlotStatus='Pulsa «Reemplazar» para sobrescribir este diseño.';renderRoomDecorTools();return;}
+ const data={at:Date.now(),layout:decorSnapshot()},raw=JSON.stringify(data);
+ let stored=false;try{localStorage.setItem(roomSlotKey(i),raw);stored=true;}catch(_){}
+ roomSlots[i]=data;roomSlotReplace=-1;
+ roomSlotStatus=stored?'Diseño '+(i+1)+' guardado.':'Disponible durante esta partida.';
+ renderRoomDecorTools();
+ if(telegramCloud()?.setItem)cloudSet(roomSlotKey(i),raw,err=>{
+  if(!stored&&!err){roomSlotStatus='Diseño '+(i+1)+' guardado.';if(decorMode())renderRoomDecorTools();}
+ });
+}
+function applyRoomSlot(){
+ if(!decorMode()||!roomSlots[roomSlotIndex])return;
+ rememberDecorUndo();restoreRoomDecor(roomSlots[roomSlotIndex].layout,true);
+ roomSlotReplace=-1;roomSlotStatus='Diseño '+(roomSlotIndex+1)+' aplicado. Puedes deshacerlo.';saveHomeDecor();
+}
+function applyRoomTheme(key){
+ const theme=ROOM_DESIGNS[key];if(!theme||!decorMode())return;
+ rememberDecorUndo();
+ restoreRoomDecor({items:Object.fromEntries(ROOM_DEFAULT_ITEMS.map(k=>[k,true])),positions:{},...theme,editedAt:homeDecorEditedAt},true);
+ // Keep the essentials and ordinary decorations, then add the theme's furniture.
+ for(const k of ROOM_DEFAULT_ITEMS)homeDecor[k]=true;
+ roomSlotReplace=-1;roomSlotStatus='Estilo aplicado. Puedes deshacerlo o guardarlo.';saveHomeDecor();
+}
+function renderRoomDesignTools(area,move,make){
+ for(let i=0;i<3;i++){
+  const name='Diseño '+(i+1)+(roomSlots[i]?' ✓':'');
+  const b=make(name,()=>{roomSlotIndex=i;roomSlotReplace=-1;roomSlotStatus='';renderRoomDecorTools();},roomSlotIndex===i);
+  b.dataset.roomSlot=String(i);b.setAttribute('aria-pressed',String(i===roomSlotIndex));area.append(b);
+ }
+ for(const [key,theme] of Object.entries(ROOM_DESIGNS)){
+  const b=make(theme.label,()=>applyRoomTheme(key));b.dataset.roomTheme=key;area.append(b);
+ }
+ const save=make(roomSlotReplace===roomSlotIndex?'Reemplazar':'Guardar actual',storeRoomSlot,false,'Guardar la decoración actual en Diseño '+(roomSlotIndex+1));
+ save.id='roomSlotSave';save.disabled=roomSlotsLoading;
+ const use=make('Usar diseño',applyRoomSlot,false,'Usar Diseño '+(roomSlotIndex+1));use.id='roomSlotUse';use.disabled=!roomSlots[roomSlotIndex];
+ move.hidden=false;move.append(save,use);
+ const hint=document.createElement('span');hint.className='room-slot-hint';hint.setAttribute('role','status');
+ hint.textContent=roomSlotsLoading?'Cargando…':roomSlotStatus||(roomSlots[roomSlotIndex]?'Guardado':'Espacio libre');move.append(hint);
+}
+
 function decorMode(){return homeInside&&!guestShelter&&$('#homeDecorPanel')?.hidden===false;}
 function readRoomFinish(raw={}){
  return {wall:Object.hasOwn(ROOM_PAINT,raw?.wall)?raw.wall:'original',floor:Object.hasOwn(ROOM_FLOORS,raw?.floor)?raw.floor:'wood',
@@ -1544,8 +1612,9 @@ function roomFixedX(key){
 }
 function decorSnapshot(){return {items:{...homeDecor},positions:JSON.parse(JSON.stringify(homeDecorPositions)),finish:{...homeFinish},colors:{...furnitureColors},editedAt:homeDecorEditedAt};}
 function rememberDecorUndo(){homeDecorHistory.push(decorSnapshot());if(homeDecorHistory.length>20)homeDecorHistory.shift();}
-function restoreRoomDecor(value){
+function restoreRoomDecor(value,replace=!!value?.items&&!!value?.positions){
  if(!value||typeof value!=='object')return;
+ if(replace){homeDecor=Object.fromEntries(ROOM_DEFAULT_ITEMS.map(k=>[k,true]));homeDecorPositions={};}
  const items=value.items||value,positions=value.positions||{};
  for(const [key,item] of Object.entries(ROOM_CATALOG)){
   if(typeof items[key]==='boolean'&&item[5]!=='fixed')homeDecor[key]=items[key];
@@ -1587,7 +1656,7 @@ function openRoomDecor(){
  if(isSleeping){toast('☀️ Despierta a '+petName+' antes de mover los muebles.');return;}
  cancelDinoBedWalk(sceneRef);stopToChangeRoom();setMapRoute(null);player?.setVelocity(0,0);
  $('#homeDecorPanel').hidden=false;$('#game').classList.add('decor-editing');
- $('#gameControls').scrollTop=0;roomDecorTab='furniture';roomSelection='bed';roomColorPicker=false;renderRoomDecorTools();sceneRef?.renderHomeDecor();syncTelegramBackButton();
+ $('#gameControls').scrollTop=0;roomDecorTab='furniture';roomSelection='bed';roomColorPicker=false;roomSlotReplace=-1;roomSlotStatus='';renderRoomDecorTools();sceneRef?.renderHomeDecor();syncTelegramBackButton();
 }
 function closeRoomDecor(){
  const p=$('#homeDecorPanel');if(!p||p.hidden)return;
@@ -1604,7 +1673,7 @@ function decorateRoom(action,key){
  if(!decorMode())return;
  if(action==='color'){if(!ROOM_CATALOG[roomSelection]||roomItemColor(roomSelection)===key)return;rememberDecorUndo();if(key==='original')delete furnitureColors[roomSelection];else furnitureColors[roomSelection]=validFurnitureColor(key);saveHomeDecor();return;}
  const item=ROOM_CATALOG[key],p=homeDecorPositions[key]||{x:item?.[3],y:item?.[4],flip:false};
- if(action==='undo'){const last=homeDecorHistory.pop();if(last){restoreRoomDecor(last);saveHomeDecor();}return;}
+ if(action==='undo'){const last=homeDecorHistory.pop();if(last){restoreRoomDecor(last,true);roomSlotStatus='Cambio deshecho.';saveHomeDecor();}return;}
  if(action==='wall'||action==='floor'||action==='curtain'||action==='length'||action==='open'){
   rememberDecorUndo();homeFinish=readRoomFinish({...homeFinish,[action]:action==='open'?!homeFinish.open:key});saveHomeDecor();return;
  }
@@ -1627,7 +1696,8 @@ function renderRoomDecorTools(){
  $('#roomDecorUndo').disabled=!homeDecorHistory.length;
  for(const b of document.querySelectorAll('[data-room-decor-tab]'))b.setAttribute('aria-selected',String(b.dataset.roomDecorTab===roomDecorTab));
  area.replaceChildren();move.replaceChildren();move.hidden=roomDecorTab!=='furniture';
- if(roomDecorTab==='furniture'){
+ if(roomDecorTab==='designs'){renderRoomDesignTools(area,move,make);
+ }else if(roomDecorTab==='furniture'){
   if(roomColorPicker){
    for(const [value,[label,tone]] of Object.entries(FURNITURE_COLORS)){
     const swatch=make(label,()=>decorateRoom('color',value),roomItemColor(roomSelection)===value);
@@ -8478,7 +8548,7 @@ $('#petChat').addEventListener('click',()=>openSocialHub('pet'));
 $('#social').addEventListener('click',()=>openOnlineShortcut('friends'));
 $('#socialWorld')?.addEventListener('click',()=>openOnlineShortcut('world'));
 $('#socialInvite')?.addEventListener('click',()=>openOnlineShortcut('invite'));
-$('#socialClose').addEventListener('click',closeSocialHub);$('#plazaClose').addEventListener('click',closePlazaChat);$('#homeDecorToggle').addEventListener('click',openRoomDecor);$('#homeDecorClose').addEventListener('click',closeRoomDecor);$('#roomDecorUndo').addEventListener('click',()=>decorateRoom('undo'));for(const button of document.querySelectorAll('[data-room-decor-tab]'))button.addEventListener('click',()=>{roomDecorTab=button.dataset.roomDecorTab;roomColorPicker=false;$('#roomDecorChoices').scrollLeft=0;renderRoomDecorTools();});
+$('#socialClose').addEventListener('click',closeSocialHub);$('#plazaClose').addEventListener('click',closePlazaChat);$('#homeDecorToggle').addEventListener('click',openRoomDecor);$('#homeDecorClose').addEventListener('click',closeRoomDecor);$('#roomDecorUndo').addEventListener('click',()=>decorateRoom('undo'));for(const button of document.querySelectorAll('[data-room-decor-tab]'))button.addEventListener('click',()=>{roomDecorTab=button.dataset.roomDecorTab;roomColorPicker=false;roomSlotReplace=-1;roomSlotStatus='';if(roomDecorTab==='designs')loadRoomSlots();$('#roomDecorChoices').scrollLeft=0;renderRoomDecorTools();});
 document.querySelectorAll('[data-land-home]').forEach(b=>b.addEventListener('click',()=>chooseLandPart('home',b.dataset.landHome)));
 document.querySelectorAll('[data-land-decor]').forEach(b=>b.addEventListener('click',()=>chooseLandPart('decor',b.dataset.landDecor)));
 document.querySelectorAll('[data-land-water]').forEach(b=>b.addEventListener('click',()=>chooseLandPart('water',b.dataset.landWater)));

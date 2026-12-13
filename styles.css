@@ -737,3 +737,8 @@ header>div:first-child{min-width:0;flex:1 1 125px}
 #game #roomDecorMove button{min-width:37px;padding-inline:5px}
 #game .room-decor-choices button[style*="--swatch"]::before{content:'';display:inline-block;width:11px;height:11px;margin-right:4px;border-radius:50%;border:1px solid #485b4a;background:var(--swatch);vertical-align:-1px}
 #game.dino-short.decor-editing #gameControls{flex-basis:144px}
+
+#game .room-decor-tabs{grid-template-columns:repeat(5,minmax(0,1fr))}
+#game .room-decor-tabs button{font-size:clamp(10px,2.7vw,12px);padding-inline:1px}
+#game .room-slot-hint{flex:none;padding-inline:5px;color:#476957;font-size:11px;white-space:nowrap}
+#game #roomDecorMove :is(#roomSlotSave,#roomSlotUse){padding-inline:8px}
