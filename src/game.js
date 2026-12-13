@@ -5818,6 +5818,31 @@ let lastWhisperHome=null,lastWhisperMove=0,whisperTargetsAt=0,whisperPartner=nul
 const whispers=new Map();
 let serverWhisperPeers=null,nextWhisperDirectory=0,lastWhisperFrom=null;
 const privateDrafts=new Map(),privateUnread=new Map(),privateReadSeen=new Map(),privateReadQueue=new Set();
+let privateBlockedPeers=new Map(),privateBlockPending=false,privateBlockRevision=0;
+function updatePrivateBlockControl(peer){
+ const button=$('#privateBlockToggle'),caption=$('#privateBlockDetail');
+ if(!button||!caption)return;
+ const valid=/^[a-f0-9]{20}$/.test(peer?.friendId??''),blocked=valid&&privateBlockedPeers.has(peer.uid);
+ button.hidden=!valid;button.disabled=!valid||privateBlockPending;
+ button.textContent=blocked?'Permitir sus mensajes':'Bloquear sus mensajes';
+ button.setAttribute('aria-label',(blocked?'Permitir mensajes de ':'Bloquear mensajes de ')+(peer?.name||'esta mascota'));
+ caption.hidden=!blocked;
+}
+async function togglePrivateBlock(){
+ if(privateBlockPending)return;
+ const peer=dinoWhisperTargets().find(p=>p.uid===whisperPartner);
+ if(!/^[a-f0-9]{20}$/.test(peer?.friendId??''))return;
+ const blocked=!privateBlockedPeers.has(peer.uid);
+ privateBlockPending=true;privateBlockRevision++;updatePrivateBlockControl(peer);
+ try{
+  const result=await socialApi('/api/social/private-inbox',{action:'block_messages',target:peer.friendId,blocked});
+  if(result.ok!==true||result.blocked!==blocked)throw Error('No se pudo confirmar el cambio.');
+  if(blocked)privateBlockedPeers.set(peer.uid,peer);else privateBlockedPeers.delete(peer.uid);
+  if(whisperPartner===peer.uid)privateStatus(blocked?'Ya no recibirás mensajes privados de '+peer.name+'.':'Puedes volver a recibir mensajes de '+peer.name+'.');
+ }catch(e){if(whisperPartner===peer.uid)privateStatus(e.message);}
+ finally{privateBlockRevision++;privateBlockPending=false;syncWhisperTargets(true);refreshPrivateInbox(true);}
+}
+
 let privateReadJob=null,privateReadTimer=null,privateUnreadSig='';
 function privateInboxGroups(){
  const groups=new Map();
@@ -5883,7 +5908,9 @@ function refreshPrivateInbox(force=false){
  for(const [id,at] of privateReadSeen)if(at<=cutoff){privateReadSeen.delete(id);privateReadQueue.delete(id);}
  for(const [id,row] of privateUnread)if(row.at<=cutoff)privateUnread.delete(id);
  schedulePrivateRead();
+ const blockVersion=privateBlockRevision;
  inboxLoading=socialApi('/api/social/private-inbox').then(data=>{
+  if(!privateBlockPending&&blockVersion===privateBlockRevision&&Array.isArray(data.blocked))privateBlockedPeers=new Map(data.blocked.map(peer=>[peer.uid,peer]));
   if(typeof data.self==='string')inboxPublicSelf=data.self;
   if(Array.isArray(data.peers))inboxFriends=data.peers;
   let changed=false,latest=null,arrived=null;
@@ -5922,7 +5949,7 @@ function privateThread(uid,peer){
   draft={raw:'',rev:0,peer:null,pending:null,retry:null,status:''};
   privateDrafts.set(uid,draft);
  }
- if(peer)draft.peer={uid,name:peer.name,sex:peer.sex};
+ if(peer)draft.peer={uid,name:peer.name,sex:peer.sex,friendId:peer.friendId||draft.peer?.friendId};
  return draft;
 }
 function chooseWhisperPartner(uid,peer){
@@ -5995,6 +6022,9 @@ function dinoWhisperTargets(){
   byId.set(uid,{...peer,readOnly:true});
  }
  for(const item of privateUnread.values())if(!byId.has(item.from.uid))byId.set(item.from.uid,{...item.from,readOnly:true});
+ for(const [uid,peer] of privateBlockedPeers){
+  const live=byId.get(uid);byId.set(uid,live?{...peer,...live}:{...peer,readOnly:true});
+ }
  for(const [uid,draft] of privateDrafts)if(draft.raw&&draft.peer&&!byId.has(uid))byId.set(uid,{...draft.peer,readOnly:true});
  return [...byId.values()];
 }
@@ -6021,14 +6051,15 @@ function syncWhisperTargets(force=false){
  const available=targets.some(p=>p.uid===whisperPartner&&!p.readOnly),selected=ids.includes(whisperPartner);
  if(force||prior!==whisperPartner)renderWhisperChat();
  const unreadByPeer=new Map(privateInboxGroups().map(g=>[g.peer.uid,g.count]));
- const signature=JSON.stringify(targets.map(p=>[p.uid,!!p.readOnly,!!privateDrafts.get(p.uid)?.raw,socialPetLabel(p),unreadByPeer.get(p.uid)||0]))+(!selected&&whisperPartner?'|'+whisperPartner:'');
+ const signature=JSON.stringify(targets.map(p=>[p.uid,!!p.readOnly,!!privateDrafts.get(p.uid)?.raw,socialPetLabel(p),unreadByPeer.get(p.uid)||0,privateBlockedPeers.has(p.uid)]))+(!selected&&whisperPartner?'|'+whisperPartner:'');
  if(force||picker.dataset.ids!==signature){
   picker.dataset.ids=signature;picker.replaceChildren();
   const empty=document.createElement('option');empty.textContent=targets.length?'Elige una mascota…':'No hay conversaciones ni mascotas disponibles';empty.value='';picker.append(empty);
-  for(const peer of targets){const o=document.createElement('option');o.value=peer.uid;o.textContent=socialPetLabel(peer)+(unreadByPeer.has(peer.uid)?' · '+unreadByPeer.get(peer.uid)+' sin leer':'')+(privateDrafts.get(peer.uid)?.raw?' · borrador':'');picker.append(o);}
+  for(const peer of targets){const o=document.createElement('option');o.value=peer.uid;o.textContent=socialPetLabel(peer)+(unreadByPeer.has(peer.uid)?' · '+unreadByPeer.get(peer.uid)+' sin leer':'')+(privateDrafts.get(peer.uid)?.raw?' · borrador':'')+(privateBlockedPeers.has(peer.uid)?' · bloqueada':'');picker.append(o);}
   if(whisperPartner&&!selected){const o=document.createElement('option');o.value=whisperPartner;o.textContent='Contacto no disponible ahora';picker.append(o);}
  }
  picker.value=whisperPartner||'';picker.disabled=!targets.length;
+ updatePrivateBlockControl(targets.find(p=>p.uid===whisperPartner));
  const draft=privateDrafts.get(whisperPartner),hint=$('#privateDraftHint');
  if(hint)hint.hidden=available||!draft?.raw;
  $('#privateChatText').disabled=!available;$('#privateChatSend').disabled=!available||!!draft?.pending||!privateDraftText(draft?.raw??'');
@@ -8590,6 +8621,7 @@ $('#privateChatText')?.addEventListener('input',event=>{
  if(!draft.pending){draft.status='';privateStatus('');}
  whisperTargetsAt=0;syncWhisperTargets();
 });
+$('#privateBlockToggle')?.addEventListener('click',togglePrivateBlock);
 $('#privateChatForm')?.addEventListener('submit',event=>{event.preventDefault();sendPrivateText();});
 async function openOnlineShortcut(mode){
  if(mode==='invite'){openSocialHub('invite');return;}
