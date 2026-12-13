@@ -772,23 +772,10 @@ header>div:first-child{min-width:0;flex:1 1 125px}
 #game .valley-plan-card .dino-plan-actions{margin:0}
 #game .valley-plan-card button{min-height:44px}
 
-#game .neighbor-street-panel[hidden],#game #neighborStreetActions[hidden]{display:none!important}
-#game.on-neighbor-street #actionToolbar,#game.on-neighbor-street .online-shortcuts{display:none!important}
-#game .neighbor-street-panel{margin:0 6px;padding:8px;display:grid;gap:7px;border-radius:13px;border:1px solid #afc5a5;background:#f2f8e9;flex:none}
-#game .neighbor-street-head{display:flex;align-items:center;justify-content:space-between;gap:6px;color:#294c3c;font-size:13px}
-#game .neighbor-street-panel p{margin:0;min-height:17px;font-size:12px}
-#game #neighborStreetActions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
-#game .neighbor-street-panel button{min-height:44px;padding:4px;font-size:11px;border-radius:8px;color:#284939;background:#dcebd4}
 #game .street-mail-form{display:grid;gap:7px}
 #game .street-mail-form textarea{width:100%;font-size:16px;box-sizing:border-box;padding:8px;border:1px solid #aebf9e;border-radius:9px;resize:vertical}
 #game .street-mail-form button{min-height:44px;border-radius:10px;background:#3a6e54;color:#fff9e8;font-weight:800}
 #game #streetMailbox:not([hidden]){margin-bottom:var(--dino-keyboard-overlap,0px)}
-#game .neighbor-street-panel p{min-height:2.5em;line-height:1.25}
-#game #neighborStreetActions{min-height:44px}
-#game #neighborStreetActions[hidden]{display:grid!important;visibility:hidden}
-#game #neighborStreetActions.street-local-actions{grid-template-columns:repeat(2,minmax(0,1fr))}
-#game #neighborStreetActions button[hidden]{display:none!important}
-#game #neighborStreetActions button:disabled{opacity:.62}
 .shelter-shop-group{margin:8px 0 11px;padding:4px 8px;border:1px solid #dcdac2;border-radius:12px;background:#fff9e8}
 .shelter-shop-group h3{margin:5px 0 2px;color:#294c43;font-size:13px}
 .shelter-shop-group .shelter-shop-item:last-child{border-bottom:0}
@@ -900,3 +887,6 @@ header>div:first-child{min-width:0;flex:1 1 125px}
 
 #scene .road-handoff-frame{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2;opacity:1;transition:opacity 210ms ease-out}
 #scene .road-handoff-frame.road-handoff-done{opacity:0}
+
+#game .street-visit-actions{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+#game .street-visit-actions[hidden]{display:none!important}
