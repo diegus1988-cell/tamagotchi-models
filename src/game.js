@@ -1677,12 +1677,14 @@ function paintRainOnGlass(scene,time){
  if(!visible){scene.rainGlass?.setVisible(false);return;}
  const g=scene.rainGlass??=(scene.add.graphics().setDepth(2.43).setName('dino-rain-glass'));
  g.setVisible(true);
- if(time<(scene.nextRainGlass??0))return;scene.nextRainGlass=time+52;g.clear();
+ const lite=lighterDinoEffects();
+ if(lite===scene.rainGlassLite&&time<(scene.nextRainGlass??0))return;
+ scene.rainGlassLite=lite;scene.nextRainGlass=time+(lite?150:52);g.clear();
  const wall=scene.roomWall,baseX=scene.homeInterior.x+wall.x-wall.displayWidth/2,baseY=scene.homeInterior.y+wall.y;
  const sx=wall.displayWidth/660,sy=wall.displayHeight/261;
  g.lineStyle(1.25,0xe1f8f2,.57);
- for(const left of [70,474])for(let i=0;i<8;i++){
-  const u=(i*17+2)%80+12,from=9+(i*29+time*(.023+(i%3)*.008))%68;
+ for(const left of [70,474])for(let i=0;i<(lite?3:8);i++){
+  const u=(i*(lite?28:17)+2)%80+12,from=9+(i*29+time*(.023+(i%3)*.008))%68;
   if(u>52&&u<62||Math.abs(from-42)<3)continue;
   const x=baseX+(left+u)*sx,y=baseY+(59+from)*sy;
   g.beginPath();g.moveTo(x,y);g.lineTo(x-1.6,y+(4+i%4)*sy);g.strokePath();
@@ -4318,20 +4320,20 @@ function updateLavaTrail(scene,time){
  const near=open&&x>LAVA_ZONE_START-620&&x<LAVA_EXIT_X+700,core=near&&x>LAVA_MOUTH_X-520;
  const nearView=near?Math.max(0,Math.min(1,(x-(LAVA_ZONE_START-520))/520,(LAVA_EXIT_X+540-x)/540)):0;
  f.backdrop.setVisible(nearView>.01).setAlpha(nearView);f.lookout.setVisible(near);
- const plumeWind=near?windAlongTrail(localWeather,time,220):0,plumeClock=near?worldWeatherClock():0,still=reduceWindMotion(scene);
+ const lite=lighterDinoEffects(),plumeWind=near?windAlongTrail(localWeather,time,220):0,plumeClock=near?worldWeatherClock():0,still=lite||reduceWindMotion(scene);
  for(let i=0;i<f.nearPuffs.length;i++){
-  const smoke=f.nearPuffs[i];smoke.setVisible(nearView>.01);
+  const smoke=f.nearPuffs[i];smoke.setVisible(nearView>.01&&(!lite||i<2));
   if(!smoke.visible)continue;
-  const phase=still?i/5:((plumeClock+i*1230)%6200)/6200;
+  const phase=lite?(i+1)/3:still?i/5:((plumeClock+i*1230)%6200)/6200;
   smoke.setPosition(VOLCANO_LOOKOUT_X+55+phase*(18+plumeWind*133),222-phase*128)
    .setScale(.28+phase*1.2,.19+phase*.88).setAlpha(Math.sin(phase*Math.PI)*nearView*.70);
  }
  f.wall.setVisible(core);f.bridge.setVisible(core);f.sparks.setVisible(core);
  f.token.setVisible(core&&!careMemory.albumObsidian);
  if(!core)return;
- if(time>=f.next){
-  f.next=time+55;f.sparks.clear();const quiet=reduceWindMotion(scene);
-  for(let i=0;i<10;i++){const p=quiet?i/10:((time+i*277)%2600)/2600;
+ if(lite!==f.lite||time>=f.next){
+  f.lite=lite;f.next=time+(lite?170:55);f.sparks.clear();const quiet=lite||reduceWindMotion(scene),count=lite?4:10;
+  for(let i=0;i<count;i++){const p=quiet?(i+1)/(count+1):((time+i*277)%2600)/2600;
    const ex=LAVA_MOUTH_X+54+(i*71)%537+Math.sin(p*5+i)*9,ey=GROUND_Y+72-p*(17+(i%3)*9);
    f.sparks.fillStyle(i%2?0xffba70:0xffe6a3,Math.sin(p*Math.PI)*.74);f.sparks.fillCircle(ex,ey,1.3+(i%3)*.65);
   }
@@ -5198,12 +5200,34 @@ function makeBush(scene,x,y,s=1){
  const bush=addScenery(scene,scene.add.image(x,y,'dm-bush').setOrigin(.5,1).setScale(s).setDepth(d+.02),70*s);
  (scene.windFoliage??=[]).push({obj:bush,amount:.044});
 }
+const DINO_EFFECTS_STORAGE='tamagotchi-effects-v1';
+const dinoEffectsMedia=window.matchMedia?.('(prefers-reduced-motion: reduce)');
+let dinoEffectsMode='auto';
+try{
+ const saved=localStorage.getItem(DINO_EFFECTS_STORAGE);
+ if(saved==='light'||saved==='full')dinoEffectsMode=saved;
+}catch(_){}
+function lighterDinoEffects(){return dinoEffectsMode==='light'||dinoEffectsMode==='auto'&&!!dinoEffectsMedia?.matches;}
+function syncDinoEffectsSetting(){
+ const control=$('#dinoEffectsMode'),description=$('#dinoEffectsModeDetail'),lite=lighterDinoEffects();
+ if(control)control.value=dinoEffectsMode;
+ if(description)description.textContent=(dinoEffectsMode==='auto'?(lite?'Automático: ligero. ':'Automático: completo. '):'')+
+  (lite?'Menos gotas y movimiento de fondo. Dino y los controles no cambian.':'Se muestran todos los efectos del paisaje.');
+}
+function syncDinoAmbientTweens(scene,lite,isDay,inside){
+ const key=Number(lite)+':'+Number(isDay)+':'+Number(inside);
+ if(scene.ambientTweenKey===key)return;
+ scene.ambientTweenKey=key;
+ for(const tween of scene.weatherCloudTweens??[])if(lite||inside)tween.pause();else tween.resume();
+ for(const tween of scene.weatherStarTweens??[])if(lite||inside||isDay)tween.pause();else tween.resume();
+}
 function reduceWindMotion(scene){return (scene.windReduce??=window.matchMedia?.('(prefers-reduced-motion: reduce)')??{matches:false}).matches;}
 function updateWindScenery(scene,time){
  const hidden=homeInside||!!plotReturn;
  if(hidden){scene.windGrassArt?.setVisible(false);return;}
- const cam=scene.cameras.main.worldView,viewKey=Math.floor(cam.left/58)+':'+Math.round(cam.width);
- const reduce=reduceWindMotion(scene);
+ const lite=lighterDinoEffects(),cam=scene.cameras.main.worldView,padding=lite?190:75;
+ const viewKey=Math.floor(cam.left/(lite?145:58))+':'+Math.round(cam.width)+':'+Number(lite);
+ const reduce=lite||reduceWindMotion(scene);
  const w=reduce?null:localWeather,blowing=Number(w?.wind_speed_10m)>=7||Number(w?.wind_gust_10m)>=12;
  const g=scene.windGrassArt??=(scene.add.graphics().setName('wind-trail-grass').setDepth(1.21));
  g.setVisible(true);
@@ -5217,7 +5241,7 @@ function updateWindScenery(scene,time){
  }
  g.clear();
  for(const tuft of scene.windGrass??[]){
-  const {x,y,h}=tuft;if(x<cam.left-75||x>cam.right+75)continue;
+  const {x,y,h}=tuft;if(x<cam.left-padding||x>cam.right+padding)continue;
   const tilt=windAlongTrail(w,clock,x)*13;
   g.lineStyle(1.65,tuft.bright?0xc6d66b:0x3e8748,.85);
   g.lineBetween(x,y,x-3+tilt,y-h);g.lineBetween(x,y,x+4+tilt*.85,y-8);
@@ -8121,13 +8145,13 @@ class ValleyScene extends Phaser.Scene {
 
   this.localSun=this.add.container(12600,70).setScrollFactor(1).setDepth(-4);this.localSun.add([this.add.circle(0,0,24,0xffe58b),this.add.circle(0,0,38,0xffe58b,.18)]);
   this.localMoon=this.add.container(12600,70).setScrollFactor(1).setDepth(-4);this.localMoon.add([this.add.circle(0,0,22,0xe5edff),this.add.circle(8,-7,19,0x17284d)]);
-  this.weatherClouds=[];
-  for(let i=0;i<18;i++){const x=170+i*760,y=80+(i%3)*34,cloud=this.add.container(x,y).setDepth(-5).setScrollFactor(.72,1);cloud.add([this.add.ellipse(0,0,96,28,0xffffff,.48),this.add.ellipse(-23,-8,48,31,0xffffff,.48),this.add.ellipse(18,-10,54,34,0xffffff,.48)]);this.weatherClouds.push(cloud);this.tweens.add({targets:cloud,x:x+260,duration:22000+(i%5)*5000,yoyo:true,repeat:-1,ease:'Sine.easeInOut'});}
+  this.weatherClouds=[];this.weatherCloudTweens=[];
+  for(let i=0;i<18;i++){const x=170+i*760,y=80+(i%3)*34,cloud=this.add.container(x,y).setDepth(-5).setScrollFactor(.72,1);cloud.add([this.add.ellipse(0,0,96,28,0xffffff,.48),this.add.ellipse(-23,-8,48,31,0xffffff,.48),this.add.ellipse(18,-10,54,34,0xffffff,.48)]);this.weatherClouds.push(cloud);this.weatherCloudTweens.push(this.tweens.add({targets:cloud,x:x+260,duration:22000+(i%5)*5000,yoyo:true,repeat:-1,ease:'Sine.easeInOut'}));}
   this.weatherRain=[];for(let i=0;i<70;i++){const drop=this.add.line(0,0,0,0,0,15,0x9edbff,.72).setLineWidth(1.6).setScrollFactor(0).setDepth(19);drop.setVisible(false);this.weatherRain.push(drop);}
   this.weatherWind=[];for(let i=0;i<8;i++){const gust=this.add.line(0,0,0,0,22,0,0xe9f7ff,.22).setLineWidth(2).setScrollFactor(0).setDepth(18);gust.setVisible(false);this.weatherWind.push(gust);}
 
   this.add.circle(12600,70,45,0xfff4c7,.12).setDepth(-9).setScrollFactor(.2,1);
-  const night=this.add.rectangle(0,0,WORLD_W,GROUND_Y+30,0x111d42,0).setOrigin(0).setDepth(1.7);this.nightOverlay=night;this.stars=[];for(let i=0;i<46;i++){const star=this.add.circle((i*307)%WORLD_W,22+(i*53)%220,1+(i%2),0xffffff,.8).setDepth(1.75);this.stars.push(star);this.tweens.add({targets:star,alpha:.15,duration:700+(i%6)*180,yoyo:true,repeat:-1,delay:i*40});}
+  const night=this.add.rectangle(0,0,WORLD_W,GROUND_Y+30,0x111d42,0).setOrigin(0).setDepth(1.7);this.nightOverlay=night;this.stars=[];this.weatherStarTweens=[];for(let i=0;i<46;i++){const star=this.add.circle((i*307)%WORLD_W,22+(i*53)%220,1+(i%2),0xffffff,.8).setDepth(1.75);this.stars.push(star);this.weatherStarTweens.push(this.tweens.add({targets:star,alpha:.15,duration:700+(i%6)*180,yoyo:true,repeat:-1,delay:i*40}));}
   mountDinoParallax(this);
   mountVolcanicWildlife(this);
   mountLavaTrail(this);
@@ -8317,14 +8341,13 @@ class ValleyScene extends Phaser.Scene {
   }
   applyLocalWeather(w){
    this.lastSkyRefresh=-30000;
-   const code=Number(w?.weather_code??0),cloud=Number(w?.cloud_cover??0);
+   const cloud=Number(w?.cloud_cover??0);this.weatherFxCode=null;
    this.weatherClouds?.forEach((cl,i)=>cl.setAlpha(Math.max(.04,Math.min(.92,cloud/100*.9+(i%3)*.025))));
-   const rainy=[51,53,55,56,57,61,63,65,66,67,71,73,75,77,80,81,82,85,86,95,96,99].includes(code);
-   this.weatherRain?.forEach(d=>d.setVisible(rainy&&!homeInside));
   }
   updateWeatherEffects(time,delta){
    if(time>=(this.nextSharedWeatherTick??0)){this.nextSharedWeatherTick=time+500;updateSharedWeather();}
-   const w=localWeather,isDay=worldSceneLight?.isDay!==false;
+   const w=localWeather,isDay=worldSceneLight?.isDay!==false,lite=lighterDinoEffects();
+   syncDinoAmbientTweens(this,lite,isDay,homeInside);
    const v=this.cameras.main.worldView,solar=worldSceneLight?.window;
    if(solar&&!homeInside&&isDay){
     const t=Math.max(0,Math.min(1,(worldWeatherClock()-solar[0])/(solar[1]-solar[0])));
@@ -8342,19 +8365,23 @@ class ValleyScene extends Phaser.Scene {
     const bottom=!isDay?0x35415e:rainy?0xa2adb2:cloudy?0xd2dfe0:0xe9e5bc;
     this.skyLayer.clear();this.skyLayer.fillGradientStyle(top,top,bottom,bottom,1);this.skyLayer.fillRect(0,0,WORLD_W,GROUND_Y+180);this.lastSkyRefresh=time;
    }
-   const code=Number(w?.weather_code??0),wind=Number(w?.wind_speed_10m??0),tunnel=inLavaTunnel(player?.x),visibleWind=!homeInside&&!plotReturn&&!tunnel&&wind>=18&&!reduceWindMotion(this);
-   if(this.weatherFxCode!==code||this.weatherFxWind!==visibleWind||this.weatherFxInside!==homeInside||this.weatherFxTunnel!==tunnel){
-    this.weatherFxCode=code;this.weatherFxWind=visibleWind;this.weatherFxInside=homeInside;this.weatherFxTunnel=tunnel;
+   const code=Number(w?.weather_code??0),wind=Number(w?.wind_speed_10m??0),tunnel=inLavaTunnel(player?.x),visibleWind=!homeInside&&!plotReturn&&!tunnel&&wind>=18&&!lite&&!reduceWindMotion(this);
+   if(this.weatherFxCode!==code||this.weatherFxWind!==visibleWind||this.weatherFxInside!==homeInside||this.weatherFxTunnel!==tunnel||this.weatherFxLite!==lite){
+    this.weatherFxCode=code;this.weatherFxWind=visibleWind;this.weatherFxInside=homeInside;this.weatherFxTunnel=tunnel;this.weatherFxLite=lite;
     this.hasRain=!homeInside&&!tunnel&&[51,53,55,56,57,61,63,65,66,67,71,73,75,77,80,81,82,85,86,95,96,99].includes(code);
     this.hasWind=visibleWind;
-    this.weatherRain?.forEach(d=>d.setVisible(this.hasRain));this.weatherWind?.forEach(d=>d.setVisible(this.hasWind));
+    this.weatherRain?.forEach((d,i)=>d.setVisible(this.hasRain&&(!lite||i<22)));this.weatherWind?.forEach(d=>d.setVisible(this.hasWind));
    }
    if(!this.hasRain&&!this.hasWind)return;
    const snow=[71,73,75,77,85,86].includes(code),direction=w?.wind_direction_10m;
    const windX=direction==null?0:-Math.sin(direction*Math.PI/180)*wind;
    const vx=windX*delta*.012;
    const width=this.scale.width,height=this.scale.height;
-   this.weatherRain?.forEach((d,i)=>{if(!d.visible)return;let x=d.x+vx+delta*.015,y=d.y+delta*(snow?.12:.62);if(y>height+25){y=-20;x=Math.random()*width;}if(x< -20)x=width+20;if(x>width+20)x=-20;d.setPosition(x,y);d.setTo(0,0,snow?1:3,snow?5:15);});
+   if(this.hasRain)for(let i=0,n=Math.min(this.weatherRain.length,lite?22:Infinity);i<n;i++){
+    const d=this.weatherRain[i];let x=d.x+vx+delta*.015,y=d.y+delta*(snow?.12:.62);
+    if(y>height+25){y=-20;x=Math.random()*width;}if(x< -20)x=width+20;if(x>width+20)x=-20;
+    d.setPosition(x,y);d.setTo(0,0,snow?1:3,snow?5:15);
+   }
    this.weatherWind?.forEach((d,i)=>{if(!d.visible)return;const y=(i*41+(time*.025))%height,x=((i*89+worldWeatherClock()*(Math.sign(windX)||1)*.12)%width+width)%width;d.setPosition(x,y);d.setTo(0,0,(Math.sign(windX)||1)*(18+Math.min(30,wind)),0);});
   }
 
@@ -10085,6 +10112,14 @@ $('#valleyPlanGo')?.addEventListener('click',applyValleyPlan);
 $('#valleyPlanSkip')?.addEventListener('click',()=>{const p=valleyRenderedPlan;if(!p)return;valleyGuide.choice={key:p.key,day:careCalendarDay()};finishValleyChoice(p.key,'skip');renderValleyPlan();});$('#closeDinoPlan')?.addEventListener('click',closeDinoPlanPanel);
 $('#acceptDinoPlan')?.addEventListener('click',startDinoPlan);$('#skipDinoPlan')?.addEventListener('click',skipDinoPlan);
 $('#dinoAlbum')?.addEventListener('toggle',renderDinoAlbum);$('#openDinoNeeds')?.addEventListener('click',openNeedsPanel);$('#openDinoMood')?.addEventListener('click',openNeedsPanel);$('#closeDinoNeeds')?.addEventListener('click',closeNeedsPanel);
+$('#dinoEffectsMode')?.addEventListener('change',event=>{
+ const choice=event.target.value;if(!['auto','light','full'].includes(choice))return;
+ dinoEffectsMode=choice;
+ try{localStorage.setItem(DINO_EFFECTS_STORAGE,choice);}catch(_){}
+ syncDinoEffectsSetting();
+});
+dinoEffectsMedia?.addEventListener?.('change',syncDinoEffectsSetting);
+syncDinoEffectsSetting();
 $('#dinoNeedDetails')?.addEventListener('click',event=>{const b=event.target.closest('button[data-need-key]');if(b)performDinoNeedShortcut(b);});
 $('#openDailyMissions')?.addEventListener('click',openDailyMissions);$('#goTreeMission')?.addEventListener('click',goToTreeMission);
 $('#openDinoFestivals')?.addEventListener('click',openFestivalPanel);$('#closeDinoFestivals')?.addEventListener('click',closeFestivalPanel);
