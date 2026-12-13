@@ -6438,6 +6438,36 @@ function renderCoopFossilBoard(controls,game){
 }
 let cancelGameOnReconnect=null,tttOpenedGameId=null;
 function canResumeLiveGame(game){return !game?.local&&game?.type==='pet_game_state'&&['ball','fossils','rps','ttt'].includes(game.mode);}
+function isRpsPanel(game=liveGame){return game?.mode==='rps'&&['pet_game_state','pet_game_result'].includes(game.type);}
+function exitRpsPanel(game=liveGame){
+ if(!isRpsPanel(game))return;
+ if(game.type==='pet_game_state'){
+  if(!liveRosterReady())cancelGameOnReconnect=game.id;
+  else sendPlazaGame({type:'pet_game_cancel',id:game.id});
+ }
+ setLiveGame(null);
+}
+function makeRpsRoundRow(round,name){
+ const row=document.createElement('li'),lead=document.createElement('b'),choices=document.createElement('span');
+ const result=round.winner==='you'?'Ganaste':round.winner==='other'?'Ganó '+name:'Empate';
+ row.dataset.rpsRound=String(round.round);row.dataset.rpsWinner=round.winner;
+ lead.textContent='Ronda '+round.round+' · '+result;
+ choices.textContent='Tú: '+plazaMoves[round.you]+' · '+name+': '+plazaMoves[round.other];
+ row.append(lead,choices);return row;
+}
+function renderRpsRounds(parent,game,openHistory){
+ const rounds=(game.rounds??[]).filter(r=>r?.round>=1&&r.round<=3&&['rock','paper','scissors'].includes(r.you)&&['rock','paper','scissors'].includes(r.other));
+ if(!rounds.length)return;
+ const name=game.other||'Rival',list=document.createElement('ul');list.className='rps-rounds';list.setAttribute('aria-label','Rondas resueltas');
+ const current=game.type==='pet_game_result'?rounds:rounds.slice(-1);
+ current.forEach(r=>list.append(makeRpsRoundRow(r,name)));
+ parent.append(list);
+ if(game.type==='pet_game_result'||rounds.length<2)return;
+ const detail=document.createElement('details'),summary=document.createElement('summary'),older=document.createElement('ul');
+ detail.className='rps-history';detail.open=openHistory;summary.textContent='Rondas anteriores';older.className='rps-rounds';
+ rounds.slice(0,-1).forEach(r=>older.append(makeRpsRoundRow(r,name)));
+ detail.append(summary,older);parent.append(detail);
+}
 function isTttBoardOpen(game=liveGame){
  return game?.mode==='ttt'&&(!game.suggested||tttOpenedGameId===game.id)&&['pet_game_state','pet_game_result'].includes(game.type);
 }
@@ -6591,11 +6621,11 @@ function setLiveGame(game){
   closeFossilDig(false);closeFossilPartners();closeDinoDestinations(false);closeDinoPlanPanel();closeSocialHub();
   player?.setVelocityX(0);setMapRoute(null);resetEdgeSteering();touchDirection=0;autoWalkDirection=0;autoWalkUntil=0;
  }
- const tttFocus=document.activeElement?.dataset?.tttCell;
+ const tttFocus=document.activeElement?.dataset?.tttCell,openRpsHistory=liveGame?.id===game?.id&&$('#liveGameControls .rps-history')?.open===true;
  liveGame=game;if(!game){fossilOpenedGameId=null;tttOpenedGameId=null;}
  const bar=$('#liveGameBar'),controls=$('#liveGameControls'),heading=$('#liveGameTitle'),notice=$('#liveGameNotice');
  if(!bar||!controls||!heading||!notice)return;
- bar.hidden=!game;bar.classList.toggle('game-invitation',game?.type==='pet_game_invitation'||isWaitingFossilInvite(game));bar.classList.toggle('coop-excavation',isCoopFossilOpen(game));bar.classList.toggle('ttt-game',isTttBoardOpen(game));controls.replaceChildren();
+ bar.hidden=!game;bar.classList.toggle('game-invitation',game?.type==='pet_game_invitation'||isWaitingFossilInvite(game));bar.classList.toggle('coop-excavation',isCoopFossilOpen(game));bar.classList.toggle('ttt-game',isTttBoardOpen(game));bar.classList.toggle('rps-game',isRpsPanel(game));controls.replaceChildren();
  dockSocialGameBar();syncTelegramBackButton();if(!game)return;
  heading.textContent=(plazaModes[game.mode]||'🎮 Partida')+(game.other?' · '+game.other:'');
  notice.textContent=game.type==='pet_game_invitation'?game.from+({fossils:' quiere excavar contigo.',tomato:' quiere lanzarte un tomate de broma. Puedes decir que no.',tease:' quiere hacerte una mueca. Puedes decir que no.'}[game.mode]||' quiere jugar contigo.'):(game.notice||'')+(game.cue?' · Imita: '+plazaMoves[game.cue]:'')+(game.score?' · '+game.score.join('–'):'');
@@ -6626,6 +6656,20 @@ function setLiveGame(game){
    renderCoopFossilBoard(controls,game);
    controls.append(makeSocialButton(game.type==='pet_game_result'?'Cerrar':'Salir del juego',closeCoopFossilGame));
    if(newCoop)controls.lastElementChild?.focus();
+   return;
+  }
+  if(isRpsPanel(game)){
+   const score=Array.isArray(game.score)?' · Tú '+game.score[0]+'–'+game.score[1]+' '+(game.other||'Rival'):'';
+   notice.textContent=(game.notice??'')+score;
+   renderRpsRounds(controls,game,openRpsHistory);
+   const actions=document.createElement('div');actions.className='dino-social-buttons rps-actions';
+   for(const action of game.actions??[])actions.append(makeSocialButton(plazaMoves[action],()=>{
+    if(liveGame===game&&sendPlazaGame({type:'pet_game_move',id:game.id,stage:game.stage,action}))for(const b of actions.querySelectorAll('button[data-rps-choice]'))b.disabled=true;
+   }));
+   [...actions.children].forEach(b=>{b.dataset.rpsChoice='';});
+   const close=makeSocialButton(game.type==='pet_game_result'?'Cerrar':'Dejar partida',()=>exitRpsPanel(game));
+   actions.append(close);controls.append(actions);
+   if(game.type==='pet_game_result')close.focus();
    return;
   }
   if(game.mode==='ttt'){
@@ -6721,6 +6765,11 @@ function handlePlazaGameMessage(m){
     careMemory={...careMemory,albumCoopFossils:careCalendarDay()};renderDinoAlbum();saveProgress();
    }
    setLiveGame({...liveGame,type:'pet_game_result',notice:m.notice,tiles:m.tiles,actions:[],remainingMs:null});$('#liveGameControls')?.lastElementChild?.focus();return;
+  }
+  if(m.mode==='rps'&&m.completed===true&&m.id===liveGame?.id&&playedMode==='rps'&&liveGame.type==='pet_game_state'){
+   setLiveGame({...liveGame,type:'pet_game_result',notice:m.notice,score:m.score,rounds:m.rounds,actions:[],remainingMs:null,paused:false});
+   if(m.earned){loadWallet();toast(m.notice+' +1 ⭐ del juego y +1 🍅.');}
+   meters.happiness=Math.min(100,meters.happiness+12);rememberPetCare('play');showPetThought('💚');updateHud();saveProgress();return;
   }
   if(m.mode==='ttt'&&m.completed===true&&m.id===liveGame?.id&&playedMode==='ttt'){
    setLiveGame({...liveGame,type:'pet_game_result',notice:m.notice,cells:m.cells,line:m.line,actions:[],remainingMs:null,paused:false});
@@ -10178,7 +10227,7 @@ $('#actionToolbar')?.addEventListener('click',event=>{
  if(event.target.closest('[data-primary-action]')&&mobileActionsOpen())toggleMobileActions(false);
 });
 $('#scene')?.addEventListener('pointerdown',()=>{if(mobileActionsOpen())toggleMobileActions(false);},{passive:true});
-function hasDinoDetailPanel(){return $('#streetMailbox')?.hidden===false||$('#dinoConnectionPanel')?.hidden===false||isCoopFossilOpen()||isTttBoardOpen()||$('#plotVisitConfirm')?.hidden===false||$('#fossilPartners')?.hidden===false||$('#fossilPanel')?.hidden===false||$('#caveMemoryPanel')?.hidden===false||$('#dinoDestinations')?.hidden===false||$('#dinoPlanPanel')?.hidden===false||$('#needsPanel')?.hidden===false||$('#festivalPanel')?.hidden===false||$('#plotGuestPanel')?.hidden===false;}
+function hasDinoDetailPanel(){return $('#streetMailbox')?.hidden===false||$('#dinoConnectionPanel')?.hidden===false||isCoopFossilOpen()||isTttBoardOpen()||isRpsPanel()||$('#plotVisitConfirm')?.hidden===false||$('#fossilPartners')?.hidden===false||$('#fossilPanel')?.hidden===false||$('#caveMemoryPanel')?.hidden===false||$('#dinoDestinations')?.hidden===false||$('#dinoPlanPanel')?.hidden===false||$('#needsPanel')?.hidden===false||$('#festivalPanel')?.hidden===false||$('#plotGuestPanel')?.hidden===false;}
 function hasDinoBackLayer(){
  return !!(decorMode()||sceneRef?.hillRace||hasDinoDetailPanel()||plazaOpen||
   $('#privateChatOverlay')?.hidden===false||$('#socialHub')?.hidden===false||
@@ -10247,6 +10296,7 @@ function handleAppBack(){
  if($('#plotVisitConfirm')?.hidden===false){closePlotConfirm();return;}
  if(isCoopFossilOpen()){closeCoopFossilGame();return;}
  if(isTttBoardOpen()){exitTttBoard();return;}
+ if(isRpsPanel()){exitRpsPanel();return;}
  if($('#fossilPartners')?.hidden===false){closeFossilPartners(true);return;}
  if($('#fossilPanel')?.hidden===false){closeFossilDig();return;}
  if($('#caveMemoryPanel')?.hidden===false){closeCaveMemory();return;}

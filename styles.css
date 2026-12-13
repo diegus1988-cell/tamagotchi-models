@@ -374,6 +374,14 @@ header>div:first-child{min-width:0;flex:1 1 125px}
 #game .live-game-bar small{display:block;margin:2px 0 4px}
 #game .live-game-bar.coop-excavation{position:absolute;z-index:28;top:50%;left:50%;transform:translate(-50%,-50%);width:min(390px,calc(100% - 24px));max-height:calc(100% - 24px);overflow:auto;margin:0;padding:12px;background:#fff9e6;box-shadow:0 6px 26px #172b2a66}
 #game .live-game-bar.ttt-game{position:absolute;z-index:28;top:50%;left:50%;transform:translate(-50%,-50%);width:min(270px,calc(100% - 24px));max-height:calc(100% - 20px);overflow:auto;margin:0;padding:10px;background:#fff9e6;box-shadow:0 6px 26px #172b2a66}
+#game .live-game-bar.rps-game{position:absolute;z-index:28;top:10px;left:50%;transform:translateX(-50%);width:min(310px,calc(100% - 32px));max-height:calc(100% - 20px);overflow:auto;margin:0;padding:8px;background:#fff9e6;box-shadow:0 6px 26px #172b2a66}
+#game .rps-game #liveGameControls{display:flex;flex-direction:column;align-items:stretch;gap:4px}
+#game .rps-rounds{list-style:none;padding:0;margin:0;display:grid;gap:3px}
+#game .rps-rounds li{padding:3px 6px;background:#fffcf2;border:1px solid #dfe1c4;border-radius:7px;line-height:1.2;font-size:12px;overflow-wrap:anywhere}
+#game .rps-rounds li[data-rps-winner=you]{background:#e2f2d4}
+#game .rps-rounds li b,#game .rps-rounds li span{display:block}
+#game .rps-history summary{cursor:pointer;font-size:12px}
+#game .rps-actions{margin-top:0}
 #game .ttt-game #liveGameControls{display:flex;flex-direction:column;align-items:stretch}
 #game .dino-ttt-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:3px 0 5px}
 #game .dino-ttt-grid button{min-height:44px;background:#eef3d8;color:#255744;border:1px solid #aeb995;border-radius:8px;font-size:26px;line-height:1}
