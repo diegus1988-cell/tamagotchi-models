@@ -10,13 +10,13 @@
   "theme_color": "#e9f4dc",
   "icons": [
     {
-      "src": "/art/brand/capurex-192.png",
+      "src": "/art/brand/capurex-192.png?v=109",
       "type": "image/png",
       "sizes": "192x192",
       "purpose": "any"
     },
     {
-      "src": "/art/brand/capurex-512.png",
+      "src": "/art/brand/capurex-512.png?v=109",
       "type": "image/png",
       "sizes": "512x512",
       "purpose": "any"

@@ -926,3 +926,9 @@ header>div:first-child{min-width:0;flex:1 1 125px}
 #game .dino-game-settings .dino-effects-select{min-height:44px;margin-top:3px}
 #game #dinoSoundToggle{width:24px;height:24px;accent-color:#347e53;margin:0 8px}
 #game #dinoMissionsPanel .dino-missions{margin:0}
+
+/* CapuRex: illustration and brand marks do not alter the pet canvas. */
+.capurex-hero{--capu-hero-size:clamp(112px,23dvh,176px);flex:none;height:var(--capu-hero-size);min-height:var(--capu-hero-size);background:radial-gradient(ellipse at 50% 50%,#8d40d9 0,#452079 70%,#2d1453 100%);box-shadow:0 7px 22px #411d7433,inset 0 0 0 1px #e9c2ff92}
+.brand-hero-art{display:block;width:calc(var(--capu-hero-size) - 12px);height:calc(var(--capu-hero-size) - 12px);aspect-ratio:1;object-fit:contain;border-radius:18px}
+.invite-art img{display:block;margin:auto;border-radius:12px;box-shadow:0 3px 12px #411d743d}
+.with-capu-mark{padding-inline-start:1.55em;background:url("/art/brand/capurex-192.png?v=109") left center / 1.25em 1.25em no-repeat}
