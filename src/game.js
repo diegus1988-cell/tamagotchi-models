@@ -2567,7 +2567,8 @@ function syncGameSky(scene){
  gradient.addColorStop(0,top);gradient.addColorStop(1,bottom);ctx.fillStyle=gradient;ctx.fillRect(0,0,4,256);canvas.refresh();
 }
 function outdoorCameraZoom(width){return Math.max(.38,Math.min(1,width/760));}
-function outdoorCameraCenterY(height,zoom){return GROUND_Y-(height/zoom)*.17-3.5/zoom;}
+
+function outdoorCameraCenterY(height,zoom){return GROUND_Y-(height/zoom)*.17-13/zoom;}
 function followDinoOutdoors(scene=sceneRef){
  const c=scene?.cameras?.main;if(!c||!player)return;
  syncDinoCanvasSize(scene);
@@ -3007,7 +3008,7 @@ function saveCreation(){
  saveProgress();
 }
 function ageInfo(){const days=Math.floor(Math.max(0,Date.now()-bornAt)/86400000);const stage=days<3?'Bebé':days<10?'Joven':days<35?'Adulto':'Anciano';const nextStageDays=days<3?3-days:days<10?10-days:days<35?35-days:null;const scale=days<3?.9+(days*.025):days<10?.975+(days-3)*.022:days<35?1.13+Math.min(.09,(days-10)*.0037):1.22;const activity=stage==='Bebé'?'curioso':stage==='Joven'?'juguetón':stage==='Adulto'?'equilibrado':'tranquilo';return {days,stage,scale,nextStageDays,activity};}
-const WORLD_W = 14000, GROUND_Y = 440;
+const WORLD_W = 14000, GROUND_Y = 440, DINO_TRAIL_CENTER_Y=GROUND_Y-3;
 const SHARED_PLAZA_LEFT=3040,SHARED_PLAZA_RIGHT=3860,SHARED_PLAZA_MID=3450;
 const onSharedPlaza=x=>Number.isFinite(x)&&x>=SHARED_PLAZA_LEFT&&x<=SHARED_PLAZA_RIGHT;
 const RIVER_LEFT=3920,RIVER_RIGHT=4310,RIVER_WATER_Y=GROUND_Y+8;
@@ -5714,7 +5715,7 @@ function mountDinoTerrain(scene,a,b){
   for(let x=lo;x<hi;x+=1500){
    const w=Math.min(hi-x,1500);
    addScenery(scene,scene.add.tileSprite(x+w/2,GROUND_Y+114,w,228,'dm-ground-'+i).setOrigin(.5).setDepth(.05),w/2);
-   addScenery(scene,scene.add.tileSprite(x+w/2,GROUND_Y+4,w,76,'dm-trail-'+i).setOrigin(.5).setDepth(.62),w/2);
+   addScenery(scene,scene.add.tileSprite(x+w/2,DINO_TRAIL_CENTER_Y,w,76,'dm-trail-'+i).setOrigin(.5).setDepth(.62),w/2);
   }
  }
 }
@@ -6646,17 +6647,19 @@ function steeringDirection(){
 function bindEdgeSteering(button,direction){
  if(!button)return;
  button.addEventListener('pointerdown',event=>{
-  if(event.button!==0||!player||hiddenAt||$('#shelterHub')?.hidden===false)return;
+  if((event.pointerType==='mouse'&&event.button!==0)||!player||hiddenAt||$('#shelterHub')?.hidden===false)return;
   if(isSleeping&&homeInside)wakeUp();else if(isSleeping)return;
   edgeSteering={direction,pointerId:event.pointerId,until:performance.now()+EDGE_TAP_MS};
-  button.setPointerCapture?.(event.pointerId);
+  try{button.setPointerCapture?.(event.pointerId);}catch(_){}
  });
  button.addEventListener('pointerup',event=>{
-  if(edgeSteering?.pointerId===event.pointerId)edgeSteering.pointerId=null;
+  if(edgeSteering?.pointerId===event.pointerId){edgeSteering.pointerId=null;edgeSteering.until=Math.max(edgeSteering.until,performance.now()+92);}
  });
  const cancel=event=>{if(edgeSteering?.pointerId===event.pointerId)resetEdgeSteering();};
  button.addEventListener('pointercancel',cancel);
- button.addEventListener('lostpointercapture',cancel);
+ button.addEventListener('lostpointercapture',event=>{
+  if(edgeSteering?.pointerId===event.pointerId){edgeSteering.pointerId=null;edgeSteering.until=performance.now()+92;}
+ });
  // Native clicks from keyboard or assistive technology have no pointer press.
  button.addEventListener('click',event=>{
   if(event.detail===0&&player&&!hiddenAt&&!isSleeping&&$('#shelterHub')?.hidden!==false)edgeSteering={direction,pointerId:null,until:performance.now()+EDGE_TAP_MS};
@@ -8098,7 +8101,7 @@ function returnConnectedLand(edge=null,instant=false){
 }
 async function offerConnectedLand(neighbor,path){
  if(neighborhood!==path||!neighbor||neighbor.local||path.opening||liveMeetVisit||$('#plotVisitConfirm')?.hidden===false)return;
- path.opening=true;player?.setVelocityX(0).setAccelerationX(0);touchDirection=0;resetEdgeSteering();
+ path.opening=true;
  try{await requestPlotEntry({...neighbor,id:neighbor.key},{road:path,border:neighbor.x,neighbor});}
  catch(e){if(neighborhood===path)streetNotice(streetError(e.message));}
  finally{if(neighborhood===path)path.opening=false;}
@@ -8348,7 +8351,7 @@ function paintStreetChunk(scene,path,index,biome){
  const phase=((lo-phaseOrigin)%512+512)%512;
  const items=[],add=o=>(items.push(o),o),foliage=[],landmarks=[],homes=path.houses.filter(p=>p.local&&p.distance>=start&&p.distance<start+w);
  add(scene.add.tileSprite(lo+w/2,GROUND_Y+114,w,228,'dm-ground-'+biome).setOrigin(.5).setDepth(.05).setTilePosition(phase,0).setName('street-valley-ground'));
- add(scene.add.tileSprite(lo+w/2,GROUND_Y+4,w,76,'dm-trail-'+biome).setOrigin(.5).setDepth(.62).setTilePosition(phase,0).setName('street-valley-trail'));
+ add(scene.add.tileSprite(lo+w/2,DINO_TRAIL_CENTER_Y,w,76,'dm-trail-'+biome).setOrigin(.5).setDepth(.62).setTilePosition(phase,0).setName('street-valley-trail'));
  let paintSeed=81081+index*139+biome*219;const rng=()=>((paintSeed=(Math.imul(paintSeed,1664525)+1013904223)>>>0)/4294967296);
  for(let d=start+44,i=0;d<start+w-30;d+=88+rng()*69,i++){
   const x=roadX(path.side,d),near=path.houses.some(h=>h.local&&Math.abs(h.x-x)<158)||!!streetLandmarkNear(path,x,106);
@@ -8420,9 +8423,7 @@ function updateStreetNeighbors(input){
  const near=streetNearbyHouse();
  if(near?.local&&near.obj?.active&&!path.ball&&!near.joinedGame)near.obj.setFlipX(player.x<near.obj.x);
  syncStreetDoorControls();
- if(near&&!near.local&&input===roadSign(path.side)&&!path.offered.has(near.key)&&Math.abs(near.x-player.x)<32){
-  path.offered.add(near.key);void offerConnectedLand(near,path);
- }
+ // Keep both arrows free: only the explicit visit button opens the confirmation.
 }
 function setStreetBallControls(round=null,locked=false){
  for(const button of [$('#ball'),$('#socialBall')]){
@@ -8855,7 +8856,12 @@ async function requestPlotEntry(friend,gate=null){
   const terrain=gate?{name:owner.name,look:gate.neighbor.verifiedLook?connectedLandLook({...gate.neighbor,color:gate.neighbor.palette}):null,road:snapshotRoad(gate.road),border:gate.border}:null;
   closePlotConfirm();closeSocialHub();rememberLiveMeetOrigin();if(neighborhood&&!terrain)leaveNeighborhood();
   leaveGuestShelter();invitedShelter=false;resumeGuestShelter=false;worldMeetInvite=null;dinoMeetFocus=null;
-  liveMeetVisit={target:friend.id,entry:crypto.randomUUID(),pending:true,terrain,price};
+  const visit=liveMeetVisit={target:friend.id,entry:crypto.randomUUID(),pending:true,terrain,price};
+  setTimeout(()=>{
+   if(liveMeetVisit!==visit||!visit.pending||hiddenAt)return;
+   toast('No se pudo completar esa visita. Puedes seguir por el camino.');
+   if(visit.terrain)returnConnectedLand();else returnFromLiveMeet();
+  },16000);
   updateDinoMeetStatus('Buscando a '+owner.name+'…');
   connectLive(WORLD_LIVE_REQUEST,true);
  };
@@ -9400,7 +9406,20 @@ function onlineCount(){
  }
 }
 setInterval(()=>{if(!hiddenAt&&liveRosterReady())loadDinoOnlineCount();if(!hiddenAt)renderValleyTogether();},1500);
-setInterval(()=>{if(!hiddenAt&&liveRosterReady())liveSocket.send('{"type":"presence_ping"}');},12000);
+const LIVE_HEARTBEAT_MS=6000,LIVE_HEARTBEAT_TIMEOUT_MS=20000;
+function checkDinoLiveHeartbeat(now=Date.now()){
+ if(hiddenAt||liveReplaced||!liveRosterReady())return;
+ const socket=liveSocket;
+ if(socket.capeHeartbeatSeen&&now-socket.capeHeartbeatSeen>LIVE_HEARTBEAT_TIMEOUT_MS){
+  dinoLinkProblem='retry';
+  // Android WebView can leave a broken network connection in OPEN state.
+  // Don't wait indefinitely for its close event.
+  void connectLive(liveRoom,true);
+  return;
+ }
+ try{socket.send('{"type":"presence_ping","ack":true}');}catch(_){try{socket.close();}catch(_){}}
+}
+setInterval(checkDinoLiveHeartbeat,LIVE_HEARTBEAT_MS);
 const peerRexClips={
  idle:[0,3,4,-1],run:[6,11,12,-1],jump:[12,12,10,0],happy:[24,27,6,-1],sad:[28,31,4,-1],
  sleep:[32,35,3,-1],eat:[36,39,7,-1],drink:[40,43,5,-1],dance:[44,47,8,-1],blink:[18,21,12,0]
@@ -10397,6 +10416,8 @@ async function connectLive(roomName=WORLD_LIVE_REQUEST,force=false){
   };
   socket.onmessage=e=>{if(attempt===liveAttempt&&liveSocket===socket&&!hiddenAt){try{
    const data=JSON.parse(e.data);
+   socket.capeHeartbeatSeen=Date.now();
+   if(data.type==='presence_pong')return;
    if(data.type==='plot_visit_ready'){
     if(paidEntry&&data.entry===paidEntry&&player?.active&&sceneRef)socket.send(JSON.stringify({type:'plot_visit_enter',entry:paidEntry}));
     return;
@@ -10406,7 +10427,10 @@ async function connectLive(roomName=WORLD_LIVE_REQUEST,force=false){
     if(!data.retry){if(liveMeetVisit?.terrain)returnConnectedLand();else if(liveMeetVisit)returnFromLiveMeet();else connectLive(WORLD_LIVE_REQUEST,true);}
     return;
    }
-   if(data.type==='welcome'&&data.self){clearTimeout(welcomeDeadline);dinoLinkProblem='';if(roomName.startsWith('plot:'))arriveInPlot(roomName);}
+   if(data.type==='welcome'&&data.self){
+    clearTimeout(welcomeDeadline);dinoLinkProblem='';
+    if(roomName.startsWith('plot:'))arriveInPlot(roomName);
+   }
    handleLiveMessage(data);if(data.type==='welcome'&&data.self){
     applyDinoMeetSpot(data);
     if(Object.hasOwn(data,'resumableGameId')||Object.hasOwn(data,'fossilGameId')||Object.hasOwn(data,'ballGameId')){
@@ -10854,7 +10878,7 @@ class ValleyScene extends Phaser.Scene {
   if(homeInside){player.setX(Phaser.Math.Clamp(player.x,1300,1900));player.setY(Phaser.Math.Linear(player.y,roomPetTargetY(this),.26));player.body?.setAllowGravity(false);player.body?.setVelocityY(0);player.body?.setAccelerationY(0);}else if(player.body&&!player.body.allowGravity){player.body.setAllowGravity(true);}
   for(const n of npcs){n.obj.setVisible(!homeInside&&!plotReturn);changeDepth(n.obj,3+Math.round(n.obj.y/8)*.008);}
   const lifeStage=ageInfo().stage,readTime=Date.now();
-  const roadBlocked=!!neighborhood&&(neighborhood.opening||liveMeetVisit?.pending||neighborhoodMailbox||$('#plotVisitConfirm')?.hidden===false||plazaOpen||$('#privateChatOverlay')?.hidden===false||$('#socialHub')?.hidden===false);
+  const roadBlocked=!!neighborhood&&(liveMeetVisit?.pending||neighborhoodMailbox||$('#plotVisitConfirm')?.hidden===false||plazaOpen||$('#privateChatOverlay')?.hidden===false||$('#socialHub')?.hidden===false);
   const textEntry=rexRallyUi.active()||roadBlocked||dinoTextControl(document.activeElement)||$('#dinoDestinations')?.hidden===false||choosingFossilPartner||isCoopFossilOpen()||isTttBoardOpen();
   const steering=textEntry?0:steeringDirection();
   const keyboardLeft=!textEntry&&(cursors.left.isDown||keys.A.isDown),keyboardRight=!textEntry&&(cursors.right.isDown||keys.D.isDown);
