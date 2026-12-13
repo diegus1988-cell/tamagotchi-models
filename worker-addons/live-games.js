@@ -5,8 +5,16 @@ const DINO_LIVE_GAMES=Object.freeze({
  rhythm:{label:'Imita el gesto',actions:['paw','jump','turn']},
  rps:{label:'Piedra, papel o tijera',actions:['rock','paper','scissors']},
  tomato:{label:'Broma del tomate',actions:[]},
- tease:{label:'Hacer muecas',actions:[]}
+ tease:{label:'Hacer muecas',actions:[]},
+ prank:{label:'Broma de confeti',actions:[]},
+ kiss:{label:'Besito',actions:[]},
+ wave:{label:'Saludar',actions:[]}
 });
+const DINO_PRANK_GESTURES=new Set(['tomato','tease','prank']);
+const DINO_QUICK_GESTURES=new Set([...DINO_PRANK_GESTURES,'kiss','wave']);
+function dinoSocialTapWindow(raw,now){
+ return (Array.isArray(raw)?raw:[]).filter(t=>Number.isFinite(t)&&t>now-4000).slice(-12);
+}
 function dinoPeerStage(birth,now=Date.now()){
  const raw=String(birth||''),iso=/^\d{4}-\d{2}-\d{2} \d/.test(raw)?raw.replace(' ','T')+'Z':raw;
  const n=Date.parse(iso),age=Number.isFinite(n)?Math.floor(Math.max(0,now-n)/86400000):0;
@@ -86,44 +94,46 @@ async function dinoHandleGame(room,ws,me,packet){
  if(packet.type==='pet_game_invite'){
   const target=dinoSocketPeer(room,String(packet.target||'')),mode=packet.mode;
   if(!Object.hasOwn(DINO_LIVE_GAMES,mode)||!me._id)return;
-  if(!target?.p?._id||target.p.uid===me.uid){dinoGameSend(ws,{type:'pet_game_notice',notice:'Esa mascota ya no está en esta sala.'});return;}
-  if(now-(me.lastGameInvite||0)<12000){dinoGameSend(ws,{type:'pet_game_notice',notice:'Espera unos segundos antes de enviar otra invitación.'});return;}
-  if((mode==='tomato'||mode==='tease')&&(me.homeInside!==false||target.p.homeInside!==false)){dinoGameSend(ws,{type:'pet_game_notice',notice:'Salid los dos al camino para jugar.'});return;}
-  if(mode==='fossils'&&(!dinoFossilAtSite(me,now)||!dinoFossilAtSite(target.p,now))){
-   dinoGameSend(ws,{type:'pet_game_notice',notice:'Las dos mascotas tienen que estar en la excavación del Cañón Rojo.'});return;
+  if(!target?.p?._id||target.p.uid===me.uid){dinoGameSend(ws,{type:'pet_game_notice',mode,notice:'Esa mascota ya no está en esta sala.'});return;}
+  if(mode==='fossils'&&!dinoSharedPlayNear(me,target.p,mode,now)){
+   dinoGameSend(ws,{type:'pet_game_notice',mode,notice:'Las dos mascotas tienen que estar en la excavación del Cañón Rojo.'});return;
   }
-  if((mode==='tomato'||mode==='tease')&&me.countryWorld!==true){dinoGameSend(ws,{type:'pet_game_notice',notice:'Las bromas de visita usan la opción de la Tierra.'});return;}
-  if(['ball','tomato','tease'].includes(mode)&&me.positionSet&&target.p.positionSet&&Math.abs(me.x-target.p.x)>3.2){
-   dinoGameSend(ws,{type:'pet_game_notice',notice:'Acércate un poco más a esa mascota para jugar.'});return;
+  if(!dinoSharedPlayNear(me,target.p,mode,now)){
+   dinoGameSend(ws,{type:'pet_game_notice',mode,notice:'Acércate a '+target.p.name+'. Puedes usar «Ir con esta mascota».'});return;
   }
-  if(mode==='tomato'||mode==='tease'){
-   if(!await dinoPlotCanPrank(room.env.DB,target.p._id)){dinoGameSend(ws,{type:'pet_game_notice',notice:'Esa mascota tiene las bromas desactivadas.'});return;}
-   const a=dinoSocketPeer(room,me.uid),b=dinoSocketPeer(room,target.p.uid),tick=Date.now();
-   if(a?.ws!==ws||b?.ws!==target.ws||a.p.countryWorld!==true||b.p.countryWorld!==true||!dinoWhisperZone(a.p,tick)||!dinoWhisperZone(b.p,tick)||Math.abs(a.p.x-b.p.x)>3.2){
-    dinoGameSend(ws,{type:'pet_game_notice',notice:'Acércate un poco más a esa mascota en el camino.'});return;
-   }
-   if(tick-(b.p.lastReceivedPrank||0)<4000){dinoGameSend(ws,{type:'pet_game_notice',notice:'Dale un respiro a esa mascota antes de otra broma.'});return;}
-   if(tick-(a.p.lastGameInvite||0)<12000){dinoGameSend(ws,{type:'pet_game_notice',notice:'Espera unos segundos antes de otra broma.'});return;}
-   ws.serializeAttachment({...a.p,lastGameInvite:tick});b.ws.serializeAttachment({...b.p,lastReceivedPrank:tick});
-   const effect={type:'pet_game_effect',mode,from:a.p.uid,to:b.p.uid,action:mode};
-   dinoGameSend(ws,effect);dinoGameSend(b.ws,effect);
-   return;
+  const quick=DINO_QUICK_GESTURES.has(mode),prank=DINO_PRANK_GESTURES.has(mode);
+  if(prank&&!await dinoPlotCanPrank(room.env.DB,target.p._id)){
+   dinoGameSend(ws,{type:'pet_game_notice',mode,notice:'Esa mascota tiene las bromas desactivadas.'});return;
   }
-  if(!dinoSharedPlayNear(me,target.p,mode,now)){dinoGameSend(ws,{type:'pet_game_notice',notice:'Acércate a '+target.p.name+' para jugar. Puedes usar «Ir con esta mascota».'});return;}
-  me.lastGameInvite=now;ws.serializeAttachment(me);
-  const permissions=await room.env.DB.prepare('SELECT allow_invites FROM pet_social_settings WHERE owner_id=?').bind(target.p._id).first();
-  if(permissions?.allow_invites===0){dinoGameSend(ws,{type:'pet_game_notice',notice:'Esa mascota no acepta invitaciones.'});return;}
+  if(!prank&&mode!=='wave'){
+   const permissions=await room.env.DB.prepare('SELECT allow_invites FROM pet_social_settings WHERE owner_id=?').bind(target.p._id).first();
+   if(permissions?.allow_invites===0){dinoGameSend(ws,{type:'pet_game_notice',mode,notice:'Esa mascota ha desactivado las interacciones.'});return;}
+  }
   const current=dinoSocketPeer(room,me.uid),peer=dinoSocketPeer(room,target.p.uid),tick=Date.now();
-  if(current?.ws!==ws||peer?.ws!==target.ws||!dinoSharedPlayNear(current.p,peer.p,mode,tick)){dinoGameSend(ws,{type:'pet_game_notice',notice:'La otra mascota se ha alejado.'});return;}
-  if(list.size>=60||[...list.values()].some(g=>g.players.includes(me.uid)||g.players.includes(target.p.uid))){
-   dinoGameSend(ws,{type:'pet_game_notice',notice:'Ya hay un juego en curso. Podéis cerrarlo o alejaros para jugar a otra cosa.'});return;
+  if(current?.ws!==ws||peer?.ws!==target.ws||!dinoSharedPlayNear(current.p,peer.p,mode,tick)){
+   dinoGameSend(ws,{type:'pet_game_notice',mode,notice:'La otra mascota se ha alejado.'});return;
   }
+  const taps=dinoSocialTapWindow(current.p[quick?'socialGestureTaps':'socialPlayStarts'],tick);
+  if(taps.length>=(quick?10:5))return;
+  taps.push(tick);ws.serializeAttachment({...current.p,[quick?'socialGestureTaps':'socialPlayStarts']:taps});
+  if(quick){
+   const received=dinoSocialTapWindow(peer.p.socialGestureReceived,tick);if(received.length>=12)return;
+   received.push(tick);peer.ws.serializeAttachment({...peer.p,socialGestureReceived:received});
+   const effect={type:'pet_game_effect',mode,from:me.uid,to:target.p.uid,action:mode};
+   dinoGameSend(ws,effect);dinoGameSend(peer.ws,effect);return;
+  }
+  const old=[...list.values()].find(g=>g.players.includes(me.uid));
+  if(old?.mode===mode&&old.players.includes(target.p.uid)){dinoGameView(room,old);return;}
+  if(list.size>=60||[...list.values()].some(g=>g!==old&&g.players.includes(target.p.uid))){
+   dinoGameSend(ws,{type:'pet_game_notice',mode,notice:target.p.name+' está jugando con otra mascota.'});return;
+  }
+  if(old){list.delete(old.id);dinoGameMessage(room,old,{type:'pet_game_end',notice:''});}
   const game={id:crypto.randomUUID(),mode,players:[me.uid,target.p.uid],owners:[me._id,target.p._id],active:true,expires:tick+(mode==='fossils'?120000:22000),stage:0,turn:0,picks:new Map(),scores:[0,0],cues:['paw','jump','turn','jump']};
   list.set(game.id,game);
   if(mode==='fossils')game.tiles=makeDinoCoopFossils();
-  if(mode==='ball'){game.stage=1;game.turn=1;game.lastActionAt=tick;}
+  if(mode==='ball'||mode==='jumps'){game.stage=1;game.turn=1;game.lastActionAt=tick;}
   dinoGameView(room,game);
-  if(mode==='ball')dinoGameMessage(room,game,{type:'pet_game_effect',mode,from:me.uid,to:target.p.uid,action:'pass'});
+  if(mode==='ball'||mode==='jumps')dinoGameMessage(room,game,{type:'pet_game_effect',mode,from:me.uid,to:target.p.uid,action:mode==='ball'?'pass':'jump'});
   return;
  }
  const g=list.get(packet.id),index=g?.players.indexOf(me.uid)??-1;

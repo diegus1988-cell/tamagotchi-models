@@ -689,3 +689,6 @@ header>div:first-child{min-width:0;flex:1 1 125px}
 
 #game #privacySocialPanel:not([hidden]){overflow:auto;overscroll-behavior:contain;touch-action:pan-y;padding:0 2px 6px}
 #game #privacySocialPanel>.privacy-row{flex:none}
+
+#game.dino-short:not(.home-mode) #gameControls .action-drawer:has(#socialActions:not([hidden])){height:auto;overflow:visible}
+#game.dino-short #socialActions:not([hidden]){grid-auto-flow:row;grid-template-columns:repeat(4,minmax(0,1fr));min-width:0}
