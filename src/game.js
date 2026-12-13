@@ -5483,7 +5483,7 @@ function makeBush(scene,x,y,s=1){
 const DINO_SOUND_STORAGE='tamagotchi-sound-v1';
 const DINO_SOUND_OUTPUT=.85;
 const DINO_APK_PREVIEW=new URLSearchParams(location.search).get('apkDemo')==='1';
-const DINO_STEP_OUTPUT=DINO_APK_PREVIEW?.61:.88;
+const DINO_STEP_OUTPUT=.61;
 function buildDinoEarthSteps(ctx){
  const rate=24000;
  return [81,137,231].map((seed,i)=>{
