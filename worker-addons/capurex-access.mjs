@@ -18,6 +18,13 @@ const redirect=location=>new Response(null,{status:302,headers:{location,'cache-
 export default {
  async fetch(request,env){
   const u=new URL(request.url),path=u.pathname;
+  if(['/cuenta-web','/cuenta-web/vincular','/cuenta-web/confirmar','/cuenta-web/salir'].includes(path)){
+   try{
+    const reply=await env.GAME.fetch(new Request(new URL(path+u.search,GAME),request,{redirect:'manual'}));
+    return new Response(reply.body,{status:reply.status,headers:capurexHeaders(reply.headers)});
+   }catch(_){return new Response('No se pudo abrir la cuenta.',{status:503,headers:{'cache-control':'no-store'}});}
+  }
+
   if(path==='/recuperar'&&request.method==='GET')return redirect(GAME+'/ir-a-telegram?recuperar=1');
   if((path==='/play'||playStatic.has(path))&&request.method==='GET'||playApi.has(path)&&['GET','POST'].includes(request.method)){
    try{
