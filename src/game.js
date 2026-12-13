@@ -7250,7 +7250,7 @@ function syncWhisperTargets(force=false){
  $('#privateZone').textContent=homeInside?dinoShelterCaption():plotReturn?'Tierra':player?activeMapZone(player.x):'Zona';
 }
 function openPrivateChat(preferred=null){
- if(!player||!window.Telegram?.WebApp?.initData){toast('🌿 Abre la partida desde Telegram para hablar en privado.');return;}
+ if(!player||!capuOnlineAccount()){toast('🌿 Conecta tu cuenta de CapuRex para hablar en privado.');return;}
  closeSocialHub();closePlazaChat();
  const panel=$('#privateChatOverlay');showDinoChat(panel);
  if(typeof preferred==='string'||whisperPartner===null&&lastWhisperFrom){const uid=typeof preferred==='string'?preferred:lastWhisperFrom;chooseWhisperPartner(uid,dinoWhisperTargets().find(p=>p.uid===uid));}
@@ -8824,7 +8824,7 @@ async function renderDinoFamily(box,friend){
  }catch(e){box.textContent=e.message;}
 }
 async function loadFriends(){
- const box=$('#friendsList');if(!box||!window.Telegram?.WebApp?.initData)return;
+ const box=$('#friendsList');if(!box||!capuOnlineAccount())return;
  renderPlazaGames();
  try{
   const [discoveryResult,linksResult]=await Promise.allSettled([socialApi('/api/friends'),socialApi('/api/social/bonds')]);
@@ -9135,7 +9135,7 @@ function updatePublicWorldBadge(){
 }
 let dinoGlobalSample=null,dinoGlobalRequest=null,dinoGlobalNext=0;
 async function loadDinoOnlineCount(force=false){
- if(hiddenAt||!liveRosterReady()||!window.Telegram?.WebApp?.initData)return;
+ if(hiddenAt||!liveRosterReady()||!capuOnlineAccount())return;
  const now=Date.now();
  if(dinoGlobalRequest||!force&&now<dinoGlobalNext)return;
  dinoGlobalNext=now+4500+Math.random()*1100;
@@ -9162,7 +9162,7 @@ function renderPublicWorldEntry(state=dinoOnlineConnectionState()){
  const count=Math.max(0,liveRoomCount()-1);
  const hint=publicPlazaTrip||publicPlazaRetry?'Viajando a la Plaza del Valle…':here?(count?activePublicWorldName()+' · '+count+(count===1?' mascota más en tu mundo.':' mascotas más en tu mundo.'):activePublicWorldName()+' · Todavía no hay otras mascotas. Puedes explorar mientras llegan.'):
   state==='telegram'?'Abre CapuRex desde el bot para entrar.':
-  state==='session'?'Vuelve a abrir el juego desde el bot para renovar tu sesión.':
+  state==='session'?(capuSyncMode==='android'?'Cierra y vuelve a abrir la APK para renovar la sesión.':'Vuelve a abrir el juego desde el bot para renovar tu sesión.'):
   state==='network'?'No hay Internet. Vuelve a intentarlo cuando se conecte.':
   state==='replaced'?'Esta cuenta está abierta en otra sesión. Puedes entrar desde este móvil.':
   requestedPublicEntry&&state==='connecting'?'Conectando con tu mundo…':'Puedes explorar aunque no haya nadie más.';
@@ -9231,7 +9231,7 @@ const dinoLinkDescriptions={
  online:['Estás online','En Visitar puedes entrar a tu mundo o buscar otras mascotas.']
 };
 function dinoOnlineConnectionState(){
- if(!window.Telegram?.WebApp?.initData)return 'telegram';
+ if(!capuOnlineAccount())return capuSyncMode==='android'?'session':'telegram';
  if(navigator.onLine===false)return 'network';
  if(registrationNeedsReopen||dinoLinkProblem==='session')return 'session';
  if(liveReplaced)return 'replaced';
@@ -9242,8 +9242,8 @@ function renderDinoConnection(state){
  const box=$('#dinoConnectionPanel');if(!box||box.hidden)return;
  const [title,detail]=dinoLinkDescriptions[state];
  $('#dinoConnectionTitle').textContent=title;
- $('#dinoConnectionBody').textContent=detail;
- $('#dinoConnectionBot').hidden=!['telegram','session'].includes(state);
+ $('#dinoConnectionBody').textContent=state==='session'&&capuSyncMode==='android'?'Cierra y vuelve a abrir la APK para reconectar tu cuenta.':detail;
+ $('#dinoConnectionBot').hidden=capuSyncMode==='android'||!['telegram','session'].includes(state);
  const retry=$('#dinoConnectionRetry');
  retry.hidden=['telegram','session','online'].includes(state);
  retry.disabled=state==='connecting';
@@ -11268,19 +11268,19 @@ async function openOnlineShortcut(mode){
  if(mode==='friends'){openSocialHub('players','onlinePlayersNow');return;}
  if(mode==='games'){
   renderPlazaGames();openSocialHub('players','socialGamesArea');
-  if(window.Telegram?.WebApp?.initData){
+  if(capuOnlineAccount()){
    if(liveReplaced){liveReplaced=false;connectLive(liveRoom);}
    else if(!onlineRegistered)void ensureOnlineRegistration(true);
   }
   return;
  }
- if(!window.Telegram?.WebApp?.initData){$('#dinoOnlineStatus')?.click();return;}
+ if(!capuOnlineAccount()){$('#dinoOnlineStatus')?.click();return;}
  if(!onlineRegistered){
   const button=document.querySelector('[data-online-shortcut="'+mode+'"]');if(button?.disabled)return;
   if(button)button.disabled=true;
   const ready=await ensureOnlineRegistration(true);
   if(button)button.disabled=false;
-  if(!ready){toast(registrationNeedsReopen?'🌐 Sesión caducada. Abre CapuRex desde el bot.':'🌐 Aún sin conexión. El juego volverá a intentarlo.');return;}
+  if(!ready){toast(registrationNeedsReopen?(capuSyncMode==='android'?'🌐 Cierra y vuelve a abrir CapuRex.':'🌐 Sesión caducada. Abre CapuRex desde el bot.'):'🌐 Aún sin conexión. El juego volverá a intentarlo.');return;}
  }
  if(liveReplaced){liveReplaced=false;connectLive(liveRoom);}
  if(mode==='chat'){openPlazaChat();return;}
@@ -11874,7 +11874,7 @@ function mapDestinationLabel(button){
 }
 function renderDinoMapPresence(list){
  const note=$('#dinoMapPresence');if(!note||$('#dinoMapTravel')?.hidden)return;
- const now=performance.now(),tg=!!window.Telegram?.WebApp?.initData;
+ const now=performance.now(),tg=capuOnlineAccount();
  const ready=tg&&liveRoom===WORLD_LIVE_REQUEST&&hasPublicWorld&&liveSocket?.readyState===1&&!!liveSelf&&!plotReturn;
  const mode=ready?'online':tg?'pending':'offline';
  if(list.dataset.presence===mode&&now<(renderDinoMapPresence.next??0))return;
@@ -12562,7 +12562,7 @@ function setChatNoticeControls(enabled){
 }
 function loadChatAlerts(){
  if(chatNoticeOp)return;
- if(!window.Telegram?.WebApp?.initData){setChatAlertUI(null,'Abre desde el bot para gestionar los avisos.');return;}
+ if(!capuOnlineAccount()){setChatAlertUI(null,'Conecta tu cuenta para gestionar los avisos.');return;}
  setChatNoticeControls(false);
  chatNoticeOp=socialApi('/api/social/chat-alerts').then(value=>{setChatAlertUI(value);})
   .catch(()=>setChatAlertUI(null,'No pude cargar los avisos. Vuelve a abrir este menú.'))
