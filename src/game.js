@@ -3409,11 +3409,13 @@ function speakNeighbor(n,kind,now=sceneRef?.time?.now??0){
  return true;
 }
 function makeNewNeighborTexture(scene,key,{shape,color,accent}){
+ // Model the same warm highlights, cool occlusion and local markings as the painted valley sprites.
  const w=104,h=100,tex=scene.textures.createCanvas(key,w*4,h*4),c=tex.getContext(),ink='#46382e';
  const {oval,poly,line}=shelterCanvasTools(c);
  const contour=(pts,fill)=>{poly(pts,ink);c.save();const mx=pts.reduce((a,p)=>a+p[0],0)/pts.length,my=pts.reduce((a,p)=>a+p[1],0)/pts.length;c.translate(mx,my);c.scale(.88,.87);c.translate(-mx,-my);poly(pts,fill);c.restore();};
  const frill=shape==='frill',sail=shape==='sail';
- const fade=c.createLinearGradient(0,-25,0,35);fade.addColorStop(0,accent);fade.addColorStop(.38,color);fade.addColorStop(1,ink);
+ const shade=(x,y,radius,base=color)=>{const g=c.createRadialGradient(x-6,y-9,1,x,y,radius);
+  g.addColorStop(0,accent);g.addColorStop(.48,base);g.addColorStop(.84,base);g.addColorStop(1,'#4a4346');return g;};
  const poses={idle:[0,1,2],walk:[3,4,5,6,7,8],graze:[9,10,11],sleep:[12,13],talk:[14,15]};
  for(let f=0;f<16;f++){
   const walk=f>=3&&f<=8,food=f>=9&&f<=11,sleep=f===12||f===13,talk=f>=14;
@@ -3425,7 +3427,8 @@ function makeNewNeighborTexture(scene,key,{shape,color,accent}){
   const headX=frill?78:sail?76:79;
   const leg=(x0,x1,far=false)=>{const end=sleep?Math.min(89,x1+7):x1;
    line([[x0,bodyY+5],[x0-1,74+(sleep?9:0)],[end,88]],ink,frill?10:12);
-   line([[x0,bodyY+6],[x0-1,73+(sleep?9:0)],[end,87]],far?color:fade,frill?6:8);
+   line([[x0,bodyY+6],[x0-1,73+(sleep?9:0)],[end,87]],far?color:shade(x0,bodyY+14,21),frill?6:8);
+   line([[x0+1,bodyY+9],[x0-1,75+(sleep?7:0)],[end+1,86]],far?'#58454b75':'#ffe6b878',1.25);
    oval(end+3,90,frill?6:8,3,ink);oval(end+5,89,2,1.35,accent);
   };
   if(frill||sail)leg(68,69-stride,true);
@@ -3436,9 +3439,14 @@ function makeNewNeighborTexture(scene,key,{shape,color,accent}){
    contour([[24,-4],[33,-16],[39,-31],[47,-45],[56,-47],[65,-41],[71,-26],[73,-5]],accent);
    for(let i=0;i<5;i++)line([[38+i*6,-15],[39+i*5,-27-Math.sin(i*.65)*13]],'#f6d5aa80',1.25);
   }
-  oval(54,0,frill?30:28,frill?21:23,ink);oval(54,-2,frill?28:26,frill?19:21,fade);
-  oval(59,7,frill?17:15,10,accent);
-  for(let i=0;i<4;i++)oval(36+i*8,-7+Math.sin(i)*3,2+i%2,1.5,'#fff0c271');
+  oval(54,0,frill?30:28,frill?21:23,ink);oval(54,-1,frill?29:27,frill?20:22,shade(53,-4,30));
+  const belly=c.createLinearGradient(0,0,0,20);belly.addColorStop(0,'#ffe8b66b');belly.addColorStop(.58,accent);belly.addColorStop(1,color);
+  oval(60,8,frill?17:15,10,belly);
+  for(let i=0;i<9;i++){
+   const x=35+(i*11)%34,y=-12+(i*13)%16;
+   oval(x,y,1.2+i%3*.45,1.1,i%3?'#fff0c270':'#3e41475c');
+  }
+  line([[36,-10],[49,-15],[60,-15],[67,-12]],'#ffefbb65',1.6);
   c.restore();
   leg(61,62-stride);
   if(frill||sail)leg(76,75+stride);
@@ -3446,17 +3454,19 @@ function makeNewNeighborTexture(scene,key,{shape,color,accent}){
   contour([[62,bodyY-10],[headX-10,headY],[headX+1,headY+1],[79,bodyY+12]],color);
   c.save();c.translate(headX,headY);
   if(frill){
-   oval(-7,-3,15,20,ink);oval(-6,-3,12,17,accent);
+   oval(-7,-3,15,20,ink);oval(-6,-3,13,18,shade(-7,-5,20));
+   line([[-16,-12],[-12,-18],[-7,-20]],'#ffebbd91',1.2);
    for(let j=0;j<4;j++)oval(-13+j*3,-11+j*j*.85,2.1,2.35,color);
   }else if(!sail){
    contour([[-10,-9],[-8,-24],[-1,-13],[5,-11],[13,-21],[13,-7]],accent);
   }
-  oval(-1,0,sail?16:15,sail?12:14,ink);oval(0,-1,sail?14:13,sail?10:12,color);
+  oval(-1,0,sail?16:15,sail?12:14,ink);oval(0,-1,sail?14:13,sail?10:12,shade(-2,-3,18));
   oval(sail?15:12,6,sail?12:9,sail?6:8,ink);oval(sail?15:12,5,sail?10:7,sail?4:6,accent);
   oval(sail?22:16,3,1.3,1.15,ink);
   if(sleep||f===2)line([[-1,-4],[3,-2],[7,-5]],ink,1.6);
   else{oval(3,-4,4.2,4.8,'#fff4cf');oval(4.5,-4,2.6,3,ink);oval(5.1,-5.1,.9,.9,'#fff');}
   oval(-4,5,3.8,2,'#ee908580');
+  oval(-9,1,1.35,.8,'#fff1c87d');oval(-7,3,1,.7,'#fff1c87d');
   if(talk&&f===15)oval(11,10,4,2,ink);else line([[7,9],[12,10],[16,8]],ink,1.15);
   c.restore();c.restore();tex.add(f,0,x,y,w,h);
  }
@@ -7038,30 +7048,72 @@ function leaveNeighborhood(){
  const path=neighborhood,scene=sceneRef;if(!path||!scene||!player?.active)return;
  stopStreetBall(path);notifyStreetPresence(false);neighborhood=null;neighborhoodLastGate=Date.now();closeStreetMailbox();
  scene.streetCollider?.destroy();scene.streetCollider=null;
+ if(scene.valleyFloorCollider)scene.valleyFloorCollider.active=true;
  scene.streetFloor?.destroy();scene.streetFloor=null;
  scene.streetGraphics?.forEach(o=>o.destroy());scene.streetGraphics=null;
+ for(const [o,depth] of path.skyProps??[])o.setDepth(depth);
  for(const key of path.textures??[])if(scene.textures.exists(key))scene.textures.remove(key);
  $('#game').classList.remove('on-neighbor-street');$('#neighborStreetPanel').hidden=true;
  const {placement}=path;({placeChangedAt,insideWorldX,homeReturnX}=placement);savedWorldX=placement.worldX;
  setPlotScenePlacement(path.x,OUTDOOR_SPAWN_Y,false,placement.isSleeping);player.setFlipX(path.facing);
  $('#zone').disabled=false;$('#zone').textContent=activeMapZone(player.x);saveProgress();
 }
+function streetSkyColors(isDay,w){
+ const cloudy=Number(w?.cloud_cover??0)>65,rainy=dinoRainNow(w);
+ return !isDay?[0x101b39,0x35415e]:rainy?[0x637b8b,0xa2adb2]:cloudy?[0x91aebc,0xd2dfe0]:[0x6596a5,0xe9e5bc];
+}
+function updateStreetLook(scene,path,time){
+ const day=worldSceneLight?.isDay!==false,[top,bottom]=streetSkyColors(day,localWeather),key=top+':'+bottom;
+ if(path.skyPaint!==key){
+  path.skyPaint=key;path.sky.clear();path.sky.fillGradientStyle(top,top,bottom,bottom,1);path.sky.fillRect(-840,-170,path.length+1680,GROUND_Y+470);
+  path.dusk.setAlpha(day?0:.32);
+  path.tinted.forEach(o=>day?o.clearTint():o.setTint(0x9ca9bf));
+ }
+ const light=lighterDinoEffects()||reduceWindMotion(scene);
+ if(time>=(path.windAt??0)){
+  path.windAt=time+90;
+  for(const [plant,amount] of path.foliage)plant.setRotation(light?0:windAlongTrail(localWeather,worldWeatherClock(),plant.x)*amount);
+ }
+}
 function mountNeighborhoodScene(scene,path){
- const items=[],add=o=>{items.push(o);return o;},len=path.length,g=add(scene.add.graphics().setDepth(4.65));
- g.fillGradientStyle(0x567c82,0x679389,0xc0c996,0xd7d4a3);
- g.fillRect(-120,0,len+240,GROUND_Y+220);
- for(let i=0;i<Math.ceil(len/160);i++){
-  const x=i*160,y=199+Math.sin(i*1.72)*23;
-  g.fillStyle(i%2?0x789b76:0x879e70,.87);g.fillEllipse(x,y,340,122);
-  g.fillStyle(0x547959,.9);g.fillEllipse(x+68,285,245,135);
+ const items=[],add=o=>{items.push(o);return o;},len=path.length,biome=path.side==='left'?0:2;
+ scene.streetGraphics=items;
+ path.sky=add(scene.add.graphics().setName('street-valley-sky').setDepth(4.65));
+ path.foliage=[];path.tinted=[];
+ path.skyProps=[scene.localSun,scene.localMoon,...(scene.weatherClouds??[])].filter(Boolean).map(o=>[o,o.depth]);
+ for(const [o] of path.skyProps)o.setDepth(4.671);
+ path.dinoShadow=add(scene.add.ellipse(player.x,GROUND_Y+1,60,11,0x243b35,.24).setDepth(4.86).setName('street-dino-shadow'));
+ for(const [layer,speed] of [.16,.33,.56].entries()){
+  for(let i=-1;i<=Math.ceil((len*speed+1050)/700);i++){
+   add(scene.add.image(i*700-100,GROUND_Y-100+(layer===2?10:0),'dm-ridge-'+biome+'-'+layer)
+    .setScrollFactor(speed,1).setDepth(4.656+layer*.009).setName('street-valley-ridge'));
+  }
  }
- g.fillStyle(0x75965b);g.fillRect(0,GROUND_Y-42,len,162);
- g.fillStyle(0xac855d);g.fillRect(0,GROUND_Y+1,len,52);
- g.fillStyle(0x8b6a51);g.fillRect(0,GROUND_Y+53,len,140);
- for(let i=0;i<len;i+=39){
-  g.fillStyle(i%3?0xd4b687:0x6b8655,.46);g.fillEllipse(i,GROUND_Y+6+(i%29),14+(i%23),2+(i%4));
-  g.fillStyle(0x4d704e,.82);g.fillTriangle(i,GROUND_Y-2,i+4,GROUND_Y-(9+i%9),i+10,GROUND_Y-2);
+ for(let x=0;x<len;x+=1360){
+  const width=Math.min(1360,len-x);
+  add(scene.add.tileSprite(x+width/2,GROUND_Y+114,width,228,'dm-ground-'+biome).setTilePosition(x,0).setDepth(4.684).setName('street-valley-ground'));
+  add(scene.add.tileSprite(x+width/2,GROUND_Y+4,width,76,'dm-trail-'+biome).setTilePosition(x,0).setDepth(4.69).setName('street-valley-trail'));
  }
+ for(let i=0,x=178;x<len-148;i++,x+=119){
+  const near=path.houses.some(h=>Math.abs(h.x-x)<155),y=GROUND_Y-21-(i%3)*3,scale=.48+(i%5)*.069;
+  if(!near||i%4===0){
+   const variant='dm-tree-'+i%3;
+   add(scene.add.ellipse(x,y+3,68*scale,12*scale,0x283b30,.34).setDepth(4.694));
+   add(scene.add.image(x,y,variant+'-trunk').setOrigin(.5,238/244).setScale(scale).setDepth(4.697).setName('street-valley-trunk'));
+   const crown=add(scene.add.image(x,y-76*scale,variant+'-crown').setOrigin(.5,162/244).setScale(scale).setDepth(4.698).setName('street-valley-crown'));
+   path.foliage.push([crown,.066]);
+  }
+  const bush=add(scene.add.image(x+44,GROUND_Y-13,'dm-bush').setOrigin(.5,1).setScale(.36+(i%4)*.06).setDepth(4.70).setName('street-valley-bush'));
+  path.foliage.push([bush,.039]);
+ }
+ const details=add(scene.add.graphics().setDepth(4.703).setName('street-verge-details'));
+ for(let x=106,i=0;x<len-95;x+=35+(i++%5)*9){
+  const y=GROUND_Y-8-i%8;
+  details.lineStyle(1.7,i%5?0x4d8752:0xb6cc74,.85);details.lineBetween(x,y,x-5,y-7-i%4);details.lineBetween(x,y,x+4,y-8-i%7);
+  if(i%5===0){details.fillStyle(i%2?0xf9df9e:0xe4b997,.94);details.fillEllipse(x+4,y-8-i%7,5.4,4);}
+  else if(i%4===0){details.fillStyle(0x697f6c,.9);details.fillEllipse(x+2,GROUND_Y+3,11,4.2);}
+ }
+ path.dusk=add(scene.add.rectangle(-840,-170,len+1680,GROUND_Y+470,0x111d42,0).setOrigin(0).setDepth(4.705).setName('street-dusk'));
  path.textures=new Set();
  for(const p of path.houses){
   const entry=p.entry??'arch',decor=p.decor??'none',key='street-home-'+[p.shelter,p.palette,entry,decor].join('-');
@@ -7071,11 +7123,12 @@ function mountNeighborhoodScene(scene,path){
    paintShelterOutside(t.getContext(),{type:p.shelter,palette:p.palette,entry,decor});
    t.refresh();
   }
-  add(scene.add.image(p.x,GROUND_Y-108,key).setScale(.90).setDepth(4.71));
+  add(scene.add.ellipse(p.x,GROUND_Y-2,246,20,0x294239,.24).setDepth(4.708));
+  path.tinted.push(add(scene.add.image(p.x,GROUND_Y-108,key).setScale(.90).setDepth(4.71)));
   if(p.local){
    const key='street-npc-'+p.key;
    if(!scene.textures.exists(key))makeNewNeighborTexture(scene,key,p);
-   p.obj=add(scene.add.sprite(p.x+88,GROUND_Y-48,key,0).setDepth(4.88).setScale(1.02));
+   p.obj=add(scene.add.sprite(p.x+88,GROUND_Y-43,key,0).setDepth(4.88).setScale(1.02));path.tinted.push(p.obj);
    p.obj.setFlipX(p.x>len/2);p.obj.anims.play(key+'-idle');p.spriteKey=key;
    add(scene.add.ellipse(p.obj.x,GROUND_Y+1,60,10,0x243b35,.24).setDepth(4.85));
    ensureSoccerBallTexture(scene);
@@ -7096,10 +7149,12 @@ function mountNeighborhoodScene(scene,path){
   gate.lineStyle(3,0x644b37);const d=x<100?-1:1;
   gate.lineBetween(x-d*11,GROUND_Y-78,x+d*11,GROUND_Y-78);gate.lineBetween(x+d*5,GROUND_Y-84,x+d*11,GROUND_Y-78);gate.lineBetween(x+d*5,GROUND_Y-72,x+d*11,GROUND_Y-78);
  }
- scene.streetGraphics=items;
+ updateStreetLook(scene,path,scene.time.now);
  scene.streetFloor=scene.add.rectangle(len/2,GROUND_Y+42,len,84,0x000000,0);
  scene.physics.add.existing(scene.streetFloor,true);
  scene.streetCollider=scene.physics.add.collider(player,scene.streetFloor);
+ if(scene.valleyFloorCollider)scene.valleyFloorCollider.active=false;
+ scene.homeDoorHit?.disableInteractive();scene.nearbyInteraction?.arrow?.setVisible(false);
 }
 function streetNearbyHouse(){
  return neighborhood?.houses.filter(h=>Math.abs(h.x+75-player.x)<=160).sort((a,b)=>Math.abs(a.x+75-player.x)-Math.abs(b.x+75-player.x))[0]??null;
@@ -7129,6 +7184,8 @@ function updateNeighborhoodWalk(scene,t,dt){
  if(input){player.setAccelerationX(input*950);player.setFlipX(input<0);}
  else{player.setAccelerationX(0);if(typing)player.setVelocityX(0);}
  if(input&&path.ball)stopStreetBall(path,true);
+ const height=Math.max(0,GROUND_Y-player.body.bottom);
+ path.dinoShadow?.setPosition(player.x,GROUND_Y+1).setScale(Math.max(.45,1-height/220),1).setAlpha(Math.max(.08,.26-height/700));
  const pose=Math.abs(player.body.velocity.x)>20?'dino-walk':t<(path.happyUntil??0)?'dino-happy':path.ball?'dino-play':'dino-idle';
  player.anims.play(dinoTiredGait(scene,pose,!!player.body.blocked.down),true);
  const near=streetNearbyHouse();
@@ -8493,7 +8550,7 @@ class ValleyScene extends Phaser.Scene {
   player.setCollideWorldBounds(true);player.setBounce(0);player.setDragX(1050);player.setMaxVelocity(310,900);// The collider's sole must line up with the painted feet (frame y=132).
   player.body.setSize(55,58).setOffset(52,74);
   this.rexGroundShadow=this.add.ellipse(player.x,GROUND_Y,54,10,0x243b35,.24).setDepth(1.38);this.wasGrounded=true;this.lastFootstep=0;this.lastOnGround=-Infinity;this.landingAt=-Infinity;this.jumpBufferedUntil=-Infinity;
-  this.physics.add.collider(player,ground);
+  this.valleyFloorCollider=this.physics.add.collider(player,ground);
   if(homeInside)fitShelterCamera(this);else followDinoOutdoors(this);updateShelterButton(player.x);
   apples=this.physics.add.staticGroup();
   for(let i=0;i<100;i++){const x=260+i*128+(i%3)*17;if(x>3900&&x<4320)continue;const a=apples.create(x,GROUND_Y-13,'apple');a.refreshBody();}
@@ -8659,7 +8716,14 @@ class ValleyScene extends Phaser.Scene {
 
  update(time,delta){
   if(!player||hiddenAt)return;
-  if(neighborhood){updateNeighborhoodWalk(this,time,delta);updateDinoWardrobe(this,player?.anims.currentAnim?.key);return;}
+  if(neighborhood){
+   const path=neighborhood;this.updateWeatherEffects(time,delta);updateStreetLook(this,path,time);updateNeighborhoodWalk(this,time,delta);
+   if(neighborhood===path){
+    const pose=player.anims.currentAnim?.key;
+    updatePetExpression(this,time,pose);updateDinoWardrobe(this,pose);updateFestiveDecor(this,pose);
+   }
+   return;
+  }
   const cameraSize=this.scale.width+'x'+this.scale.height;
   if(homeInside&&this.shelterCameraSize!==cameraSize)fitShelterCamera(this);
   else if(!homeInside&&this.outdoorCameraSize!==cameraSize)followDinoOutdoors(this);
