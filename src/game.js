@@ -5643,8 +5643,8 @@ function openDinoAudio(){
 }
 // Round off gravel/soil transients and keep the hollow knocks for timber.
 const DINO_STEP_MIX={
- trail:{gain:.55,cutoff:1520,attack:.004},forest:{gain:.53,cutoff:1720,attack:.005},
- mud:{gain:.65,cutoff:1380,attack:.004},stone:{gain:.65,cutoff:2380,attack:.003},
+ trail:{gain:.34,cutoff:1520,attack:.004,maxStrength:.84},forest:{gain:.33,cutoff:1720,attack:.005,maxStrength:.84},
+ mud:{gain:.40,cutoff:1380,attack:.004,maxStrength:.84},stone:{gain:.65,cutoff:2380,attack:.003},
  wood:{gain:.72,cutoff:0,attack:0},
 };
 function playDinoGulp(ctx,now){
@@ -5679,7 +5679,7 @@ function playDinoSound(kind,ground='trail',strength=1){
    const ageRate=kind==='step'?({Bebé:1.04,Joven:1,Adulto:.955,Anciano:.93})[ageInfo().stage]??1:1;
    voice.buffer=clip;voice.playbackRate.value=ageRate*(.972+Math.random()*.056);
    const mix=kind==='step'?(DINO_STEP_MIX[key]??DINO_STEP_MIX.trail):null;
-   const level=(cue?DINO_CUE_MIX[kind]:mix?mix.gain*DINO_STEP_OUTPUT:.77)*strength*(i%2?.91:1);
+   const level=(cue?DINO_CUE_MIX[kind]:mix?mix.gain*DINO_STEP_OUTPUT:.77)*Math.min(strength,mix?.maxStrength??Infinity)*(i%2?.91:1);
    if(mix?.attack){
     volume.gain.setValueAtTime(level*.31,now);volume.gain.linearRampToValueAtTime(level,now+mix.attack);
    }else volume.gain.value=level;
@@ -6432,8 +6432,8 @@ function updateTrailPuddleFootstep(scene,dino,time){
  return !!p;
 }
 function makeRiverSplash(scene,x,kind,downSpeed,horizontalSpeed){
- playDinoSound('water','water',kind==='wet-stone'?.67:.93);
  const stone=kind==='wet-stone',lake=kind==='lake-shallows',speed=Math.abs(horizontalSpeed),direction=Math.sign(horizontalSpeed);
+ playDinoSound('water','water',lake?.43:stone?.67:.93);
  const intensity=stone?.32:lake?Phaser.Math.Clamp(.37+speed/850,.37,.77):Phaser.Math.Clamp(.52+Math.abs(downSpeed)/700+speed/1400,.48,1);
  const left=lake?LAKE_WATER_LEFT:RIVER_LEFT,right=lake?LAKE_WATER_RIGHT:RIVER_RIGHT;
  const y=(lake?LAKE_SURFACE_Y:RIVER_WATER_Y)+(stone?1:2),fx=scene.add.graphics({x,y}).setName(lake?'lake-footstep':'river-footstep').setDepth(DINO_FRONT_DEPTH+.22);
