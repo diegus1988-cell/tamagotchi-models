@@ -3083,6 +3083,10 @@ const DINO_BODY_FRAMES=Object.freeze({
  cold:[[0,1,0,1,0,-1.2],[0,1,0,1,0,1.2],[0,1,0,1,0,-.8],[0,1,0,1,0,.8]],
  pant:[[0,1.016,-.027],[0,1.052,-.038],[1,1.003,-.045],[0,1.041,-.028]],
  sorrow:[[28,.986,.008],[29,.975,.013],[28,.969,.016],[29,.985,.008]],
+ // Use the ordinary footfall sequence. Lower the head and chest around the sole,
+ // rather than moving or scaling the physics sprite as it walks.
+ 'tired-walk':[[48,.92,-.044,.99],[49,.90,-.052,.99],[50,.915,-.046,.99],[51,.922,-.038,.99],[52,.90,-.051,.99],[53,.914,-.047,.99]],
+ 'tired-run':[[6,.93,-.052,.99],[7,.912,-.064,.99],[8,.923,-.061,.99],[9,.935,-.046,.99],[10,.914,-.063,.99],[11,.926,-.058,.99]],
  lean:[[66,.995,0],[66,.965,-.023],[66,.937,-.033]],
  soften:[[0,.980,0],[1,.998,0],[0,1.014,.003]],
  wake:[[34,1,0],[35,1.012,.003],[20,.72,.035,.98,-28],[19,.84,.026,1,-17],
@@ -3091,7 +3095,7 @@ const DINO_BODY_FRAMES=Object.freeze({
  'scoot-push':[[0,.94,-.092,1,-12],[1,.955,-.106,1,-12]],
  'scoot-brake':[[0,.91,.068,1,-12],[1,.935,.083,1,-12]]
 });
-const DINO_BODY_TEMPOS={cold:10,pant:8,sorrow:2,lean:6,soften:2.5,wake:10,'scoot-glide':4,'scoot-push':6,'scoot-brake':6};
+const DINO_BODY_TEMPOS={cold:10,pant:8,sorrow:2,'tired-walk':8.3,'tired-run':11.1,lean:6,soften:2.5,wake:10,'scoot-glide':4,'scoot-push':6,'scoot-brake':6};
 function paintDinoBodyFrame(ctx,source,index,desc,w=160,h=144){
  const [frame,squash,lean,width=1,dy=0,dx=0]=desc,x=index%6*w,y=Math.floor(index/6)*h,sole=132;
  ctx.save();ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip();
@@ -5431,6 +5435,14 @@ function dinoBodyCue({pose='dino-idle',available,sick,mood,thermal,comfortMs=-1,
  if(thermal==='hot')return 'dino-pant';
  return mood==='Triste'?'dino-sorrow':null;
 }
+function dinoTiredGait(scene,pose,eligible=true){
+ // Recovery requires a little more energy than onset, so a walk doesn't flicker
+ // between animations while passive care ticks or a saved state is reconciled.
+ scene.tiredGait=meters.energy<(scene.tiredGait?37:30);
+ if(!eligible||!scene.tiredGait||(pose!=='dino-walk'&&pose!=='dino-run'))return pose;
+ const tired=pose==='dino-walk'?'dino-tired-walk':'dino-tired-run';
+ return scene.anims.exists(tired)?tired:pose;
+}
 const dinoCareAnimations={eat:'dino-eat',drink:'dino-drink',wash:'dino-wash',play:'dino-play'};
 function dinoIdleAttention(state,bored,eligible,time){
  if(!bored)return null;
@@ -6922,7 +6934,8 @@ function updateNeighborhoodWalk(scene,t,dt){
  if(input){player.setAccelerationX(input*950);player.setFlipX(input<0);}
  else{player.setAccelerationX(0);if(typing)player.setVelocityX(0);}
  if(input&&path.ball)stopStreetBall(path,true);
- player.anims.play(Math.abs(player.body.velocity.x)>20?'dino-walk':t<(path.happyUntil??0)?'dino-happy':path.ball?'dino-play':'dino-idle',true);
+ const pose=Math.abs(player.body.velocity.x)>20?'dino-walk':t<(path.happyUntil??0)?'dino-happy':path.ball?'dino-play':'dino-idle';
+ player.anims.play(dinoTiredGait(scene,pose,!!player.body.blocked.down),true);
  const near=streetNearbyHouse();
  if(near?.local&&near.obj?.active&&!path.ball)near.obj.setFlipX(player.x<near.obj.x);
  syncStreetDoorControls();
@@ -8588,6 +8601,7 @@ class ValleyScene extends Phaser.Scene {
   this.idleAttention=dinoIdleAttention(this.idleAttention,petBored,idleAttention,time);
   if(idleAttention&&time<(this.idleAttention?.until??0)&&this.anims.exists('dino-sorrow'))pose='dino-sorrow';
   if(this.sofaRest){pose='dino-seated';player.setFlipX(false);meters.energy=Math.min(100,meters.energy+.14*delta/1000);}
+  pose=dinoTiredGait(this,pose,grounded&&!landing&&!bed&&!acting&&!this.scooter&&!waterContact);
   const currentPose=player.anims.currentAnim?.key;
   const seatedMood=['dino-seated','dino-cry'];
   if(seatedMood.includes(pose)&&!seatedMood.includes(currentPose)){
