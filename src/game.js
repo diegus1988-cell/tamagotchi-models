@@ -9329,6 +9329,77 @@ async function loadShelterShop(){
  })();
  return shelterShopLoading;
 }
+let dinoShopPreview=null;
+function paintCatalogDino(c,sku){
+ const src=document.createElement('canvas');src.width=160;src.height=144;
+ const ctx=src.getContext('2d',{willReadFrequently:true});
+ const scene=sceneRef,base=scene?.textures?.get('dino');
+ if(base?.getSourceImage)ctx.drawImage(base.getSourceImage(),0,0,160,144,0,0,160,144);
+ else makeDinoTexture(null,ctx);
+ const image=ctx.getImageData(0,0,160,144),age=rexAgeIds[ageInfo().stage]??0,painted=!!scene?.rexVisualKey;
+ const crown=wardrobeCrown(image.data,{fallback:!painted});
+ if(crown){
+  const has=id=>sku===id||dinoWardrobeEquipped(id);
+  if(has('winter_coat')){
+   const layer=document.createElement('canvas');layer.width=160;layer.height=144;
+   const overlay=layer.getContext('2d');
+   paintWardrobeCoat(overlay,crown.x-(painted?23:22),Math.min(102,crown.y+(painted?66:76)),{age});
+   overlay.globalCompositeOperation='destination-in';overlay.drawImage(src,0,0);
+   ctx.drawImage(layer,0,0);
+  }
+  if(has('wool_hat'))paintWardrobeHat(ctx,crown.x,crown.y,{age});
+ }
+ c.drawImage(src,76,0,168,151);
+}
+function paintCatalogRide(c,id,{oval,line,curve,poly,fade}){
+ const scooter=id==='scooter',moto=id==='motorbike',ink='#294140',cream='#f2d9a2';
+ const hue=moto?'#b95d4d':'#3e9187',light=moto?'#eaa17f':'#9cd4b1';
+ const points=scooter?[[96,124],[221,124]]:moto?[[83,117],[234,117]]:[[89,117],[230,117]];
+ const radius=scooter?12:moto?21:23;
+ for(const [x,y] of points){
+  oval(x,y,radius,radius,ink);oval(x,y,radius-4,radius-4,'#a2b3a5');oval(x,y,radius-6,radius-6,'#526e6a');
+  for(let i=0;i<6;i++)line([[x,y],[x+(radius-6)*Math.cos(i*Math.PI/3),y+(radius-6)*Math.sin(i*Math.PI/3)]],'#d3d9b8',1.25);
+  oval(x,y,3.8,3.8,cream);
+ }
+ if(scooter){
+  curve(80,107,148,11,5,ink);curve(84,108,140,6,3,'#588c80');
+  line([[218,103],[208,47],[226,47]],'#3b6660',7);
+  line([[194,47],[224,47]],cream,5);curve(115,106,65,2.4,1,'#c7daac');
+ }else if(moto){
+  line([[83,117],[130,97],[186,103],[234,117]],ink,8);
+  line([[234,117],[222,64],[212,48],[226,45]],'#5a726d',6);
+  curve(104,77,93,33,12,fade('#ea9878','#9d4f47',121));
+  poly([[155,77],[188,65],[211,76],[203,94],[168,98]],light);
+  curve(106,74,57,9,5,ink);curve(125,99,69,22,6,'#4d6265');curve(130,113,80,5,2,'#acb8a7');
+  oval(220,72,8,7,'#fff0bb');curve(80,79,16,6,3,'#b04b44');
+ }else{
+  line([[89,117],[136,116],[126,76],[206,77],[136,116],[192,98],[230,117]],hue,6.5);
+  line([[230,117],[211,59],[225,56]],ink,5);
+  line([[124,76],[120,56]],ink,5);curve(106,51,36,9,4,ink);line([[130,115],[148,122]],ink,3);curve(140,120,18,4,2,cream);
+  oval(136,116,8,8,light);curve(207,53,24,5,2,'#59756d');
+ }
+}
+function createCatalogPreview(key,id,name){
+ const figure=document.createElement('figure');figure.className='dino-catalog-preview';
+ const c=document.createElement('canvas');c.width=320;c.height=154;c.setAttribute('role','img');
+ const pet=petName||'Dino';
+ c.setAttribute('aria-label',key==='wear'?pet+' con '+name:name);
+ const ctx=c.getContext('2d');
+ if(ctx){
+  const tools=shelterCanvasTools(ctx),{oval,fade,line}=tools;
+  ctx.fillStyle=fade('#dcecdf','#fbf3d9',154);ctx.fillRect(0,0,320,154);
+  oval(52,119,150,28,'#b8d2a580');oval(232,123,136,29,'#bfd4aa9c');oval(160,134,96,10,'#4a6c5540');
+  if(key==='wear')paintCatalogDino(ctx,id);
+  else paintCatalogRide(ctx,id,tools);
+  for(const [x,y] of [[37,42],[270,34],[288,63]]){
+   line([[x-4,y],[x+4,y]],'#fcf7d8',1.6);line([[x,y-4],[x,y+4]],'#fcf7d8',1.6);
+  }
+ }
+ const caption=document.createElement('figcaption');
+ caption.textContent=key==='wear'?'Así le queda a '+pet+'. No se equipa ni se cobra.':'Vista previa. No cambia tu vehículo ni se cobra.';
+ figure.append(c,caption);return figure;
+}
+
 function renderShelterEditor(){
  if(!shelterDraft)return;
  const root=$('#shelterHub');if(!root)return;
@@ -9386,7 +9457,14 @@ function renderShelterEditor(){
     setShelterStatus(owned?'En tu colección. Pulsa Aplicar para guardarlo.':'Vista previa: no cambia tu refugio ni cobra Stars.');
     canvas?.scrollIntoView?.({block:'nearest'});
    });row.append(preview);
-   }else if(owned&&(key==='ride'||key==='wear')){
+   }else if(key==='ride'||key==='wear'){
+    const view=document.createElement('button');view.type='button';view.dataset.shopFocus='swatch-'+id;
+    const expanded=dinoShopPreview===id;
+    view.textContent=expanded?'Ocultar':'Ver';view.setAttribute('aria-label',(expanded?'Ocultar ':'Ver ')+product.name);
+    view.setAttribute('aria-expanded',String(expanded));
+    view.addEventListener('click',()=>{dinoShopPreview=dinoShopPreview===id?null:id;renderShelterEditor();});
+    row.append(view);
+    if(owned){
     const equip=document.createElement('button');equip.type='button';equip.dataset.shopFocus='equip-'+id;
     equip.textContent=key==='wear'?(equipped?'Quitar':'Poner'):(equipped?'Equipado':'Equipar');
     equip.setAttribute('aria-label',(key==='wear'&&equipped?'Quitar ':'Equipar ')+product.name);
@@ -9396,6 +9474,7 @@ function renderShelterEditor(){
      if(ok){renderShelterEditor();setShelterStatus(key==='wear'&&equipped?product.name+' quitado.':'Equipado: '+product.name+'.');}
      else setShelterStatus('No se pudo equipar ahora.');
     });row.append(equip);
+    }
    }
    if(enabled&&!owned&&item&&!item.refund_review&&(!repeat||
      item.repeatable===true&&item.currency===product.currency&&item.quantity===product.quantity)){
@@ -9405,6 +9484,7 @@ function renderShelterEditor(){
     buy.addEventListener('click',()=>purchaseShelterItem(item));row.append(buy);
    }
    group.append(row);
+   if(dinoShopPreview===id&&(key==='ride'||key==='wear'))group.append(createCatalogPreview(key,id,product.name));
   }
  }
  if(previous)[...list.querySelectorAll('button[data-shop-focus]')].find(b=>b.dataset.shopFocus===previous)?.focus({preventScroll:true});
@@ -9418,7 +9498,7 @@ function openShelterEditor(mode='edit'){
  if(guestShelter){if(mode==='shop')toast('La tienda se abre fuera del refugio de otra mascota.');return;}
  const box=$('#shelterHub');if(!box)return;
  if(typeof closePlazaChat==='function')closePlazaChat();const social=$('#socialHub');if(social)social.hidden=true;
- shelterSession++;shelterFocus=document.activeElement;shelterDraft={...shelterAppearance};shelterMode=mode==='shop'?'shop':'edit';dinoShopFilter='all';box.hidden=false;
+ shelterSession++;shelterFocus=document.activeElement;shelterDraft={...shelterAppearance};shelterMode=mode==='shop'?'shop':'edit';dinoShopFilter='all';dinoShopPreview=null;box.hidden=false;
  setMapRoute(null);touchDirection=0;resetEdgeSteering();autoWalkDirection=0;setShelterStatus('');
  renderShelterEditor();if(mode==='shop')loadShelterShop();syncTelegramBackButton();
  $('#closeShelter')?.focus?.();
@@ -9484,7 +9564,7 @@ function bindShelterEditor(){
  $('#gameShopShortcut')?.addEventListener('click',()=>openShelterEditor('shop'));
  $('#shelterShopFilters')?.addEventListener('click',e=>{
   const f=e.target.closest('button[data-shop-filter]');if(!f||!shelterDraft)return;
-  dinoShopFilter=f.dataset.shopFilter;renderShelterEditor();
+  dinoShopFilter=f.dataset.shopFilter;dinoShopPreview=null;renderShelterEditor();
  });
  $('#homeTreeAction')?.addEventListener('click',()=>useHomeTree());
  $('#gardenNookAction')?.addEventListener('pointerdown',()=>{if(sceneRef?.gardenNook?.run?.phase==='rest')joinGardenNook();});

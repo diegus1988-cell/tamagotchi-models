@@ -784,3 +784,7 @@ header>div:first-child{min-width:0;flex:1 1 125px}
 #shelterShopFilters button[aria-pressed="true"]{background:#e2efd8;border-color:#62937b;color:#254d40}
 #shelterShopBalance{font-size:12px;text-align:center;margin:5px 0;color:#315d4c;font-weight:750}
 #shelterShopBalance:empty{display:none}
+#game .dino-catalog-preview{margin:2px 0 8px;padding:5px;border:1px solid #d5e0c8;border-radius:10px;background:#eef5e5}
+#game .dino-catalog-preview canvas{display:block;width:100%;height:auto;max-height:138px;object-fit:contain;border-radius:7px;background:#e1eedc}
+#game .dino-catalog-preview figcaption{font-size:11px;line-height:1.35;color:#344e45;margin-top:3px;text-align:center}
+#game .shelter-shop-item button[aria-expanded="true"]{background:#e2efd8;border-color:#62937b;color:#254d40}
