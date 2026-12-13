@@ -5816,8 +5816,9 @@ function socialPetLabel(f){
 }
 let lastWhisperHome=null,lastWhisperMove=0,whisperTargetsAt=0,whisperPartner=null;
 const whispers=new Map();
-let serverWhisperPeers=null,nextWhisperDirectory=0,privatePending=null,lastWhisperFrom=null;
-let inboxFriends=[],inboxPublicSelf=null,inboxLoading=null,nextPrivateInboxAt=0,privateRetryDraft=null,inboxPrimed=false;
+let serverWhisperPeers=null,nextWhisperDirectory=0,lastWhisperFrom=null;
+const privateDrafts=new Map();
+let inboxFriends=[],inboxPublicSelf=null,inboxLoading=null,nextPrivateInboxAt=0,inboxPrimed=false;
 function refreshPrivateInbox(force=false){
  if(!window.Telegram?.WebApp?.initData||document.hidden||inboxLoading||!force&&Date.now()<nextPrivateInboxAt)return;
  nextPrivateInboxAt=Date.now()+4500;
@@ -5850,30 +5851,65 @@ function privateMessageId(){
 setInterval(()=>{if(onlineRegistered&&$('#privateChatOverlay')?.hidden)refreshPrivateInbox();},15000);
 
 function privateStatus(text=''){const node=$('#privateChatStatus');if(node)node.textContent=text;}
+function privateDraftText(value){return value.replace(/[\u0000-\u001f\u007f]/g,' ').trim().slice(0,180);}
+function privateThread(uid,peer){
+ if(!uid)return null;
+ let draft=privateDrafts.get(uid);
+ if(!draft){
+  for(const [key,item] of privateDrafts)if(key!==whisperPartner&&!item.raw&&!item.retry&&!item.pending)privateDrafts.delete(key);
+  draft={raw:'',rev:0,peer:null,pending:null,retry:null,status:''};
+  privateDrafts.set(uid,draft);
+ }
+ if(peer)draft.peer={uid,name:peer.name,sex:peer.sex};
+ return draft;
+}
+function chooseWhisperPartner(uid,peer){
+ if(uid===whisperPartner)return;
+ whisperPartner=uid;
+ const draft=privateThread(uid,peer);
+ $('#privateChatText').value=draft?.raw??'';
+ privateStatus(draft?.status??'');
+}
 function privateReceipt(m){
- const pending=privatePending;
- if(!pending||m.request!==pending.id)return;
- clearTimeout(pending.timer);privatePending=null;
- const input=$('#privateChatText');
- if(m.type==='pet_whisper'){if(input.value.trim()===pending.text)input.value='';privateRetryDraft=null;}
- privateStatus(m.type==='pet_whisper'?'Enviado':m.notice||'');syncWhisperTargets(true);
+ if(!m.request)return;
+ const delivered=m.type==='pet_whisper';
+ for(const [uid,draft] of privateDrafts){
+  const retry=draft.retry;
+  if(retry?.id!==m.request)continue;
+  if(delivered&&(m.to?.uid!==uid||privateDraftText(m.text)!==retry.text))return;
+  if(!delivered&&draft.pending?.id!==m.request)return;
+  clearTimeout(draft.pending?.timer);draft.pending=null;
+  if(delivered){
+   if(draft.rev===retry.rev&&privateDraftText(draft.raw)===retry.text){
+    draft.raw='';
+    if(uid===whisperPartner)$('#privateChatText').value='';
+   }
+   draft.retry=null;
+  }
+  draft.status=delivered?'Enviado':m.notice||'No se pudo enviar. El borrador sigue aquí.';
+  if(uid===whisperPartner)privateStatus(draft.status);
+  syncWhisperTargets(true);return;
+ }
 }
 function sendPrivateText(){
- const text=$('#privateChatText').value.trim().slice(0,180);
  const peer=dinoWhisperTargets().find(p=>p.uid===whisperPartner&&!p.readOnly);
- if(!text||privatePending||!peer)return;
- const id=privateRetryDraft?.uid===peer.uid&&privateRetryDraft?.text===text?privateRetryDraft.id:privateMessageId();
- privateRetryDraft={uid:peer.uid,text,id};
+ if(!peer)return;
+ const draft=privateThread(peer.uid,peer),text=privateDraftText(draft.raw);
+ if(!text||draft.pending)return;
+ const id=draft.retry?.text===text?draft.retry.id:privateMessageId();
+ draft.retry={text,id,rev:draft.rev};
  const direct=!!peer.friend&&!!peer.friendId;
- privatePending={id,text,direct,timer:setTimeout(()=>privateReceipt({request:id,notice:'No se confirmó. Puedes reenviar el borrador.'}),10000)};
- privateStatus('Enviando…');syncWhisperTargets(true);
+ const pending={id,direct,timer:setTimeout(()=>fail('No se confirmó. Puedes reenviar el borrador.'),10000)};
+ function fail(notice){if(draft.pending===pending)privateReceipt({request:id,notice});}
+ draft.pending=pending;
+ draft.status='Enviando…';privateStatus(draft.status);syncWhisperTargets(true);
  if(direct){
   socialApi('/api/social/private-inbox',{target:peer.friendId,text,request:id}).then(data=>{
    if(data.self)inboxPublicSelf=data.self;
    if(data.event)handleWhisperMessage(data.event);
-   else privateReceipt({request:id,notice:'No llegó la confirmación. Puedes reenviar el borrador.'});
-  }).catch(e=>privateReceipt({request:id,notice:e.message||'No se pudo enviar. Tu borrador sigue aquí.'}));
- }else if(!sendPlazaGame({type:'pet_whisper_send',target:peer.uid,text,request:id}))privateReceipt({request:id,notice:'Sin conexión. Tu borrador sigue aquí.'});
+   else fail('No llegó la confirmación. Puedes reenviar el borrador.');
+  }).catch(e=>fail(e.message||'No se pudo enviar. Tu borrador sigue aquí.'));
+ }else if(!sendPlazaGame({type:'pet_whisper_send',target:peer.uid,text,request:id}))fail('Sin conexión. Tu borrador sigue aquí.');
 }
 function dinoWhisperTargets(){
  const byId=new Map(),inPlot=!!plotReturn&&liveRoom.startsWith('plot:');
@@ -5896,6 +5932,7 @@ function dinoWhisperTargets(){
   const e=events[events.length-1],peer=e.from.uid===self?e.to:e.from;
   byId.set(uid,{...peer,readOnly:true});
  }
+ for(const [uid,draft] of privateDrafts)if(draft.raw&&draft.peer&&!byId.has(uid))byId.set(uid,{...draft.peer,readOnly:true});
  return [...byId.values()];
 }
 function renderWhisperChat(){
@@ -5917,25 +5954,28 @@ function syncWhisperTargets(force=false){
  refreshPrivateInbox();
  const targets=dinoWhisperTargets(),ids=targets.map(x=>x.uid);
  const prior=whisperPartner;
- if(!whisperPartner){whisperPartner=ids.includes(lastWhisperFrom)?lastWhisperFrom:ids.length===1?ids[0]:null;}
+ if(whisperPartner===null){const uid=ids.includes(lastWhisperFrom)?lastWhisperFrom:ids.length===1?ids[0]:null;if(uid)chooseWhisperPartner(uid,targets.find(p=>p.uid===uid));}
  const available=targets.some(p=>p.uid===whisperPartner&&!p.readOnly),selected=ids.includes(whisperPartner);
- const signature=targets.map(p=>p.uid+Number(!!p.readOnly)).join(',')+(!selected&&whisperPartner?'|'+whisperPartner:'');
+ const signature=JSON.stringify(targets.map(p=>[p.uid,!!p.readOnly,!!privateDrafts.get(p.uid)?.raw,socialPetLabel(p)]))+(!selected&&whisperPartner?'|'+whisperPartner:'');
  if(force||picker.dataset.ids!==signature){
   picker.dataset.ids=signature;picker.replaceChildren();
   const empty=document.createElement('option');empty.textContent=targets.length?'Elige una mascota…':'No hay conversaciones ni mascotas disponibles';empty.value='';picker.append(empty);
-  for(const peer of targets){const o=document.createElement('option');o.value=peer.uid;o.textContent=socialPetLabel(peer);picker.append(o);}
+  for(const peer of targets){const o=document.createElement('option');o.value=peer.uid;o.textContent=socialPetLabel(peer)+(privateDrafts.get(peer.uid)?.raw?' · borrador':'');picker.append(o);}
   if(whisperPartner&&!selected){const o=document.createElement('option');o.value=whisperPartner;o.textContent='Contacto no disponible ahora';picker.append(o);}
  }
  picker.value=whisperPartner||'';picker.disabled=!targets.length;
- $('#privateChatText').disabled=!available;$('#privateChatSend').disabled=!available||!!privatePending;
+ const draft=privateDrafts.get(whisperPartner),hint=$('#privateDraftHint');
+ if(hint)hint.hidden=available||!draft?.raw;
+ $('#privateChatText').disabled=!available;$('#privateChatSend').disabled=!available||!!draft?.pending||!privateDraftText(draft?.raw??'');
  $('#privateZone').textContent=homeInside?dinoShelterCaption():plotReturn?'Tierra':player?activeMapZone(player.x):'Zona';
  if(force||prior!==whisperPartner)renderWhisperChat();
 }
 function openPrivateChat(preferred=null){
  if(!player||!window.Telegram?.WebApp?.initData){toast('🌿 Abre la partida desde Telegram para hablar en privado.');return;}
  closeSocialHub();closePlazaChat();
- const panel=$('#privateChatOverlay');showDinoChat(panel);if(typeof preferred==='string')whisperPartner=preferred;else if(lastWhisperFrom)whisperPartner=lastWhisperFrom;
- privateStatus('');nextWhisperDirectory=0;refreshPrivateInbox(true);
+ const panel=$('#privateChatOverlay');showDinoChat(panel);
+ if(typeof preferred==='string'||whisperPartner===null&&lastWhisperFrom){const uid=typeof preferred==='string'?preferred:lastWhisperFrom;chooseWhisperPartner(uid,dinoWhisperTargets().find(p=>p.uid===uid));}
+ privateStatus(privateDrafts.get(whisperPartner)?.status??'');nextWhisperDirectory=0;refreshPrivateInbox(true);
  if(!liveRosterReady())connectLive(liveRoom);
  if(liveRoom===WORLD_LIVE_REQUEST)loadFriends().then(()=>syncWhisperTargets(true));
  syncWhisperTargets(true);syncTelegramBackButton();
@@ -5945,7 +5985,7 @@ function closePrivateChat(){
 }
 function handleWhisperMessage(m,silent=false){
  if(m.type==='pet_whisper_directory'){if(Array.isArray(m.peers))serverWhisperPeers=m.peers;syncWhisperTargets(true);return;}
- if(m.type==='pet_whisper_notice'){privateReceipt(m);privateStatus(m.notice);if($('#privateChatOverlay')?.hidden)toast(m.notice);return;}
+ if(m.type==='pet_whisper_notice'){privateReceipt(m);return;}
  const self=inboxPublicSelf||liveSelf;
  if(m.type!=='pet_whisper'||typeof m.text!=='string'||!m.from?.uid||!m.to?.uid||![m.from.uid,m.to.uid].includes(self))return false;
  if(m.from.uid===self)privateReceipt(m);
@@ -7623,7 +7663,7 @@ function resetLiveRoomPresentation(keepFossils=false){
  livePeers={};liveMapSeen.clear();liveSelf=null;
  if(!$('#playersSocialPanel')?.hidden)renderPlazaGames();
  serverWhisperPeers=null;nextWhisperDirectory=0;
- if(privatePending&&!privatePending.direct)privateReceipt({request:privatePending.id,notice:'Reconectando. Tu borrador sigue aquí.'});
+ for(const draft of privateDrafts.values())if(draft.pending&&!draft.pending.direct)privateReceipt({request:draft.pending.id,notice:'Reconectando. Tu borrador sigue aquí.'});
  if(!$('#privateChatOverlay')?.hidden)privateStatus('Reconectando…');
  closeGuestNote();lastWhisperMove=0;lastWhisperHome=null;
  if(keepFossils&&liveGame?.mode==='fossils'&&liveGame.type==='pet_game_state'){
@@ -8476,7 +8516,13 @@ window.addEventListener('keydown',event=>{
 $('#openPrivateChat')?.addEventListener('click',()=>openPrivateChat(whisperPartner));
 $('#quickPrivateChat')?.addEventListener('click',()=>openPrivateChat(whisperPartner));
 $('#privateChatClose')?.addEventListener('click',closePrivateChat);
-$('#privateChatTarget')?.addEventListener('change',event=>{whisperPartner=event.target.value;$('#privateChatText').value='';privateStatus('');syncWhisperTargets(true);renderWhisperChat();});
+$('#privateChatTarget')?.addEventListener('change',event=>{const uid=event.target.value;chooseWhisperPartner(uid,dinoWhisperTargets().find(p=>p.uid===uid));syncWhisperTargets(true);});
+$('#privateChatText')?.addEventListener('input',event=>{
+ const draft=privateThread(whisperPartner,dinoWhisperTargets().find(p=>p.uid===whisperPartner));if(!draft)return;
+ draft.raw=event.target.value.slice(0,180);draft.rev++;
+ if(!draft.pending){draft.status='';privateStatus('');}
+ whisperTargetsAt=0;syncWhisperTargets();
+});
 $('#privateChatForm')?.addEventListener('submit',event=>{event.preventDefault();sendPrivateText();});
 async function openOnlineShortcut(mode){
  if(mode==='invite'){openSocialHub('invite');return;}
