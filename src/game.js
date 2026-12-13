@@ -5482,7 +5482,8 @@ function makeBush(scene,x,y,s=1){
 }
 const DINO_SOUND_STORAGE='tamagotchi-sound-v1';
 const DINO_SOUND_OUTPUT=.85;
-const DINO_STEP_OUTPUT=.88;
+const DINO_APK_PREVIEW=new URLSearchParams(location.search).get('apkDemo')==='1';
+const DINO_STEP_OUTPUT=DINO_APK_PREVIEW?.61:.88;
 function buildDinoEarthSteps(ctx){
  const rate=24000;
  return [81,137,231].map((seed,i)=>{
@@ -10652,7 +10653,7 @@ function androidTelegramGraphics(){
 }
 function dinoRenderType(){
  try{const mode=sessionStorage.getItem(DINO_SAFE_RENDER_STORAGE);if(mode==='canvas')return Phaser.CANVAS;if(mode==='webgl')return Phaser.AUTO;}catch(_){}
- return androidTelegramGraphics()?Phaser.CANVAS:Phaser.AUTO;
+ return androidTelegramGraphics()||DINO_APK_PREVIEW?Phaser.CANVAS:Phaser.AUTO;
 }
 let dinoFrameSample=null;
 function dinoFrameHasImage(source){
@@ -10689,7 +10690,7 @@ function syncDinoTelegramChrome(app=window.Telegram?.WebApp,playing=gameStarted)
  try{if(app.isVersionAtLeast?.('7.10'))app.setBottomBarColor?.(bottom);}catch(_){}
 }
 function bindDinoFramePresenter(game,surface,onStall,onResume){
- if(!androidTelegramGraphics())return;
+ if(!androidTelegramGraphics()&&!DINO_APK_PREVIEW)return;
  let source=null,front=null,screen=null,lastGood=0;
  const remove=()=>{
   source?.classList.remove('dino-render-source');front?.remove();
