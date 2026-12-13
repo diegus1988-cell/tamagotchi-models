@@ -751,3 +751,17 @@ header>div:first-child{min-width:0;flex:1 1 125px}
 #game .valley-plan-card p{margin:0;font-size:13px;line-height:1.35}
 #game .valley-plan-card .dino-plan-actions{margin:0}
 #game .valley-plan-card button{min-height:44px}
+
+#game .neighbor-street-gate[hidden],#game .neighbor-street-panel[hidden],#game #neighborStreetActions[hidden]{display:none!important}
+#game .neighbor-street-gate{position:absolute;z-index:11;top:7px;left:8px;min-height:44px;padding:7px 11px;background:#22493c;color:#fff4d8;border:1px solid #aac2a5;border-radius:12px;font-weight:850;font-size:12px}
+#game.on-neighbor-street #actionToolbar,#game.on-neighbor-street .online-shortcuts{display:none!important}
+#game .neighbor-street-panel{margin:0 6px;padding:8px;display:grid;gap:7px;border-radius:13px;border:1px solid #afc5a5;background:#f2f8e9;flex:none}
+#game .neighbor-street-head{display:flex;align-items:center;justify-content:space-between;gap:6px;color:#294c3c;font-size:13px}
+#game .neighbor-street-panel p{margin:0;min-height:17px;font-size:12px}
+#game #neighborStreetActions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+#game .neighbor-street-panel button{min-height:44px;padding:4px;font-size:11px;border-radius:8px;color:#284939;background:#dcebd4}
+#game #neighborStreetReturn{padding-inline:7px;background:#396958;color:#fff}
+#game .street-mail-form{display:grid;gap:7px}
+#game .street-mail-form textarea{width:100%;font-size:16px;box-sizing:border-box;padding:8px;border:1px solid #aebf9e;border-radius:9px;resize:vertical}
+#game .street-mail-form button{min-height:44px;border-radius:10px;background:#3a6e54;color:#fff9e8;font-weight:800}
+#game #streetMailbox:not([hidden]){margin-bottom:var(--dino-keyboard-overlap,0px)}
