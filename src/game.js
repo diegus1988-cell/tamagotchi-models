@@ -2647,6 +2647,11 @@ function mergeRecentPlacement(remote,local){
   insideWorldX:local.insideWorldX,homeReturnX:local.homeReturnX,worldX:local.worldX};
 }
 function markDinoPlacement(){placeChangedAt=Math.max(placeChangedAt+1,Date.now());}
+const DINO_CRYSTAL_X=[1450,3440,6150,8350,10800,13200];
+let soloCrystalPickups=new Set();
+function readSoloCrystalPickups(raw){
+ return new Set(Array.isArray(raw)?raw.filter(x=>DINO_CRYSTAL_X.includes(x)):[]);
+}
 let legacyMedals=0;
 function restoreSavedState(s){
  if(!s||typeof s!=='object'||!s.meters||!Number.isFinite(Number(s.bornAt)))return false;
@@ -2658,7 +2663,7 @@ function restoreSavedState(s){
  poopCount=Math.max(0,Math.min(5,Math.floor(Number(s.poopCount)||0)));firstLitterAt=poopCount?(Number(s.firstLitterAt)||Number(s.savedAt)||Date.now()):0;nextPottyAt=Number(s.nextPottyAt)>0?Number(s.nextPottyAt):Date.now()+POTTY_INTERVAL;
  lastActivity=String(s.lastActivity||(isSleeping?'sleep':'idle'));
  homeReturnX=Math.max(110,Math.min(WORLD_W-120,Number(s.homeReturnX)||1600));
- savedWorldX=Math.max(110,Math.min(WORLD_W-120,Number(s.worldX)||110));gems=Math.max(0,Number(s.gems)||0);
+ savedWorldX=Math.max(110,Math.min(WORLD_W-120,Number(s.worldX)||110));gems=Math.max(0,Number(s.gems)||0);soloCrystalPickups=readSoloCrystalPickups(s.soloCrystalPickups);
  if(s.name)petName=String(s.name).slice(0,16);if(s.sex==='hembra'||s.sex==='macho')sex=s.sex;
  if(/^#[0-9a-f]{6}$/i.test(s.color||''))color=s.color;
  dinoVehicle=normalizeDinoVehicle(s.dinoVehicle);syncDinoRideButton();
@@ -2687,7 +2692,7 @@ function dinoPlacementSnapshot(){
 function saveProgress(){
  if(cloudRestorePending||hiddenAt)return;
  const placement=neighborhood?.placement??plotReturn?.placement??((guestShelter||canEnterGuestShelter())?liveMeetOrigin?.placement:null)??dinoPlacementSnapshot();
- const data={version:18,legacyMedals,life:petLife,firstWalk:readFirstWalk(firstWalk),firstLitterAt,dinoVehicle,festiveSelection,careMemory:readCareMemory(careMemory),nm:dinoNeighborMemory,dinoPlanHistory:readDinoPlanHistory(dinoPlanHistory),valleyGuide,petThermal,seenSocialEffects,appliedGameMeals,...placement,poopCount,nextPottyAt,name:petName,sex,color,score,inventory,bornAt,meters,lastActivity,gems,wardrobe:readDinoWardrobe(dinoWardrobe),shelter:{...shelterAppearance,discovered:shelterDiscovery},savedAt:Date.now()};
+ const data={version:18,legacyMedals,life:petLife,firstWalk:readFirstWalk(firstWalk),firstLitterAt,dinoVehicle,festiveSelection,careMemory:readCareMemory(careMemory),nm:dinoNeighborMemory,dinoPlanHistory:readDinoPlanHistory(dinoPlanHistory),valleyGuide,petThermal,seenSocialEffects,appliedGameMeals,...placement,poopCount,nextPottyAt,name:petName,sex,color,score,inventory,bornAt,meters,lastActivity,gems,soloCrystalPickups:[...soloCrystalPickups],wardrobe:readDinoWardrobe(dinoWardrobe),shelter:{...shelterAppearance,discovered:shelterDiscovery},savedAt:Date.now()};
  const raw=JSON.stringify(data);cacheProgress(cloudSaveUnverified?JSON.stringify({...data,cloudUnverified:true}):raw);queueCloudSave(raw);
 }
 function saveCreation(){
@@ -3373,16 +3378,29 @@ const npcAtlases=[
 let npcSpeechTimer=0,npcSpeechAt=-Infinity;
 function requestNpcArt(){
  if(typeof Image!=='function')return Promise.resolve();
- return Promise.all(npcAtlases.map(pack=>pack.promise??=(new Promise(resolve=>{
-  const img=new Image();img.crossOrigin='anonymous';img.decoding='async';
-  img.onerror=()=>resolve(null);
-  img.onload=()=>{
-   if(img.naturalWidth!==768||img.naturalHeight!==pack.height){resolve(null);return;}
-   pack.image=img;resolve(img);
-   if(sceneRef?.sys?.isActive?.())sceneRef.npcArtWaiting=true;
-  };
-  img.src=pack.url;
- }))));
+ return Promise.all(npcAtlases.map(pack=>{
+  if(pack.image)return pack.image;
+  if(pack.promise)return pack.promise;
+  const pending=new Promise(resolve=>{
+   const img=new Image();img.crossOrigin='anonymous';img.decoding='async';
+   const finish=value=>{
+    clearTimeout(timer);img.onload=null;img.onerror=null;
+    if(value){
+     pack.image=value;
+     if(sceneRef?.sys?.isActive?.())sceneRef.npcArtWaiting=true;
+    }
+    resolve(value);
+   };
+   const timer=setTimeout(()=>finish(null),5500);
+   img.onerror=()=>finish(null);
+   img.onload=()=>finish(img.naturalWidth===768&&img.naturalHeight===pack.height?img:null);
+   img.src=pack.url;
+  });
+  // Release failed requests so a later network recovery can retry only missing packs.
+  pack.promise=pending;
+  void pending.then(()=>{if(pack.promise===pending)pack.promise=null;});
+  return pending;
+ }));
 }
 const npcGroups={idle:[0,1,2],walk:[3,4,5,6,7,8],graze:[9,10,11],sleep:[12,13],talk:[14,15]};
 function npcArtKey(scene,id){const key='neighbor-art-'+id;return Number.isInteger(id)&&scene.textures.exists(key)?key:null;}
@@ -6753,7 +6771,7 @@ function privateThread(uid,peer){
 }
 function chooseWhisperPartner(uid,peer){
  if(uid===whisperPartner)return;
- whisperPartner=uid;
+ whisperPartner=uid;privateHistory=null;
  const draft=privateThread(uid,peer);
  $('#privateChatText').value=draft?.raw??'';
  privateStatus(draft?.status??'');
@@ -6827,15 +6845,71 @@ function dinoWhisperTargets(){
  for(const [uid,draft] of privateDrafts)if(draft.raw&&draft.peer&&!byId.has(uid))byId.set(uid,{...draft.peer,readOnly:true});
  return [...byId.values()];
 }
-function renderWhisperChat(){
+let privateHistory=null;
+function privateHistoryControls(){
+ const log=$('#privateChatLog');
+ if(!log||$('#privateHistoryMore'))return;
+ const row=document.createElement('div'),button=document.createElement('button'),status=document.createElement('small');
+ row.id='privateHistoryControls';row.className='private-block-row';row.hidden=true;
+ button.id='privateHistoryMore';button.type='button';button.setAttribute('aria-controls','privateChatLog');
+ button.addEventListener('click',()=>loadPrivateHistory(privateHistory,!!privateHistory?.loaded));
+ status.id='privateHistoryStatus';status.className='country-chat-status';status.setAttribute('role','status');
+ row.append(button,status);log.before(row);
+}
+function renderPrivateHistoryControls(){
+ privateHistoryControls();
+ const row=$('#privateHistoryControls'),button=$('#privateHistoryMore'),status=$('#privateHistoryStatus'),thread=privateHistory;
+ if(!row)return;
+ row.hidden=!thread||!(thread.pending||thread.error||thread.next);row.style.display=row.hidden?'none':'';
+ button.hidden=!thread||!(thread.next||thread.error);
+ button.disabled=!!thread?.pending;
+ button.textContent=thread?.error?'Reintentar historial':'Ver mensajes anteriores';
+ status.textContent=thread?.pending?'Cargando historial…':thread?.error?'No se pudo cargar el historial.':'';
+}
+function syncPrivateHistory(){
+ const uid=whisperPartner,peer=uid&&dinoWhisperTargets().find(p=>p.uid===uid);
+ if(!peer?.friendId||!/^[a-f0-9]{20}$/.test(peer.friendId))return;
+ if(privateHistory?.uid===uid)return;
+ privateHistory={uid,target:peer.friendId,events:new Map(),next:null,loaded:false,pending:false,error:false};
+ loadPrivateHistory(privateHistory);
+}
+async function loadPrivateHistory(thread,older=false){
+ if(!thread||thread!==privateHistory||thread.pending||older&&!thread.next)return;
+ thread.pending=true;thread.error=false;renderPrivateHistoryControls();
+ const params=new URLSearchParams({thread:thread.target});
+ if(older){params.set('before',thread.next.at);params.set('beforeId',thread.next.id);}
+ try{
+  const data=await socialApi('/api/social/private-inbox?'+params);
+  if(thread!==privateHistory||thread.uid!==whisperPartner)return;
+  if(!Array.isArray(data.events)||typeof data.self!=='string')throw Error('Historial no válido.');
+  for(const event of data.events){
+   const from=event.from?.uid,to=event.to?.uid;
+   if(!((from===data.self&&to===thread.uid)||(to===data.self&&from===thread.uid)))continue;
+   thread.events.set(event.id,event);
+   if(to===data.self)trackPrivateUnread(event);
+  }
+  if(!older)thread.latest=data.events.at(-1)??null;
+  thread.next=data.next||null;thread.loaded=true;
+  renderWhisperChat(older?'prepend':'bottom');
+ }catch(_){thread.error=true;}
+ finally{thread.pending=false;if(thread===privateHistory)renderPrivateHistoryControls();}
+}
+function comparePrivateHistory(a,b){return a.at-b.at||(a.id<b.id?-1:a.id>b.id?1:0);}
+function renderWhisperChat(scroll='keep'){
  const log=$('#privateChatLog');if(!log)return;
+ const top=log.scrollTop,height=log.scrollHeight,atBottom=height-top-log.clientHeight<24;
+ const cutoff=Date.now()-86400000,thread=privateHistory?.uid===whisperPartner?privateHistory:null;
+ if(thread)for(const [id,event] of thread.events)if(event.at<=cutoff)thread.events.delete(id);
+ const recent=whispers.get(whisperPartner)||[],events=new Map(thread?.events);
+ for(const event of recent)events.set(event.id,event);
  log.replaceChildren();
- for(const event of whispers.get(whisperPartner)||[]){
+ for(const event of [...events.values()].filter(e=>e.at>cutoff).sort(comparePrivateHistory)){
   const line=document.createElement('div'),name=document.createElement('b'),body=document.createElement('span');
   line.className='chat-line';name.textContent=socialPetLabel(event.from);body.textContent=': '+event.text;
   line.append(name,body);log.append(line);
  }
- log.scrollTop=log.scrollHeight;markOpenPrivateThread();
+ log.scrollTop=scroll==='prepend'?top+log.scrollHeight-height:scroll==='bottom'||atBottom?log.scrollHeight:top;
+ renderPrivateHistoryControls();markOpenPrivateThread();
 }
 function syncWhisperTargets(force=false){
  const panel=$('#privateChatOverlay'),picker=$('#privateChatTarget');
@@ -6848,7 +6922,8 @@ function syncWhisperTargets(force=false){
  const prior=whisperPartner;
  if(whisperPartner===null){const uid=ids.includes(lastWhisperFrom)?lastWhisperFrom:ids.length===1?ids[0]:null;if(uid)chooseWhisperPartner(uid,targets.find(p=>p.uid===uid));}
  const available=targets.some(p=>p.uid===whisperPartner&&!p.readOnly),selected=ids.includes(whisperPartner);
- if(force||prior!==whisperPartner)renderWhisperChat();
+ syncPrivateHistory();
+ if(force||prior!==whisperPartner)renderWhisperChat(prior!==whisperPartner?'bottom':'keep');
  const unreadByPeer=new Map(privateInboxGroups().map(g=>[g.peer.uid,g.count]));
  const signature=JSON.stringify(targets.map(p=>[p.uid,!!p.readOnly,!!privateDrafts.get(p.uid)?.raw,socialPetLabel(p),unreadByPeer.get(p.uid)||0,privateBlockedPeers.has(p.uid)]))+(!selected&&whisperPartner?'|'+whisperPartner:'');
  if(force||picker.dataset.ids!==signature){
@@ -6885,10 +6960,11 @@ function handleWhisperMessage(m,silent=false){
  if(m.from.uid===self)privateReceipt(m);
  else trackPrivateUnread(m);
  const other=m.from.uid===self?m.to:m.from;
+ if(privateHistory?.uid===other.uid&&(!silent||privateHistory.loaded&&(!privateHistory.latest||comparePrivateHistory(m,privateHistory.latest)>0)))privateHistory.events.set(m.id,m);
  if(!whispers.has(other.uid)&&whispers.size>=120)whispers.delete(whispers.keys().next().value);
  const messages=whispers.get(other.uid)||[];
  if(messages.some(item=>item.id===m.id))return false;
- messages.push(m);messages.sort((a,b)=>a.at-b.at);whispers.set(other.uid,messages.slice(-30));
+ messages.push(m);messages.sort(comparePrivateHistory);whispers.set(other.uid,messages.slice(-30));
  if(silent)return true;
  if(whisperPartner===other.uid&&!$('#privateChatOverlay')?.hidden)renderWhisperChat();
  else if(m.from.uid!==self){lastWhisperFrom=other.uid;toast('🔒 Mensaje privado de '+socialPetLabel(other)+'.');}
@@ -9322,7 +9398,21 @@ class ValleyScene extends Phaser.Scene {
   if(homeInside)fitShelterCamera(this);else followDinoOutdoors(this);updateShelterButton(player.x);
   apples=this.physics.add.staticGroup();
   for(let i=0;i<100;i++){const x=260+i*128+(i%3)*17;if(x>3900&&x<4320)continue;const a=apples.create(x,GROUND_Y-13,'apple').setDepth(1.74);a.refreshBody();}
-  this.physics.add.overlap(player,apples,(p,a)=>{if(plotReturn||homeInside||neighborhood||isSleeping)return;a.destroy();score++;if(!window.Telegram?.WebApp?.initData)inventory++;earnWallet('apples','apple:'+Math.round(a.x));meters.happiness=Math.min(100,meters.happiness+2);progressDaily('apples',{apple:Math.round(a.x)});this.createPickupSpark(a.x,a.y,0xffd76b);playDinoSound('fruitPick');toast(pickupPending.has('apple:'+Math.round(a.x))?'🍏 Manzana recogida. Sincronizando mochila…':'🍏 Manzana guardada.');updateHud();saveProgress();});const gemsGroup=this.physics.add.staticGroup();[1450,3440,6150,8350,10800,13200].forEach(x=>{const gem=gemsGroup.create(x,GROUND_Y-15,'gem').setScale(1).setDepth(1.74);gem.refreshBody();});this.physics.add.overlap(player,gemsGroup,(p,g)=>{if(plotReturn||homeInside||neighborhood||isSleeping)return;const gx=g.x,gy=g.y;g.destroy();if(!window.Telegram?.WebApp?.initData)gems++;earnWallet('diamonds','gem:'+gx);meters.happiness=Math.min(100,meters.happiness+5);this.createPickupSpark(gx,gy,0x6fffe0);playDinoSound('gemPick');toast('💎 ¡Cristal raro encontrado!');updateHud();saveProgress();});
+  this.physics.add.overlap(player,apples,(p,a)=>{if(plotReturn||homeInside||neighborhood||isSleeping)return;a.destroy();score++;if(!window.Telegram?.WebApp?.initData)inventory++;earnWallet('apples','apple:'+Math.round(a.x));meters.happiness=Math.min(100,meters.happiness+2);progressDaily('apples',{apple:Math.round(a.x)});this.createPickupSpark(a.x,a.y,0xffd76b);playDinoSound('fruitPick');toast(pickupPending.has('apple:'+Math.round(a.x))?'🍏 Manzana recogida. Sincronizando mochila…':'🍏 Manzana guardada.');updateHud();saveProgress();});const gemsGroup=this.physics.add.staticGroup();
+  const soloCrystals=!window.Telegram?.WebApp?.initData;
+  DINO_CRYSTAL_X.forEach(x=>{
+   if(soloCrystals&&soloCrystalPickups.has(x))return;
+   const gem=gemsGroup.create(x,GROUND_Y-15,'gem').setScale(1).setDepth(1.74);gem.refreshBody();
+  });
+  this.physics.add.overlap(player,gemsGroup,(p,g)=>{
+   if(plotReturn||homeInside||neighborhood||isSleeping)return;
+   const gx=g.x,gy=g.y;g.destroy();
+   if(soloCrystals){
+    if(soloCrystalPickups.has(gx))return;
+    soloCrystalPickups.add(gx);gems++;
+   }
+   earnWallet('diamonds','gem:'+gx);meters.happiness=Math.min(100,meters.happiness+5);this.createPickupSpark(gx,gy,0x6fffe0);playDinoSound('gemPick');toast('💎 ¡Cristal raro encontrado!');updateHud();saveProgress();
+  });
   npcs=[];npcSpeechAt=-Infinity;lastNearbyNpc='';
   installNpcArt(this);
   NEIGHBORS.forEach((profile,i)=>{
@@ -10023,7 +10113,11 @@ window.Telegram?.WebApp?.onEvent?.('themeChanged',()=>syncDinoTelegramChrome());
 window.addEventListener('online',()=>{
  if(!getReadyRexArt())warmSelectedRex();
  if(!sceneRef)return;
- if(!npcArtPromise)sceneRef.neighborsQueued=false;
+ const scene=sceneRef;
+ // A request kicked off before Wi-Fi came back may still be settling. Rearm after it does.
+ void Promise.all(npcAtlases.map(pack=>pack.promise)).then(()=>{
+  if(scene===sceneRef&&npcAtlases.some(pack=>!pack.image))scene.neighborsQueued=false;
+ });
  if(!rexPosesPromise)sceneRef.worldPosesQueued=false;
 });
 
@@ -10055,7 +10149,7 @@ window.addEventListener('keydown',event=>{
 $('#openPrivateChat')?.addEventListener('click',()=>openPrivateChat(whisperPartner));
 $('#quickPrivateChat')?.addEventListener('click',()=>openPrivateChat(whisperPartner));
 $('#privateChatClose')?.addEventListener('click',closePrivateChat);
-$('#privateChatTarget')?.addEventListener('change',event=>{const uid=event.target.value;chooseWhisperPartner(uid,dinoWhisperTargets().find(p=>p.uid===uid));syncWhisperTargets(true);});
+$('#privateChatTarget')?.addEventListener('change',event=>{const uid=event.target.value;chooseWhisperPartner(uid,dinoWhisperTargets().find(p=>p.uid===uid));syncWhisperTargets(true);renderWhisperChat('bottom');});
 $('#privateChatText')?.addEventListener('input',event=>{
  const draft=privateThread(whisperPartner,dinoWhisperTargets().find(p=>p.uid===whisperPartner));if(!draft)return;
  draft.raw=event.target.value.slice(0,180);draft.rev++;
