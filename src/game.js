@@ -7193,15 +7193,33 @@ async function offerConnectedLand(neighbor,path){
  catch(e){if(neighborhood===path)streetNotice(streetError(e.message));}
  finally{if(neighborhood===path)path.opening=false;}
 }
-function normalizeStreetHouses(data,side){
- return (Array.isArray(data?.houses)?data.houses:[]).filter(p=>/^[a-f0-9]{20}$/.test(p?.key??'')).slice(0,8).map((p,i)=>({
-  key:p.key,name:String(p.name||'Una mascota').slice(0,24),sex:p.sex,
-  shelter:Object.hasOwn(SHELTER_TYPES,p.shelter)?p.shelter:'house',
-  palette:Object.hasOwn(SHELTER_PALETTES,p.color)?p.color:'forest',
-  entry:Object.hasOwn(SHELTER_ENTRIES,p.entry)?p.entry:'arch',
-  decor:Object.hasOwn(SHELTER_DECOR,p.decor)?p.decor:'none',
-  verifiedLook:!!p.shelter,distance:2510+i*685,x:roadX(side,2510+i*685)
- }));
+const ROAD_FIRST_CROSSING=840,ROAD_SECOND_CROSSING=1515,ROAD_THIRD_CROSSING=2160,ROAD_CROSSING_GAP=685;
+function roadCrossingSlot(index){
+ return index===0?ROAD_FIRST_CROSSING:index===1?ROAD_SECOND_CROSSING:ROAD_THIRD_CROSSING+(index-2)*ROAD_CROSSING_GAP;
+}
+function normalizeStreetHouses(data,path){
+ const unique=new Map();
+ for(const p of Array.isArray(data?.houses)?data.houses:[]){
+  if(/^[a-f0-9]{20}$/.test(p?.key??'')&&!unique.has(p.key)&&unique.size<8)unique.set(p.key,p);
+ }
+ const old=new Map(path.houses.filter(n=>!n.local&&unique.has(n.key)).map(n=>[n.key,n.distance]));
+ const slots=new Set(old.values()),current=roadDistance(path.side,player?.x??0);
+ // When the road was empty and somebody arrives while Dino is far out, put the next crossing ahead.
+ const minimum=current>ROAD_FIRST_CROSSING+140?Math.min(ROAD_WORLD_LIMIT-ROAD_CROSSING_GAP*9,current+275):0;
+ let i=minimum>ROAD_THIRD_CROSSING?Math.max(2,Math.ceil((minimum-ROAD_THIRD_CROSSING)/ROAD_CROSSING_GAP)+2):0;
+ return [...unique.values()].map(p=>{
+  const distance=old.get(p.key)??(()=>{
+   while(roadCrossingSlot(i)<minimum||slots.has(roadCrossingSlot(i)))i++;
+   const d=roadCrossingSlot(i++);slots.add(d);return d;
+  })();
+  return {key:p.key,name:String(p.name||'Una mascota').slice(0,24),sex:p.sex,
+   shelter:Object.hasOwn(SHELTER_TYPES,p.shelter)?p.shelter:'house',
+   palette:Object.hasOwn(SHELTER_PALETTES,p.color)?p.color:'forest',
+   entry:Object.hasOwn(SHELTER_ENTRIES,p.entry)?p.entry:'arch',
+   decor:Object.hasOwn(SHELTER_DECOR,p.decor)?p.decor:'none',
+   verifiedLook:!!p.shelter,distance,x:roadX(path.side,distance)
+  };
+ });
 }
 function notifyStreetPresence(active){
  if(liveSocket?.readyState!==1||!liveSelf||liveRoom!==WORLD_LIVE_REQUEST)return;
@@ -7212,12 +7230,15 @@ function streetInviteQuery(){
 }
 function loadStreetNeighbors(scene,path){
  if(!window.Telegram?.WebApp?.initData||path.loading||Date.now()<(path.nextRefresh??0))return;
- path.nextRefresh=Date.now()+24000;
+ path.nextRefresh=Date.now()+12000;
  path.loading=socialApi('/api/world/neighborhood'+streetInviteQuery()).then(data=>{
-  if(scene!==sceneRef||data?.ready===false||liveMeetVisit)return;
+  if(scene!==sceneRef||liveMeetVisit)return;
+  if(data?.ready===false){path.nextRefresh=Date.now()+2400;return;}
   // Do not move signposts out from under the player during a conversation or a quote.
-  if(path.opening||$('#plotVisitConfirm')?.hidden===false||neighborhoodMailbox)return;
-  const remote=normalizeStreetHouses(data,path.side),sig=remote.map(p=>p.key+':'+p.name+':'+p.shelter+':'+p.palette+':'+p.entry+':'+p.decor).join('|');
+  if(path.opening||$('#plotVisitConfirm')?.hidden===false||neighborhoodMailbox){path.nextRefresh=Date.now()+3500;return;}
+  const remote=normalizeStreetHouses(data,path);
+  if(!remote.length)path.nextRefresh=Date.now()+6200;
+  const sig=remote.map(p=>JSON.stringify([p.key,p.name,p.sex,p.distance,p.shelter,p.palette,p.entry,p.decor,p.verifiedLook])).join('|');
   if(path.rosterSig===sig)return;
   path.rosterSig=sig;
   path.houses=[...path.houses.filter(p=>p.local),...remote];path.playerHomes=remote.length;
@@ -7255,7 +7276,8 @@ function leaveNeighborhood(){
  lastHud=scene.time.now;lastSave=scene.time.now;
 }
 function mountStreetScenery(scene,x,force=false){
- const sides=scene.roadChunks??=new Map(),ridges=scene.roadRidges??=new Map(),needed=new Set(),hills=new Set();
+ const sides=scene.roadChunks??=new Map(),ridges=scene.roadRidges??=new Map(),gateViews=scene.roadGateViews??=new Map();
+ const needed=new Set(),hills=new Set(),gates=new Set();
  const bucket=Math.floor(x/96),clock=scene.time.now;
  if(!force&&!scene.roadRosterChanged&&scene.roadStreamBucket===bucket&&clock<(scene.roadNextDraw??0))return;
  scene.roadStreamBucket=bucket;scene.roadNextDraw=clock+220;
@@ -7269,11 +7291,11 @@ function mountStreetScenery(scene,x,force=false){
   const to=Math.max(0,Math.floor((d+ROAD_DRAW_AHEAD)/ROAD_CHUNK));
   for(let i=from;i<=to;i++){
    const k=side+':'+i;needed.add(k);
-   if(sides.has(k)){
-    if(scene.roadRosterChanged!==side||i<2)continue;
-    removeRoadChunk(sides.get(k));sides.delete(k);
-   }
-   sides.set(k,paintStreetChunk(scene,path,i,biome));
+   if(!sides.has(k))sides.set(k,paintStreetChunk(scene,path,i,biome));
+  }
+  for(const p of path.houses)if(!p.local&&Math.abs(p.distance-d)<ROAD_DRAW_AHEAD+98){
+   const key=side+':'+p.key+':'+p.distance;gates.add(key);
+   if(!gateViews.has(key))gateViews.set(key,paintRoadCrossing(scene,p.x));
   }
   for(const [layer,speed] of [.16,.33,.56].entries()){
    const baseline=Math.ceil((WORLD_W*speed+1050)/700);
@@ -7288,8 +7310,19 @@ function mountStreetScenery(scene,x,force=false){
  }
  for(const [key,chunk] of sides)if(!needed.has(key)){removeRoadChunk(chunk);sides.delete(key);}
  for(const [key,obj] of ridges)if(!hills.has(key)){obj.destroy();ridges.delete(key);}
+ for(const [key,obj] of gateViews)if(!gates.has(key)){obj.destroy();gateViews.delete(key);}
  if(scene.roadRosterChanged!=null)scene.roadRosterChanged=null;
  for(const c of sides.values())for(const [plant,amount] of c.foliage)plant.setRotation(lighterDinoEffects()||reduceWindMotion(scene)?0:windAlongTrail(localWeather,worldWeatherClock(),plant.x)*amount);
+}
+function paintRoadCrossing(scene,x){
+ // These low stones mark a real boundary without repainting the forest or replacing a neighbor.
+ const g=scene.add.graphics({x,y:GROUND_Y-25}).setDepth(1.37).setName('street-player-crossing');
+ for(const [dx,size] of [[-25,17],[8,25],[28,15]]){
+  g.fillStyle(0x344636,.32);g.fillEllipse(dx,4,size*1.6,8);
+  g.fillStyle(0x708e7d,1);g.fillEllipse(dx,-size*.25,size,size);
+  g.fillStyle(0xa0bca5,.85);g.fillEllipse(dx-2,-size*.53,size*.55,size*.3);
+ }
+ return g;
 }
 function removeRoadChunk(chunk){
  for(const obj of chunk.items)obj.destroy();
@@ -7299,12 +7332,12 @@ function paintStreetChunk(scene,path,index,biome){
  const start=index*ROAD_CHUNK,lo=Math.min(roadX(path.side,start),roadX(path.side,start+ROAD_CHUNK)),w=ROAD_CHUNK;
  const phaseOrigin=path.side==='left'?0:13300;
  const phase=((lo-phaseOrigin)%512+512)%512;
- const items=[],add=o=>(items.push(o),o),foliage=[],homes=path.houses.filter(p=>p.distance>=start&&p.distance<start+w);
+ const items=[],add=o=>(items.push(o),o),foliage=[],homes=path.houses.filter(p=>p.local&&p.distance>=start&&p.distance<start+w);
  add(scene.add.tileSprite(lo+w/2,GROUND_Y+114,w,228,'dm-ground-'+biome).setOrigin(.5).setDepth(.05).setTilePosition(phase,0).setName('street-valley-ground'));
  add(scene.add.tileSprite(lo+w/2,GROUND_Y+4,w,76,'dm-trail-'+biome).setOrigin(.5).setDepth(.62).setTilePosition(phase,0).setName('street-valley-trail'));
  let paintSeed=81081+index*139+biome*219;const rng=()=>((paintSeed=(Math.imul(paintSeed,1664525)+1013904223)>>>0)/4294967296);
  for(let d=start+44,i=0;d<start+w-30;d+=88+rng()*69,i++){
-  const x=roadX(path.side,d),near=path.houses.some(h=>Math.abs(h.x-x)<(h.local?158:52));
+  const x=roadX(path.side,d),near=path.houses.some(h=>h.local&&Math.abs(h.x-x)<158);
   const y=GROUND_Y-18-(i%3)*3,s=.5+rng()*.49;
   if(!near){
    const key='dm-tree-'+Math.floor(rng()*3),depth=1.1+y/10000;
@@ -7322,16 +7355,6 @@ function paintStreetChunk(scene,path,index,biome){
   if(i%5===0){details.fillStyle(i%2?0xf9df9e:0xe4b997,.94);details.fillEllipse(x+4,y-8-i%7,5.4,4);}
  }
  for(const p of homes){
-  if(!p.local){
-   // A landmark off the walking line; never a false version of a player's house.
-   for(const [dx,size] of [[-25,17],[8,25],[28,15]]){
-    const y=GROUND_Y-26;
-    add(scene.add.ellipse(p.x+dx,y+4,size*1.6,8,0x344636,.32).setDepth(1.34));
-    add(scene.add.ellipse(p.x+dx,y-size*.25,size,size,0x708e7d).setDepth(1.36));
-    add(scene.add.ellipse(p.x+dx-2,y-size*.53,size*.55,size*.3,0xa0bca5,.85).setDepth(1.37));
-   }
-   continue;
-  }
   const key='street-home-'+[p.shelter,p.palette,p.entry,p.decor].join('-');
   if(!scene.textures.exists(key)){
    const t=scene.textures.createCanvas(key,340,270);
