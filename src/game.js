@@ -11025,8 +11025,6 @@ function renderDinoAdoption(load=true){
  const canvas=$('#previewSprite'),context=canvas?.getContext?.('2d');
  if(!context)return;
  makeDinoTexture(null,context);
- const header=$('#heroDino'),headerCtx=header?.getContext?.('2d');
- if(headerCtx)makeDinoTexture(null,headerCtx,true);
  if(load)warmSelectedRex();
  canvas.setAttribute('aria-label','Vista previa: dinosaurio '+sex+', etapa '+ageInfo().stage.toLowerCase());
 }
@@ -11048,23 +11046,54 @@ async function capurexTransferRequest(payload){
   signal:globalThis.AbortSignal?.timeout?.(6000),...(payload?{body:JSON.stringify(payload)}:{})});
  return r.ok?await r.json():null;
 }
-function capurexSendPrevious(save){
- if(!save||!window.Telegram?.WebApp?.initData)return;
- boundedCloudCall(done=>cloudGet('dinomundo-home-decor-v1',done),(err,raw)=>{
-  let decor=null;
-  try{if(!err&&raw)decor=JSON.parse(raw);}catch(_){}
-  void capurexTransferRequest({save,decor}).then(result=>{
-   if(result?.ok&&new URLSearchParams(location.search).has('traspaso'))capurexTransferInfo('Partida copiada. Ya puedes volver al bot de CapuRex y abrirla.');
-  }).catch(()=>{});
- });
+function capurexCloudValue(key){
+ return new Promise(resolve=>boundedCloudCall(done=>cloudGet(key,done),(err,raw)=>{
+  if(err||!raw){resolve(null);return;}
+  try{resolve(JSON.parse(raw));}catch(_){resolve(null);}
+ }));
 }
-function capurexImportDecor(decor){
- if(!decor||typeof decor!=='object')return;
+function capurexLocalValue(key){
+ try{return JSON.parse(localStorage.getItem(key)||'null');}catch(_){return null;}
+}
+function capurexNewest(a,b,property){
+ return (Number(a?.[property])||0)>(Number(b?.[property])||0)?a:b;
+}
+async function capurexSendPrevious(save){
+ if(!save||!window.Telegram?.WebApp?.initData)return;
+ const explicit=new URLSearchParams(location.search).has('traspaso');
+ if(explicit)capurexTransferInfo('Copiando tu partida y tu refugio…');
+ const keys=['dinomundo-home-decor-v1',...[0,1,2].map(roomSlotKey)];
+ const remote=await Promise.all(keys.map(capurexCloudValue));
+ const decor=capurexNewest(capurexLocalValue(keys[0]),remote[0],'editedAt');
+ const slots=keys.slice(1).map((key,i)=>capurexNewest(readRoomSlot(localStorageSafe(key)),remote[i+1],'at'));
+ const prefs={sound:localStorageSafe(DINO_SOUND_STORAGE),effects:localStorageSafe(DINO_EFFECTS_STORAGE)};
+ const result=await capurexTransferRequest({save,decor,slots,prefs}).catch(()=>null);
+ if(explicit)capurexTransferInfo(result?.ok?'Partida copiada. Ya puedes volver al bot de CapuRex y abrirla.':'No se pudo copiar. Cierra y vuelve a abrir esta pantalla para reintentar.');
+}
+function localStorageSafe(key){try{return localStorage.getItem(key);}catch(_){return null;}}
+function capurexImportExtras(moved,hasNewSave,hasScopedLocal){
+ const d=moved?.decor;
  try{
-  restoreRoomDecor(decor);
-  const value=JSON.stringify(decorSnapshot());
-  localStorage.setItem('dinomundo-home-decor-v1',value);
-  if(telegramCloud()?.setItem)cloudSet('dinomundo-home-decor-v1',value);
+  if(d&&typeof d==='object'&&(!hasNewSave&&!hasScopedLocal||(Number(d.editedAt)||0)>homeDecorEditedAt)){
+   restoreRoomDecor(d);const raw=JSON.stringify(decorSnapshot());
+   localStorage.setItem('dinomundo-home-decor-v1',raw);
+   if(telegramCloud()?.setItem)cloudSet('dinomundo-home-decor-v1',raw);
+  }
+  for(const [i,s] of (moved?.slots??[]).slice(0,3).entries()){
+   const raw=s?JSON.stringify(s):null,valid=readRoomSlot(raw),current=readRoomSlot(localStorageSafe(roomSlotKey(i)));
+   if(valid&&(!current||valid.at>current.at)){
+    localStorage.setItem(roomSlotKey(i),raw);if(roomSlotsLoaded)roomSlots[i]=valid;
+    // The new bot's pre-existing cloud slots are reconciled on the normal load path.
+    if(!hasNewSave&&telegramCloud()?.setItem)cloudSet(roomSlotKey(i),raw);
+   }
+  }
+  const prefs=moved?.prefs;
+  if(!hasScopedLocal&&!localStorageSafe(DINO_SOUND_STORAGE)&&['on','off'].includes(prefs?.sound)){
+   localStorage.setItem(DINO_SOUND_STORAGE,prefs.sound);dinoSoundEnabled=prefs.sound==='on';syncDinoAudioSetting();
+  }
+  if(!hasScopedLocal&&!localStorageSafe(DINO_EFFECTS_STORAGE)&&['auto','light','full'].includes(prefs?.effects)){
+   localStorage.setItem(DINO_EFFECTS_STORAGE,prefs.effects);dinoEffectsMode=prefs.effects;syncDinoEffectsSetting();
+  }
  }catch(_){}
 }
 function restoreCloudProgress(){
@@ -11090,26 +11119,41 @@ function restoreCloudProgress(){
     capurexTransferInfo('No he podido verificar tu partida. Cierra y vuelve a abrir CapuRex desde Telegram.');
     return;
    }
-   if(capurexEntry&&moved.existing&&!remote&&!moved.save){
+   const scoped=capurexEntry&&moved?.owner&&localStorageSafe('capurex-local-owner-v1')===moved.owner;
+   const local=capurexEntry&&!scoped?null:localSave;
+   const transfer=moved?.save?decodeSave(JSON.stringify(moved.save)):null;
+   if(capurexEntry&&moved.existing&&!remote&&!transfer&&!local){
     capurexRestoreBlocked=true;
     capurexTransferInfo('Ya tienes una mascota. Abre tu partida anterior una vez para copiarla, luego vuelve a CapuRex.',true);
     return;
    }
-   const candidate=remote??(moved?.save?decodeSave(JSON.stringify(moved.save)):null);
-   if(err&&!candidate&&!(capurexEntry&&moved?.existing===false))throw err;
-   if(candidate&&(!localSave||localSave.cloudUnverified||saveTime(candidate)>=saveTime(localSave)||capurexEntry&&(!remote||localSave.name!==candidate.name))){
-    if(localSave?.cloudUnverified){
-     try{localStorage.setItem('dinomundo-save-recovery-v1',JSON.stringify(localSave));}
-     catch(error){console.warn('No se pudo conservar la copia local de recuperación',error);}
+   let candidate=capurexEntry?(remote??transfer):remote;
+   if(capurexEntry&&remote&&transfer&&saveTime(transfer)>saveTime(remote)&&remote.name===transfer.name)candidate=transfer;
+   if(err&&!candidate&&!local&&!(capurexEntry&&moved?.existing===false))throw err;
+   if(capurexEntry&&localSave&&!local&&!candidate){
+    // Never start from another account's browser copy.
+    capurexRestoreBlocked=true;capurexTransferInfo('Esta sesión no coincide con la partida guardada en el dispositivo. Abre CapuRex con tu cuenta anterior.');
+    return;
+   }
+   if(candidate&&(!local||local.cloudUnverified||saveTime(candidate)>=saveTime(local))){
+    if(local?.cloudUnverified){
+     try{localStorage.setItem('dinomundo-save-recovery-v1',JSON.stringify(local));}catch(_){}
     }
-    const restored=capurexEntry&&!remote?candidate:mergeRecentPlacement(candidate,localSave);
+    const restored=local?mergeRecentPlacement(candidate,local):candidate;
     restoreSavedState(restored);if(hiddenAt)hiddenAt=Date.now();
     localSave=restored;localProgressLoaded=true;cacheProgress(JSON.stringify(restored));
    }
-   if(capurexEntry&&!remote&&moved?.decor)capurexImportDecor(moved.decor);
-   if(!capurexEntry&&remote)capurexSendPrevious(remote);
-   if(!capurexEntry&&!remote&&new URLSearchParams(location.search).has('traspaso'))
-    capurexTransferInfo('No encuentro una copia de Telegram en esta sesión. Entra a jugar para guardarla y vuelve a abrir este enlace.');
+   if(capurexEntry){
+    capurexImportExtras(moved,!!remote,!!scoped);
+    if(moved?.owner)try{localStorage.setItem('capurex-local-owner-v1',moved.owner);}catch(_){}
+   }else if(remote){
+    const same=localSave?.name===remote.name&&localSave?.sex===remote.sex&&!localSave.cloudUnverified;
+    void capurexSendPrevious(same&&saveTime(localSave)>saveTime(remote)?localSave:remote);
+   }else if(new URLSearchParams(location.search).has('traspaso')){
+    const checked=await capurexTransferRequest().catch(()=>null);
+    if(localSave?.name&&checked?.profile?.name===localSave.name&&checked.profile.sex===(localSave.sex==='macho'?'male':'female'))void capurexSendPrevious(localSave);
+    else capurexTransferInfo('No encuentro una copia de Telegram en esta sesión. Entra a jugar para guardarla y vuelve a abrir este enlace.');
+   }
    verifiedCloudSave=primaryRaw;cloudWriteAllowed=!err;
   }catch(error){
    cloudSaveUnverified=true;cloudWriteAllowed=false;console.warn('No se pudo verificar la copia de Telegram',error);
