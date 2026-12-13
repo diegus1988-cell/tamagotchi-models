@@ -3260,53 +3260,63 @@ const NEIGHBORS=[
  {name:'Roco',species:'Anquilosaurio',art:3,home:9380,range:[8760,10460],food:9180,shade:9900,social:.30,curious:.52,speed:45,color:'#a0a875',accent:'#e9d8a4',first:'Si te gusta el sol, esta roca guarda calor hasta tarde.',play:'¡Me apunto! Parece que peso mucho, pero sé esquivar.'},
  {name:'Brisa',species:'Paquicefalosaurio',art:5,home:12650,range:[11980,13580],food:12400,shade:13110,social:.70,curious:.92,speed:74,color:'#779ecf',accent:'#f3d9b3',first:'Me encanta explorar las grutas. ¿Has visto brillar los cristales?',play:'¡Juego de exploradores! Cuenta hasta tres y salimos.'},
  {name:'Menta',species:'Paquicefalosaurio',art:5,home:500,range:[285,1060],food:600,water:870,shade:460,social:.67,curious:.94,speed:79,color:'#80b9a2',accent:'#f0e2b9',first:'¿Tú también estás explorando? Yo acabo de descubrir el lago.',play:'¡Estupendo! Pipo dice que nunca me estoy quieta.'},
- {name:'Tiza',species:'Protoceratops',shape:'frill',home:3730,range:[3400,3850],food:3780,water:3475,shade:3810,social:.82,curious:.49,speed:45,color:'#c590a0',accent:'#f2d8ab',first:'¿Ves los dibujos en las piedras de la plaza? Siempre encuentro uno nuevo.',play:'¡Pásamela bajita! Con esta gola no veo por encima de mí.',rain:'Me quedo a cubierto. Con suelo mojado los dibujos en la piedra se ven mejor.'},
- {name:'Junco',species:'Espinosaurio',shape:'sail',home:5530,range:[4360,5840],food:5250,water:4395,shade:5675,social:.60,curious:.72,speed:61,color:'#739993',accent:'#e5b263',first:'En el riachuelo reconozco a los peces por cómo se mueve el agua.',play:'¡A ver si puedes imitar mis pasos sin hacer ruido!',rain:'Con estas gotas no hay quien distinga un pez de un charco.'},
- {name:'Chispa',species:'Carnotauro',shape:'horns',home:11150,range:[10470,11810],food:10660,shade:11350,social:.75,curious:.85,speed:88,color:'#b66a52',accent:'#f3bf80',first:'Las piedras del volcán aguantan el calor hasta que se esconden las últimas luces.',play:'Dame dos pasos de ventaja. ¡Es broma, mejor te los doy yo!',rain:'Hoy las piedras resbalan; mejor guardo la carrera para luego.'}
+ {name:'Tiza',art:8,species:'Protoceratops',shape:'frill',home:3730,range:[3400,3850],food:3780,water:3475,shade:3810,social:.82,curious:.49,speed:45,color:'#c590a0',accent:'#f2d8ab',first:'¿Ves los dibujos en las piedras de la plaza? Siempre encuentro uno nuevo.',play:'¡Pásamela bajita! Con esta gola no veo por encima de mí.',rain:'Me quedo a cubierto. Con suelo mojado los dibujos en la piedra se ven mejor.'},
+ {name:'Junco',art:7,species:'Espinosaurio',shape:'sail',home:5530,range:[4360,5840],food:5250,water:4395,shade:5675,social:.60,curious:.72,speed:61,color:'#739993',accent:'#e5b263',first:'En el riachuelo reconozco a los peces por cómo se mueve el agua.',play:'¡A ver si puedes imitar mis pasos sin hacer ruido!',rain:'Con estas gotas no hay quien distinga un pez de un charco.'},
+ {name:'Chispa',art:9,species:'Carnotauro',shape:'horns',home:11150,range:[10470,11810],food:10660,shade:11350,social:.75,curious:.85,speed:88,color:'#b66a52',accent:'#f3bf80',first:'Las piedras del volcán aguantan el calor hasta que se esconden las últimas luces.',play:'Dame dos pasos de ventaja. ¡Es broma, mejor te los doy yo!',rain:'Hoy las piedras resbalan; mejor guardo la carrera para luego.'}
 ];
 const NPC_ART_URL='https://raw.githubusercontent.com/diegus1988-cell/tamagotchi-models/319d609ffb518804e13c0311fd38a51bba71235e/art/neighbors/valley-neighbors.webp';
-let npcArt=null,npcArtPromise=null,npcSpeechTimer=0,npcSpeechAt=-Infinity;
+const npcAtlases=[
+ {url:NPC_ART_URL,first:0,cols:3,count:6,height:1728},
+ {url:'/art/neighbors/caminos-91.webp',first:6,cols:3,count:5,height:1728}
+];
+let npcSpeechTimer=0,npcSpeechAt=-Infinity;
 function requestNpcArt(){
- if(typeof Image!=='function')return Promise.resolve(null);
- if(npcArtPromise)return npcArtPromise;
- npcArtPromise=new Promise(resolve=>{
+ if(typeof Image!=='function')return Promise.resolve();
+ return Promise.all(npcAtlases.map(pack=>pack.promise??=(new Promise(resolve=>{
   const img=new Image();img.crossOrigin='anonymous';img.decoding='async';
-  const timer=setTimeout(()=>resolve(null),4500);
-  img.onerror=()=>{clearTimeout(timer);npcArtPromise=null;resolve(null);};
+  img.onerror=()=>resolve(null);
   img.onload=()=>{
-   clearTimeout(timer);
-   if(img.naturalWidth!==768||img.naturalHeight!==1728){resolve(null);return;}
-   npcArt=img;resolve(img);
+   if(img.naturalWidth!==768||img.naturalHeight!==pack.height){resolve(null);return;}
+   pack.image=img;resolve(img);
    if(sceneRef?.sys?.isActive?.())sceneRef.npcArtWaiting=true;
   };
-  img.src=NPC_ART_URL;
- });
- return npcArtPromise;
+  img.src=pack.url;
+ }))));
 }
 const npcGroups={idle:[0,1,2],walk:[3,4,5,6,7,8],graze:[9,10,11],sleep:[12,13],talk:[14,15]};
+function npcArtKey(scene,id){const key='neighbor-art-'+id;return Number.isInteger(id)&&scene.textures.exists(key)?key:null;}
 function installNpcArt(scene){
- if(!npcArt||scene.npcArtInstalled)return;
  const w=128,h=108;
- for(let i=0;i<6;i++){
-  const key='neighbor-art-'+i,atlas=scene.textures.createCanvas(key,w*4,h*4),ctx=atlas.getContext();
-  // Packed strip: 2 × 8 cells laid out in 4 × 4 at runtime for GPU-friendly atlases.
-  for(let n=0;n<16;n++){
-   const sx=(i%3)*w*2+(n%2)*w,sy=Math.floor(i/3)*h*8+Math.floor(n/2)*h;
-   const x=(n%4)*w,y=Math.floor(n/4)*h;
-   ctx.drawImage(npcArt,sx,sy,w,h,x,y,w,h);atlas.add(n,0,x,y,w,h);
+ for(const pack of npcAtlases){
+  if(!pack.image)continue;
+  for(let i=0;i<pack.count;i++){
+   const key='neighbor-art-'+(pack.first+i);
+   if(scene.textures.exists(key))continue;
+   const atlas=scene.textures.createCanvas(key,w*4,h*4),ctx=atlas.getContext();
+   for(let n=0;n<16;n++){
+    const sx=(i%pack.cols)*w*2+(n%2)*w,sy=Math.floor(i/pack.cols)*h*8+Math.floor(n/2)*h;
+    const x=(n%4)*w,y=Math.floor(n/4)*h;
+    ctx.drawImage(pack.image,sx,sy,w,h,x,y,w,h);atlas.add(n,0,x,y,w,h);
+   }
+   atlas.refresh();
+   for(const [name,ids] of Object.entries(npcGroups))if(!scene.anims.exists(key+'-'+name))
+    scene.anims.create({key:key+'-'+name,frames:ids.map(frame=>({key,frame})),frameRate:name==='walk'?9:name==='sleep'?2:name==='graze'?6:4,repeat:-1});
   }
-  atlas.refresh();
-  for(const [name,ids] of Object.entries(npcGroups))scene.anims.create({key:key+'-'+name,frames:ids.map(frame=>({key,frame})),frameRate:name==='walk'?9:name==='sleep'?2:name==='graze'?6:4,repeat:-1});
  }
- scene.npcArtInstalled=true;scene.npcArtWaiting=false;
- for(const n of npcs)applyNpcArt(n);
+ scene.npcArtWaiting=false;
+ for(const n of npcs)applyNpcArt(scene,n);
+ for(const n of neighborhood?.houses??[])if(n.local)applyNpcArt(scene,n,true);
 }
-function applyNpcArt(n){
- if(n.art==null||!npcArt||!n.obj.scene?.npcArtInstalled)return;
- // Keep existing NPC foot level and movement bounds while swapping the illustration.
- n.key='neighbor-art-'+n.art;n.obj.setTexture(n.key,0);
- n.obj.body?.setSize(48,63).setOffset(40,39);
- n.obj.anims.play(n.key+'-idle',true);
+function applyNpcArt(scene,n,street=false){
+ const key=npcArtKey(scene,n.art);
+ if(!key||!n.obj?.active||n.obj.texture.key===key)return;
+ const old=street?n.spriteKey:n.key;
+ const pose=n.obj.anims.currentAnim?.key?.slice(old.length+1)||'idle';
+ if(street)n.spriteKey=key;else n.key=key;
+ n.obj.setTexture(key,0);
+ if(street)n.obj.setY(GROUND_Y-47);
+ else n.obj.body?.setSize(48,63).setOffset(40,39);
+ n.obj.anims.play(key+'-'+(Object.hasOwn(npcGroups,pose)?pose:'idle'),true);
 }
 function chooseNeighborPlan(n,world,rng=Math.random){
  const bound=x=>Math.max(n.range[0],Math.min(n.range[1],x));
@@ -7025,8 +7035,8 @@ async function offerConnectedLand(neighbor,path){
 }
 const NEIGHBOR_LANE=[820,480],NEIGHBOR_SAFE_EDGE=140;
 const STREET_LOCALS=[
- {key:'local-trufa',name:'Trufa',shape:'frill',color:'#9b826b',accent:'#f2cf9a',shelter:'cabin',palette:'forest',x:340,local:true,hello:'Aquí las tardes saben a bellotas. ¿Echamos unos pases?'},
- {key:'local-ambar',name:'Ámbar',shape:'sail',color:'#b88752',accent:'#eed39b',shelter:'cave',palette:'sand',local:true,hello:'Se oye el valle desde este lado. ¿Jugamos a la pelota?'}
+ {key:'local-trufa',name:'Trufa',art:10,shape:'frill',color:'#9b826b',accent:'#f2cf9a',shelter:'cabin',palette:'forest',x:340,local:true,hello:'Aquí las tardes saben a bellotas. ¿Echamos unos pases?'},
+ {key:'local-ambar',name:'Ámbar',art:6,shape:'sail',color:'#b88752',accent:'#eed39b',shelter:'cave',palette:'sand',local:true,hello:'Se oye el valle desde este lado. ¿Jugamos a la pelota?'}
 ];
 function streetRouteHint(path){
  return path.playerHomes?'Sigue el sendero hasta el límite de otra Tierra.':'Pasea: Trufa y Ámbar te esperan. Ahora no hay otras Tierras conectadas.';
@@ -7154,13 +7164,11 @@ function mountNeighborhoodScene(scene,path){
   }
   add(scene.add.ellipse(p.x,GROUND_Y-2,246,20,0x294239,.24).setDepth(4.708));
   path.tinted.push(add(scene.add.image(p.x,GROUND_Y-108,key).setScale(.90).setDepth(4.71)));
-   const npcKey='street-npc-'+p.key;
+   const artKey=npcArtKey(scene,p.art),npcKey=artKey??'street-npc-'+p.key;
    if(!scene.textures.exists(npcKey))makeNewNeighborTexture(scene,npcKey,p);
-   p.obj=add(scene.add.sprite(p.x+88,GROUND_Y-43,npcKey,0).setDepth(4.88).setScale(1.02));path.tinted.push(p.obj);
+   p.obj=add(scene.add.sprite(p.x+88,GROUND_Y-(artKey?47:43),npcKey,0).setDepth(4.88).setScale(1.02));path.tinted.push(p.obj);
    p.obj.setFlipX(p.x>len/2);p.obj.anims.play(npcKey+'-idle');p.spriteKey=npcKey;
    add(scene.add.ellipse(p.obj.x,GROUND_Y+1,60,10,0x243b35,.24).setDepth(4.85));
-   ensureSoccerBallTexture(scene);
-   add(scene.add.image(p.x+125,GROUND_Y-13,'soccer-ball').setDisplaySize(27,27).setDepth(4.9));
    continue;
   }
   const bx=p.x,by=GROUND_Y-47,post=add(scene.add.graphics().setDepth(4.82).setName('street-land-boundary'));
@@ -7248,7 +7256,7 @@ function playStreetBall(){
  n.obj.setFlipX(player.x<n.obj.x);n.obj.anims.play(n.spriteKey+'-talk',true);
  const from={x:player.x,y:GROUND_Y-25},to={x:n.obj.x,y:GROUND_Y-28};
  if(Math.abs(from.x-to.x)<32)to.x+=from.x<=to.x?32:-32;
- const game=path.ball??={neighbor:n,round:0,prop:createVisibleBall(from.x,from.y)};
+ const game=path.ball??={neighbor:n,round:0,prop:createVisibleBall(from.x,from.y).setName('street-active-ball')};
  game.prop.setDisplaySize(31,31);game.prop.setPosition(from.x,from.y);
  button.disabled=true;game.round++;
  streetNotice(n.name+': '+['¡Va la primera!','¡Otra más!','¡El último pase!'][game.round-1]);
@@ -8615,12 +8623,12 @@ class ValleyScene extends Phaser.Scene {
   installNpcArt(this);
   NEIGHBORS.forEach((profile,i)=>{
    const {name,home,color,accent}=profile,key='npc-'+name.toLowerCase();
-   const useAtlas=this.npcArtInstalled&&profile.art!=null;
+   const useAtlas=npcArtKey(this,profile.art);
    if(!useAtlas){
     if(profile.shape)makeNewNeighborTexture(this,key,profile);
     else makeNpcTexture(this,key,color,accent);
    }
-   const texture=useAtlas?'neighbor-art-'+profile.art:key;
+   const texture=useAtlas??key;
    const npc=this.physics.add.sprite(home,GROUND_Y-48,texture,0).setDepth(4).setScale(1.02);
    npc.setCollideWorldBounds(true);npc.body.setAllowGravity(false);npc.body.setImmovable(true);npc.body.setSize(48,64).setOffset(useAtlas?40:27,useAtlas?39:25);
    npc.anims.play(texture+'-idle');
@@ -8787,11 +8795,11 @@ class ValleyScene extends Phaser.Scene {
   if(resumeClock){lastHud=time;lastSave=time;resumeClock=false;delta=0;}
   if(this.skyBackdrop&&(this.skyBackdrop.displayWidth!==this.scale.width||this.skyBackdrop.displayHeight!==this.scale.height))this.skyBackdrop.setDisplaySize(this.scale.width,this.scale.height);
   warmGameArt(this);
-  if(this.npcArtWaiting&&!this.npcArtInstalled&&!homeInside&&!plotReturn&&!npcs.some(n=>n.joinedGame)&&!this.npcArtInstallQueued){
+  if(this.npcArtWaiting&&!homeInside&&!plotReturn&&!neighborhood?.ball&&!npcs.some(n=>n.joinedGame)&&!this.npcArtInstallQueued){
    this.npcArtInstallQueued=true;
    deferDinoArt(()=>{
     this.npcArtInstallQueued=false;
-    if(this===sceneRef&&!hiddenAt&&!homeInside&&!plotReturn&&!npcs.some(n=>n.joinedGame))installNpcArt(this);
+    if(this===sceneRef&&!hiddenAt&&!homeInside&&!plotReturn&&!neighborhood?.ball&&!npcs.some(n=>n.joinedGame))installNpcArt(this);
    });
   }
   cullScenery(this);
