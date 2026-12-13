@@ -695,3 +695,9 @@ header>div:first-child{min-width:0;flex:1 1 125px}
 
 .country-chat-status:not(:empty){display:block;padding:2px 10px 4px;color:#edddad;font-size:.79rem;}
 .country-chat-status:empty{display:none;}
+
+/* Paint an opaque dialog on its first frame, before the keyboard has opened. */
+#game .plaza-chat-overlay:not([hidden]){background:#f4faef;opacity:1;animation:none;transition:none}
+#game .plaza-chat-overlay .chat-log{background:#e4efdf}
+#game .plaza-chat-overlay .live-chat-panel input{background:#fff}
+.country-chat-status:not(:empty){color:#365141}
