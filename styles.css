@@ -932,3 +932,5 @@ header>div:first-child{min-width:0;flex:1 1 125px}
 .brand-hero-art{display:block;width:calc(var(--capu-hero-size) - 12px);height:calc(var(--capu-hero-size) - 12px);aspect-ratio:1;object-fit:contain;border-radius:18px}
 .invite-art img{display:block;margin:auto;border-radius:12px;box-shadow:0 3px 12px #411d743d}
 .with-capu-mark{padding-inline-start:1.55em;background:url("/art/brand/capurex-192.png?v=109") left center / 1.25em 1.25em no-repeat}
+
+.capurex-transfer:not([hidden]){margin:9px 0;padding:10px;border:1px solid #d5c6e7;border-radius:12px;background:#f8f1ff;color:#3e2661;font-size:12px}.capurex-transfer p{margin:0}.capurex-transfer a{display:block;margin-top:8px;color:#562680;font-weight:800}.capurex-transfer a[hidden]{display:none}

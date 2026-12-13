@@ -1,13 +1,22 @@
-/** Public-only CapuRex entry. It never proxies player data, chats, or payment APIs. */
+/** Public-only CapuRex entry. It forwards only explicit game routes to the existing authenticated engine. */
 const GAME='https://tamagotchi-3d.lalibertadmovil.workers.dev';
 const transparent=new Set(['/capurex.webmanifest','/art/brand/capurex-192.png','/art/brand/capurex-512.png','/art/brand/capurex-logo.jpg','/api/game/bot-launch']);
 const alias=new Set(['/','/acceso','/acceso/','/instalar']);
 const boot=new Set(['/jugar','/jugar/','/game','/index.html']);
 const flags=['plaza','inbox','chat','private'];
+const playStatic=new Set(["/styles.css","/src/game.js","/vendor/phaser.min.js","/art/neighbors/caminos-91.webp","/art/neighbors/manada-93.webp","/art/neighbors/manada-nube-94.webp","/art/neighbors/voladores-95.webp"]);
+const playApi=new Set(["/api/care/help","/api/care/request","/api/care/requests","/api/chat","/api/chat/history","/api/festivals/calendar","/api/friends","/api/friends/search","/api/game/daily","/api/game/meal","/api/game/save-transfer","/api/gift","/api/live","/api/live-ticket","/api/meet/visit","/api/online-count","/api/online/meet","/api/online/players","/api/pet/snapshot","/api/plot/activity","/api/plot/note","/api/setup","/api/shelter-shop","/api/shelter-shop/history","/api/shelter-shop/invoice","/api/social/bonds","/api/social/care-friend","/api/social/chat-alerts","/api/social/effects","/api/social/family","/api/social/inbox","/api/social/private-inbox","/api/social/settings","/api/social/tomato-gift","/api/visit","/api/wallet","/api/wallet/claim-legacy","/api/wallet/convert-medals","/api/wallet/earn","/api/world/neighborhood","/api/world/neighborhood/action","/api/world/weather"]);
 const redirect=location=>new Response(null,{status:302,headers:{location,'cache-control':'no-store','referrer-policy':'no-referrer'}});
 export default {
  async fetch(request,env){
   const u=new URL(request.url),path=u.pathname;
+  if(path==='/recuperar'&&request.method==='GET')return redirect(GAME+'/ir-a-telegram?recuperar=1');
+  if((path==='/play'||playStatic.has(path))&&request.method==='GET'||playApi.has(path)&&['GET','POST'].includes(request.method)){
+   try{
+    const target=new URL((path==='/play'?'/jugar':path)+u.search,GAME);
+    return await env.GAME.fetch(new Request(target,request));
+   }catch(_){return new Response('No se pudo abrir CapuRex. Inténtalo de nuevo.',{status:503,headers:{'cache-control':'no-store'}});}
+  }
   if(!['GET','HEAD'].includes(request.method))return new Response('Método no permitido',{status:405,headers:{allow:'GET, HEAD'}});
   if(boot.has(path)){
    // Keep the original origin so returning standalone players keep local saves.

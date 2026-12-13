@@ -99,3 +99,5 @@ Una visita confirmada a una Tierra ajena cuesta un diamante del juego; la vista 
 - Navegador: https://capurex.lalibertadmovil.workers.dev/jugar
 
 La puerta pública solo sirve la página e iconos y redirige a la entrada vigente. La partida conserva su origen anterior para mantener los datos locales de los accesos ya instalados. El módulo `worker-addons/capurex-access.mjs` se despliega como un Worker sin secretos, con el enlace de servicio `GAME` al Worker de juego.
+
+El bot nuevo abre la Mini App en /play. Las partidas anteriores se transfieren solo después de abrir la copia original con la misma cuenta. Las rutas administrativas y webhooks no se exponen desde el acceso público.
