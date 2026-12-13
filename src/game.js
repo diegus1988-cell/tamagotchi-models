@@ -227,14 +227,16 @@ function syncDinoNeeds(){
  if($('#needsPanel')?.hidden===false)dinoNeedElements($('#dinoNeedDetails'),next);
  if(!gameStarted||!sceneRef||hiddenAt||now<needAlertAt||$('#bubble')?.hidden===false)return;
  const alert=$('#dinoNeedAlert'),urgent=next.find(k=>dinoNeedPending.has(k));
- if(!alert||!urgent||$('#needsPanel')?.hidden===false||$('#festivalPanel')?.hidden===false)return;
+ if(!alert||!urgent||$('#needsPanel')?.hidden===false||$('#dinoMissionsPanel')?.hidden===false||$('#festivalPanel')?.hidden===false)return;
  const n=DINO_NEEDS[urgent];dinoNeedPending.delete(urgent);dinoNeedSpoken.set(urgent,now);needAlertAt=now+14500;
  alert.textContent=n.icon+' '+petName+': «'+n.line+'»';alert.hidden=false;
  clearTimeout(syncDinoNeeds.timer);syncDinoNeeds.timer=setTimeout(()=>{alert.hidden=true;},3900);
 }
 function openNeedsPanel(){
- closeFestivalPanel();const panel=$('#needsPanel');if(!panel)return;
- dinoNeedElements($('#dinoNeedDetails'),getDinoNeeds());renderDinoBond();renderDinoAlbum();updateDaily();panel.hidden=false;syncTelegramBackButton();
+ closeFestivalPanel();closeDailyMissions();closeDinoPlanPanel();
+ const panel=$('#needsPanel');if(!panel)return;
+ dinoNeedElements($('#dinoNeedDetails'),getDinoNeeds());renderDinoBond();renderDinoAlbum();syncDinoAudioSetting();syncDinoEffectsSetting();
+ panel.hidden=false;const body=panel.querySelector('.dino-status-scroll');if(body)body.scrollTop=0;$('#closeDinoNeeds')?.focus({preventScroll:true});syncTelegramBackButton();
 }
 function closeNeedsPanel(){
  const panel=$('#needsPanel');if(panel)panel.hidden=true;syncTelegramBackButton();
@@ -930,7 +932,7 @@ function offerCareMemoryGreeting(scene,time,available){
  if(pending.start===null)pending.start=time;
  if(time-pending.start>10000){scene.reunionPending=null;return;}
  if(time-pending.start<1000||!available||!$('#bubble')?.hidden)return;
- if(['#socialHub','#needsPanel','#festivalPanel','#homeDecorPanel','#plotGuestPanel','#plazaChatOverlay','#privateChatOverlay'].some(id=>$(id)?.hidden===false))return;
+ if(['#socialHub','#needsPanel','#dinoMissionsPanel','#festivalPanel','#homeDecorPanel','#plotGuestPanel','#plazaChatOverlay','#privateChatOverlay'].some(id=>$(id)?.hidden===false))return;
  scene.reunionPending=null;
  const plan=reunionPlan(careMemory,{away:pending.away,meters,sick:petLife.sick,thermal:lastThermalStatus});
  if(!plan)return;
@@ -1185,7 +1187,7 @@ function updateDinoInitiative(scene,time,ready){
   return;
  }
  if(!ready||hiddenAt||scene.mapRoute!=null||scene.neighborGame||scene.rainMoment||scene.fireflyWatch||scene.lakeStone||scene.hillRace||player?.active!==true||scene.reunionPending||scene.reunionActive||
-    ['#socialHub','#shelterHub','#plazaChatOverlay','#privateChatOverlay','#plotGuestPanel','#needsPanel','#festivalPanel','#dinoPlanPanel','#dinoDestinations','#caveMemoryPanel','#fossilPanel','#fossilPartners'].some(id=>$(id)?.hidden===false)||
+    ['#socialHub','#shelterHub','#plazaChatOverlay','#privateChatOverlay','#plotGuestPanel','#needsPanel','#dinoMissionsPanel','#festivalPanel','#dinoPlanPanel','#dinoDestinations','#caveMemoryPanel','#fossilPanel','#fossilPartners'].some(id=>$(id)?.hidden===false)||
     $('#bubble')?.hidden===false||$('#dinoNeedAlert')?.hidden===false)return;
  const danger=!homeInside&&dinoShelterWeather(localWeather,lastThermalStatus,petThermal.wet);
  if(danger){if(scene.shelterSignalSince==null)scene.shelterSignalSince=time;}else scene.shelterSignalSince=null;
@@ -2374,14 +2376,20 @@ function renderTreeMission(){
  const text=$('#dinoTreeMissionText');if(text.textContent!==detail)text.textContent=detail;
 }
 function openDailyMissions(){
- openNeedsPanel();
- const section=$('#dinoDailyMissions'),card=section?.closest('.dino-detail-card');
- if(card&&section)card.scrollTop+=section.getBoundingClientRect().top-card.getBoundingClientRect().top-7;
- $('#dinoDailyMissionsTitle')?.focus({preventScroll:true});
+ const panel=$('#dinoMissionsPanel');if(!panel)return;
+ closeNeedsPanel();closeFestivalPanel();closeDinoPlanPanel();
+ updateDaily();panel.hidden=false;panel.querySelector('.dino-detail-card')?.scrollTo(0,0);
+ $('#closeDailyMissions')?.focus({preventScroll:true});syncTelegramBackButton();
+}
+function closeDailyMissions(){
+ const panel=$('#dinoMissionsPanel');if(!panel||panel.hidden)return;
+ const restore=panel.contains(document.activeElement);
+ panel.hidden=true;if(restore)$('#openDailyMissions')?.focus({preventScroll:true});
+ syncTelegramBackButton();
 }
 function goToTreeMission(){
  if(!sceneRef||!player?.active||careMemory.homeTreeAt||plotReturn)return;
- closeNeedsPanel();
+ closeDailyMissions();
  if(!homeInside&&Math.abs(player.x-HOME_TREE_X)<=112){toast('🌱 Toca la tierra junto al refugio para plantar el árbol.');return;}
  travelToDinoSpot({key:'home-tree',x:HOME_TREE_X,reach:35},'el jardín del refugio');
 }
@@ -5445,6 +5453,44 @@ function makeBush(scene,x,y,s=1){
  const bush=addScenery(scene,scene.add.image(x,y,'dm-bush').setOrigin(.5,1).setScale(s).setDepth(d+.02),70*s);
  (scene.windFoliage??=[]).push({obj:bush,amount:.044});
 }
+const DINO_SOUND_STORAGE='tamagotchi-sound-v1';
+let dinoSoundEnabled=false,dinoAudioContext=null,dinoAudioMaster=null,dinoAudioNoise=null;
+try{dinoSoundEnabled=localStorage.getItem(DINO_SOUND_STORAGE)==='on';}catch(_){}
+function syncDinoAudioSetting(){
+ const b=$('#dinoSoundToggle'),description=$('#dinoSoundDetail'),supported=!!(window.AudioContext||window.webkitAudioContext);
+ if(!b||!description)return;
+ b.disabled=!supported;b.checked=supported&&dinoSoundEnabled;
+ description.textContent=!supported?'Este navegador no permite audio.':dinoSoundEnabled?'Se oyen pasos, agua y reacciones de Dino.':'Silenciado en este dispositivo.';
+}
+function openDinoAudio(){
+ if(!dinoSoundEnabled)return Promise.resolve(false);
+ try{
+  const Audio=window.AudioContext||window.webkitAudioContext;if(!Audio)return Promise.resolve(false);
+  if(!dinoAudioContext){
+   const ctx=dinoAudioContext=new Audio(),volume=dinoAudioMaster=ctx.createGain();volume.gain.value=.45;volume.connect(ctx.destination);
+   dinoAudioNoise=ctx.createBuffer(1,Math.floor(ctx.sampleRate*.24),ctx.sampleRate);
+   const noise=dinoAudioNoise.getChannelData(0);for(let i=0;i<noise.length;i++)noise[i]=Math.random()*2-1;
+  }
+  dinoAudioMaster.gain.value=.45;
+  return Promise.resolve(dinoAudioContext.state==='running'?null:dinoAudioContext.resume()).then(()=>dinoAudioContext.state==='running').catch(()=>false);
+ }catch(_){return Promise.resolve(false);}
+}
+function playDinoSound(kind){
+ const ctx=dinoAudioContext;if(!dinoSoundEnabled||ctx?.state!=='running'||document.hidden)return;
+ try{
+  const now=ctx.currentTime,volume=ctx.createGain();volume.connect(dinoAudioMaster);
+  const pet=kind==='pet',water=kind==='water',duration=pet?.19:water?.17:.095;
+  volume.gain.setValueAtTime(.0001,now);volume.gain.exponentialRampToValueAtTime(pet?.046:water?.055:.035,now+.017);
+  volume.gain.exponentialRampToValueAtTime(.0001,now+duration);
+  const voice=pet?ctx.createOscillator():ctx.createBufferSource();
+  const filter=ctx.createBiquadFilter();filter.type='lowpass';filter.frequency.value=pet?420:water?2200:480;
+  if(pet){voice.type='triangle';voice.frequency.setValueAtTime(158,now);voice.frequency.exponentialRampToValueAtTime(206,now+.066);voice.frequency.exponentialRampToValueAtTime(133,now+duration);}
+  else voice.buffer=dinoAudioNoise;
+  voice.connect(filter);filter.connect(volume);voice.start(now);voice.stop(now+duration);
+  voice.onended=()=>{try{voice.disconnect();filter.disconnect();volume.disconnect();}catch(_){}};
+ }catch(_){}
+}
+
 const DINO_EFFECTS_STORAGE='tamagotchi-effects-v1';
 const dinoEffectsMedia=window.matchMedia?.('(prefers-reduced-motion: reduce)');
 let dinoEffectsMode='auto';
@@ -5550,7 +5596,7 @@ function paintPetAge(age){
 function setMood(label,emoji){
  currentMood=label;
  const node=$('#petMood'),text=emoji+' '+label;if(node&&node.textContent!==text)node.textContent=text;
- const badge=$('#openDinoMood');if(!badge)return;
+ const badge=$('#dinoMoodBadge');if(!badge)return;
  if(badge.textContent!==emoji)badge.textContent=emoji;
  const summary='Estado de '+petName+': '+label;
  if(badge.getAttribute('aria-label')!==summary){badge.setAttribute('aria-label',summary);badge.title=label;}
@@ -5999,6 +6045,7 @@ function updateTrailPuddleFootstep(scene,dino,time){
  return !!p;
 }
 function makeRiverSplash(scene,x,kind,downSpeed,horizontalSpeed){
+ playDinoSound('water');
  const stone=kind==='wet-stone',lake=kind==='lake-shallows',speed=Math.abs(horizontalSpeed),direction=Math.sign(horizontalSpeed);
  const intensity=stone?.32:lake?Phaser.Math.Clamp(.37+speed/850,.37,.77):Phaser.Math.Clamp(.52+Math.abs(downSpeed)/700+speed/1400,.48,1);
  const left=lake?LAKE_WATER_LEFT:RIVER_LEFT,right=lake?LAKE_WATER_RIGHT:RIVER_RIGHT;
@@ -9084,7 +9131,7 @@ class ValleyScene extends Phaser.Scene {
   const manualLeft=!careBeat&&(keyboardLeft||steering<0),manualRight=!careBeat&&(keyboardRight||steering>0);
   const manual=manualLeft||manualRight;
   if(this.sofaRest){const sofa=getRoomObject(this,'sofa');if(manual||!sofa||Math.abs(sofa.x-this.sofaRest.x)>1)stopRoomSofa(this);}
-  const rainCalm=updateRainTogether(this,time,manual),fireflyPose=updateFireflyWatch(this,time,manual),stonePose=updateLakeStone(this,time,manual),herdPose=updateLakeHerdWatch(this,time,manual||textEntry||$('#needsPanel')?.hidden===false||$('#festivalPanel')?.hidden===false||$('#dinoPlanPanel')?.hidden===false||$('#socialHub')?.hidden===false||$('#plazaChatOverlay')?.hidden===false||$('#privateChatOverlay')?.hidden===false);paintRainOnGlass(this,time);
+  const rainCalm=updateRainTogether(this,time,manual),fireflyPose=updateFireflyWatch(this,time,manual),stonePose=updateLakeStone(this,time,manual),herdPose=updateLakeHerdWatch(this,time,manual||textEntry||$('#needsPanel')?.hidden===false||$('#dinoMissionsPanel')?.hidden===false||$('#festivalPanel')?.hidden===false||$('#dinoPlanPanel')?.hidden===false||$('#socialHub')?.hidden===false||$('#plazaChatOverlay')?.hidden===false||$('#privateChatOverlay')?.hidden===false);paintRainOnGlass(this,time);
   if(this.dinoPlanMotion&&readTime>=this.dinoPlanMotion.until){setMapRoute(null);player.setVelocityX(0);}
   const route=routeDecision(player.x,this.mapRoute,manual,['bowl','fountain','sofa','water-valley'].includes(this.dinoPlanMotion?.kind)?9:this.destinationRoute?.reach??32);
   if(route.finish||route.cancel){
@@ -9101,7 +9148,7 @@ class ValleyScene extends Phaser.Scene {
   const bed=!!this.bedWalk;
   const acting=decorMode()||!!this.sofaRest||careBeat||Object.values(dinoCareAnimations).includes(specialAnim);
   const garden=gardenNookMotion(this,time,interactionNow,textEntry||manual||acting||bed||rainCalm||fireflyPose||stonePose||!!specialAnim||
-   ['#needsPanel','#festivalPanel','#dinoPlanPanel','#socialHub','#plazaChatOverlay','#privateChatOverlay'].some(id=>$(id)?.hidden===false));
+   ['#needsPanel','#dinoMissionsPanel','#festivalPanel','#dinoPlanPanel','#socialHub','#plazaChatOverlay','#privateChatOverlay'].some(id=>$(id)?.hidden===false));
   syncLakeStoneBanks(this);syncFossilGround(this);syncCaveMemoryCrystals(this,time);updateNearbyInteractionHint(this,time);
   const canTravel=!isSleeping&&!bed&&!acting;
   updateFirstWalkMotion(this,canTravel,manualLeft,manualRight);
@@ -9115,6 +9162,9 @@ class ValleyScene extends Phaser.Scene {
   const inRiver=updateRiverFootstep(this,player,time);
   const inLake=updateLakeFootstep(this,player,time);
   const waterContact=inRiver||inLake;
+  if(!waterContact&&!this.scooter&&!isSleeping&&player.body.blocked.down&&Math.abs(player.body.velocity.x)>62&&time>=(this.nextDryStepSound??0)){
+   this.nextDryStepSound=time+350;playDinoSound('step');
+  }
   const puddleContact=updateTrailPuddleFootstep(this,player,time);
   if(!homeInside&&player.x>3920&&player.x<4310&&player.body.bottom>GROUND_Y+106){
    const bank=riverRescueX(player.x,this.lastDryX,route.direction||Number(right)-Number(left));
@@ -9384,6 +9434,7 @@ function bindDinoViewport(){
 async function startGame(){
  if(gameStarted||dinoStarting)return;
  if(cloudRestorePending){toast('☁️ Recuperando tu partida de Telegram…');return;}
+ void openDinoAudio();
  dinoStarting=true;
  const startButton=$('#start'),label=startButton.textContent;startButton.disabled=true;startButton.textContent='Entrando…';startButton.setAttribute('aria-busy','true');
  try{await waitForDinoBootArt();}
@@ -9399,7 +9450,13 @@ async function startGame(){
  bindDinoViewport();
  syncFestivalBadge();loadFestivalCalendar();fetchSharedWeather();if(!weatherTimer)weatherTimer=setInterval(()=>{if(!hiddenAt)fetchSharedWeather();},WORLD_WEATHER_POLL_MS);
  try{if(window.__dinomundoPhaserGame){window.__dinomundoPhaserGame.destroy(true);}window.__dinomundoPhaserGame=new Phaser.Game(config);updateHud();}
- catch(error){gameStarted=false;liveFeed('⚠️ No se pudo iniciar el mundo: '+(error?.message||error));console.error('Error iniciando Tamagotchi',error);return;}
+ catch(error){
+  gameStarted=false;$('#game').hidden=true;$('#creation').hidden=false;
+  const status=$('#bootStatus'),retry=$('#bootRetry');
+  if(status){status.hidden=false;status.textContent='No pude abrir el mundo. Tu partida no se ha borrado. Toca Reintentar.';}
+  if(retry)retry.hidden=false;
+  console.error('Error iniciando Tamagotchi',error);return;
+ }
  if(webApp?.initData){if(bootToFriendInbox)openFriendInbox();else if(bootToGeneralChat)openPlazaChat(false);if(bootToPublicPlaza){openSocialHub('players','publicWorldEntry');requestedPublicEntry=true;}ensureOnlineRegistration();}else onlineCount();
 }
 $('#start').addEventListener('click',startGame);
@@ -9658,7 +9715,7 @@ function performAction(kind,touchStroke=false,touchHand=0){
    const now=Date.now(),recent=now<comfortUntil;comfortUntil=now+5200;
    if(!recent)meters.happiness=Math.min(100,meters.happiness+9);
    if(!petLife.sick&&!specialAnim){sceneRef.petComfortAt=now;sceneRef.petComfortStroke=touchStroke;sceneRef.petComfortHand=touchHand;sceneRef.greetingUntil=0;sceneRef.greetingPending=false;}
-   showPetThought('💚');noteFirstWalk(FIRST_WALK_PET);
+   showPetThought('💚');playDinoSound('pet');noteFirstWalk(FIRST_WALK_PET);
  }else if(thermalCare){
    const warming=kind==='warm';
    // Relieve discomfort without pushing the pet to the opposite extreme.
@@ -10686,7 +10743,7 @@ $('#actionToolbar')?.addEventListener('click',event=>{
  if(event.target.closest('[data-primary-action]')&&mobileActionsOpen())toggleMobileActions(false);
 });
 $('#scene')?.addEventListener('pointerdown',e=>{if(!e.target.closest?.('#moveLeft,#moveRight')&&mobileActionsOpen())toggleMobileActions(false);},{passive:true});
-function hasDinoDetailPanel(){return $('#streetMailbox')?.hidden===false||$('#dinoConnectionPanel')?.hidden===false||isCoopFossilOpen()||isTttBoardOpen()||isRpsPanel()||isCoopStepsPanel()||$('#plotVisitConfirm')?.hidden===false||$('#fossilPartners')?.hidden===false||$('#fossilPanel')?.hidden===false||$('#caveMemoryPanel')?.hidden===false||$('#dinoDestinations')?.hidden===false||$('#dinoPlanPanel')?.hidden===false||$('#needsPanel')?.hidden===false||$('#festivalPanel')?.hidden===false||$('#plotGuestPanel')?.hidden===false;}
+function hasDinoDetailPanel(){return $('#streetMailbox')?.hidden===false||$('#dinoConnectionPanel')?.hidden===false||isCoopFossilOpen()||isTttBoardOpen()||isRpsPanel()||isCoopStepsPanel()||$('#plotVisitConfirm')?.hidden===false||$('#fossilPartners')?.hidden===false||$('#fossilPanel')?.hidden===false||$('#caveMemoryPanel')?.hidden===false||$('#dinoDestinations')?.hidden===false||$('#dinoPlanPanel')?.hidden===false||$('#needsPanel')?.hidden===false||$('#dinoMissionsPanel')?.hidden===false||$('#festivalPanel')?.hidden===false||$('#plotGuestPanel')?.hidden===false;}
 function hasDinoBackLayer(){
  return !!(decorMode()||sceneRef?.hillRace||hasDinoDetailPanel()||plazaOpen||
   $('#privateChatOverlay')?.hidden===false||$('#socialHub')?.hidden===false||
@@ -10762,6 +10819,7 @@ function handleAppBack(){
  if($('#dinoDestinations')?.hidden===false){closeDinoDestinations();return;}
  if($('#dinoPlanPanel')?.hidden===false){closeDinoPlanPanel();return;}
  if($('#plotGuestPanel')?.hidden===false){closeGuestNote();return;}
+ if($('#dinoMissionsPanel')?.hidden===false){closeDailyMissions();return;}
  if($('#needsPanel')?.hidden===false){closeNeedsPanel();return;}
  if($('#festivalPanel')?.hidden===false){closeFestivalPanel();return;}
  if($('#privateChatOverlay')?.hidden===false){closePrivateChat();return;}
@@ -10846,7 +10904,15 @@ $('#valleyTogetherGames')?.addEventListener('click',event=>{
 });
 $('#valleyPlanSkip')?.addEventListener('click',()=>{const p=valleyRenderedPlan;if(!p)return;valleyGuide.choice={key:p.key,day:careCalendarDay()};finishValleyChoice(p.key,'skip');renderValleyPlan();});$('#closeDinoPlan')?.addEventListener('click',closeDinoPlanPanel);
 $('#acceptDinoPlan')?.addEventListener('click',startDinoPlan);$('#skipDinoPlan')?.addEventListener('click',skipDinoPlan);
-$('#dinoAlbum')?.addEventListener('toggle',renderDinoAlbum);$('#openDinoNeeds')?.addEventListener('click',openNeedsPanel);$('#openDinoMood')?.addEventListener('click',openNeedsPanel);$('#closeDinoNeeds')?.addEventListener('click',closeNeedsPanel);
+$('#dinoAlbum')?.addEventListener('toggle',renderDinoAlbum);$('#openDinoNeeds')?.addEventListener('click',openNeedsPanel);$('#closeDinoNeeds')?.addEventListener('click',closeNeedsPanel);
+$('#dinoSoundToggle')?.addEventListener('change',event=>{
+ dinoSoundEnabled=event.target.checked;
+ if(!dinoSoundEnabled&&dinoAudioMaster)dinoAudioMaster.gain.value=0;
+ try{localStorage.setItem(DINO_SOUND_STORAGE,dinoSoundEnabled?'on':'off');}catch(_){}
+ syncDinoAudioSetting();
+ if(dinoSoundEnabled)void openDinoAudio().then(ok=>{if(ok)playDinoSound('pet');else if(dinoSoundEnabled)$('#dinoSoundDetail').textContent='No pude activar el audio. Vuelve a tocar el interruptor.';});
+});
+syncDinoAudioSetting();
 $('#dinoEffectsMode')?.addEventListener('change',event=>{
  const choice=event.target.value;if(!['auto','light','full'].includes(choice))return;
  dinoEffectsMode=choice;
@@ -10856,7 +10922,7 @@ $('#dinoEffectsMode')?.addEventListener('change',event=>{
 dinoEffectsMedia?.addEventListener?.('change',syncDinoEffectsSetting);
 syncDinoEffectsSetting();
 $('#dinoNeedDetails')?.addEventListener('click',event=>{const b=event.target.closest('button[data-need-key]');if(b)performDinoNeedShortcut(b);});
-$('#openDailyMissions')?.addEventListener('click',openDailyMissions);$('#goTreeMission')?.addEventListener('click',goToTreeMission);
+$('#openDailyMissions')?.addEventListener('click',openDailyMissions);$('#closeDailyMissions')?.addEventListener('click',closeDailyMissions);$('#goTreeMission')?.addEventListener('click',goToTreeMission);
 $('#openDinoFestivals')?.addEventListener('click',openFestivalPanel);$('#closeDinoFestivals')?.addEventListener('click',closeFestivalPanel);
 document.querySelectorAll('[data-festival-decor]').forEach(button=>button.addEventListener('click',()=>chooseFestivalDecoration(button.dataset.festivalDecor)));
 $('#shareInvite')?.addEventListener('click',shareDinomundoTelegram);
