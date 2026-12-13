@@ -9425,12 +9425,17 @@ function dinoRenderType(){
  try{const mode=sessionStorage.getItem(DINO_SAFE_RENDER_STORAGE);if(mode==='canvas')return Phaser.CANVAS;if(mode==='webgl')return Phaser.AUTO;}catch(_){}
  return androidTelegramGraphics()?Phaser.CANVAS:Phaser.AUTO;
 }
+let dinoFrameSample=null;
 function dinoFrameHasImage(source){
  if(!source?.width||!source?.height)return false;
  try{
-  const sample=document.createElement('canvas');sample.width=12;sample.height=8;
-  const ctx=sample.getContext('2d',{willReadFrequently:true});
+  if(!dinoFrameSample){
+   const sample=document.createElement('canvas');sample.width=12;sample.height=8;
+   dinoFrameSample=sample.getContext('2d',{willReadFrequently:true});
+  }
+  const ctx=dinoFrameSample;
   if(!ctx)return false;
+  ctx.clearRect(0,0,12,8);
   ctx.drawImage(source,0,0,12,8);
   const bytes=ctx.getImageData(0,0,12,8).data;
   let lit=0,least=Infinity,most=-Infinity;
@@ -9453,6 +9458,47 @@ function syncDinoTelegramChrome(app=window.Telegram?.WebApp,playing=gameStarted)
  }catch(_){}
  try{if(app.isVersionAtLeast?.('6.1'))app.setBackgroundColor?.(bottom);}catch(_){}
  try{if(app.isVersionAtLeast?.('7.10'))app.setBottomBarColor?.(bottom);}catch(_){}
+}
+function bindDinoFramePresenter(game,surface,onStall,onResume){
+ if(!androidTelegramGraphics())return;
+ let source=null,front=null,screen=null,lastGood=0;
+ const remove=()=>{
+  source?.classList.remove('dino-render-source');front?.remove();
+  game.events.off('postrender',present);
+ };
+ const present=()=>{
+  if(game!==window.__dinomundoPhaserGame||!gameStarted||document.hidden)return;
+  // Do not read pixels back from a GPU every frame. This surface is for the
+  // Android Telegram Canvas path; the existing WebGL fallback stays direct.
+  if(game.renderer?.type!==Phaser.CANVAS){if(game.renderer)remove();return;}
+  source=game.canvas;
+  if(!source?.width||!source?.height||surface.clientWidth<100||surface.clientHeight<65)return;
+  if(!dinoFrameHasImage(source)){
+   if(front&&performance.now()-lastGood>650)onStall();
+   return;
+  }
+  try{
+   if(!front){
+    front=document.createElement('canvas');
+    front.className='dino-presented-frame';front.setAttribute('aria-hidden','true');
+    screen=front.getContext('2d',{alpha:false});
+    if(!screen){remove();return;}
+   }
+   if(front.width!==source.width||front.height!==source.height){
+    front.width=source.width;front.height=source.height;
+   }
+   screen.globalCompositeOperation='copy';
+   screen.drawImage(source,0,0);
+   if(!front.isConnected){
+    source.after(front);
+    source.classList.add('dino-render-source');
+   }
+   lastGood=performance.now();
+   if(surface.classList.contains('image-unavailable'))onResume();
+  }catch(_){remove();}
+ };
+ game.events.on('postrender',present);
+ game.events.once('destroy',remove);
 }
 function bindDinoRenderProtection(game){
  const surface=$('#scene'),warning=$('#dinoRenderWarning');
@@ -9490,6 +9536,7 @@ function bindDinoRenderProtection(game){
  };
  function watch(){game.events.off('postrender',observe);game.events.on('postrender',observe);}
  watch();
+ bindDinoFramePresenter(game,surface,warn,reset);
 }
 function retryDinoCompatibleImage(){
  const current=window.__dinomundoPhaserGame?.renderer?.type;

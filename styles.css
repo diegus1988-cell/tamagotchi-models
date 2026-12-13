@@ -935,6 +935,8 @@ header>div:first-child{min-width:0;flex:1 1 125px}
 
 #scene{position:relative}
 #game #scene>canvas:not(.road-handoff-frame){position:absolute;inset:0;width:100%!important;height:100%!important;margin:0!important}
+#game #scene>canvas.dino-render-source{opacity:0}
+#game #scene>canvas.dino-presented-frame{pointer-events:none;z-index:1}
 /* Let the game palette fill the safe areas in Android and Telegram dark mode. */
 :root{color-scheme:light}
 #scene.image-unavailable{background:linear-gradient(#8ed0e9,#e4f2c9 72%,#7dbb69)}
