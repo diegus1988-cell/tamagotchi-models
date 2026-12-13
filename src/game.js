@@ -6100,9 +6100,13 @@ function renderCoopFossilBoard(controls,game){
  }
  controls.append(grid);
 }
+let cancelFossilOnReconnect=null;
 function closeCoopFossilGame(){
  const game=liveGame;if(!isCoopFossilOpen(game)&&!isWaitingFossilInvite(game))return;
- if((game.type==='pet_game_state'||isWaitingFossilInvite(game))&&liveSocket?.readyState===1)sendPlazaGame({type:'pet_game_cancel',id:game.id});
+ if(game.type==='pet_game_state'||isWaitingFossilInvite(game)){
+  if(liveRosterReady())sendPlazaGame({type:'pet_game_cancel',id:game.id});
+  else if(game.type==='pet_game_state')cancelFossilOnReconnect=game.id;
+ }
  setLiveGame(null);
 }
 function publicLivePlotPeers(){
@@ -6213,10 +6217,14 @@ function setLiveGame(game){
    return;
   }
   if(game.mode==='fossils'&&game.suggested){
-   notice.textContent=game.other+' está excavando. Puedes seguir paseando.';
+   if(!game.paused)notice.textContent=game.other+' está excavando. Puedes seguir paseando.';
    controls.append(makeSocialButton('🐚 Cepillar fósiles',()=>{if(liveGame===game){fossilOpenedGameId=game.id;setLiveGame(game);}}));
   }else for(const action of game.actions||[])controls.append(makeSocialButton(game.mode==='ball'?'⚽ Devolver pelota':plazaMoves[action]||action,()=>sendPlazaGame({type:'pet_game_move',id:game.id,stage:game.stage,action})));
-  controls.append(makeSocialButton(game.mode==='ball'?'Dejar la pelota':'Salir del juego',()=>{sendPlazaGame({type:'pet_game_cancel',id:game.id});setLiveGame(null);}));
+  controls.append(makeSocialButton(game.mode==='ball'?'Dejar la pelota':'Salir del juego',()=>{
+   if(game.mode==='fossils'&&!liveRosterReady())cancelFossilOnReconnect=game.id;
+   else sendPlazaGame({type:'pet_game_cancel',id:game.id});
+   setLiveGame(null);
+  }));
  }
 }
 function onlinePetSprite(uid){return String(uid)===String(liveSelf)?player:peerSprites[uid]?.sprite;}
@@ -6255,6 +6263,7 @@ function showLiveGameEffect(m,local=false){
  }
 }
 function handlePlazaGameMessage(m){
+ if(m.type==='pet_game_state'&&m.mode==='fossils'&&cancelFossilOnReconnect===m.id)return;
  if(m.type==='pet_game_invitation'||m.type==='pet_game_state'||m.type==='pet_game_waiting'){
   const first=m.type==='pet_game_state'&&m.id!==liveGame?.id;
   setLiveGame(m);
@@ -6275,6 +6284,7 @@ function handlePlazaGameMessage(m){
  if(m.type==='pet_game_end'){
   if(liveGame&&m.id&&liveGame.id!==m.id)return;
   const playedMode=liveGame?.mode;
+  if(m.id===cancelFossilOnReconnect)cancelFossilOnReconnect=null;
   if(m.mode==='fossils'&&m.completed===true&&m.id===liveGame?.id&&playedMode==='fossils'&&liveGame.type==='pet_game_state'){
    if(!careMemory.albumCoopFossils){
     careMemory={...careMemory,albumCoopFossils:careCalendarDay()};renderDinoAlbum();saveProgress();
@@ -7599,12 +7609,12 @@ function removeRemotePeer(uid){
  }
  delete livePeers[uid];liveMapSeen.delete(uid);onlineCount();
 }
-function handleLiveMessage(m){if(!m)return;if(m.type==='country_chat_receipt'){finishCountryChat(m);return;}if(typeof m.type==='string'&&m.type.startsWith('shelter_')){handleShelterMessage(m);return;}if(m.type==='country_plaza_arrival'){handlePublicPlazaArrival(m);return;}if(m.type==='pet_daily_state'){applyOnlineDaily(m,true);return;}if(m.type==='pet_daily_unavailable'){loadOnlineDaily();return;}if(m.type==='pet_whisper'||m.type==='pet_whisper_notice'||m.type==='pet_whisper_directory'){handleWhisperMessage(m);return;}if(typeof m.type==='string'&&m.type.startsWith('pet_game_')){handlePlazaGameMessage(m);return;}if(m.type==='replaced'){liveFeed('⚠️ Esta sesión se ha cerrado porque has abierto el juego en otra ventana.');return;}if(m.type==='welcome'){liveSelf=m.self||null;Object.keys(peerSprites).forEach(removeRemotePeer);liveMapSeen.clear();livePeers={};(m.peers||[]).forEach(addRemotePeer);onlineCount();loadDinoOnlineCount(true);if(!$('#playersSocialPanel')?.hidden)renderPlazaGames();liveFeed(liveRoom===WORLD_LIVE_REQUEST?'🌐 Mundo '+activePublicWorldName()+': conectado.':'🏡 Parcela privada: conectado.');return;}if(m.type==='joined'){addRemotePeer(m.peer);if(!$('#playersSocialPanel')?.hidden)renderPlazaGames();liveFeed('🦕 '+m.peer.name+' ha entrado al mundo.');return;}if(m.type==='left'){if((liveGame?.mode==='fossils'&&liveGame.type==='pet_game_state'||isWaitingFossilInvite())&&liveGame.otherUid===m.uid){closeCoopFossilGame();toast('🐚 Tu compañero se ha desconectado.');}removeRemotePeer(m.uid);if(!$('#playersSocialPanel')?.hidden)renderPlazaGames();liveFeed('👋 '+(m.name||'Un jugador')+' se ha marchado.');return;}if(m.type==='move'){if(livePeers[m.uid]){livePeers[m.uid].x=Number(m.x);livePeers[m.uid].canWhisper=m.canWhisper===true;livePeers[m.uid].inShelter=m.inShelter===true;noteLiveMapPeer(m.uid,m.canWhisper);}const p=peerSprites[String(m.uid)];if(p){p.targetX=(Number(m.x)||0)/100*WORLD_W;p.targetY=Number.isFinite(Number(m.y))?Number(m.y):GROUND_Y-42;p.facing=!!m.facing;p.state=String(m.state||'idle');p.crouching=!!m.crouching;p.sprite.setFlipX(p.facing);}return;}if(m.type==='emote'){const p=peerSprites[String(m.uid)];if(p&&sceneRef){const icon={wave:'👋',dance:'💃',jump:'✨',heart:'💚',ball:'⚽',skate:'🛹',joke:'😜',prank:'🤪',challenge:'🤝',accept:'🎮',goal:'🥅'}[m.action]||'👋';p.bubble?.destroy();p.bubble=sceneRef.add.text(p.sprite.x,p.sprite.y-104,icon,{fontSize:'25px'}).setOrigin(.5).setDepth(15);sceneRef.time.delayedCall(1500,()=>{p.bubble?.destroy();p.bubble=null;});}if(m.action==='challenge'){pendingChallenge={uid:String(m.uid||''),id:String(m.challengeId||'')};$('#acceptChallenge').hidden=false;toast('🤝 '+(m.from||'Una mascota')+' te reta a jugar. ¡Acepta desde el botón!');}
+function handleLiveMessage(m){if(!m)return;if(m.type==='country_chat_receipt'){finishCountryChat(m);return;}if(typeof m.type==='string'&&m.type.startsWith('shelter_')){handleShelterMessage(m);return;}if(m.type==='country_plaza_arrival'){handlePublicPlazaArrival(m);return;}if(m.type==='pet_daily_state'){applyOnlineDaily(m,true);return;}if(m.type==='pet_daily_unavailable'){loadOnlineDaily();return;}if(m.type==='pet_whisper'||m.type==='pet_whisper_notice'||m.type==='pet_whisper_directory'){handleWhisperMessage(m);return;}if(typeof m.type==='string'&&m.type.startsWith('pet_game_')){handlePlazaGameMessage(m);return;}if(m.type==='replaced'){liveFeed('⚠️ Esta sesión se ha cerrado porque has abierto el juego en otra ventana.');return;}if(m.type==='welcome'){liveSelf=m.self||null;Object.keys(peerSprites).forEach(removeRemotePeer);liveMapSeen.clear();livePeers={};(m.peers||[]).forEach(addRemotePeer);onlineCount();loadDinoOnlineCount(true);if(!$('#playersSocialPanel')?.hidden)renderPlazaGames();liveFeed(liveRoom===WORLD_LIVE_REQUEST?'🌐 Mundo '+activePublicWorldName()+': conectado.':'🏡 Parcela privada: conectado.');return;}if(m.type==='joined'){addRemotePeer(m.peer);if(!$('#playersSocialPanel')?.hidden)renderPlazaGames();liveFeed('🦕 '+m.peer.name+' ha entrado al mundo.');return;}if(m.type==='left'){if(isWaitingFossilInvite()&&liveGame.otherUid===m.uid){setLiveGame(null);toast('🐚 Tu compañero se ha desconectado.');}removeRemotePeer(m.uid);if(!$('#playersSocialPanel')?.hidden)renderPlazaGames();liveFeed('👋 '+(m.name||'Un jugador')+' se ha marchado.');return;}if(m.type==='move'){if(livePeers[m.uid]){livePeers[m.uid].x=Number(m.x);livePeers[m.uid].canWhisper=m.canWhisper===true;livePeers[m.uid].inShelter=m.inShelter===true;noteLiveMapPeer(m.uid,m.canWhisper);}const p=peerSprites[String(m.uid)];if(p){p.targetX=(Number(m.x)||0)/100*WORLD_W;p.targetY=Number.isFinite(Number(m.y))?Number(m.y):GROUND_Y-42;p.facing=!!m.facing;p.state=String(m.state||'idle');p.crouching=!!m.crouching;p.sprite.setFlipX(p.facing);}return;}if(m.type==='emote'){const p=peerSprites[String(m.uid)];if(p&&sceneRef){const icon={wave:'👋',dance:'💃',jump:'✨',heart:'💚',ball:'⚽',skate:'🛹',joke:'😜',prank:'🤪',challenge:'🤝',accept:'🎮',goal:'🥅'}[m.action]||'👋';p.bubble?.destroy();p.bubble=sceneRef.add.text(p.sprite.x,p.sprite.y-104,icon,{fontSize:'25px'}).setOrigin(.5).setDepth(15);sceneRef.time.delayedCall(1500,()=>{p.bubble?.destroy();p.bubble=null;});}if(m.action==='challenge'){pendingChallenge={uid:String(m.uid||''),id:String(m.challengeId||'')};$('#acceptChallenge').hidden=false;toast('🤝 '+(m.from||'Una mascota')+' te reta a jugar. ¡Acepta desde el botón!');}
  if(m.action==='accept'&&outgoingChallenge&&String(m.challengeId||'')===outgoingChallenge){outgoingChallenge=null;startCoopPlay(m.from||'Tu rival');}
  if(m.action==='goal'){showPetThought('🥅');toast('⚽ ¡Gol en el partido de mascotas!');}
  liveFeed((({ball:'⚽',skate:'🛹',joke:'😜',prank:'🤪',challenge:'🤝',accept:'🎮',goal:'🥅',dance:'💃',jump:'✨',heart:'💚',wave:'👋'})[m.action]||'🎉')+' '+(m.from||'Un jugador')+' está haciendo una actividad.');return;}if(m.type==='country_chat_recent'){mergeRecentCountryChat(m.messages);return;}if(m.type==='chat'){addChatMessage(m);if(countryChatPending&&m.uid===liveSelf&&m.text===countryChatPending.text)finishCountryChat({request:countryChatPending.id,entry:m});}}
 window.dinomundoLiveHandle=handleLiveMessage;
-function resetLiveRoomPresentation(){
+function resetLiveRoomPresentation(keepFossils=false){
  if(countryChatPending)finishCountryChat({request:countryChatPending.id,notice:'Se perdió la conexión. El borrador sigue aquí.'});
  if(guestShelter)resumeGuestShelter=true;
  leaveGuestShelter('',false);ownShelterWire='';shelterPeers.clear();
@@ -7615,7 +7625,11 @@ function resetLiveRoomPresentation(){
  serverWhisperPeers=null;nextWhisperDirectory=0;
  if(privatePending&&!privatePending.direct)privateReceipt({request:privatePending.id,notice:'Reconectando. Tu borrador sigue aquí.'});
  if(!$('#privateChatOverlay')?.hidden)privateStatus('Reconectando…');
- closeGuestNote();lastWhisperMove=0;lastWhisperHome=null;setLiveGame(null);pendingChallenge=null;outgoingChallenge=null;
+ closeGuestNote();lastWhisperMove=0;lastWhisperHome=null;
+ if(keepFossils&&liveGame?.mode==='fossils'&&liveGame.type==='pet_game_state'){
+  if(!liveGame.paused)setLiveGame({...liveGame,paused:true,remainingMs:25000,actions:[],notice:'Reconectando a la excavación…'});
+ }else setLiveGame(null);
+ pendingChallenge=null;outgoingChallenge=null;
  const accept=$('#acceptChallenge');if(accept)accept.hidden=true;
  const log=$('#chatLog');log?.replaceChildren?.();countryChatLog.clear();
 }
@@ -7715,6 +7729,12 @@ async function connectLive(roomName=WORLD_LIVE_REQUEST,force=false){
    if(data.type==='welcome'&&data.self){clearTimeout(welcomeDeadline);dinoLinkProblem='';if(roomName.startsWith('plot:'))arriveInPlot(roomName);}
    handleLiveMessage(data);if(data.type==='welcome'&&data.self){
     applyDinoMeetSpot(data);
+    if(Object.hasOwn(data,'fossilGameId')){
+     if(cancelFossilOnReconnect&&data.fossilGameId===cancelFossilOnReconnect){
+      sendPlazaGame({type:'pet_game_cancel',id:cancelFossilOnReconnect});
+     }else cancelFossilOnReconnect=null;
+     if(liveGame?.mode==='fossils'&&liveGame.type==='pet_game_state'&&data.fossilGameId!==liveGame.id)setLiveGame(null);
+    }
     renderPlotVisitTools();syncTelegramBackButton();updatePublicWorldBadge();loadCareRequests();loadWallet();
     if(roomName===WORLD_LIVE_REQUEST){lastDailyZone=null;loadOnlineDaily();}
     if(publicPlazaRetry&&roomName===WORLD_LIVE_REQUEST&&!worldMeetInvite&&!liveMeetVisit){
@@ -7732,7 +7752,7 @@ async function connectLive(roomName=WORLD_LIVE_REQUEST,force=false){
    clearTimeout(welcomeDeadline);
    if(attempt!==liveAttempt||liveSocket!==socket)return;
    liveReplaced=event.code===4001;dinoLinkProblem=liveReplaced?'replaced':'retry';
-   liveSocket=null;resetLiveRoomPresentation();syncCountryChatSend();onlineCount();renderPlotVisitTools();
+   liveSocket=null;resetLiveRoomPresentation(!liveReplaced&&event.code!==4003&&event.code!==4004);syncCountryChatSend();onlineCount();renderPlotVisitTools();
    if(liveReplaced){liveFeed('⚠️ Esta cuenta ya está abierta en otra sesión.');return;}
    if(hiddenAt)return;
    if(event.code===4004&&paidEntry){if(liveMeetVisit)returnFromLiveMeet();else connectLive(WORLD_LIVE_REQUEST,true);return;}
@@ -9885,9 +9905,13 @@ function maybeBootToFriendInbox(){
 }
 function suspendProgress(){
  stopGardenNook();stopMudTrail();stopPteroTrail();stopLakeHerdWatch();stopDinoThermalProp();
- stopHillRace();closeCoopFossilGame();closeFossilPartners();closeCaveMemory(false);closeFossilDig(false);closeDinoDestinations(false);stopLakeStone();stopFireflyWatch();stopDinoMealVisual();stopDinoBowl();stopLitterCleaning();stopDinoWash();cancelNeighborGame();stopDinoReunion();stopRainTogether();if(sceneRef?.dinoPlanMotion)setMapRoute(null);clearDinoOffer();closeDinoPlanPanel();
+ stopHillRace();if(isWaitingFossilInvite())closeCoopFossilGame();closeFossilPartners();closeCaveMemory(false);closeFossilDig(false);closeDinoDestinations(false);stopLakeStone();stopFireflyWatch();stopDinoMealVisual();stopDinoBowl();stopLitterCleaning();stopDinoWash();cancelNeighborGame();stopDinoReunion();stopRainTogether();if(sceneRef?.dinoPlanMotion)setMapRoute(null);clearDinoOffer();closeDinoPlanPanel();
  if(hiddenAt)return;
- saveProgress();hiddenAt=Date.now();clearRegistrationRetry();if(sceneRef){sceneRef.jumpBufferedUntil=-Infinity;sceneRef.petTouch=null;}touchDirection=0;resetEdgeSteering();autoWalkDirection=0;autoWalkUntil=0;
+ saveProgress();hiddenAt=Date.now();clearRegistrationRetry();
+ if(liveGame?.mode==='fossils'&&liveGame.type==='pet_game_state'&&liveSocket?.readyState===1){
+  try{liveSocket.close(1000,'Pausa de excavación');}catch(_){}
+ }
+ if(sceneRef){sceneRef.jumpBufferedUntil=-Infinity;sceneRef.petTouch=null;}touchDirection=0;resetEdgeSteering();autoWalkDirection=0;autoWalkUntil=0;
 }
 function renewPublicWorldPresence(){
  if(liveRoom!==WORLD_LIVE_REQUEST||liveReplaced||liveSocket?.readyState!==1)return;
