@@ -746,3 +746,8 @@ header>div:first-child{min-width:0;flex:1 1 125px}
 #game .room-decor-studio #roomItemRemove{background:#f4dfd1;color:#743d31;border-color:#ceaa99;min-width:60px}
 #game .room-decor-studio .room-selected-name{min-width:0;max-width:96px;overflow:hidden;text-overflow:ellipsis}
 #game .room-decor-studio #roomItemPlace{background:#e2efd5;color:#2d5a41;min-width:60px}
+
+#game .valley-plan-card{display:grid;gap:8px;padding:10px;border:1px solid #b5c7a6;border-radius:12px;background:#e8f1dc;color:#244836}
+#game .valley-plan-card p{margin:0;font-size:13px;line-height:1.35}
+#game .valley-plan-card .dino-plan-actions{margin:0}
+#game .valley-plan-card button{min-height:44px}
