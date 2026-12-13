@@ -9329,7 +9329,45 @@ async function loadShelterShop(){
  })();
  return shelterShopLoading;
 }
-let dinoShopPreview=null;
+let dinoShopPreview=null,showDinoOrders=false,dinoOrdersRequest=0;
+function renderDinoOrderList(rows){
+ const list=$('#shelterOrderList');list.replaceChildren();
+ const status=$('#shelterOrdersStatus');
+ const labels={fulfilled:'Entregado',checking:'Pendiente de confirmación',refunded:'Reembolsado',review:'Cargo en revisión',unconfirmed:'Sin confirmación'};
+ for(const o of rows.slice(0,12)){
+  if(!Object.hasOwn(labels,o.status)||typeof o.title!=='string'||!Number.isSafeInteger(o.stars)||!Number.isFinite(o.at))continue;
+  const row=document.createElement('li'),title=document.createElement('strong'),meta=document.createElement('small'),badge=document.createElement('span');
+  title.textContent=o.title;
+  meta.textContent=new Date(o.at).toLocaleString('es-ES',{dateStyle:'short',timeStyle:'short'})+' · '+o.stars+' Telegram Stars';
+  badge.textContent=labels[o.status];badge.dataset.orderStatus=o.status;
+  row.append(title,meta,badge);list.append(row);
+ }
+ const wait=rows.some(o=>['checking','unconfirmed','review'].includes(o.status));
+ status.textContent=!list.children.length?'Todavía no tienes compras recientes.':wait?'Si ves un cargo pendiente o en revisión, no vuelvas a pagar. Usa /paysupport en el bot.':'Se muestran hasta 12 compras recientes.';
+}
+async function loadDinoOrderHistory(){
+ const list=$('#shelterOrderList'),status=$('#shelterOrdersStatus'),refresh=$('#shelterOrdersRefresh');
+ const current=++dinoOrdersRequest;
+ if(!window.Telegram?.WebApp?.initData){list.replaceChildren();status.textContent='Abre el juego desde el bot para ver tus compras.';refresh.disabled=true;return;}
+ refresh.disabled=true;status.textContent='Consultando tus compras…';
+ try{
+  const result=await socialApi('/api/shelter-shop/history');
+  if(current!==dinoOrdersRequest||!showDinoOrders||!shelterDraft)return;
+  if(!Array.isArray(result.orders))throw Error('Compras no disponibles');
+  renderDinoOrderList(result.orders);void loadWallet();
+ }catch(_){
+  if(current===dinoOrdersRequest&&showDinoOrders)status.textContent='No pude consultar tus compras. Pulsa Actualizar para volver a intentar.';
+ }finally{if(current===dinoOrdersRequest)refresh.disabled=false;}
+}
+function toggleDinoOrderHistory(){
+ if(!shelterDraft||shelterMode!=='shop')return;
+ showDinoOrders=!showDinoOrders;
+ dinoOrdersRequest++;
+ renderShelterEditor();
+ if(showDinoOrders){$('#shelterOrderList').replaceChildren();void loadDinoOrderHistory();$('#shelterOrdersHeading').focus();}
+ else $('#shelterShowOrders').focus();
+}
+
 function paintCatalogDino(c,sku){
  const src=document.createElement('canvas');src.width=160;src.height=144;
  const ctx=src.getContext('2d',{willReadFrequently:true});
@@ -9415,8 +9453,14 @@ function renderShelterEditor(){
  }
  const shop=shelterMode==='shop';$('#shelterEdit').hidden=shop;$('#shelterStore').hidden=!shop;
  $('#shelterDesignTab').setAttribute('aria-selected',String(!shop));$('#shelterShopTab').setAttribute('aria-selected',String(shop));
+ $('#applyShelter').hidden=shop&&showDinoOrders;
  $('#applyShelter').disabled=!canApplyShelter(look);
  if(!shop)return;
+ $('#shelterOrders').hidden=!showDinoOrders;
+ $('#shelterShowOrders').setAttribute('aria-expanded',String(showDinoOrders));
+ $('#shelterShowOrders').textContent=showDinoOrders?'Volver a la tienda':'🧾 Mis compras';
+ $('#shelterShopCatalog').hidden=showDinoOrders;
+ if(showDinoOrders)return;
  const list=$('#shelterShopItems'),previous=document.activeElement?.dataset.shopFocus;list.replaceChildren();
  const enabled=shelterShop?.enabled===true&&typeof window.Telegram?.WebApp?.openInvoice==='function';
  const tabs=$('#shelterShopFilters');for(const b of tabs.querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.shopFilter===dinoShopFilter));
@@ -9498,14 +9542,14 @@ function openShelterEditor(mode='edit'){
  if(guestShelter){if(mode==='shop')toast('La tienda se abre fuera del refugio de otra mascota.');return;}
  const box=$('#shelterHub');if(!box)return;
  if(typeof closePlazaChat==='function')closePlazaChat();const social=$('#socialHub');if(social)social.hidden=true;
- shelterSession++;shelterFocus=document.activeElement;shelterDraft={...shelterAppearance};shelterMode=mode==='shop'?'shop':'edit';dinoShopFilter='all';dinoShopPreview=null;box.hidden=false;
+ shelterSession++;shelterFocus=document.activeElement;shelterDraft={...shelterAppearance};shelterMode=mode==='shop'?'shop':'edit';dinoShopFilter='all';dinoShopPreview=null;showDinoOrders=false;dinoOrdersRequest++;box.hidden=false;
  setMapRoute(null);touchDirection=0;resetEdgeSteering();autoWalkDirection=0;setShelterStatus('');
  renderShelterEditor();if(mode==='shop')loadShelterShop();syncTelegramBackButton();
  $('#closeShelter')?.focus?.();
 }
 function closeShelterEditor(){
  const box=$('#shelterHub');if(!box)return;
- box.hidden=true;shelterDraft=null;syncTelegramBackButton();shelterFocus?.focus?.();shelterFocus=null;
+ box.hidden=true;shelterDraft=null;showDinoOrders=false;dinoOrdersRequest++;syncTelegramBackButton();shelterFocus?.focus?.();shelterFocus=null;
 }
 function applyShelterEdit(){
  if(!canApplyShelter(shelterDraft)||guestShelter)return;
@@ -9514,7 +9558,7 @@ function applyShelterEdit(){
 }
 function setShelterTab(mode){
  if(!shelterDraft)return;
- shelterMode=mode;setShelterStatus('');renderShelterEditor();
+ shelterMode=mode;showDinoOrders=false;dinoOrdersRequest++;setShelterStatus('');renderShelterEditor();
  if(mode==='shop')loadShelterShop();
 }
 async function purchaseShelterItem(item){
@@ -9555,7 +9599,7 @@ async function purchaseShelterItem(item){
      }else setShelterStatus(item.repeatable?'Paquete confirmado. Ya está en tu mochila.':'Ya está en tu colección. Puedes equiparlo ahora.');
     }else toast(item.repeatable?'🎒 Paquete confirmado en tu mochila.':'⭐ Compra confirmada en tu colección.');
    }else if(sameEditor)setShelterStatus(confirmation==='refunded'?'El pago se ha devuelto.':'Confirmación pendiente. Si ves un cargo, no pagues otra vez: consulta /paysupport.');
-   finish();
+   finish();if(showDinoOrders&&shelterDraft)void loadDinoOrderHistory();
   });
  }catch(e){setShelterStatus(e.message||'La tienda no está disponible.');finish();}
 }
@@ -9573,6 +9617,8 @@ function bindShelterEditor(){
  $('#applyShelter')?.addEventListener('click',applyShelterEdit);
  $('#shelterDesignTab')?.addEventListener('click',()=>setShelterTab('edit'));
  $('#shelterShopTab')?.addEventListener('click',()=>setShelterTab('shop'));
+ $('#shelterShowOrders')?.addEventListener('click',toggleDinoOrderHistory);
+ $('#shelterOrdersRefresh')?.addEventListener('click',loadDinoOrderHistory);
  $('#shelterHub')?.addEventListener('click',event=>{
   if(event.target.id==='shelterHub'){closeShelterEditor();return;}
   const btn=event.target.closest('button[data-shelter-key]');
