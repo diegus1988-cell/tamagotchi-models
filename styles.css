@@ -777,3 +777,10 @@ header>div:first-child{min-width:0;flex:1 1 125px}
 .shelter-shop-item strong{display:block;font-size:13px;overflow-wrap:anywhere}
 .shelter-shop-item .shelter-product-state{color:#315d4c;font-weight:800}
 .shelter-shop-item button{min-height:44px;min-width:43px;white-space:nowrap;flex:0 0 auto}
+#game #gameShopShortcut{color:#54664a;cursor:pointer;line-height:1;font-family:inherit;font-weight:800}
+#game #gameShopShortcut:focus-visible{outline:2px solid #347262;outline-offset:2px}
+#shelterShopFilters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:6px 0}
+#shelterShopFilters button{min-height:44px;font-size:12px;padding:4px}
+#shelterShopFilters button[aria-pressed="true"]{background:#e2efd8;border-color:#62937b;color:#254d40}
+#shelterShopBalance{font-size:12px;text-align:center;margin:5px 0;color:#315d4c;font-weight:750}
+#shelterShopBalance:empty{display:none}

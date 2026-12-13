@@ -2349,6 +2349,15 @@ function applyOfflineProgress(savedAt,now=Date.now()){
 const SHELTER_TYPES={house:'Casa',cave:'Cueva',tent:'Tienda de campaña',cabin:'Cabaña',castle:'Castillo',chalet:'Chalet',garage:'Garaje',palace:'Palacio de Cristal',villa:'Villa Termal'};
 const SHELTER_PALETTES={forest:'Bosque',sand:'Arena',moon:'Luna'};
 const SHELTER_ENTRIES={arch:'Arco',square:'Recta',canopy:'Con alero'};
+const DINO_SHOP_PACKS={
+ diamonds_pack:{name:'10 diamantes',detail:'💎 Para visitar otras Tierras.',quantity:10,currency:'diamonds'},
+ game_stars_pack:{name:'15 estrellas del juego',detail:'⭐ Para bromas y otras acciones del juego.',quantity:15,currency:'stars'},
+ tomatoes_pack:{name:'20 tomates',detail:'🍅 Para regalar y jugar.',quantity:20,currency:'tomatoes'}
+};
+const DINO_SHOP_VEHICLES={scooter:{name:'Patinete',detail:'🛴 Gratis. Puedes volver a equiparlo cuando quieras.'},
+ bike:{name:'Bicicleta',detail:'🚲 Cambia tu patinete por una bici.'},
+ motorbike:{name:'Moto',detail:'🏍️ Cambia tu patinete por una moto.'}};
+let dinoShopFilter='all';
 const LUXURY_SHELTERS={palace:{name:'Palacio de Cristal',detail:'Torres de vidrio, vitrales y un salón luminoso.'},villa:{name:'Villa Termal',detail:'Terrazas de piedra y un refugio junto al agua.'}};
 const SHELTER_DECOR={
  none:{name:'Sin adornos'},pots:{name:'Macetas'},
@@ -2372,6 +2381,51 @@ function readShelter(raw){
  };
 }
 function ownsShelterProduct(id){return !!shelterShop?.items?.some(item=>item.id===id&&item.owned===true);}
+const DINO_RIDES=Object.freeze({
+ scooter:Object.freeze({icon:'🛴',label:'Patinete',radius:7}),
+ bike:Object.freeze({icon:'🚲',label:'Bicicleta',radius:13}),
+ motorbike:Object.freeze({icon:'🏍️',label:'Moto',radius:14})
+});
+let dinoVehicle='scooter';
+function normalizeDinoVehicle(sku){return typeof sku==='string'&&Object.hasOwn(DINO_RIDES,sku)?sku:'scooter';}
+function activeDinoRideSku(){
+ const sku=normalizeDinoVehicle(dinoVehicle);
+ return sku==='scooter'||ownsShelterProduct(sku)?sku:'scooter';
+}
+function syncDinoRideButton(){
+ const button=$('#skate'),ride=sceneRef?.scooter,sku=ride?.sku??activeDinoRideSku(),vehicle=DINO_RIDES[sku];
+ if(button){
+  button.textContent=vehicle.icon+' '+(ride?'Bajar':vehicle.label);
+  button.setAttribute('aria-pressed',String(!!ride));
+  button.setAttribute('aria-label',(ride?'Bajar de: ':'Montar: ')+vehicle.label);
+ }
+}
+function setDinoVehicle(sku){
+ if(typeof sku!=='string'||!Object.hasOwn(DINO_RIDES,sku)||(sku!=='scooter'&&!ownsShelterProduct(sku)))return false;
+ if(dinoVehicle!==sku){dinoVehicle=sku;saveProgress();}
+ const scene=sceneRef,old=scene?.scooter;
+ if(old&&old.sku!==sku&&player?.active){
+  scene.scooter=buildDinoRide(scene,sku);
+  scene.scooter.pose=old.pose==='brake'?'brake':'glide';scene.scooter.previousSpeed=old.previousSpeed;
+  old.deck.destroy();updateScooter(scene,0);
+ }
+ syncDinoRideButton();return true;
+}
+const DINO_WARDROBE=Object.freeze({
+ wool_hat:{name:'Gorro de lana',detail:'Un gorro de punto con pompón. Solo cambia el aspecto.'},
+ winter_coat:{name:'Abrigo de invierno',detail:'Abrigo acolchado de color petróleo. Solo cambia el aspecto.'}
+});
+let dinoWardrobe={};
+function readDinoWardrobe(raw){
+ return Object.fromEntries(Object.keys(DINO_WARDROBE).filter(id=>raw?.[id]===true).map(id=>[id,true]));
+}
+function dinoWardrobeEquipped(sku){return owns(DINO_WARDROBE,sku)&&dinoWardrobe[sku]===true&&ownsShelterProduct(sku);}
+function setDinoWardrobe(sku){
+ if(!owns(DINO_WARDROBE,sku)||!ownsShelterProduct(sku)||cloudRestorePending)return false;
+ dinoWardrobe=readDinoWardrobe({...dinoWardrobe,[sku]:!dinoWardrobe[sku]});
+ if(sceneRef)updateDinoWardrobe(sceneRef,player?.anims.currentAnim?.key);
+ saveProgress();return true;
+}
 function ownsShelterType(id){return owns(SHELTER_TYPES,id)&&(!owns(LUXURY_SHELTERS,id)||ownsShelterProduct(id));}
 function ownsShelterDecor(id){
  const dec=SHELTER_DECOR[id];if(!dec)return false;
@@ -2415,7 +2469,9 @@ function restoreSavedState(s){
  savedWorldX=Math.max(110,Math.min(WORLD_W-120,Number(s.worldX)||110));gems=Math.max(0,Number(s.gems)||0);
  if(s.name)petName=String(s.name).slice(0,16);if(s.sex==='hembra'||s.sex==='macho')sex=s.sex;
  if(/^#[0-9a-f]{6}$/i.test(s.color||''))color=s.color;
+ dinoVehicle=normalizeDinoVehicle(s.dinoVehicle);syncDinoRideButton();
  festiveSelection=readFestiveSelection(s.festiveSelection);petLife=normalizePetLife(s.life);careMemory=readCareMemory(s.careMemory);dinoNeighborMemory=readDinoNeighborMemory(s.nm);dinoPlanHistory=readDinoPlanHistory(s.dinoPlanHistory);valleyGuide=readValleyGuide(s.valleyGuide);petThermal=normalizeThermal(s.petThermal);seenSocialEffects=Array.isArray(s.seenSocialEffects)?s.seenSocialEffects.filter(Number.isInteger).slice(-150):[];appliedGameMeals=Array.isArray(s.appliedGameMeals)?s.appliedGameMeals.filter(x=>typeof x==='string').slice(-36):[];
+ dinoWardrobe=readDinoWardrobe(s.wardrobe);
  const shelter=readShelter(s.shelter);shelterAppearance=shelter.appearance;shelterDiscovery=shelter.discovered;
  applyOfflineProgress(s.savedAt);return true;
 }
@@ -2439,7 +2495,7 @@ function dinoPlacementSnapshot(){
 function saveProgress(){
  if(cloudRestorePending||hiddenAt)return;
  const placement=neighborhood?.placement??plotReturn?.placement??((guestShelter||canEnterGuestShelter())?liveMeetOrigin?.placement:null)??dinoPlacementSnapshot();
- const data={version:18,legacyMedals,life:petLife,firstLitterAt,festiveSelection,careMemory:readCareMemory(careMemory),nm:dinoNeighborMemory,dinoPlanHistory:readDinoPlanHistory(dinoPlanHistory),valleyGuide,petThermal,seenSocialEffects,appliedGameMeals,...placement,poopCount,nextPottyAt,name:petName,sex,color,score,inventory,bornAt,meters,lastActivity,gems,shelter:{...shelterAppearance,discovered:shelterDiscovery},savedAt:Date.now()};
+ const data={version:18,legacyMedals,life:petLife,firstLitterAt,dinoVehicle,festiveSelection,careMemory:readCareMemory(careMemory),nm:dinoNeighborMemory,dinoPlanHistory:readDinoPlanHistory(dinoPlanHistory),valleyGuide,petThermal,seenSocialEffects,appliedGameMeals,...placement,poopCount,nextPottyAt,name:petName,sex,color,score,inventory,bornAt,meters,lastActivity,gems,wardrobe:readDinoWardrobe(dinoWardrobe),shelter:{...shelterAppearance,discovered:shelterDiscovery},savedAt:Date.now()};
  const raw=JSON.stringify(data);cacheProgress(cloudSaveUnverified?JSON.stringify({...data,cloudUnverified:true}):raw);queueCloudSave(raw);
 }
 function saveCreation(){
@@ -2919,6 +2975,113 @@ function makeDinoBodyPoses(scene,sheet){
  }
  body.refresh();coat?.refresh();
 }
+function wardrobeCrown(pixels,{sleep=false,front=false,fallback=false}={}){
+ const xMin=front?50:sleep?52:57,xMax=sleep?136:145;
+ const solid=(x,y)=>pixels[(y*160+x)*4+3]>152;
+ for(let y=5;y<103;y++){
+  let run=0;
+  for(let x=xMin;x<xMax;x++){
+   if(!solid(x,y)){run=0;continue;}
+   if(++run<8)continue;
+   let lo=x-7,hi=x;
+   for(let xx=lo;xx>xMin&&solid(xx,y+8);xx--)lo=xx;
+   for(let xx=hi;xx<xMax&&solid(xx,y+8);xx++)hi=xx;
+   return {x:Math.min(xMax-13,Math.max(xMin+5,(lo+hi)*.5+(front?0:fallback?2:0))),y};
+  }
+ }
+ return null;
+}
+function paintWardrobeHat(c,x,y,{sleep=false,front=false,age=0}={}){
+ const u=sleep?.72:age===0?.85:1;
+ c.save();c.translate(x,y);c.rotate(front?0:sleep?.13:.10);c.scale(u,u);
+ const {oval,line}=shelterCanvasTools(c);
+ const knit=c.createLinearGradient(-15,-10,11,13);knit.addColorStop(0,'#e5a181');knit.addColorStop(.4,'#c86760');knit.addColorStop(1,'#8e3c56');
+ c.beginPath();c.moveTo(-20,10);c.bezierCurveTo(-20,-2,-13,-12,-5,-12);
+ c.bezierCurveTo(8,-16,16,-7,19,6);c.lineTo(21,11);c.quadraticCurveTo(0,20,-21,14);c.closePath();
+ c.fillStyle=knit;c.fill();c.strokeStyle='#6b3b4b';c.lineWidth=1.5;c.stroke();
+ for(let i=-13;i<15;i+=5)line([[i*.7,-4],[i,3],[i+1,8]],'#ffe0b085',.9);
+ c.beginPath();c.moveTo(-20,9);c.quadraticCurveTo(0,13,18,6);c.lineTo(20,11);
+ c.quadraticCurveTo(3,19,-19,15);c.closePath();c.fillStyle='#efe4c5';c.fill();
+ for(let i=-16;i<17;i+=4)line([[i,11-Math.max(0,i)*.12],[i+1,15-Math.max(0,i)*.15]],'#ba886c',.75);
+ oval(-4,-13,6.9,6.6,'#733e4d');oval(-4.2,-14,5.8,5.5,'#edd3aa');oval(-6.1,-15.7,2,1.3,'#fff0cc');
+ c.restore();
+}
+function paintWardrobeCoat(c,x,y,{sleep=false,front=false,age=0}={}){
+ const u=sleep?.74:age===0?.84:1;
+ c.save();c.translate(x,y);c.scale(u,sleep?u*.82:u);
+ const {oval,line}=shelterCanvasTools(c);
+ const fabric=c.createLinearGradient(-10,-19,23,23);fabric.addColorStop(0,'#8bbfb3');fabric.addColorStop(.44,'#4e8d84');fabric.addColorStop(1,'#234958');
+ c.beginPath();c.moveTo(-22,-7);c.quadraticCurveTo(-24,-17,-7,-19);
+ c.quadraticCurveTo(4,-25,19,-17);c.quadraticCurveTo(25,-3,23,13);
+ c.quadraticCurveTo(8,24,-14,19);c.quadraticCurveTo(-22,16,-22,-7);c.closePath();
+ c.fillStyle=fabric;c.fill();c.strokeStyle='#294453';c.lineWidth=1.8;c.stroke();
+ c.save();c.clip();
+ for(let j=-10;j<=14;j+=7)line([[-22,j+1],[-10,j+4],[2,j+4],[12,j+1],[24,j-1]],'#cee5cc57',1);
+ c.restore();
+ c.beginPath();c.moveTo(-10,-17);c.quadraticCurveTo(2,-12,16,-18);c.lineTo(20,-12);c.quadraticCurveTo(4,-6,-10,-11);c.closePath();c.fillStyle='#ead4aa';c.fill();
+ const fastening=front?1:13;line([[fastening,-10],[fastening+1,16]],'#355560',2.2);
+ for(const ty of [-5,3,11]){oval(fastening+1,ty,2.4,2.4,'#d7b87d');oval(fastening+.5,ty-.5,.8,.8,'#fff1c8');}
+ c.restore();
+}
+function wardrobeTexture(scene,sheet,id){
+ const w=160,h=144,cols=6,rows=13,base=sheet.getSourceImage(),key='dino-wardrobe-'+id,extra=key+'-body';
+ for(const name of [key,extra])if(scene.textures.exists(name))scene.textures.remove(name);
+ const tex=scene.textures.createCanvas(key,w*cols,h*rows),c=tex.getContext(),src=sheet.getContext();
+ const age=rexAgeIds[ageInfo().stage]??0,painted=!!scene.rexVisualKey,madePoses=!!scene.rexPosesApplied;
+ for(let n=0;n<cols*rows;n++){
+  const x=n%cols*w,y=Math.floor(n/cols)*h,sleep=n>=32&&n<=35;
+  const front=madePoses&&(n>=60&&n<=69);
+  const crouched=madePoses&&n>=70;
+  c.save();c.beginPath();c.rect(x,y,w,h);c.clip();c.translate(x,y);
+  const crown=wardrobeCrown(src.getImageData(x,y,w,h).data,{sleep,front,fallback:!painted});
+  if(crown){
+   if(id==='wool_hat')paintWardrobeHat(c,crown.x,crown.y,{sleep,front,age});
+   else{
+    const tx=sleep?crown.x-29:front?crown.x:crouched?crown.x-10:painted?crown.x-23:crown.x-22;
+    const ty=sleep?crown.y+15:front?crown.y+65:crouched?crown.y+62:Math.min(102,crown.y+(painted?66:76));
+    paintWardrobeCoat(c,tx,ty,{sleep,front,age});
+   }
+  }
+  c.restore();tex.add(n,0,x,y,w,h);
+ }
+ if(id==='winter_coat'){
+  c.globalCompositeOperation='destination-in';c.drawImage(base,0,0);c.globalCompositeOperation='source-over';
+ }
+ tex.refresh();
+ const count=Object.values(DINO_BODY_FRAMES).reduce((sum,frames)=>sum+frames.length,0);
+ const body=scene.textures.createCanvas(extra,w*cols,h*Math.ceil(count/cols)),bc=body.getContext();
+ let index=0;
+ for(const arr of Object.values(DINO_BODY_FRAMES))for(const desc of arr){
+  paintDinoBodyFrame(bc,tex.getSourceImage(),index,desc,w,h);
+  body.add(index,0,(index%cols)*w,Math.floor(index/cols)*h,w,h);index++;
+ }
+ body.refresh();return [key,extra];
+}
+function updateDinoWardrobe(scene,pose){
+ if(!scene)return;
+ const layers=scene.wardrobeLayers??=(Object.create(null));
+ for(const id of Object.keys(DINO_WARDROBE)){
+  let layer=layers[id];
+  const show=player?.active&&player.visible&&dinoWardrobeEquipped(id)&&pose!=='dino-wash';
+  if(!show){layer?.sprite?.setVisible(false);continue;}
+  const base=scene.textures.get('dino');
+  if(!base?.getContext||!base?.getSourceImage)continue;
+  if(!layer){
+   layer=layers[id]={base:null,keys:[],sprite:scene.add.image(player.x,player.y,'__WHITE').setName('wardrobe-'+id).setVisible(false)};
+  }
+  if(layer.base!==base){layer.keys=wardrobeTexture(scene,base,id);layer.base=base;}
+  const key=layer.keys[player.texture.key==='dino-body'?1:0];
+  const frame=player.frame.name;
+  if(!scene.textures.get(key).has(frame)){layer.sprite.setVisible(false);continue;}
+  const sprite=layer.sprite;
+  if(sprite.texture!==scene.textures.get(key))sprite.setTexture(key,frame);
+  else if(sprite.frame.name!==frame)sprite.setFrame(frame);
+  changeDepth(sprite,player.depth+(id==='wool_hat'?.12:.09));
+  sprite.setOrigin(player.originX,player.originY).setPosition(player.x,player.y).setRotation(player.rotation)
+   .setScale(player.scaleX,player.scaleY).setFlipX(player.flipX).setFlipY(player.flipY).setVisible(true).setAlpha(player.alpha);
+ }
+}
+
 function registerDinoFrames(scene,sheet,fw,fh,cols,rows){
   for(let i=0;i<cols*rows;i++)sheet.add(i,0,(i%cols)*fw,Math.floor(i/cols)*fh,fw,fh);
   sheet.refresh();
@@ -3883,7 +4046,7 @@ function updateFestiveDecor(scene,pose){
  const layer=scene?.festiveLayer;if(!layer)return;
  const on=layer.world!=='none',indoors=!!homeInside;
  if(layer.lastIndoor!==indoors||layer.lastOn!==on){layer.lastIndoor=indoors;layer.lastOn=on;layer.room.setVisible(on&&indoors);layer.outside.forEach(o=>o.setVisible(on&&!indoors));}
- const show=layer.outfit!=='none'&&!!player?.active&&player.visible&&!isSleeping&&!FEST_HIDE_POSES.has(pose);
+ const show=layer.outfit!=='none'&&!dinoWardrobeEquipped('wool_hat')&&!!player?.active&&player.visible&&!isSleeping&&!FEST_HIDE_POSES.has(pose);
  layer.pet.setVisible(show);if(!show)return;
  const frontal=rexPoses&&(pose==='dino-hello'||pose==='dino-seated'||pose==='dino-sit-down');
  const age=rexAgeIds[ageInfo().stage]??0,dx=frontal?0:[14,21,24,23][age],dy=(frontal?-31:[-35,-39,-44,-43][age]);
@@ -5524,7 +5687,7 @@ async function sendPetChat(){const input=$('#petChatText'),send=$('#petChatSend'
 function openSocialHub(tab='players',focusTo=''){closePrivateChat();const hub=$('#socialHub');if(!hub)return;closePlazaChat();hub.hidden=false;switchSocialTab(tab);syncTelegramBackButton();if(focusTo)requestAnimationFrame(()=>$('#'+focusTo)?.scrollIntoView?.({block:'start'}));if(tab==='pet'){ $('#petChatName').textContent=petName;loadPetChat();$('#petChatText').focus();}}
 function switchSocialTab(tab){document.querySelectorAll('[data-social-tab]').forEach(b=>b.classList.toggle('active',b.dataset.socialTab===tab));$('#socialInboxPanel').hidden=tab!=='inbox';if(tab==='inbox'){loadFriendInbox(true);loadOnlineMeetInbox(true);}$('#petSocialPanel').hidden=tab!=='pet';$('#playersSocialPanel').hidden=tab!=='players';$('#inviteSocialPanel').hidden=tab!=='invite';$('#privacySocialPanel').hidden=tab!=='privacy';$('#landSocialPanel').hidden=tab!=='land';if(tab==='privacy'){loadSocialSettings();loadChatAlerts();}if(tab==='land')loadMyPlotNotes();if(tab==='players'){renderPublicWorldEntry();loadFriends();loadOnlinePlayers();loadOnlineMeetInbox(true);$('#returnOwnPublicWorld').hidden=!worldMeetInvite;}if(tab==='invite')prepareDinoInvite();dockSocialGameBar();}
 
-let walletBalance={apples:0,diamonds:0,stars:0},walletFresh=false,seenCareRequests=new Set(),careRequestsInitialized=false;
+let walletBalance={apples:0,diamonds:0,stars:0,tomatoes:0},walletFresh=false,seenCareRequests=new Set(),careRequestsInitialized=false;
 function pickupStorageKey(){
  const tg=window.Telegram?.WebApp;
  if(!tg?.initData)return '';
@@ -5539,7 +5702,7 @@ function validPickup(item,key){return typeof key==='string'&&(item==='apples'&&/
 try{const saved=pickupStorage?JSON.parse(localStorage.getItem(pickupStorage)||'[]'):[];if(Array.isArray(saved))for(const e of saved.slice(0,120)){if(validPickup(e?.item,e?.key))pickupPending.set(e.key,{key:e.key,item:e.item});}}catch(_){}
 function savePickupQueue(){if(pickupStorage){try{localStorage.setItem(pickupStorage,JSON.stringify([...pickupPending.values()]));}catch(_){}}}
 function updateWalletSummary(){
- const el=$('#walletSummary');if(el)el.textContent=(walletFresh?'🎒 🍎 '+walletBalance.apples+'  💎 '+walletBalance.diamonds+'  ⭐ '+walletBalance.stars:'🎒 Inventario online no disponible')+(pickupPending.size?' · '+pickupPending.size+' por sincronizar':'');
+ const el=$('#walletSummary');if(el)el.textContent=(walletFresh?'🎒 🍎 '+walletBalance.apples+'  💎 '+walletBalance.diamonds+'  ⭐ '+walletBalance.stars+(Number.isInteger(walletBalance.tomatoes)?'  🍅 '+walletBalance.tomatoes:''):'🎒 Inventario online no disponible')+(pickupPending.size?' · '+pickupPending.size+' por sincronizar':'');
 }
 function prepareOnlineWallet(){
  if(walletMigration)return walletMigration;
@@ -5562,7 +5725,10 @@ async function loadWallet(){
   await prepareOnlineWallet();
   try{await convertLegacyMedals();}catch(_){}
   const version=walletRevision,r=await fetch('/api/wallet',{headers:apiHeaders(),cache:'no-store',signal:globalThis.AbortSignal?.timeout?.(8500)}),d=await r.json();if(!r.ok)throw Error('Inventario no disponible');
-  if(version===walletRevision&&d.wallet){walletBalance=d.wallet;walletFresh=true;updateHud();}
+  if(version===walletRevision&&d.wallet){
+   walletBalance=d.wallet;walletFresh=true;updateHud();
+   if(Number.isInteger(d.wallet.tomatoes)){dinoTomatoes=d.wallet.tomatoes;const b=$('#tomatoWallet');if(b)b.textContent=dinoTomatoes+' 🍅';}
+  }
  }catch(_){}
  updateWalletSummary();
 }
@@ -7922,7 +8088,7 @@ class ValleyScene extends Phaser.Scene {
 
  update(time,delta){
   if(!player||hiddenAt)return;
-  if(neighborhood){updateNeighborhoodWalk(this,time,delta);return;}
+  if(neighborhood){updateNeighborhoodWalk(this,time,delta);updateDinoWardrobe(this,player?.anims.currentAnim?.key);return;}
   const cameraSize=this.scale.width+'x'+this.scale.height;
   if(homeInside&&this.shelterCameraSize!==cameraSize)fitShelterCamera(this);
   else if(!homeInside&&this.outdoorCameraSize!==cameraSize)followDinoOutdoors(this);
@@ -8060,7 +8226,7 @@ class ValleyScene extends Phaser.Scene {
   }
   if(!player.anims.currentAnim||player.anims.currentAnim.key!==pose)player.anims.play(pose,true);
   if(['dino-hello','dino-affection','dino-cry','dino-sick','dino-lean','dino-soften','dino-sorrow'].includes(pose))player.setFlipX(false);
-  updatePetExpression(this,time,pose);paintLitterOdor(this,time);updateFestiveDecor(this,pose);
+  updatePetExpression(this,time,pose);updateDinoWardrobe(this,pose);paintLitterOdor(this,time);updateFestiveDecor(this,pose);
   if(time>=(this.nextValleyProgress??0)){this.nextValleyProgress=time+1300;checkValleyChoiceProgress();}
   if(time>=(this.nextFestivalBadge??0)){this.nextFestivalBadge=time+60000;syncFestivalBadge();loadFestivalCalendar();}
   
@@ -8247,7 +8413,7 @@ async function startGame(){
  openingReunionAway=localSave?Math.max(0,Date.now()-saveTime(localSave)):0;
  careMemory=writeDinoAlbumStage(careMemory,ageInfo().stage,careCalendarDay());
  saveCreation();gameStarted=true;notePetInteraction();$('#petTitle').textContent=petName;reflectPetSex();saveProgress();
- if(owns(LUXURY_SHELTERS,shelterAppearance.type)||SHELTER_DECOR[shelterAppearance.decor]?.paid)loadShelterShop();
+ if(owns(LUXURY_SHELTERS,shelterAppearance.type)||SHELTER_DECOR[shelterAppearance.decor]?.paid||dinoVehicle!=='scooter'||Object.keys(dinoWardrobe).length)loadShelterShop();
  $('#creation').hidden=true;$('#game').hidden=false;
  const webApp=window.Telegram?.WebApp;try{webApp?.ready?.();webApp?.expand?.();if(webApp?.isVersionAtLeast?.('7.7'))webApp.disableVerticalSwipes?.();}catch(error){console.warn('Telegram no pudo ajustar la pantalla',error);}
  bindDinoViewport();
@@ -8827,7 +8993,8 @@ function renderDinoMapTrip(trail){
  const trip=activeDinoMapTrip(homeInside||plotReturn?null:sceneRef);
  if(box.hidden===!!trip)box.hidden=!trip;
  if(trail.dataset.trip!==String(!!trip))trail.dataset.trip=String(!!trip);
- const line=trip?'Destino: '+trip.title:'',ride=trip?(sceneRef.scooter?'🛴 En patinete':'🐾 A pie'):'';
+ const vehicle=sceneRef?.scooter&&DINO_RIDES[sceneRef.scooter.sku];
+ const line=trip?'Destino: '+trip.title:'',ride=trip?(vehicle?vehicle.icon+' En '+vehicle.label.toLowerCase():'🐾 A pie'):'';
  if(status.textContent!==line)status.textContent=line;
  if(mode.textContent!==ride)mode.textContent=ride;
  if(!Number.isFinite(player?.x))return;
@@ -8978,16 +9145,26 @@ function toggleMapRoute(){
 function removeScooter(scene=sceneRef){
  if(!scene?.scooter)return;
  scene.scooter.deck.destroy();scene.scooter=null;
- const button=$('#skate');if(button){button.textContent='🛴 Patinete';button.setAttribute('aria-pressed','false');}
+ syncDinoRideButton();
 }
 function toggleScooter(){
  if(!sceneRef||!player)return;
  stopHillRace(sceneRef);cancelNeighborGame();
- if(sceneRef.scooter){removeScooter();toast('🛴 Patinete guardado.');return;}
- if(homeInside){toast('🛴 Sal al valle para usar el patinete.');return;}
+ const sku=sceneRef.scooter?.sku??activeDinoRideSku(),vehicle=DINO_RIDES[sku];
+ if(sceneRef.scooter){removeScooter();toast(vehicle.icon+' '+vehicle.label+': guardado.');return;}
+ if(homeInside){toast(vehicle.icon+' Sal al valle para usar tu vehículo.');return;}
  if(isSleeping)wakeUp();
  const scene=sceneRef;stopDinoReunion(scene);scene.greetingUntil=0;scene.greetingPending=false;
- const deck=scene.add.container(player.x,player.y+46).setDepth(DINO_FRONT_DEPTH+.1).setName('dino-scooter');
+ scene.scooter=buildDinoRide(scene,sku);updateScooter(scene,0);
+ if(!scene.scooterShutdownBound&&scene.events?.once){
+  scene.scooterShutdownBound=true;scene.events.once('shutdown',()=>{removeScooter(scene);scene.scooterShutdownBound=false;});
+ }
+ syncDinoRideButton();toast(vehicle.icon+' '+vehicle.label+': ya puedes conducir o tocar Ruta.');
+ if(liveSocket?.readyState===1)sendLiveEmote('skate');
+}
+function buildDinoRide(scene,sku){
+ const deck=scene.add.container(player.x,player.y+46).setDepth(DINO_FRONT_DEPTH+.1).setName('dino-ride-'+sku);
+ if(sku!=='scooter')return buildDinoCycle(scene,deck,sku);
  const base=scene.add.roundedRect?.(0,0,74,7,3,0x446e65)??scene.add.rectangle(0,0,74,7,0x446e65);
  base.setStrokeStyle(2,0x233d3a);
  const grip=scene.add.rectangle(-7,-3,52,2,0xd7e6bf);
@@ -9004,30 +9181,69 @@ function toggleScooter(){
   wheels.push(wheel);
  }
  deck.add([...wheels,base,grip,accent,stem,bars]);
- scene.scooter={deck,wheels,spin:0,previousX:player.x,previousSpeed:0,brakeFor:0,pose:'glide'};
- if(!scene.scooterShutdownBound&&scene.events?.once){
-  scene.scooterShutdownBound=true;scene.events.once('shutdown',()=>{removeScooter(scene);scene.scooterShutdownBound=false;});
- }
- const button=$('#skate');if(button){button.textContent='🛴 Bajar';button.setAttribute('aria-pressed','true');}
- toast('🛴 Patinete listo. Puedes conducir o tocar Ruta.');
- if(liveSocket?.readyState===1)sendLiveEmote('skate');
+ return {sku,deck,wheels,spin:0,previousX:player.x,previousSpeed:0,brakeFor:0,pose:'glide'};
 }
-function scooterArtMotion({vx,ax,x,previousX,previousSpeed,brakeFor=0,spin=0,dt,scale,grounded,reduce=false}){
+function buildDinoCycle(scene,deck,sku){
+ const moto=sku==='motorbike',wheels=[],radius=DINO_RIDES[sku].radius,wheelY=3,wheelX=moto?39:35;
+ const ink=0x293d3b,metal=0xbfceb9,deep=0x354e53,frame=moto?0x9a5344:0x398981,light=moto?0xe79264:0x76c4a4,cream=0xffe6aa;
+ for(const x of [-wheelX,wheelX]){
+  const wheel=scene.add.container(x,wheelY);
+  const items=[scene.add.circle(0,0,radius,ink).setStrokeStyle(1.7,0x353c34),
+   scene.add.circle(0,0,radius-3,moto?0x547072:0xc2c3a6),
+   scene.add.circle(0,0,radius-4.9,0x314d4f)];
+  for(let n=0;n<3;n++)items.push(scene.add.rectangle(0,0,moto?2.3:1.35,2*radius-9,moto?0xbb9a6f:metal).setAngle(n*60));
+  items.push(scene.add.circle(0,0,3.8,0x614d42),scene.add.circle(-.8,-1,1.8,cream));
+  wheel.add(items);wheels.push(wheel);
+ }
+ const art=scene.add.graphics();
+ const line=(points,w,col,alpha=1)=>{art.lineStyle(w,col,alpha);art.beginPath();points.forEach(([x,y],i)=>i?art.lineTo(x,y):art.moveTo(x,y));art.strokePath();};
+ const poly=(points,col)=>{art.fillStyle(col);art.beginPath();points.forEach(([x,y],i)=>i?art.lineTo(x,y):art.moveTo(x,y));art.closePath();art.fillPath();};
+ const block=(x,y,w,h,r,col)=>{art.fillStyle(col);art.fillRoundedRect(x,y,w,h,r);};
+ const dot=(x,y,r,col)=>{art.fillStyle(col);art.fillCircle(x,y,r);};
+ if(moto){
+  line([[-48,-2],[-44,-9],[-34,-12],[-22,-10]],4,deep);line([[29,-10],[38,-14],[50,-8]],4,frame);
+  line([[-38,3],[-16,-12],[13,0],[39,2]],6,ink);line([[-38,2],[-16,-12],[13,-1],[38,2]],2.2,metal);
+  line([[36,3],[22,-23],[20,-34],[30,-34]],5,ink);line([[34,-3],[25,-18]],2,metal);
+  poly([[-38,-15],[-25,-25],[-3,-23],[4,-17],[17,-27],[34,-20],[28,-11],[13,-9],[2,-3],[-18,-9]],ink);
+  poly([[-37,-16],[-26,-22],[-10,-21],[-9,-15],[-23,-10]],frame);
+  block(-26,-27,34,8,4,0x303130);
+  block(-18,-28,20,2,1,0x918477);
+  poly([[2,-17],[7,-24],[22,-27],[31,-23],[29,-15],[17,-11],[1,-9]],frame);
+  line([[9,-20],[19,-23],[26,-20]],2.1,light);
+  block(-7,-12,21,15,4,deep);for(let n=0;n<3;n++)line([[-3,-8+n*3],[11,-8+n*3]],1,metal);
+  line([[-28,8],[-11,8],[-2,5],[8,5]],4,0x81988d);
+  block(26,-29,11,7,3,ink);block(33,-28,6,5,2,cream);
+  block(-39,-18,8,4,2,0xf08861);
+ }else{
+  const rear=[-35,3],front=[35,3],crank=[-2,-1],seat=[-14,-23],head=[18,-24];
+  line([rear,seat,head,crank,rear],5.4,ink);line([seat,crank],5.4,ink);
+  line([rear,seat,head,crank,rear],2.65,frame);line([seat,crank],2.65,light);
+  line([[17,-25],front],5,ink);line([[19,-23],[33,0]],2,metal);
+  line([[18,-23],[16,-33],[27,-34]],4,ink);block(23,-36,10,4,2,cream);
+  line([[-14,-24],[-17,-31]],3,ink);block(-25,-33,22,6,3,ink);block(-22,-33,13,2,1,0xb7a58d);
+  line([[-5,-2],[6,-7],[12,-7]],2,metal);dot(-2,-1,3.7,0xb79a72);
+  block(20,-25,7,4,1,cream);dot(-36,-8,2.1,0xef926d);
+ }
+ deck.add([...wheels,art]);
+ return {sku,deck,wheels,spin:0,previousX:player.x,previousSpeed:0,brakeFor:0,pose:'glide'};
+}
+function scooterArtMotion({vx,ax,x,previousX,previousSpeed,brakeFor=0,spin=0,dt,scale,grounded,reduce=false,radius=7,allowPush=true}){
  const elapsed=Math.max(0,Math.min(70,dt||0)),speed=Math.abs(vx);
  const distance=Math.abs(x-previousX),rolling=Number.isFinite(distance)&&distance<95&&(speed>3||previousSpeed>3||distance>.15);
- const angle=rolling&&!reduce?((spin+distance/(7*scale)*180/Math.PI+540)%360)-180:spin;
+ const angle=rolling&&!reduce?((spin+distance/(radius*scale)*180/Math.PI+540)%360)-180:spin;
  const loss=previousSpeed-speed,opposes=speed>30&&vx*ax<0;
  const brake=grounded&&!reduce?(opposes||previousSpeed>95&&loss>7?180:Math.max(0,brakeFor-elapsed)):0;
- const pushing=grounded&&!reduce&&speed>18&&vx*ax>0&&speed<290;
+ const pushing=allowPush&&grounded&&!reduce&&speed>18&&vx*ax>0&&speed<290;
  return {spin:angle,brakeFor:brake,pose:brake>0&&speed>23?'brake':pushing?'push':'glide',previousX:x,previousSpeed:speed};
 }
 function updateScooter(scene,delta){
  const ride=scene.scooter;if(!ride)return;
  const body=player.body,velocity=body.velocity;
  const scale=Math.min(1.02,player.scaleX),face=player.flipX?-1:1,reduce=reduceWindMotion(scene);
- const motion=scooterArtMotion({...ride,vx:velocity.x,ax:body.acceleration.x,x:player.x,dt:delta,scale,grounded:body.blocked.down,reduce});
+ const radius=DINO_RIDES[ride.sku].radius,allowPush=ride.sku==='scooter';
+ const motion=scooterArtMotion({...ride,vx:velocity.x,ax:body.acceleration.x,x:player.x,dt:delta,scale,grounded:body.blocked.down,reduce,radius,allowPush});
  Object.assign(ride,motion);
- ride.deck.setPosition(player.x,body.bottom-12*scale).setScale(face*scale,scale);
+ ride.deck.setPosition(player.x,body.bottom-(radius+(allowPush?5:3))*scale).setScale(face*scale,scale);
  ride.deck.setRotation(reduce||body.blocked.down?0:face*Math.max(-.15,Math.min(.15,velocity.y*.00024)));
  ride.wheels.forEach(w=>{if(w.angle!==ride.spin)w.setAngle(ride.spin);});
 }
@@ -9106,7 +9322,7 @@ async function loadShelterShop(){
    const r=await fetch('/api/shelter-shop',{headers:shelterApi(),cache:'no-store',signal:globalThis.AbortSignal?.timeout?.(8500)});
    if(!r.ok)throw Error('No disponible');
    const d=await r.json();if(!d.ok||!Array.isArray(d.items))throw Error('No disponible');
-   shelterShop=d;refreshSceneShelter();
+   shelterShop=d;refreshSceneShelter();syncDinoRideButton();
   }catch(_){shelterShop={enabled:false,items:shelterShop?.items||[]};}
   finally{shelterShopLoading=null;if(shelterDraft&&shelterMode==='shop')renderShelterEditor();}
   return shelterShop;
@@ -9132,22 +9348,32 @@ function renderShelterEditor(){
  if(!shop)return;
  const list=$('#shelterShopItems'),previous=document.activeElement?.dataset.shopFocus;list.replaceChildren();
  const enabled=shelterShop?.enabled===true&&typeof window.Telegram?.WebApp?.openInvoice==='function';
+ const tabs=$('#shelterShopFilters');for(const b of tabs.querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.shopFilter===dinoShopFilter));
+ const balance=$('#shelterShopBalance');
+ const wallet=walletFresh?walletBalance:!walletRevision?shelterShop?.wallet:null;
+ if(balance)balance.textContent=wallet?'Mochila: 💎 '+(wallet.diamonds??0)+' · ⭐ '+(wallet.stars??0)+' · 🍅 '+(wallet.tomatoes??shelterShop?.wallet?.tomatoes??dinoTomatoes):'';
  const groups=[
-  {label:'🏰 Refugios de lujo',key:'type',entries:Object.entries(LUXURY_SHELTERS)},
-  {label:'🎨 Diseños de exterior',key:'decor',entries:Object.entries(SHELTER_DECOR).filter(([,v])=>v.paid)}
+  {id:'supplies',label:'🎒 Paquetes para la mochila',key:'supplies',entries:Object.entries(DINO_SHOP_PACKS)},
+  {id:'wear',label:'🧣 Ropa de Dino',key:'wear',entries:Object.entries(DINO_WARDROBE)},
+  {id:'ride',label:'🚲 Vehículos',key:'ride',entries:Object.entries(DINO_SHOP_VEHICLES)},
+  {id:'refuge',label:'🏰 Refugios de lujo',key:'type',entries:Object.entries(LUXURY_SHELTERS)},
+  {id:'design',label:'🎨 Diseños de exterior',key:'decor',entries:Object.entries(SHELTER_DECOR).filter(([,v])=>v.paid)}
  ];
- for(const {label,key,entries} of groups){
+ for(const {id:section,label,key,entries} of groups){
+  if(dinoShopFilter!=='all'&&dinoShopFilter!==section)continue;
   const group=document.createElement('section'),heading=document.createElement('h3');
   group.className='shelter-shop-group';heading.textContent=label;group.append(heading);list.append(group);
   for(const [id,product] of entries){
-   const item=shelterShop?.items?.find(i=>i.id===id),owned=item?.owned===true;
+   const item=shelterShop?.items?.find(i=>i.id===id),owned=item?.owned===true||id==='scooter';
+   const repeat=key==='supplies',equipped=key==='wear'?dinoWardrobeEquipped(id):key==='ride'&&dinoVehicle===id;
    const row=document.createElement('div'),detail=document.createElement('div'),title=document.createElement('strong'),meta=document.createElement('small');
    row.className='shelter-shop-item';row.dataset.shelterSku=id;title.textContent=product.name;
    if(product.detail){const description=document.createElement('small');description.textContent=product.detail;detail.append(title,description);}
    else detail.append(title);
    meta.className='shelter-product-state';
-   meta.textContent=item?.refund_review?'Cargo en revisión · /paysupport':owned?'En tu colección':enabled&&item?item.stars+' Stars · pago único':'Vista previa';
+   meta.textContent=item?.refund_review?'Cargo en revisión · /paysupport':equipped?'Equipado':owned?(id==='scooter'?'Siempre disponible':'En tu colección'):item?(item.stars+' Telegram Stars'+(repeat?' · paquete':' · pago único')):repeat?'Se compra desde Telegram':'Disponible en la tienda de Telegram';
    detail.append(meta);row.append(detail);
+   if(key==='type'||key==='decor'){
    const preview=document.createElement('button');preview.textContent=owned?'Usar':'Ver';preview.type='button';
    preview.dataset.shopFocus='preview-'+id;
    preview.classList.toggle('selected',look[key]===id);preview.setAttribute('aria-pressed',String(look[key]===id));
@@ -9160,7 +9386,19 @@ function renderShelterEditor(){
     setShelterStatus(owned?'En tu colección. Pulsa Aplicar para guardarlo.':'Vista previa: no cambia tu refugio ni cobra Stars.');
     canvas?.scrollIntoView?.({block:'nearest'});
    });row.append(preview);
-   if(enabled&&!owned&&item&&!item.refund_review){
+   }else if(owned&&(key==='ride'||key==='wear')){
+    const equip=document.createElement('button');equip.type='button';equip.dataset.shopFocus='equip-'+id;
+    equip.textContent=key==='wear'?(equipped?'Quitar':'Poner'):(equipped?'Equipado':'Equipar');
+    equip.setAttribute('aria-label',(key==='wear'&&equipped?'Quitar ':'Equipar ')+product.name);
+    equip.disabled=key==='ride'&&equipped;
+    equip.addEventListener('click',()=>{
+     const ok=key==='wear'?setDinoWardrobe(id):setDinoVehicle(id);
+     if(ok){renderShelterEditor();setShelterStatus(key==='wear'&&equipped?product.name+' quitado.':'Equipado: '+product.name+'.');}
+     else setShelterStatus('No se pudo equipar ahora.');
+    });row.append(equip);
+   }
+   if(enabled&&!owned&&item&&!item.refund_review&&(!repeat||
+     item.repeatable===true&&item.currency===product.currency&&item.quantity===product.quantity)){
     const buy=document.createElement('button');buy.type='button';buy.className='shelter-buy';buy.textContent='⭐ '+item.stars;buy.disabled=shelterInvoicePending;
     buy.dataset.shopFocus='buy-'+id;
     buy.setAttribute('aria-label','Comprar '+product.name+' por '+item.stars+' Telegram Stars');
@@ -9174,15 +9412,15 @@ function renderShelterEditor(){
  terms.hidden=!enabled||!meta?.version||!meta?.text;
  $('#shelterTermsText').textContent=meta?.text||'';
  if(!terms.hidden&&terms.dataset.version!==meta.version){terms.dataset.version=meta.version;$('#shelterAccept').checked=false;}
- $('#shelterShopHint').textContent=enabled?'Personalización opcional. Pago único en Telegram Stars, no en estrellas del juego.':'Puedes probar los diseños sin guardar. Las compras no están disponibles aquí.';
+ $('#shelterShopHint').textContent=enabled?'Pagas con Telegram Stars. Lo que recibes en la mochila es moneda del juego.':'Explora la tienda. Las compras no están disponibles aquí.';
 }
-function openShelterEditor(){
- if(guestShelter)return;
+function openShelterEditor(mode='edit'){
+ if(guestShelter){if(mode==='shop')toast('La tienda se abre fuera del refugio de otra mascota.');return;}
  const box=$('#shelterHub');if(!box)return;
  if(typeof closePlazaChat==='function')closePlazaChat();const social=$('#socialHub');if(social)social.hidden=true;
- shelterSession++;shelterFocus=document.activeElement;shelterDraft={...shelterAppearance};shelterMode='edit';box.hidden=false;
+ shelterSession++;shelterFocus=document.activeElement;shelterDraft={...shelterAppearance};shelterMode=mode==='shop'?'shop':'edit';dinoShopFilter='all';box.hidden=false;
  setMapRoute(null);touchDirection=0;resetEdgeSteering();autoWalkDirection=0;setShelterStatus('');
- renderShelterEditor();syncTelegramBackButton();
+ renderShelterEditor();if(mode==='shop')loadShelterShop();syncTelegramBackButton();
  $('#closeShelter')?.focus?.();
 }
 function closeShelterEditor(){
@@ -9206,30 +9444,48 @@ async function purchaseShelterItem(item){
  shelterInvoicePending=true;renderShelterEditor();
  const finish=()=>{shelterInvoicePending=false;if(shelterMode==='shop')renderShelterEditor();};
  try{
-  const req=await fetch('/api/shelter-shop/invoice',{method:'POST',headers:shelterApi(),body:JSON.stringify({id:item.id,terms_version:terms.version})});
+  const req=await fetch('/api/shelter-shop/invoice',{method:'POST',headers:shelterApi(),signal:globalThis.AbortSignal?.timeout?.(8500),body:JSON.stringify({id:item.id,terms_version:terms.version})});
   const data=await req.json();if(!req.ok||!data.ok||!data.invoice_url){const wait=Number(data.retry_after_seconds);throw Error((data.error||'No se pudo abrir la compra.')+(Number.isFinite(wait)&&wait>0?' Si no hubo ningún cargo, puedes reintentar en '+Math.ceil(wait/60)+' min.':''));}
   tg.openInvoice(data.invoice_url,async status=>{
    if(status!=='paid'&&status!=='pending'){setShelterStatus(status==='failed'?'La compra no se ha completado.':'Compra cancelada.');finish();return;}
    setShelterStatus('Comprobando la compra con Telegram…');
-   let confirmed=false;
+   let confirmation='pending';
    for(let i=0;i<6;i++){
-    await loadShelterShop();
-    if(ownsShelterProduct(item.id)){confirmed=true;break;}
+    if(typeof data.order_id==='string'){
+     try{
+      const answer=await socialApi('/api/shelter-shop?order='+encodeURIComponent(data.order_id));
+      if(answer.order?.id===data.order_id&&answer.order?.sku===item.id)confirmation=answer.order.status;
+     }catch(_){}
+    }else if(!item.repeatable){
+     await loadShelterShop();if(ownsShelterProduct(item.id))confirmation='fulfilled';
+    }
+    if(confirmation==='fulfilled'||confirmation==='refunded')break;
     if(i<5)await new Promise(r=>setTimeout(r,1400));
    }
-   if(confirmed&&shelterDraft&&shelterSession===session){
-    const key=owns(LUXURY_SHELTERS,item.id)?'type':'decor';shelterDraft[key]=item.id;
-    if(key==='type'&&!ownsShelterDecor(shelterDraft.decor))shelterDraft.decor='none';
-    if(key==='decor'&&!ownsShelterType(shelterDraft.type))shelterDraft.type=effectiveShelter().type;
-    setShelterStatus('Ya está en tu colección. Pulsa Aplicar para guardarlo.');
-   }
-   else setShelterStatus(confirmed?'Compra confirmada.':'La confirmación sigue pendiente. Vuelve a abrir la tienda para comprobarla.');
+   const sameEditor=!!shelterDraft&&shelterSession===session;
+   if(confirmation==='fulfilled'){
+    await Promise.all([loadShelterShop(),loadWallet()]);
+    if(sameEditor&&shelterDraft&&shelterSession===session){
+     const key=owns(LUXURY_SHELTERS,item.id)?'type':owns(SHELTER_DECOR,item.id)?'decor':null;
+     if(key){
+      shelterDraft[key]=item.id;
+      if(key==='type'&&!ownsShelterDecor(shelterDraft.decor))shelterDraft.decor='none';
+      if(key==='decor'&&!ownsShelterType(shelterDraft.type))shelterDraft.type=effectiveShelter().type;
+      setShelterStatus('Ya está en tu colección. Pulsa Aplicar para guardarlo.');
+     }else setShelterStatus(item.repeatable?'Paquete confirmado. Ya está en tu mochila.':'Ya está en tu colección. Puedes equiparlo ahora.');
+    }else toast(item.repeatable?'🎒 Paquete confirmado en tu mochila.':'⭐ Compra confirmada en tu colección.');
+   }else if(sameEditor)setShelterStatus(confirmation==='refunded'?'El pago se ha devuelto.':'Confirmación pendiente. Si ves un cargo, no pagues otra vez: consulta /paysupport.');
    finish();
   });
  }catch(e){setShelterStatus(e.message||'La tienda no está disponible.');finish();}
 }
 function bindShelterEditor(){
- $('#chooseShelter')?.addEventListener('click',openShelterEditor);
+ $('#chooseShelter')?.addEventListener('click',()=>openShelterEditor());
+ $('#gameShopShortcut')?.addEventListener('click',()=>openShelterEditor('shop'));
+ $('#shelterShopFilters')?.addEventListener('click',e=>{
+  const f=e.target.closest('button[data-shop-filter]');if(!f||!shelterDraft)return;
+  dinoShopFilter=f.dataset.shopFilter;renderShelterEditor();
+ });
  $('#homeTreeAction')?.addEventListener('click',()=>useHomeTree());
  $('#gardenNookAction')?.addEventListener('pointerdown',()=>{if(sceneRef?.gardenNook?.run?.phase==='rest')joinGardenNook();});
  $('#gardenNookAction')?.addEventListener('click',()=>useGardenNook());
