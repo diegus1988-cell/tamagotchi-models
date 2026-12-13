@@ -237,6 +237,10 @@ async function capuSyncRestore(){
   }
   capuSyncLastPlacement=(projected.homeInside?'inside':'outside')+':'+!!projected.isSleeping;
   localSave=projected;localProgressLoaded=true;capuSyncReady=true;capuPublishLocalNotice(base);
+  if(capuSyncMode==='telegram'&&new URLSearchParams(location.search).get('androidReturn')==='1'){
+   capurexTransferInfo('Partida preparada. Ya puedes volver a la app CapuRex.');
+   setTimeout(()=>{try{window.Telegram.WebApp.close?.();}catch(_){}},650);
+  }
  }catch(error){
   capurexRestoreBlocked=true;
   capurexTransferInfo(error.message||'No se pudo abrir la partida compartida.');
