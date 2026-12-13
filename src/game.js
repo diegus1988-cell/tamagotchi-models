@@ -2744,12 +2744,15 @@ function warmPreviewBodyPoses(){
 function applyDinoArtWhenReady(){
  const scene=sceneRef;
  if(!gameStarted||!scene||!player?.active||scene.rexRefreshQueued)return;
+ if(scene.activeSoccerBalls?.size){scene.rexRefreshAfterBall=true;return;}
  scene.rexRefreshQueued=true;
  deferDinoArt(()=>{
   scene.rexRefreshQueued=false;
   if(scene!==sceneRef||!player?.active||!getReadyRexArt())return;
-  const needsPoses=!!rexPoses&&!scene.rexPosesApplied;
-  if(needsPoses||scene.rexVisualKey!==rexArtKey())refreshDinoAppearance(needsPoses);
+  if(scene.activeSoccerBalls?.size){scene.rexRefreshAfterBall=true;return;}
+  const needsPoses=!!rexPoses&&!scene.rexPosesApplied,force=!!scene.rexForceAfterBall||needsPoses;
+  scene.rexRefreshAfterBall=false;scene.rexForceAfterBall=false;
+  if(force||scene.rexVisualKey!==rexArtKey())refreshDinoAppearance(force);
  });
 }
 async function waitForDinoBootArt(){
@@ -5601,6 +5604,7 @@ function refreshDinoAppearance(force=false){
  if(!sceneRef||!player?.active)return;
  if(typeof Image==='function'&&!getReadyRexArt()){warmSelectedRex();return;}
  if(!force&&sceneRef.rexVisualKey===rexArtKey())return;
+ if(sceneRef.activeSoccerBalls?.size){sceneRef.rexRefreshAfterBall=true;sceneRef.rexForceAfterBall||=force;return;}
  const anim=(isSleeping?'dino-sleep':player.anims.currentAnim?.key)||'dino-idle';
  // Stop every sprite using the temporary atlas before its frames are destroyed.
  const fallbackPeers=Object.values(peerSprites).filter(peer=>peer.key==='dino'&&peer.sprite?.active);
@@ -8882,6 +8886,8 @@ class ValleyScene extends Phaser.Scene {
  create(){
   if(this._dinomundoCreated)return;this._dinomundoCreated=true;
   sceneRef=this; this.physics.world.setBounds(-ROAD_WORLD_LIMIT,0,WORLD_W+2*ROAD_WORLD_LIMIT,GROUND_Y+180);
+  // Prepare the ball before any gameplay frame or graphics context is in use.
+  ensureSoccerBallTexture(this);
   paintDinoWorld(this);
   mountDinoSharedPlaza(this);
   refreshSceneShelter(this);
@@ -9138,11 +9144,12 @@ class ValleyScene extends Phaser.Scene {
   if(!player||hiddenAt)return;
   warmGameArt(this);
   syncWalkingRoad(this);
-  if(this.npcArtWaiting&&!homeInside&&!plotReturn&&!neighborhood?.ball&&!npcs.some(n=>n.joinedGame)&&!this.npcArtInstallQueued){
+  if(this.rexRefreshAfterBall&&!this.activeSoccerBalls?.size)applyDinoArtWhenReady();
+  if(this.npcArtWaiting&&!homeInside&&!plotReturn&&!neighborhood?.ball&&!this.activeSoccerBalls?.size&&!npcs.some(n=>n.joinedGame)&&!this.npcArtInstallQueued){
    this.npcArtInstallQueued=true;
    deferDinoArt(()=>{
     this.npcArtInstallQueued=false;
-    if(this===sceneRef&&!hiddenAt&&!homeInside&&!plotReturn&&!neighborhood?.ball&&!npcs.some(n=>n.joinedGame))installNpcArt(this);
+    if(this===sceneRef&&!hiddenAt&&!homeInside&&!plotReturn&&!neighborhood?.ball&&!this.activeSoccerBalls?.size&&!npcs.some(n=>n.joinedGame))installNpcArt(this);
    });
   }
   const cameraSize=this.scale.width+'x'+this.scale.height;
@@ -9920,17 +9927,25 @@ function sendLiveEmote(action, extra={}){if(liveSocket?.readyState===1)liveSocke
 function challengePlayer(){if(!player||liveSocket?.readyState!==1){toast('🌐 Conéctate a la plaza online para retar a alguien.');return;}if(!Object.keys(peerSprites).length){toast('🦕 Espera a que entre otro jugador en la plaza.');return;}outgoingChallenge=Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,10);sendLiveEmote('challenge',{challengeId:outgoingChallenge});toast('🤝 ¡Reto abierto en la plaza! Cuando alguien lo acepte, jugaréis juntos.');}
 function ensureSoccerBallTexture(scene){
  if(scene.textures.exists('soccer-ball'))return;
- const g=scene.make.graphics({x:0,y:0,add:false});
- g.fillStyle(0xfffdf4,1);g.fillCircle(20,20,18);
- g.lineStyle(3,0x173b58,1);g.strokeCircle(20,20,18);
- g.fillStyle(0x183f69,1);g.fillPoints([{x:20,y:9},{x:27,y:14},{x:24,y:22},{x:16,y:22},{x:13,y:14}],true);
- g.fillStyle(0x183f69,1);[[7,9],[32,9],[8,30],[31,31]].forEach(([x,y])=>g.fillCircle(x,y,3.4));
- g.lineStyle(1.5,0x9ba9ad,1);g.strokeCircle(20,20,13);
- g.generateTexture('soccer-ball',40,40);g.destroy();
+ const texture=scene.textures.createCanvas('soccer-ball',40,40),ctx=texture.getContext();
+ const circle=(x,y,r)=>{ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);};
+ // Draw on a tiny offscreen context, never through Phaser's shared Graphics renderer.
+ circle(20,20,18);ctx.fillStyle='#fffdf4';ctx.fill();
+ ctx.lineWidth=3;ctx.strokeStyle='#173b58';ctx.stroke();
+ ctx.fillStyle='#183f69';ctx.beginPath();ctx.moveTo(20,9);ctx.lineTo(27,14);ctx.lineTo(24,22);ctx.lineTo(16,22);ctx.lineTo(13,14);ctx.closePath();ctx.fill();
+ for(const [x,y] of [[7,9],[32,9],[8,30],[31,31]]){circle(x,y,3.4);ctx.fill();}
+ circle(20,20,13);ctx.lineWidth=1.5;ctx.strokeStyle='#9ba9ad';ctx.stroke();
+ texture.refresh();
 }
 function createVisibleBall(x,y){
- ensureSoccerBallTexture(sceneRef);
- return sceneRef.add.image(x,y,'soccer-ball').setDisplaySize(58,58).setDepth(10000).setScrollFactor(1).setVisible(true).setAlpha(1);
+ const scene=sceneRef;
+ const ball=scene.add.image(x,y,'soccer-ball').setDisplaySize(58,58).setDepth(10000).setScrollFactor(1).setVisible(true).setAlpha(1);
+ const balls=scene.activeSoccerBalls??=new Set();balls.add(ball);
+ ball.once('destroy',()=>{
+  balls.delete(ball);
+  if(!balls.size&&scene===sceneRef&&scene.rexRefreshAfterBall&&!hiddenAt)applyDinoArtWhenReady();
+ });
+ return ball;
 }
 const NEIGHBOR_GAMES={
  play:{duration:2750,pulses:[160,800,1440,2080]},
