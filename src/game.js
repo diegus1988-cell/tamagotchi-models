@@ -933,13 +933,52 @@ function chooseDinoPlan({now=Date.now(),x,inside=false,plot=false,ready=true,dan
  if(idle>=45000&&seeButterfly)return {kind:'butterfly',target:butterfly};
  return null;
 }
+const FIRST_WALK_MOVED=1,FIRST_WALK_PET=2,FIRST_WALK_HOME=4,FIRST_WALK_ALL=7;
+let firstWalk={steps:0,hidden:false};
+function readFirstWalk(raw){
+ if(!raw||!Number.isInteger(raw.steps)||raw.steps<0||raw.steps>FIRST_WALK_ALL)return null;
+ return {steps:raw.steps,hidden:raw.hidden===true};
+}
+function renderFirstWalk(){
+ const panel=$('#dinoFirstWalk'),body=$('#firstWalkBody'),button=$('#firstWalkToggle'),shortcut=$('#openDinoPlan');
+ if(!panel||!body||!button)return;
+ const steps=firstWalk?.steps??0,enabled=!!firstWalk&&!firstWalk.hidden;
+ const done=steps===FIRST_WALK_ALL;
+ shortcut?.classList.toggle('has-first-walk',enabled&&!done);
+ const title=$('#firstWalkTitle');title.textContent='🐾 Primer paseo con '+petName;
+ body.hidden=!enabled;
+ button.textContent=enabled?'Ocultar guía':firstWalk?'Mostrar guía':'Ver guía';
+ button.setAttribute('aria-expanded',String(enabled));
+ const completed=[FIRST_WALK_MOVED,FIRST_WALK_PET,FIRST_WALK_HOME].filter(step=>steps&step).length;
+ $('#firstWalkProgress').textContent=done?'¡Primer paseo completado!':completed+' de 3 pasos';
+ for(const item of panel.querySelectorAll('[data-first-step]')){
+  const checked=!!(steps&Number(item.dataset.firstStep));
+  item.dataset.done=String(checked);
+  item.querySelector('.first-walk-check').textContent=checked?'✓':'○';
+  item.querySelector('.first-walk-state').textContent=checked?'Completado':'Pendiente';
+ }
+}
+function noteFirstWalk(step){
+ if(!firstWalk||firstWalk.steps&step)return;
+ firstWalk.steps|=step;syncDinoOffer();saveProgress();
+}
+function updateFirstWalkMotion(scene,canTravel,left,right){
+ if(!firstWalk||firstWalk.steps&FIRST_WALK_MOVED)return;
+ if(!canTravel||left===right||homeInside||plotReturn||neighborhood||!player?.active){scene.firstWalkMotion=null;return;}
+ const direction=left?-1:1;
+ if(scene.firstWalkMotion?.direction!==direction){scene.firstWalkMotion={direction,x:player.x};return;}
+ if((player.x-scene.firstWalkMotion.x)*direction>=24)noteFirstWalk(FIRST_WALK_MOVED);
+}
 function syncDinoOffer(){
  const btn=$('#openDinoPlan'),panel=$('#dinoPlanPanel');
  if(!btn||!panel)return;
  const tone=dinoOffer?dinoPlanLabel(dinoOffer.kind,dinoOffer):null;
  const speaker=dinoOffer?.kind==='rematch'?dinoOffer.name:dinoOffer?.kind==='hillrace'?'Luna':null;
- btn.classList.toggle('has-idea',!!tone);btn.textContent=tone?tone.icon+' Plan':'🐾 Plan';
- btn.setAttribute('aria-label',speaker?speaker+' te invita a jugar':tone?'Dino tiene un plan':'Planes de Dino y del vecindario');
+ btn.classList.toggle('has-idea',!!tone);
+ const icon=$('#dinoPlanShortcutIcon'),symbol=tone?.icon||'🧭';if(icon&&icon.textContent!==symbol)icon.textContent=symbol;
+ const starter=firstWalk&&!firstWalk.hidden&&firstWalk.steps!==FIRST_WALK_ALL;
+ btn.setAttribute('aria-label',speaker?speaker+' te invita a jugar':tone?'Dino tiene un plan':starter?'Plan · Primer paseo':'Planes de Dino y del vecindario');
+ renderFirstWalk();
  const title=$('#dinoPlanTitle');if(title)title.textContent=speaker?'🤝 Invitación de '+speaker:'🐾 Un plan de Dino';
  $('#dinoPlanText').textContent=tone?(speaker?speaker+': ':'')+'«'+tone.line+'»':'Aquí aparecen los planes de Dino y las invitaciones de los vecinos.';
  const accept=$('#acceptDinoPlan'),skip=$('#skipDinoPlan');accept.hidden=!tone;skip.hidden=!tone;if(tone)accept.textContent=tone.button;
@@ -2155,7 +2194,7 @@ function enterHome(){
  sceneRef.homeExterior?.setVisible(false);sceneRef.homeInterior?.setVisible(true);
  sceneRef.homeDoorHit?.disableInteractive();sceneRef.renderHomeDecor?.();
  updateShelterButton(HOME_DOOR_X);$('#rest').textContent='🌙 Dormir';updateHomeDecorUI();fitShelterCamera();
- toast('🏡 Has entrado en tu refugio.');saveProgress();
+ noteFirstWalk(FIRST_WALK_HOME);toast('🏡 Has entrado en tu refugio.');saveProgress();
 }
 function leaveHome(){
  if(!player?.active||!sceneRef||!homeInside)return;
@@ -2450,6 +2489,11 @@ function matchDinoIdentity(a,b){
 }
 function mergeRecentPlacement(remote,local){
  if(!matchDinoIdentity(remote,local))return remote;
+ const l=readFirstWalk(local.firstWalk),r=readFirstWalk(remote.firstWalk);
+ if(l||r){
+  const mergedWalk=l&&r?{steps:l.steps|r.steps,hidden:saveTime(local)>saveTime(remote)?l.hidden:r.hidden}:l||r;
+  if(JSON.stringify(mergedWalk)!==JSON.stringify(remote.firstWalk))remote={...remote,firstWalk:mergedWalk};
+ }
  const ts=Number(local.placeChangedAt);
  if(!Number.isFinite(ts)||ts<=Math.max(Number(remote.placeChangedAt)||0,saveTime(remote)))return remote;
  return {...remote,placeChangedAt:ts,homeInside:!!local.homeInside,isSleeping:!!local.isSleeping,
@@ -2460,7 +2504,7 @@ let legacyMedals=0;
 function restoreSavedState(s){
  if(!s||typeof s!=='object'||!s.meters||!Number.isFinite(Number(s.bornAt)))return false;
  score=Math.max(0,Number(s.score)||0);legacyMedals=Math.max(0,Math.min(10000,Math.floor((Number(s.version)>=18?Number(s.legacyMedals):score)||0)));inventory=Math.max(0,Number(s.inventory)||0);
- bornAt=Number(s.bornAt)>0?Number(s.bornAt):Date.now();
+ bornAt=Number(s.bornAt)>0?Number(s.bornAt):Date.now();firstWalk=readFirstWalk(s.firstWalk);
  for(const k of Object.keys(meters)){const v=Number(s.meters[k]??meters[k]);if(Number.isFinite(v))meters[k]=Math.max(0,Math.min(100,v));}
  isSleeping=!!s.isSleeping;homeInside=isSleeping||!!s.homeInside;
  placeChangedAt=Math.max(0,Number(s.placeChangedAt)||0);insideWorldX=Math.max(1300,Math.min(1900,Number(s.insideWorldX)||1600));
@@ -2496,7 +2540,7 @@ function dinoPlacementSnapshot(){
 function saveProgress(){
  if(cloudRestorePending||hiddenAt)return;
  const placement=neighborhood?.placement??plotReturn?.placement??((guestShelter||canEnterGuestShelter())?liveMeetOrigin?.placement:null)??dinoPlacementSnapshot();
- const data={version:18,legacyMedals,life:petLife,firstLitterAt,dinoVehicle,festiveSelection,careMemory:readCareMemory(careMemory),nm:dinoNeighborMemory,dinoPlanHistory:readDinoPlanHistory(dinoPlanHistory),valleyGuide,petThermal,seenSocialEffects,appliedGameMeals,...placement,poopCount,nextPottyAt,name:petName,sex,color,score,inventory,bornAt,meters,lastActivity,gems,wardrobe:readDinoWardrobe(dinoWardrobe),shelter:{...shelterAppearance,discovered:shelterDiscovery},savedAt:Date.now()};
+ const data={version:18,legacyMedals,life:petLife,firstWalk:readFirstWalk(firstWalk),firstLitterAt,dinoVehicle,festiveSelection,careMemory:readCareMemory(careMemory),nm:dinoNeighborMemory,dinoPlanHistory:readDinoPlanHistory(dinoPlanHistory),valleyGuide,petThermal,seenSocialEffects,appliedGameMeals,...placement,poopCount,nextPottyAt,name:petName,sex,color,score,inventory,bornAt,meters,lastActivity,gems,wardrobe:readDinoWardrobe(dinoWardrobe),shelter:{...shelterAppearance,discovered:shelterDiscovery},savedAt:Date.now()};
  const raw=JSON.stringify(data);cacheProgress(cloudSaveUnverified?JSON.stringify({...data,cloudUnverified:true}):raw);queueCloudSave(raw);
 }
 function saveCreation(){
@@ -8320,6 +8364,7 @@ class ValleyScene extends Phaser.Scene {
    ['#needsPanel','#festivalPanel','#dinoPlanPanel','#socialHub','#plazaChatOverlay','#privateChatOverlay'].some(id=>$(id)?.hidden===false));
   syncLakeStoneBanks(this);syncFossilGround(this);syncCaveMemoryCrystals(this,time);updateNearbyInteractionHint(this,time);
   const canTravel=!isSleeping&&!bed&&!acting;
+  updateFirstWalkMotion(this,canTravel,manualLeft,manualRight);
   const left=canTravel&&(manualLeft||(!manualRight&&(route.direction<0||garden.direction<0||!garden.direction&&!garden.pose&&autoWalkDirection<0))),right=canTravel&&(manualRight||(!manualLeft&&(route.direction>0||garden.direction>0||!garden.direction&&!garden.pose&&autoWalkDirection>0)));
   const topSpeed=this.scooter?345:({Bebé:260,Joven:310,Adulto:290,Anciano:205})[lifeStage];
   const cap=route.direction?Math.min(topSpeed,Math.max(85,Math.abs(this.mapRoute-player.x)*2.5)):topSpeed;
@@ -8584,7 +8629,7 @@ async function startGame(){
  careMemory=writeDinoAlbumStage(careMemory,ageInfo().stage,careCalendarDay());
  saveCreation();gameStarted=true;notePetInteraction();$('#petTitle').textContent=petName;reflectPetSex();saveProgress();
  if(owns(LUXURY_SHELTERS,shelterAppearance.type)||SHELTER_DECOR[shelterAppearance.decor]?.paid||dinoVehicle!=='scooter'||Object.keys(dinoWardrobe).length)loadShelterShop();
- $('#creation').hidden=true;$('#game').hidden=false;
+ $('#creation').hidden=true;$('#game').hidden=false;syncDinoOffer();
  const webApp=window.Telegram?.WebApp;try{webApp?.ready?.();webApp?.expand?.();if(webApp?.isVersionAtLeast?.('7.7'))webApp.disableVerticalSwipes?.();}catch(error){console.warn('Telegram no pudo ajustar la pantalla',error);}
  bindDinoViewport();
  syncFestivalBadge();loadFestivalCalendar();fetchSharedWeather();if(!weatherTimer)weatherTimer=setInterval(()=>{if(!hiddenAt)fetchSharedWeather();},WORLD_WEATHER_POLL_MS);
@@ -8836,7 +8881,7 @@ function performAction(kind,touchStroke=false){
    const now=Date.now(),recent=now<comfortUntil;comfortUntil=now+5200;
    if(!recent)meters.happiness=Math.min(100,meters.happiness+9);
    if(!petLife.sick&&!specialAnim){sceneRef.petComfortAt=now;sceneRef.petComfortStroke=touchStroke;sceneRef.greetingUntil=0;sceneRef.greetingPending=false;}
-   showPetThought('💚');
+   showPetThought('💚');noteFirstWalk(FIRST_WALK_PET);
  }else if(thermalCare){
    const warming=kind==='warm';
    // Relieve discomfort without pushing the pet to the opposite extreme.
@@ -9972,6 +10017,12 @@ $('#openGuideAlbum')?.addEventListener('click',()=>{
 $('#dinoMapGuide')?.addEventListener('click',e=>{const target=e.target.closest('button[data-map-guide]');if(target)useDinoMapGuide(target.dataset.mapGuide);});
 $('#dinoDestinationList')?.addEventListener('click',e=>{const target=e.target.closest('button[data-destination]');if(target)goToDinoDestination(target.dataset.destination);});
 $('#openDinoPlan')?.addEventListener('click',openDinoPlanPanel);
+$('#firstWalkToggle')?.addEventListener('click',()=>{
+ const wasOpen=!!firstWalk&&!firstWalk.hidden;
+ if(firstWalk)firstWalk.hidden=wasOpen;
+ else firstWalk={steps:0,hidden:false};
+ syncDinoOffer();saveProgress();
+});
 $('#valleyPlanGo')?.addEventListener('click',applyValleyPlan);
 $('#valleyPlanSkip')?.addEventListener('click',()=>{const p=valleyRenderedPlan;if(!p)return;valleyGuide.choice={key:p.key,day:careCalendarDay()};finishValleyChoice(p.key,'skip');renderValleyPlan();});$('#closeDinoPlan')?.addEventListener('click',closeDinoPlanPanel);
 $('#acceptDinoPlan')?.addEventListener('click',startDinoPlan);$('#skipDinoPlan')?.addEventListener('click',skipDinoPlan);
