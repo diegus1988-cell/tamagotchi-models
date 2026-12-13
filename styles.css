@@ -677,3 +677,8 @@ header>div:first-child{min-width:0;flex:1 1 125px}
 #game .public-world-entry>div span{padding:3px 7px;border-radius:9px;background:#e0edc5;color:#2d582e;font-size:11px;font-weight:850}
 #game #publicWorldEntryStatus{font-size:12px;margin:0;color:#315d3d}
 #game #enterPublicWorld{min-height:44px;border-radius:11px;font-size:14px}
+
+#game .chat-alert-options{flex:none;padding:2px 6px 5px;color:#365d47}
+#game .chat-alert-options label{display:flex;align-items:center;gap:6px;min-height:34px;font-size:12px;font-weight:850;cursor:pointer}
+#game .chat-alert-options input{width:18px;height:18px;accent-color:#28794a}
+#game .chat-alert-options small{display:block;font-size:10px;line-height:1.2}
