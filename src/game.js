@@ -3638,11 +3638,18 @@ function makeGemTexture(scene){
  });
 }
 function makeAppleTexture(scene){
- paintTrailPickup(scene,'apple',38,34,(c,oval,poly,line,fade)=>{
-  const blush=c.createRadialGradient(13,11,1,17,17,19);blush.addColorStop(0,'#f9b37f');blush.addColorStop(.42,'#d9694b');blush.addColorStop(.76,'#ac4342');blush.addColorStop(1,'#69383e');
-  c.fillStyle=blush;c.beginPath();c.moveTo(19,12);c.bezierCurveTo(8,3,2,12,6,23);c.bezierCurveTo(9,32,14,32,19,29);c.bezierCurveTo(24,33,30,31,33,23);c.bezierCurveTo(38,10,26,6,19,12);c.fill();
-  oval(12,15,3.8,2.4,'#ffe2af5f');line([[19,13],[18,8],[21,5]],'#5f4b39',2);
-  poly([[20,9],[25,3],[33,4],[28,9],[24,11]],'#648d56');line([[22,9],[28,6]],'#c5ce8d9f',.75);
+ paintTrailPickup(scene,'apple',38,34,(c,oval,poly,line)=>{
+  const skin=c.createRadialGradient(13,13,1,18,18,19);
+  skin.addColorStop(0,'#e6f491');skin.addColorStop(.38,'#b7d85a');skin.addColorStop(.72,'#78a347');skin.addColorStop(1,'#426537');
+  c.beginPath();c.moveTo(19,12);
+  c.bezierCurveTo(13,7,6,9,5,16);c.bezierCurveTo(4,22,10,30,14,30);
+  c.bezierCurveTo(16,30,17,28,19,28);c.bezierCurveTo(21,28,22,30,24,30);
+  c.bezierCurveTo(28,30,34,21,33,16);c.bezierCurveTo(32,9,26,7,19,12);c.closePath();
+  c.fillStyle=skin;c.fill();c.strokeStyle='#405d2f';c.lineWidth=1;c.stroke();
+  line([[19,12],[18,8],[20,4]],'#594021',2);
+  poly([[19,8],[24,3],[32,3],[28,8],[23,9]],'#518941');
+  line([[20,8],[28,4]],'#d1e986',.8);
+  oval(12,16,3.8,2.1,'#f8ffcf8c');
  });
 }
 function makeGround(scene){
@@ -9034,7 +9041,7 @@ class ValleyScene extends Phaser.Scene {
   if(homeInside)fitShelterCamera(this);else followDinoOutdoors(this);updateShelterButton(player.x);
   apples=this.physics.add.staticGroup();
   for(let i=0;i<100;i++){const x=260+i*128+(i%3)*17;if(x>3900&&x<4320)continue;const a=apples.create(x,GROUND_Y-13,'apple').setDepth(1.74);a.refreshBody();}
-  this.physics.add.overlap(player,apples,(p,a)=>{if(plotReturn||homeInside||neighborhood||isSleeping)return;a.destroy();score++;if(!window.Telegram?.WebApp?.initData)inventory++;earnWallet('apples','apple:'+Math.round(a.x));meters.happiness=Math.min(100,meters.happiness+2);progressDaily('apples',{apple:Math.round(a.x)});this.createPickupSpark(a.x,a.y,0xffd76b);toast(pickupPending.has('apple:'+Math.round(a.x))?'🍎 Manzana recogida. Sincronizando mochila…':'🍎 Manzana guardada.');updateHud();saveProgress();});const gemsGroup=this.physics.add.staticGroup();[1450,3440,6150,8350,10800,13200].forEach(x=>{const gem=gemsGroup.create(x,GROUND_Y-15,'gem').setScale(1).setDepth(1.74);gem.refreshBody();});this.physics.add.overlap(player,gemsGroup,(p,g)=>{if(plotReturn||homeInside||neighborhood||isSleeping)return;const gx=g.x,gy=g.y;g.destroy();if(!window.Telegram?.WebApp?.initData)gems++;earnWallet('diamonds','gem:'+gx);meters.happiness=Math.min(100,meters.happiness+5);this.createPickupSpark(gx,gy,0x6fffe0);toast('💎 ¡Cristal raro encontrado!');updateHud();saveProgress();});
+  this.physics.add.overlap(player,apples,(p,a)=>{if(plotReturn||homeInside||neighborhood||isSleeping)return;a.destroy();score++;if(!window.Telegram?.WebApp?.initData)inventory++;earnWallet('apples','apple:'+Math.round(a.x));meters.happiness=Math.min(100,meters.happiness+2);progressDaily('apples',{apple:Math.round(a.x)});this.createPickupSpark(a.x,a.y,0xffd76b);toast(pickupPending.has('apple:'+Math.round(a.x))?'🍏 Manzana recogida. Sincronizando mochila…':'🍏 Manzana guardada.');updateHud();saveProgress();});const gemsGroup=this.physics.add.staticGroup();[1450,3440,6150,8350,10800,13200].forEach(x=>{const gem=gemsGroup.create(x,GROUND_Y-15,'gem').setScale(1).setDepth(1.74);gem.refreshBody();});this.physics.add.overlap(player,gemsGroup,(p,g)=>{if(plotReturn||homeInside||neighborhood||isSleeping)return;const gx=g.x,gy=g.y;g.destroy();if(!window.Telegram?.WebApp?.initData)gems++;earnWallet('diamonds','gem:'+gx);meters.happiness=Math.min(100,meters.happiness+5);this.createPickupSpark(gx,gy,0x6fffe0);toast('💎 ¡Cristal raro encontrado!');updateHud();saveProgress();});
   npcs=[];npcSpeechAt=-Infinity;lastNearbyNpc='';
   installNpcArt(this);
   NEIGHBORS.forEach((profile,i)=>{
