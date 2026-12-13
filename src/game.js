@@ -5817,11 +5817,72 @@ function socialPetLabel(f){
 let lastWhisperHome=null,lastWhisperMove=0,whisperTargetsAt=0,whisperPartner=null;
 const whispers=new Map();
 let serverWhisperPeers=null,nextWhisperDirectory=0,lastWhisperFrom=null;
-const privateDrafts=new Map();
+const privateDrafts=new Map(),privateUnread=new Map(),privateReadSeen=new Map(),privateReadQueue=new Set();
+let privateReadJob=null,privateReadTimer=null,privateUnreadSig='';
+function privateInboxGroups(){
+ const groups=new Map();
+ for(const {from,at} of privateUnread.values()){
+  const rec=groups.get(from.uid);
+  if(!rec)groups.set(from.uid,{peer:from,count:1,at});
+  else{rec.count++;rec.at=Math.max(rec.at,at);}
+ }
+ return [...groups.values()].sort((a,b)=>b.at-a.at);
+}
+function privateUnreadLabel(n){return n===1?'1 mensaje sin leer':n+' mensajes sin leer';}
+function renderPrivateInboxBadges(){
+ updateFriendInboxBell();
+ const groups=privateInboxGroups(),box=$('#privateUnreadPeople'),summary=$('#privateUnreadSummary');
+ if(!box||!summary)return;
+ const label=privateUnread.size?privateUnreadLabel(privateUnread.size):inboxPrimed?'No tienes mensajes privados sin leer.':'Buscando mensajes privados…';
+ if(summary.textContent!==label)summary.textContent=label;
+ const sig=JSON.stringify(groups.map(g=>[g.peer.uid,socialPetLabel(g.peer),g.count]));
+ if(sig===privateUnreadSig)return;
+ const focus=box.contains(document.activeElement)?document.activeElement.dataset.privatePeer:null;
+ privateUnreadSig=sig;
+ box.replaceChildren(...groups.map(({peer,count})=>{
+  const button=makeSocialButton(socialPetLabel(peer)+' · '+privateUnreadLabel(count),()=>openPrivateChat(peer.uid));
+  button.dataset.privatePeer=peer.uid;return button;
+ }));
+ if(focus){[...box.children].find(button=>button.dataset.privatePeer===focus)?.focus();}
+}
+function schedulePrivateRead(delay=260){
+ if(privateReadTimer||privateReadJob||!privateReadQueue.size||document.hidden)return;
+ privateReadTimer=setTimeout(()=>{
+  privateReadTimer=null;if(document.hidden)return;
+  const ids=[...privateReadQueue].slice(0,40);
+  if(!ids.length)return;
+  let retry=false;
+  privateReadJob=socialApi('/api/social/private-inbox',{action:'read',ids}).then(data=>{
+   if(data.ok!==true)throw Error('No se marcó como leído.');
+   for(const id of ids)privateReadQueue.delete(id);
+  }).catch(()=>{retry=true;}).finally(()=>{privateReadJob=null;schedulePrivateRead(retry?5000:260);});
+ },delay);
+}
+function markOpenPrivateThread(){
+ if(!whisperPartner||document.hidden||$('#privateChatOverlay')?.hidden)return;
+ let changed=false;
+ for(const [id,event] of privateUnread){
+  if(event.from.uid!==whisperPartner)continue;
+  privateUnread.delete(id);privateReadSeen.set(id,event.at);privateReadQueue.add(id);changed=true;
+ }
+ if(changed)renderPrivateInboxBadges();
+ schedulePrivateRead();
+}
+function trackPrivateUnread(m){
+ if(!/^[a-f0-9-]{36}$/.test(m.id??'')||!Number.isFinite(m.at))return;
+ if(m.read===true){
+  privateReadSeen.set(m.id,m.at);privateReadQueue.delete(m.id);privateUnread.delete(m.id);
+ }else if(!privateReadSeen.has(m.id))privateUnread.set(m.id,{from:m.from,at:m.at});
+}
+
 let inboxFriends=[],inboxPublicSelf=null,inboxLoading=null,nextPrivateInboxAt=0,inboxPrimed=false;
 function refreshPrivateInbox(force=false){
  if(!window.Telegram?.WebApp?.initData||document.hidden||inboxLoading||!force&&Date.now()<nextPrivateInboxAt)return;
  nextPrivateInboxAt=Date.now()+4500;
+ const cutoff=Date.now()-86400000;
+ for(const [id,at] of privateReadSeen)if(at<=cutoff){privateReadSeen.delete(id);privateReadQueue.delete(id);}
+ for(const [id,row] of privateUnread)if(row.at<=cutoff)privateUnread.delete(id);
+ schedulePrivateRead();
  inboxLoading=socialApi('/api/social/private-inbox').then(data=>{
   if(typeof data.self==='string')inboxPublicSelf=data.self;
   if(Array.isArray(data.peers))inboxFriends=data.peers;
@@ -5829,15 +5890,16 @@ function refreshPrivateInbox(force=false){
   for(const event of Array.isArray(data.events)?data.events:[]){
    if(event.to?.uid===inboxPublicSelf)latest=event.from?.uid;
    const added=handleWhisperMessage(event,true);
-   if(added&&event.to?.uid===inboxPublicSelf)arrived=event.from;
+   if(added&&event.to?.uid===inboxPublicSelf&&event.read!==true)arrived=event.from;
    changed=added||changed;
   }
   if(!whisperPartner&&latest)lastWhisperFrom=latest;
   if(inboxPrimed&&arrived&&$('#privateChatOverlay')?.hidden){lastWhisperFrom=arrived.uid;toast('🔒 Mensaje privado de '+socialPetLabel(arrived)+'.');}
   inboxPrimed=true;
-  syncWhisperTargets(changed);
+  renderPrivateInboxBadges();syncWhisperTargets(changed);
  }).catch(()=>{
   if(!liveRosterReady()&&!$('#privateChatOverlay')?.hidden)privateStatus('No se pudo cargar el chat. Reintentando…');
+  if(!inboxPrimed&&friendInboxOpen())$('#privateUnreadSummary').textContent='No pude cargar los mensajes. Pulsa Actualizar.';
  }).finally(()=>{inboxLoading=null;});
 }
 function privateMessageId(){
@@ -5932,6 +5994,7 @@ function dinoWhisperTargets(){
   const e=events[events.length-1],peer=e.from.uid===self?e.to:e.from;
   byId.set(uid,{...peer,readOnly:true});
  }
+ for(const item of privateUnread.values())if(!byId.has(item.from.uid))byId.set(item.from.uid,{...item.from,readOnly:true});
  for(const [uid,draft] of privateDrafts)if(draft.raw&&draft.peer&&!byId.has(uid))byId.set(uid,{...draft.peer,readOnly:true});
  return [...byId.values()];
 }
@@ -5943,7 +6006,7 @@ function renderWhisperChat(){
   line.className='chat-line';name.textContent=socialPetLabel(event.from);body.textContent=': '+event.text;
   line.append(name,body);log.append(line);
  }
- log.scrollTop=log.scrollHeight;
+ log.scrollTop=log.scrollHeight;markOpenPrivateThread();
 }
 function syncWhisperTargets(force=false){
  const panel=$('#privateChatOverlay'),picker=$('#privateChatTarget');
@@ -5956,11 +6019,13 @@ function syncWhisperTargets(force=false){
  const prior=whisperPartner;
  if(whisperPartner===null){const uid=ids.includes(lastWhisperFrom)?lastWhisperFrom:ids.length===1?ids[0]:null;if(uid)chooseWhisperPartner(uid,targets.find(p=>p.uid===uid));}
  const available=targets.some(p=>p.uid===whisperPartner&&!p.readOnly),selected=ids.includes(whisperPartner);
- const signature=JSON.stringify(targets.map(p=>[p.uid,!!p.readOnly,!!privateDrafts.get(p.uid)?.raw,socialPetLabel(p)]))+(!selected&&whisperPartner?'|'+whisperPartner:'');
+ if(force||prior!==whisperPartner)renderWhisperChat();
+ const unreadByPeer=new Map(privateInboxGroups().map(g=>[g.peer.uid,g.count]));
+ const signature=JSON.stringify(targets.map(p=>[p.uid,!!p.readOnly,!!privateDrafts.get(p.uid)?.raw,socialPetLabel(p),unreadByPeer.get(p.uid)||0]))+(!selected&&whisperPartner?'|'+whisperPartner:'');
  if(force||picker.dataset.ids!==signature){
   picker.dataset.ids=signature;picker.replaceChildren();
   const empty=document.createElement('option');empty.textContent=targets.length?'Elige una mascota…':'No hay conversaciones ni mascotas disponibles';empty.value='';picker.append(empty);
-  for(const peer of targets){const o=document.createElement('option');o.value=peer.uid;o.textContent=socialPetLabel(peer)+(privateDrafts.get(peer.uid)?.raw?' · borrador':'');picker.append(o);}
+  for(const peer of targets){const o=document.createElement('option');o.value=peer.uid;o.textContent=socialPetLabel(peer)+(unreadByPeer.has(peer.uid)?' · '+unreadByPeer.get(peer.uid)+' sin leer':'')+(privateDrafts.get(peer.uid)?.raw?' · borrador':'');picker.append(o);}
   if(whisperPartner&&!selected){const o=document.createElement('option');o.value=whisperPartner;o.textContent='Contacto no disponible ahora';picker.append(o);}
  }
  picker.value=whisperPartner||'';picker.disabled=!targets.length;
@@ -5968,7 +6033,6 @@ function syncWhisperTargets(force=false){
  if(hint)hint.hidden=available||!draft?.raw;
  $('#privateChatText').disabled=!available;$('#privateChatSend').disabled=!available||!!draft?.pending||!privateDraftText(draft?.raw??'');
  $('#privateZone').textContent=homeInside?dinoShelterCaption():plotReturn?'Tierra':player?activeMapZone(player.x):'Zona';
- if(force||prior!==whisperPartner)renderWhisperChat();
 }
 function openPrivateChat(preferred=null){
  if(!player||!window.Telegram?.WebApp?.initData){toast('🌿 Abre la partida desde Telegram para hablar en privado.');return;}
@@ -5989,14 +6053,16 @@ function handleWhisperMessage(m,silent=false){
  const self=inboxPublicSelf||liveSelf;
  if(m.type!=='pet_whisper'||typeof m.text!=='string'||!m.from?.uid||!m.to?.uid||![m.from.uid,m.to.uid].includes(self))return false;
  if(m.from.uid===self)privateReceipt(m);
+ else trackPrivateUnread(m);
  const other=m.from.uid===self?m.to:m.from;
- if(!whispers.has(other.uid)&&whispers.size>=24)whispers.delete(whispers.keys().next().value);
+ if(!whispers.has(other.uid)&&whispers.size>=120)whispers.delete(whispers.keys().next().value);
  const messages=whispers.get(other.uid)||[];
  if(messages.some(item=>item.id===m.id))return false;
  messages.push(m);messages.sort((a,b)=>a.at-b.at);whispers.set(other.uid,messages.slice(-30));
  if(silent)return true;
  if(whisperPartner===other.uid&&!$('#privateChatOverlay')?.hidden)renderWhisperChat();
- else if(m.from.uid!==self){lastWhisperFrom=other.uid;toast('🔒 Mensaje privado de '+socialPetLabel(other)+'.');$('#openPrivateChat').textContent='🔒 Abrir chat privado · '+other.name;if($('#quickPrivateChat'))$('#quickPrivateChat').textContent='🔒 Privado · '+other.name;}
+ else if(m.from.uid!==self){lastWhisperFrom=other.uid;toast('🔒 Mensaje privado de '+socialPetLabel(other)+'.');}
+ if(m.from.uid!==self){renderPrivateInboxBadges();syncWhisperTargets();}
 }
 function socialGamePanelOpen(){
  return $('#socialHub')?.hidden===false && $('#playersSocialPanel')?.hidden===false;
@@ -6881,14 +6947,14 @@ const bootToPublicPlaza=new URLSearchParams(location.search).get('plaza')==='1';
 let friendInboxPending=null,friendInboxSig='',friendInboxCount=0,friendInboxSeen=null,friendInboxResponse=null,friendInboxWrite=false,friendInboxRevision=0;
 function friendInboxOpen(){return !$('#socialHub')?.hidden&&!$('#socialInboxPanel')?.hidden;}
 function updateFriendInboxBell(){
- const count=friendInboxCount+onlineMeetBadge;
+ const count=friendInboxCount+onlineMeetBadge+privateUnread.size;
  for(const id of ['gameInboxCount','tabInboxCount']){
   const badge=$('#'+id);if(!badge)continue;badge.hidden=!count;badge.textContent=count>99?'99+':String(count);
  }
  const label=$('#gameInboxLabel'),bell=$('#gameInboxBell');if(label)label.textContent=count===1&&friendInboxCount===1?'Amistad':'Avisos';
  if(bell){bell.dataset.pending=String(count>0);bell.setAttribute('aria-label',count?'Avisos: '+count+' pendientes':'Avisos');}
 }
-function openFriendInbox(){openSocialHub('inbox');}
+function openFriendInbox(){openSocialHub('inbox');renderPrivateInboxBadges();refreshPrivateInbox(true);}
 async function resolveFriendInbox(entry,accept){
  if(friendInboxWrite)return;friendInboxWrite=true;friendInboxRevision++;
  const status=$('#friendInboxStatus');
@@ -6932,7 +6998,8 @@ function loadFriendInbox(force=false){
  return friendInboxPending;
 }
 $('#gameInboxBell')?.addEventListener('click',openFriendInbox);
-$('#refreshFriendInbox')?.addEventListener('click',()=>{loadFriendInbox(true);loadOnlineMeetInbox(true);});
+$('#refreshFriendInbox')?.addEventListener('click',()=>{loadFriendInbox(true);loadOnlineMeetInbox(true);refreshPrivateInbox(true);});
+$('#privateInboxOpenChat')?.addEventListener('click',()=>openPrivateChat(privateInboxGroups()[0]?.peer.uid??whisperPartner));
 $('#refreshOnlinePlayers')?.addEventListener('click',()=>{
  delete $('#onlinePlayersList').dataset.expanded;onlineRosterSig='';loadOnlinePlayers();loadOnlineMeetInbox(true);
 });
@@ -7775,7 +7842,7 @@ async function connectLive(roomName=WORLD_LIVE_REQUEST,force=false){
      }else cancelFossilOnReconnect=null;
      if(liveGame?.mode==='fossils'&&liveGame.type==='pet_game_state'&&data.fossilGameId!==liveGame.id)setLiveGame(null);
     }
-    renderPlotVisitTools();syncTelegramBackButton();updatePublicWorldBadge();loadCareRequests();loadWallet();
+    renderPlotVisitTools();syncTelegramBackButton();updatePublicWorldBadge();loadCareRequests();loadWallet();refreshPrivateInbox();
     if(roomName===WORLD_LIVE_REQUEST){lastDailyZone=null;loadOnlineDaily();}
     if(publicPlazaRetry&&roomName===WORLD_LIVE_REQUEST&&!worldMeetInvite&&!liveMeetVisit){
      const fallback=publicPlazaRetry;publicPlazaRetry=null;
