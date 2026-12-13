@@ -1,0 +1,13 @@
+Tamagotchi: efectos de pasos y agua
+
+Pasos: TinyWorlds, Different steps on wood, stone, leaves, gravel and mud.
+https://opengameart.org/node/5701
+CC0 1.0: https://creativecommons.org/publicdomain/zero/1.0/
+Grabaciones originales de pdsounds.org, editadas por TinyWorlds.
+
+Agua: Blender Foundation, Yo Frankie! — Water Step Splashes.
+https://opengameart.org/content/water-step-splashes-yo-frankie
+CC BY 3.0: https://creativecommons.org/licenses/by/3.0/
+
+En Tamagotchi se recortaron, ecualizaron y ajustaron los niveles de las
+grabaciones; se incluyen codificadas en MP3 dentro de src/game.js.
