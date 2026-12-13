@@ -5454,8 +5454,9 @@ function makeBush(scene,x,y,s=1){
  (scene.windFoliage??=[]).push({obj:bush,amount:.044});
 }
 const DINO_SOUND_STORAGE='tamagotchi-sound-v1';
-let dinoSoundEnabled=false,dinoAudioContext=null,dinoAudioMaster=null,dinoAudioNoise=null;
-try{dinoSoundEnabled=localStorage.getItem(DINO_SOUND_STORAGE)==='on';}catch(_){}
+const DINO_SOUND_OUTPUT=.75;
+let dinoSoundEnabled=true,dinoAudioContext=null,dinoAudioMaster=null,dinoAudioNoise=null,dinoAudioGestureAt=-Infinity;
+try{dinoSoundEnabled=localStorage.getItem(DINO_SOUND_STORAGE)!=='off';}catch(_){}
 function syncDinoAudioSetting(){
  const b=$('#dinoSoundToggle'),description=$('#dinoSoundDetail'),supported=!!(window.AudioContext||window.webkitAudioContext);
  if(!b||!description)return;
@@ -5467,11 +5468,11 @@ function openDinoAudio(){
  try{
   const Audio=window.AudioContext||window.webkitAudioContext;if(!Audio)return Promise.resolve(false);
   if(!dinoAudioContext){
-   const ctx=dinoAudioContext=new Audio(),volume=dinoAudioMaster=ctx.createGain();volume.gain.value=.45;volume.connect(ctx.destination);
+   const ctx=dinoAudioContext=new Audio(),volume=dinoAudioMaster=ctx.createGain();volume.gain.value=DINO_SOUND_OUTPUT;volume.connect(ctx.destination);
    dinoAudioNoise=ctx.createBuffer(1,Math.floor(ctx.sampleRate*.24),ctx.sampleRate);
    const noise=dinoAudioNoise.getChannelData(0);for(let i=0;i<noise.length;i++)noise[i]=Math.random()*2-1;
   }
-  dinoAudioMaster.gain.value=.45;
+  dinoAudioMaster.gain.value=DINO_SOUND_OUTPUT;
   return Promise.resolve(dinoAudioContext.state==='running'?null:dinoAudioContext.resume()).then(()=>dinoAudioContext.state==='running').catch(()=>false);
  }catch(_){return Promise.resolve(false);}
 }
@@ -5479,12 +5480,12 @@ function playDinoSound(kind){
  const ctx=dinoAudioContext;if(!dinoSoundEnabled||ctx?.state!=='running'||document.hidden)return;
  try{
   const now=ctx.currentTime,volume=ctx.createGain();volume.connect(dinoAudioMaster);
-  const pet=kind==='pet',water=kind==='water',duration=pet?.19:water?.17:.095;
-  volume.gain.setValueAtTime(.0001,now);volume.gain.exponentialRampToValueAtTime(pet?.046:water?.055:.035,now+.017);
+  const pet=kind==='pet',water=kind==='water',duration=pet?.21:water?.18:.105;
+  volume.gain.setValueAtTime(.0001,now);volume.gain.exponentialRampToValueAtTime(pet?.088:water?.104:.082,now+.017);
   volume.gain.exponentialRampToValueAtTime(.0001,now+duration);
   const voice=pet?ctx.createOscillator():ctx.createBufferSource();
-  const filter=ctx.createBiquadFilter();filter.type='lowpass';filter.frequency.value=pet?420:water?2200:480;
-  if(pet){voice.type='triangle';voice.frequency.setValueAtTime(158,now);voice.frequency.exponentialRampToValueAtTime(206,now+.066);voice.frequency.exponentialRampToValueAtTime(133,now+duration);}
+  const filter=ctx.createBiquadFilter();filter.type='lowpass';filter.frequency.value=pet?1450:water?2800:1200;
+  if(pet){voice.type='triangle';voice.frequency.setValueAtTime(205,now);voice.frequency.exponentialRampToValueAtTime(294,now+.07);voice.frequency.exponentialRampToValueAtTime(178,now+duration);}
   else voice.buffer=dinoAudioNoise;
   voice.connect(filter);filter.connect(volume);voice.start(now);voice.stop(now+duration);
   voice.onended=()=>{try{voice.disconnect();filter.disconnect();volume.disconnect();}catch(_){}};
@@ -9468,7 +9469,14 @@ window.addEventListener('online',()=>{
 });
 
 for(const event of ['pointerdown','click','input']){
- $('#game')?.addEventListener(event,()=>{if(gameStarted&&!hiddenAt){notePetInteraction();stopDinoReunion();}},{capture:true,passive:true});
+ $('#game')?.addEventListener(event,()=>{
+  if(gameStarted&&!hiddenAt){
+   if(event==='pointerdown'&&dinoSoundEnabled&&dinoAudioContext?.state!=='running'&&performance.now()-dinoAudioGestureAt>600){
+    dinoAudioGestureAt=performance.now();void openDinoAudio();
+   }
+   notePetInteraction();stopDinoReunion();
+  }
+ },{capture:true,passive:true});
 }
 function dinoTextControl(el){return !!el?.closest?.('input,textarea,select,[contenteditable="true"]');}
 function syncDinoKeyboardCapture(){
