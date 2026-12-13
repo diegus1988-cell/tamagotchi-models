@@ -720,3 +720,20 @@ header>div:first-child{min-width:0;flex:1 1 125px}
 #dinoChatScreen.chat-compact{padding:0}
 #dinoChatScreen.chat-compact .plaza-chat-overlay{padding:6px 8px;gap:5px}
 #dinoChatScreen.chat-compact .chat-alert-options small,#dinoChatScreen.chat-very-short .chat-alert-options{display:none}
+
+#game .room-decor-studio[hidden],#game .room-decor-choices[hidden]{display:none!important}
+#game.decor-editing #actionToolbar,#game.decor-editing .online-shortcuts,#game.decor-editing #dinoMeetStatus{display:none!important}
+#game .room-decor-studio{display:grid;gap:4px;padding:5px;margin:0 6px;border:1px solid #b5c8a9;border-radius:13px;background:#f2f8e8;color:#274638;flex:none}
+#game .room-decor-head{display:grid;grid-template-columns:1fr auto auto;gap:4px;align-items:center;font-size:12px}
+#game .room-decor-head button{min-height:34px;padding:0 8px}
+#game #homeDecorClose{background:#356e53;color:#fff}
+#game .room-decor-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+#game .room-decor-studio button{background:#e2ecd6;color:#274638;border:1px solid #afc5a5;border-radius:8px;white-space:nowrap;font-size:12px;font-weight:800}
+#game .room-decor-studio button.selected,#game .room-decor-studio button[aria-selected=true]{background:#356e53;color:#fff;border-color:#356e53}
+#game .room-decor-tabs button{min-height:33px;padding:3px}
+#game .room-decor-choices{display:flex;align-items:center;gap:5px;min-width:0;overflow-x:auto;scrollbar-width:thin;padding:2px;overscroll-behavior-inline:contain;touch-action:pan-x}
+#game .room-decor-choices button{min-height:36px;padding:2px 9px;flex:none}
+#game .room-decor-choices strong{font-size:11px;white-space:nowrap}
+#game #roomDecorMove button{min-width:37px;padding-inline:5px}
+#game .room-decor-choices button[style*="--swatch"]::before{content:'';display:inline-block;width:11px;height:11px;margin-right:4px;border-radius:50%;border:1px solid #485b4a;background:var(--swatch);vertical-align:-1px}
+#game.dino-short.decor-editing #gameControls{flex-basis:144px}
