@@ -661,3 +661,13 @@ header>div:first-child{min-width:0;flex:1 1 125px}
 #game #socialGamesArea .in-social-menu{position:static}
 
 #game #socialHub{z-index:29}
+
+#game #gameInboxBell{position:absolute;top:3px;right:7px;display:inline-flex;align-items:center;justify-content:center;gap:4px;max-width:45%;min-width:44px;min-height:27px;padding:2px 6px;border:1px solid #d5d9b2;border-radius:12px;background:#fff8df;text-align:center;color:#315d3d;font-size:11px;font-weight:850;line-height:1;white-space:nowrap}
+#game #gameInboxLabel{overflow:hidden;text-overflow:ellipsis}
+#game #gameInboxCount{flex:none;padding:3px 4px;min-width:14px;border-radius:12px;background:#963c23;color:white;font-size:9px}
+#game #gameInboxBell[data-pending=true]{background:#ffedc5;border-color:#d89c61}
+#game #tabInboxCount{color:#963c23}
+#game .inbox-intro{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#game .inbox-intro button{min-height:44px;background:#fff6dd;color:#264737;border:1px solid #ccddbf;border-radius:10px;padding:0 10px}
+#game #friendInboxStatus{margin:0;color:#315d3d}
+@media(min-width:431px){#game .social-tabs{grid-template-columns:repeat(6,minmax(0,1fr))}}
