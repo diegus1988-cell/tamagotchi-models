@@ -9100,8 +9100,8 @@ const rexRallyUi=(()=>{
   leave();resetChase();list.replaceChildren();sample=0;last=performance.now();
   if(which==='practice'){
    mode='practice';clock=last+3000;steps=0;
-   race={players:[{uid:'me',name:'Tu mascota',...rexRallyStart(1)}]};
-   info.textContent='Dos vueltas · Aceleración automática';
+   race={players:[{uid:'me',name:petName,...rexRallyStart(1)},...['Brasa','Ceniza','Chispa'].map((name,i)=>({uid:'rally-npc-'+i,name,...rexRallyStart([0,2,3][i]),s:[21,13,28][i],npc:i+1}))]};
+   info.textContent='Tres rivales de práctica · Aceleración automática';
   }else if(send('rex_rally_join')){
    mode='online';sample=last;info.textContent='Buscando corredores en tu mundo…';
   }else info.textContent='Para competir, abre CapuRex desde Telegram y conéctate al mundo online. Puedes practicar aquí mismo.';
@@ -9179,30 +9179,6 @@ const rexRallyUi=(()=>{
     poly(c,i%2?'#497f67':'#679a73',a,y,a-5,y-21,a+4,y-34,a+8,y-18);
    }
   }
- });}
- function racerArt(color){return sheet(132,144,c=>{
-  ellipse(c,'#171c2094',66,130,45,11);
-  // Two wheels, deck and fork. Tail and forepaws stay visible from behind.
-  ellipse(c,'#222c35',67,124,12,16);ellipse(c,'#647785',67,124,5,11);
-  poly(c,'#172a36',42,121,48,111,85,111,93,123,84,130,49,130);
-  poly(c,'#f3c477',47,118,48,111,84,111,91,119,82,122,53,122);
-  poly(c,'#ffd987',53,115,60,110,78,110,84,115,80,118,56,118);
-  c.strokeStyle='#25343a';c.lineCap='round';c.lineWidth=7;c.beginPath();c.moveTo(82,116);c.lineTo(85,71);c.lineTo(100,68);c.stroke();
-  c.strokeStyle='#f3c477';c.lineWidth=4;c.beginPath();c.moveTo(84,108);c.lineTo(88,71);c.lineTo(98,69);c.stroke();
-  ellipse(c,'#1b372d',56,103,16,13);ellipse(c,'#1b372d',76,106,14,13);
-  ellipse(c,color,57,101,13,9);ellipse(c,color,75,105,11,9);
-  c.strokeStyle='#263e31';c.lineWidth=11;c.beginPath();c.moveTo(72,79);c.quadraticCurveTo(88,84,99,69);c.stroke();
-  c.strokeStyle=color;c.lineWidth=7;c.beginPath();c.moveTo(73,80);c.quadraticCurveTo(88,84,99,69);c.stroke();
-  const g=c.createRadialGradient(57,62,6,65,68,31);g.addColorStop(0,color);g.addColorStop(1,'#274f47');ellipse(c,g,64,78,27,32);
-  poly(c,'#d7b289',55,23,63,11,70,25,75,20,81,35,68,46,53,39);
-  const h=c.createRadialGradient(56,38,5,64,47,32);h.addColorStop(0,color);h.addColorStop(1,'#335b49');ellipse(c,h,63,51,31,24);
-  poly(c,'#487253',47,40,36,37,23,41,20,49,26,57,38,57,49,53);
-  poly(c,'#a1be73',43,40,34,37,25,41,22,47,38,48);
-  poly(c,'#ddc794',23,49,38,51,43,49,41,55,26,57,20,52);
-  ellipse(c,'#e0e9b957',53,43,11,6);ellipse(c,'#18352e',42,46,3.8,4.6);ellipse(c,'#fff3c8',41,44,1.3,1.3);
-  c.strokeStyle='#2d5849';c.lineWidth=13;c.beginPath();c.moveTo(58,81);c.quadraticCurveTo(49,101,15,114);c.stroke();
-  c.strokeStyle=color;c.lineWidth=7;c.beginPath();c.moveTo(56,83);c.quadraticCurveTo(47,102,15,114);c.stroke();
-  for(const [x,y,r] of [[67,67,4],[72,75,4],[70,86,3]])ellipse(c,'#283d34a0',x,y,r,r*.58);
  });}
  // Native low-poly chase view. One static mesh for the entire course, then one
  // small mesh per racer. The existing Canvas renderer is the automatic fallback.
@@ -9289,59 +9265,122 @@ const rexRallyUi=(()=>{
    const p=[[x-i,y-j,z-k],[x+i,y-j,z-k],[x+i,y+j,z-k],[x-i,y+j,z-k],[x-i,y-j,z+k],[x+i,y-j,z+k],[x+i,y+j,z+k],[x-i,y+j,z+k]];
    for(const [n,f] of [[0,[0,1,2,3]],[1,[1,5,6,2]],[2,[5,4,7,6]],[3,[4,0,3,7]],[4,[3,2,6,7]],[5,[4,5,1,0]]])face(dst,...f.map(i=>p[i]),n===0||n===4?end:h);
   }
-  function rider(skin,stage,female){
-   const d=[],base=rgb(skin),tone=(k,h=0)=>base.map((c,i)=>Math.min(1,c*k+[.20,.17,.08][i]*h));
-   const back=tone(.72),flank=tone(.92),lit=tone(1.16,.52),belly='#e4c197',ridge=female?'#c5aa83':tone(.78,.32);
-   // Wide hips, long counterbalancing tail, heavy head with separate jaw.
-   for(const [a,b,x,y] of [
-    [[0,12,-4],[-1,11,-12],4.8,3.8],[[-1,11,-12],[-4,8,-20],3.8,2.4],
-    [[-4,8,-20],[-7,6,-29],2.4,1.3],[[-7,6,-29],[-8,7,-34],1.3,.24]
-   ])tube(d,a,b,x,y,flank,7,back);
-   oval(d,[0,14,-1],[6.8,8.6,8.8],(j,i)=>j<2?belly:(i===2||i===6?back:flank),11,7,-.22);
-   oval(d,[0,21,3.5],[5.3,6.6,5.6],flank,8,6,-.36);
-   oval(d,[.4,28,7.5],[7.3,6.15,8.6],(j,i)=>j>=4?back:lit,10,6,.05);
-   oval(d,[.65,26.8,13.4],[6.4,4.35,6.75],(j,i)=>j<2?flank:lit,10,5,-.05);
-   oval(d,[.6,23.2,12.4],[6.0,1.9,6.75],belly,9,5,.02);
-   tube(d,[-4.8,25,11],[-4.8,24.8,17],.34,.23,'#3b3d34',5);
-   tube(d,[5.6,25,11],[5.7,24.8,17],.34,.23,'#3b3d34',5);
-   for(const sign of [-1,1]){
-    for(let i=0;i<3;i++){const z=12.4+i*1.35;tube(d,[sign*5.7,24.8,z],[sign*5.6,23.9,z+.2],.54,.06,'#eadbbb',4);}
-    oval(d,[sign*6.25,28.8,10.2],[1.6,2.6,2.2],back,8,6,.12);
-    oval(d,[sign*7.10,28.8,10.6],[.72,1.74,1.63],'#fae2ad',8,6);
-    oval(d,[sign*7.68,28.8,10.77],[.36,1.33,.99],'#3b3027',8,6);
-    oval(d,[sign*7.95,29.3,10.44],[.10,.42,.34],'#fff4d5',6,4);
-    for(const [x,y,z] of [[6.92,26.24,8],[6.79,25.9,6.7],[6.65,26.4,9.3],[6.55,25.8,11.0],[6.3,26.3,12.2]]){
-     oval(d,[sign*x,y,z],[.19,.33,.32],back,5,3);
+  // Uses the very same painted atlas as the pet in the valley. The only race
+  // transform is a 3D-facing sprite card attached to the scooter's deck.
+  const cards=new Map(),preparing=new Map();
+  function lookForRex(p,i){
+   if(p.self)return {variant:sex,stage:ageInfo().stage,skin:color};
+   const peer=livePeers[p.uid];
+   return peer?dinoPeerLook(peer):{variant:'macho',stage:'Bebé',skin:colors[i%colors.length]};
+  }
+  function rexCard(look,self=false){
+   const key=rexArtKey(look.stage,look.variant)+'/'+look.skin+(self?'/self':'');
+   if(cards.has(key))return cards.get(key);
+   if(preparing.has(key))return null;
+   const art=getReadyRexArt(),current=sceneRef?.textures?.exists('dino')?sceneRef.textures.get('dino').getSourceImage():null;
+   function sample(image,retinted){
+    if(!image||lost)return null;
+    const c=document.createElement('canvas');c.width=160;c.height=144;
+    const cx=c.getContext('2d',{willReadFrequently:true});
+    const frame=12; // Original tucked-feet jump pose, held while riding.
+    cx.drawImage(image,(frame%6)*160,Math.floor(frame/6)*144,160,144,0,0,160,144);
+    if(!retinted){
+     recolorRex(cx,160,144,look.skin,look.stage==='Anciano',{age:rexAgeIds[look.stage],variant:look.variant});
     }
-    oval(d,[sign*5,27.8,18],[.77,.52,.76],'#48533c',7,4);
-    tube(d,[sign*5.6,20,5],[sign*8.15,16.9,9],2.05,1.38,flank,7,back);
-    tube(d,[sign*8.15,16.9,9],[sign*6.1,17.4,14],1.38,1.05,belly,6,flank);
-    oval(d,[sign*6.1,17.4,14],[1.5,1.3,1.4],flank,7,5);
-    oval(d,[sign*4.65,11,-2],[3.6,6.2,4.3],flank,8,6,.34);
-    tube(d,[sign*6.0,9,-.3],[sign*4.2,4,-2],2.42,1.55,flank,6,back);
-    oval(d,[sign*4.0,3.65,0],[2.5,1.6,3.9],belly,8,5);
+    const buf=cx.getImageData(0,0,160,144).data;
+    let x0=159,x1=0,y0=143,y1=0,count=0;
+    for(let y=9;y<139;y++)for(let x=14;x<145;x++)if(buf[(y*160+x)*4+3]>185){x0=Math.min(x,x0);x1=Math.max(x,x1);y0=Math.min(y,y0);y1=Math.max(y,y1);count++;}
+    if(count<100)return null;
+    const tight=document.createElement('canvas');tight.width=x1-x0+3;tight.height=y1-y0+3;
+    tight.getContext('2d').drawImage(c,x0-1,y0-1,tight.width,tight.height,0,0,tight.width,tight.height);
+    return tight;
    }
-   oval(d,[0,20.2,-4.9],[3.1,2.5,4.7],ridge,8,5,-.4);
-   oval(d,[0,16.3,-9.6],[2.5,1.9,3.8],ridge,8,5,-.55);
-   if(stage===0||stage===1)for(let i=0;i<d.length;i+=7){
-    const y=d[i+1],z=d[i+2];
-    if(y>=22){d[i]*=1.12;d[i+2]=(z-6)*1.12+6;}
-    if(y>4)d[i+1]=4+(y-4)*(stage===0?.91:.96);
-    if(z<-10)d[i+2]=-10+(z+10)*(stage===0?.76:.88);
+   function ready(image,retinted){
+    const sheet=sample(image,retinted);if(!sheet)return null;
+    if(cards.size>=12){const [id,old]=cards.entries().next().value;g.deleteTexture(old.texture);cards.delete(id);}
+    const texture=g.createTexture();g.bindTexture(g.TEXTURE_2D,texture);
+    g.texParameteri(g.TEXTURE_2D,g.TEXTURE_WRAP_S,g.CLAMP_TO_EDGE);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_WRAP_T,g.CLAMP_TO_EDGE);
+    g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MIN_FILTER,g.LINEAR);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MAG_FILTER,g.LINEAR);
+    g.texImage2D(g.TEXTURE_2D,0,g.RGBA,g.RGBA,g.UNSIGNED_BYTE,sheet);
+    const card={texture,ratio:sheet.width/sheet.height};cards.set(key,card);return card;
    }
-   // Scooter: rolled deck, front fork, rear fender and a visible pair of wheels.
-   const trim='#edab54',dark='#343e46',metal='#86a19d',rubber='#242c38';
-   box(d,[0,2.85,1],[5,1.05,12],dark,trim);box(d,[0,3.95,.2],[3.65,.16,9.3],'#53635b');
-   for(const z of [-11.5,14.4]){
-    tube(d,[-1.85,2.4,z],[1.85,2.4,z],2.8,2.8,rubber,10);
-    tube(d,[-2.0,2.4,z],[2.0,2.4,z],1.10,1.10,metal,8);
+   try{
+    if(self&&current&&art&&sceneRef.rexVisualKey===rexArtKey())return ready(current,true);
+    const cached=rexArtCache.get(rexArtKey(look.stage,look.variant))?.image;
+    if(cached)return ready(cached,false);
+    const req=requestRexArt(look.stage,look.variant).then(img=>{if(img)ready(img,false);}).catch(()=>{}).finally(()=>{
+     // Back off a missing image instead of issuing a fetch each frame.
+     setTimeout(()=>preparing.delete(key),4000);
+    });
+    preparing.set(key,req);
+   }catch(_){preparing.set(key,null);setTimeout(()=>preparing.delete(key),4000);}
+   return null;
+  }
+  function makeProgram(vertex,frag){
+   const p=g.createProgram();
+   for(const [type,src] of [[g.VERTEX_SHADER,vertex],[g.FRAGMENT_SHADER,frag]]){
+    const sh=g.createShader(type);g.shaderSource(sh,src);g.compileShader(sh);
+    if(!g.getShaderParameter(sh,g.COMPILE_STATUS))throw Error(g.getShaderInfoLog(sh)||'Rally shader');
+    g.attachShader(p,sh);g.deleteShader(sh);
    }
-   tube(d,[0,2.9,13.0],[0,17.5,15],1.06,1.10,metal,7,trim);
-   tube(d,[-8,17.5,15],[8,17.5,15],.81,.81,metal,7);
-   for(const sign of [-1,1])tube(d,[sign*5,17.5,15],[sign*8.2,17.5,15],1.02,1.02,rubber,7);
-   box(d,[0,5.0,-11],[3.0,.62,3.7],dark,trim);
-   box(d,[0,4.85,-14.5],[2.1,.65,.25],'#a44b43','#ec7963');
-   return mesh(d);
+   g.linkProgram(p);if(!g.getProgramParameter(p,g.LINK_STATUS))throw Error('Rally program');
+   return p;
+  }
+  const spr=makeProgram(`precision mediump float;attribute vec2 v;varying vec2 uv;varying float fog;
+   uniform vec3 cam,side,up,forward,pos;
+   uniform vec2 size;
+   uniform float mirror,lean;
+   void main(){
+    vec2 q=vec2(v.x*size.x,v.y*size.y);
+    vec3 world=pos+side*(q.x+q.y*lean)+vec3(0.,q.y,0.);
+    vec3 r=world-cam;float z=dot(r,forward);
+    gl_Position=vec4(dot(r,side)*1.24,dot(r,up)*1.94,z*1.0043-4.01,z);
+    uv=vec2(.5+v.x*mirror,1.-v.y);
+    fog=smoothstep(130.0,720.0,z);
+   }`,`precision mediump float;varying vec2 uv;varying float fog;uniform sampler2D skin;
+   void main(){vec4 c=texture2D(skin,uv);if(c.a<.32)discard;gl_FragColor=vec4(mix(c.rgb,vec3(.62,.75,.70),fog*.91),c.a);}`);
+  const sprA=g.getAttribLocation(spr,'v'),sprU=Object.fromEntries(['cam','side','up','forward','pos','size','mirror','lean','skin'].map(k=>[k,g.getUniformLocation(spr,k)]));
+  const cardBuffer=g.createBuffer();
+  g.bindBuffer(g.ARRAY_BUFFER,cardBuffer);g.bufferData(g.ARRAY_BUFFER,new Float32Array([-.5,0,.5,0,.5,1,-.5,0,.5,1,-.5,1]),g.STATIC_DRAW);
+  function paintRiders(riders,eye,side,up,front){
+   if(!riders.length)return;
+   g.useProgram(spr);g.uniform3fv(sprU.cam,eye);g.uniform3fv(sprU.side,side);g.uniform3fv(sprU.up,up);g.uniform3fv(sprU.forward,front);
+   g.activeTexture(g.TEXTURE0);g.uniform1i(sprU.skin,0);
+   // WebGL attributes from the wider terrain mesh must not read the card VBO.
+   for(const i of Object.values(a))if(i!==sprA)g.disableVertexAttribArray(i);
+   g.bindBuffer(g.ARRAY_BUFFER,cardBuffer);g.enableVertexAttribArray(sprA);g.vertexAttribPointer(sprA,2,g.FLOAT,false,8,0);
+   g.enable(g.BLEND);g.blendFunc(g.SRC_ALPHA,g.ONE_MINUS_SRC_ALPHA);
+   for(const {card,pos,height,mirror,lean} of riders){
+    g.bindTexture(g.TEXTURE_2D,card.texture);g.uniform3fv(sprU.pos,pos);g.uniform2f(sprU.size,height*card.ratio,height);
+    g.uniform1f(sprU.mirror,mirror);g.uniform1f(sprU.lean,lean);g.drawArrays(g.TRIANGLES,0,6);
+   }
+   g.disable(g.BLEND);
+  }
+  function raceScooter(skin,sideColor){
+   const out=[],blue=sideColor,black='#23333e',steel='#8db4bc',chrome='#e1ecce',plate='#344a55';
+   // Wide tyres, real fork and rear fender. This is a kick scooter, not a kart.
+   for(const [z,r] of [[-13,4.35],[15,4.7]]){
+    tube(out,[-2.35,r,z],[2.35,r,z],r,r,black,13,'#40535b');
+    tube(out,[-2.61,r,z],[2.61,r,z],r*.65,r*.65,steel,11,'#bdc9ab');
+    tube(out,[-2.80,r,z],[2.80,r,z],r*.30,r*.30,blue,8);
+    tube(out,[-2.93,r,z],[2.93,r,z],r*.11,r*.11,chrome,6);
+   }
+   box(out,[0,4.20,-.9],[5.3,1.35,12.4],black,blue);
+   box(out,[0,5.63,-.9],[4.4,.15,9.3],plate);
+   for(const sign of [-1,1]){
+    tube(out,[sign*4.85,4.9,-12],[sign*4.85,4.9,10],.55,.55,blue,5,chrome);
+    tube(out,[sign*1.65,4.8,14.4],[sign*1.65,17.1,13.3],1.22,.91,steel,7,chrome);
+   }
+   tube(out,[0,4.6,10.0],[0,9.1,14.1],2.08,1.37,blue,8);
+   tube(out,[0,9,14],[0,24,12.4],1.43,1.12,blue,8,chrome);
+   tube(out,[-9.3,24.1,12.4],[9.3,24.1,12.4],.94,.94,chrome,8);
+   for(const sign of [-1,1])tube(out,[sign*6.7,24.1,12.4],[sign*10,24.1,12.4],1.25,1.25,black,8);
+   box(out,[0,23.2,13.8],[2.85,1.65,.85],black,blue);
+   box(out,[0,23.2,14.7],[2.15,1.04,.21],'#faf2b6');
+   box(out,[0,7.8,-13.1],[3.75,.72,3.8],blue,chrome);
+   box(out,[0,7.3,-17.1],[2.8,.82,.39],'#b54d50','#ff7c68');
+   box(out,[0,3.15,-7],[4.6,.38,4.5],plate);
+   return mesh(out);
   }
   const geo=[],roadR=35.5,samples=rexRallyCourse.points;
   const offset=(s,w,y=0)=>{const a=rexRallyPoint(s);return [a.x-a.dy*w,hill(s)+y,a.y+a.dx*w];};
@@ -9430,6 +9469,41 @@ const rexRallyUi=(()=>{
   }
   face(geo,offset(8,-43,32),offset(8,43,32),offset(8,43,40),offset(8,-43,40),'#315a50',.3);
   face(geo,offset(8,-43,38),offset(8,43,38),offset(8,43,40.5),offset(8,-43,40.5),'#d5a866',0,1);
+  // Basalt walls and a timber crossing over a lava stream: close landmarks,
+  // readable from the saddle, not small scenery on the horizon.
+  function roadPiece(s,t,l,r,raise,h,m=0){
+   face(geo,offset(s,l,raise),offset(s,r,raise),offset(t,r,raise),offset(t,l,raise),h,m);
+  }
+  for(const [a,b,side] of [[.092,.235,-1],[.13,.225,1],[.64,.745,1]]){
+   for(let v=total*a;v<total*b;v+=13){
+    const t=Math.min(total*b,v+13),k=side*(59+4*Math.sin(v*.13)),far=k+side*(42+10*Math.sin(v*.09));
+    const h=21+19*Math.sin(Math.PI*(v/total-a)/(b-a))+6*Math.sin(v*.11),h2=21+19*Math.sin(Math.PI*(t/total-a)/(b-a))+6*Math.sin(t*.11);
+    const c=Math.floor(v/13)%3,colors=['#54505b','#665763','#776067'];
+    face(geo,offset(v,k,-3),offset(t,k,-3),offset(t,k+side*7,h2),offset(v,k+side*7,h),colors[c],.44);
+    face(geo,offset(v,k+side*7,h),offset(t,k+side*7,h2),offset(t,far,h2-5),offset(v,far,h-5),'#63555d',.29);
+    face(geo,offset(v,far,h-5),offset(t,far,h2-5),offset(t,far,-9),offset(v,far,-9),'#645859',.35);
+    face(geo,offset(v,k+.12*side,h*.56),offset(t,k+.12*side,h2*.56),offset(t,k+side*4,h2*.50),offset(v,k+side*4,h*.50),'#9d7165',.45);
+   }
+  }
+  for(let v=total*.288;v<total*.347;v+=4.2){
+   const t=Math.min(v+4.4,total*.347),j=Math.floor(v/4.2)%4;
+   roadPiece(v,t,-39,39,.32,['#ad7653','#aa7452','#a06d4d','#bd8157'][j],.68);
+   roadPiece(v,v+.45,-38.5,38.5,.38,'#6a4e40',.1);
+   for(const side of [-1,1]){
+    roadPiece(v,t,Math.min(side*76,side*40),Math.max(side*76,side*40),-1.6,j%2?'#e68449':'#cf6542',.36);
+    if(j===0)roadPiece(v+.2,v+2,Math.min(side*72,side*46),Math.max(side*72,side*46),-1.48,'#f8b459',.18);
+    const l=offset(v,side*42,.31),a=offset(v,side*42,8.5),b=offset(t,side*42,8.5);
+    tube(geo,a,b,1.08,1.08,'#65525a',5,'#aa8e75');
+    if(j===0)tube(geo,l,offset(v,side*42,10.5),1.52,1.38,'#58434b',5,'#887060');
+   }
+  }
+  // Banner over the starting grid and guide posts for the canyon entrance.
+  for(const [at,n] of [[.09,-1],[.10,1],[.282,1],[.352,-1],[.635,1]]){
+   const x=at*total,w=n*49,p=offset(x,w,0);
+   tube(geo,p,offset(x,w,12),2.1,1.7,'#405152',6);
+   const pos=offset(x,w,13.3);
+   oval(geo,pos,[2.8,2.4,2.8],'#f6c371',6,4);
+  }
   const landscape=mesh(geo),models=new Map(),rest={s:0,lane:0,speed:0},shadow=[];
   for(let i=0;i<16;i++){
    const circle=j=>[9*Math.cos(j*Math.PI/8),0,18*Math.sin(j*Math.PI/8)];
@@ -9438,11 +9512,6 @@ const rexRallyUi=(()=>{
   const shadeMesh=mesh(shadow);
   g.enable(g.DEPTH_TEST);g.depthFunc(g.LEQUAL);g.clearColor(0,0,0,0);
   screen.prepend(view);
-  const racerLook=(p,i)=>{
-   const peer=p.self?null:livePeers[p.uid],selected=p.self?color:peer?.color;
-   const rawStage=p.self?ageInfo().stage:peer?.stage;
-   return {skin:/^#[0-9a-f]{6}$/i.test(selected??'')?selected:colors[i%colors.length],stage:Math.max(0,['Bebé','Joven','Adulto','Anciano'].indexOf(rawStage)),female:p.self?sex==='hembra':['female','hembra'].includes(peer?.sex)};
-  };
   function resize(){
    const w=screen.clientWidth;
    if(!w)return;const next=Math.max(480,Math.min(752,Math.round(w*1.65)));
@@ -9454,31 +9523,77 @@ const rexRallyUi=(()=>{
    const ownPos=own??rest,s=ownPos.showS??ownPos.s,lane=ownPos.showLane??ownPos.lane;
    const q=rexRallyPoint(s),q1=rexRallyPoint(s+28);
    camLane+=(lane*.79-camLane)*Math.min(1,dt*7);
-   const far=58+Math.min(135,ownPos.speed??0)*.09,hillY=hill(s);
-   const eye=[q.x-q.dx*far-q.dy*(camLane-24),hillY+40,q.y-q.dy*far+q.dx*(camLane-24)];
+   const far=56+Math.min(135,ownPos.speed??0)*.105,hillY=hill(s);
+   const eye=[q.x-q.dx*far-q.dy*(camLane-19),hillY+34,q.y-q.dy*far+q.dx*(camLane-19)];
    const aim=[q1.x-q1.dy*lane*.54,hillY+11,q1.y+q1.dx*lane*.54];
    const front=norm(sub(aim,eye)),right=norm(cross(front,[0,1,0])),up=cross(right,front);
    const bank=steer*.032,cs=Math.cos(bank),sn=Math.sin(bank);
    g.uniform3fv(u.cam,eye);g.uniform3fv(u.forward,front);
    g.uniform3fv(u.side,right.map((v,i)=>v*cs+up[i]*sn));g.uniform3fv(u.up,up.map((v,i)=>v*cs-right[i]*sn));
    draw(landscape);
-   const cars=own?players:[{uid:'preview',self:true,...rest}];
+   const cars=own?players:[{uid:'preview',self:true,...rest}],riders=[];
    for(const [i,p] of cars.entries()){
     const ss=p.showS??p.s,l=p.showLane??p.lane,a=rexRallyPoint(ss),self=p===own||p.self;
     const x=a.x-a.dy*l,z=a.y+a.dx*l,y=hill(ss),yaw=Math.atan2(a.dx,a.dy);
     const jump=active&&p.boost>.26?Math.sin(Math.PI*rexRallyClamp((.77-p.boost)/.51,0,1))*9:0;
     draw(shadeMesh,[x,y+.32,z],yaw);
-    const {skin,stage,female}=racerLook({...p,self},i),key=skin+'/'+stage+'/'+female;
-    if(!models.has(key)){if(models.size===12){const [k,v]=models.entries().next().value;g.deleteBuffer(v.b);models.delete(k);}models.set(key,rider(skin,stage,female));}
+    const look=lookForRex({...p,self},i),vehicle='slot-'+i;
+    if(!models.has(vehicle))models.set(vehicle,raceScooter(look.skin,['#4fa9aa','#dc8b54','#69a55c','#9975b1'][i%4]));
     const bob=active&&p.speed>25?Math.sin(ss*.71)*.4:Math.sin(time/460)*.22;
-    draw(models.get(key),[x,y+1.25+jump+bob,z],yaw+(self?steer*.20:0),self?steer*.17:0);
+    const rideY=y+.6+jump+bob;
+    draw(models.get(vehicle),[x,rideY,z],yaw+(self?steer*.14:0),self?steer*.13:0);
+    const card=rexCard(look,self);if(card){
+     const height=({'Bebé':23,'Joven':26,'Adulto':29,'Anciano':30})[look.stage]??23;
+     const headingOnScreen=a.dx*right[0]+a.dy*right[2],flip=headingOnScreen<-.17?-1:headingOnScreen>.17?1:p.cardDir??1;
+     p.cardDir=flip;
+     riders.push({card,pos:[x-.40*a.dx,rideY+5.33,z-.40*a.dy],height,mirror:flip,lean:self?steer*.15:0});
+    }
    }
+   paintRiders(riders,eye,right.map((v,i)=>v*cs+up[i]*sn),up.map((v,i)=>v*cs-right[i]*sn),front);
+   view.dataset.riders=String(riders.length);
    view.hidden=false;return true;
   }
   return {display};
  }
- let background,scenery,racers,road=[],lookAhead=0,camLane=0,lastDirt=0,particles=[],preview,flashAt=0,lastLap=0,horizonGlide=166;
+ let background,scenery,road=[],lookAhead=0,camLane=0,lastDirt=0,particles=[],preview,flashAt=0,lastLap=0,horizonGlide=166;
  function resetChase(){camLane=0;lookAhead=0;lastDirt=0;particles=[];preview=null;flashAt=0;lastLap=0;horizonGlide=166;}
+ const rallyCanvasRex=new Map();
+ function canvasRex(r,i,self){
+  const peer=self?null:livePeers[r.uid];
+  const look=self?{stage:ageInfo().stage,variant:sex,skin:color}:peer?dinoPeerLook(peer):{stage:'Bebé',variant:'macho',skin:colors[i%colors.length]};
+  const key=rexArtKey(look.stage,look.variant)+'/'+look.skin;
+  const entry=rallyCanvasRex.get(key);
+  if(entry?.img||entry?.retry>performance.now())return entry.img;
+  function paintOriginal(image,tinted){
+   if(!image)return null;
+   const box=sheet(160,144,c=>{
+    c.drawImage(image,0,288,160,144,0,0,160,144);
+    if(!tinted)recolorRex(c,160,144,look.skin,look.stage==='Anciano',{age:rexAgeIds[look.stage],variant:look.variant});
+   });
+   if(rallyCanvasRex.size>=12)rallyCanvasRex.delete(rallyCanvasRex.keys().next().value);
+   rallyCanvasRex.set(key,{img:box});return box;
+  }
+  try{
+   if(self&&sceneRef?.rexVisualKey===rexArtKey()&&sceneRef.textures?.exists('dino'))return paintOriginal(sceneRef.textures.get('dino').getSourceImage(),true);
+   const ready=rexArtCache.get(rexArtKey(look.stage,look.variant))?.image;
+   if(ready)return paintOriginal(ready,false);
+   rallyCanvasRex.set(key,{retry:performance.now()+7000});
+   void requestRexArt(look.stage,look.variant).then(img=>{if(img)paintOriginal(img,false);}).catch(()=>{});
+  }catch(_){}
+  return null;
+ }
+ function canvasRallyVehicle(c,x,y,k,r,i,self,lean=0){
+  c.save();c.translate(x,y);c.rotate(lean);c.scale(k,k);
+  ellipse(c,'#222d2e8c',0,1,39,9);
+  c.fillStyle='#21313a';c.fillRect(-28,-20,12,23);c.fillRect(20,-19,12,22);
+  poly(c,'#2d4450',-28,0,-31,-17,-14,-24,36,-21,38,-13,28,2);
+  poly(c,colors[i%colors.length],-28,-17,-13,-23,34,-23,38,-16,26,-11,-24,-10);
+  c.strokeStyle='#c9d7bb';c.lineWidth=5;c.beginPath();c.moveTo(23,-17);c.lineTo(22,-62);c.lineTo(36,-63);c.stroke();
+  c.strokeStyle='#273e49';c.lineWidth=4;c.beginPath();c.moveTo(16,-62);c.lineTo(33,-63);c.stroke();
+  const sprite=canvasRex(r,i,self);
+  if(sprite)c.drawImage(sprite,-57,-115,120,108);
+  c.restore();
+ }
  function rearScene(now,dt,players,me,turning,counter,active){
   const p=me??{s:0,lane:0,speed:0},t=performance.now();
   const racing=active&&!counter&&!p.finish,realSpeed=p.speed??0;
@@ -9578,8 +9693,8 @@ const rexRallyUi=(()=>{
    }else if(o.k==='marker'){
     const w=2*q.f,h=7*q.f;paint.fillStyle='#3d5144';paint.fillRect(q.x-w/2,q.y-h,w+1,h);paint.fillStyle='#efd396';paint.fillRect(q.x-w/2,q.y-h,w+1,h*.35);
    }else if(o.k==='racer'){
-    const f=Math.min(1.34,q.f*.175),img=racers[o.n%racers.length];
-    paint.drawImage(img,q.x-66*f,q.y-132*f,132*f,144*f);
+    const f=Math.min(1.34,q.f*.175);
+    canvasRallyVehicle(paint,q.x,q.y,f,o.r,o.n,false);
     if(f>.26){
      paint.font='700 '+Math.max(12,Math.min(19,f*19))+'px system-ui';paint.textAlign='center';
      const name=String(o.r.name||'').slice(0,20);
@@ -9610,9 +9725,7 @@ const rexRallyUi=(()=>{
   }
   const air=racing&&p.boost>.26?Math.sin(Math.PI*rexRallyClamp((.77-p.boost)/.51,0,1))*23:0;
   if(air>1)ellipse(paint,'#202d2c50',wheelX,wheelY+3,42-air*.67,8-air*.16);
-  paint.save();paint.translate(wheelX,wheelY-air);paint.rotate(turning*.20-lookAhead*.09);
-  const own=racers[players.indexOf(me)]??racers[0];
-  paint.drawImage(own,-74,-146,148,161);paint.restore();
+  canvasRallyVehicle(paint,wheelX,wheelY-air,1.35,me??p,Math.max(0,players.indexOf(me)),true,turning*.20-lookAhead*.09);
   if(p.boost>.02){
    paint.strokeStyle='#fff0bb8f';paint.lineWidth=2;
    for(let i=0;i<6;i++){const side=i%2?-1:1,x=360+side*(135+i*31),y=rearHeight-((s*4+i*43)%113);paint.beginPath();paint.moveTo(x,y);paint.lineTo(x+side*25,y+21);paint.stroke();}
@@ -9626,7 +9739,13 @@ const rexRallyUi=(()=>{
   if(!panel.open)return;
   frame=requestAnimationFrame(draw);const dt=Math.min(.05,Math.max(0,(now-last)/1000));last=now;
   if(mode==='practice'&&now>=clock){
-   const p=race.players[0];p.turn=turn;steps+=dt*1000;rexRallyStep(p,dt,steps);if(p.finish)finish(race);
+   const p=race.players[0];p.turn=turn;steps+=dt*1000;
+   for(const other of race.players.slice(1)){
+    const pos=other.s/rexRallyCourse.total,goal=Math.sin(pos*14+other.npc*2+steps*.0012)*24;
+    other.turn=Math.abs(goal-other.lane)>7?Math.sign(goal-other.lane):0;
+    rexRallyStep(other,dt*(.9-other.npc*.035),steps);
+   }
+   rexRallyStep(p,dt,steps);if(p.finish)finish(race);
   }
   if(mode==='online'){
    if(document.hidden||!liveRosterReady()||liveRoom!==WORLD_LIVE_REQUEST||now-sample>5700){
@@ -9679,7 +9798,7 @@ const rexRallyUi=(()=>{
   if(!panel){
    panel=document.createElement('dialog');panel.className='rex-rally';panel.ariaLabelledBy='rexRallyTitle';
    panel.innerHTML='<header><div><small>CIRCUITO DEL VOLCÁN</small><h2 id="rexRallyTitle">🛴 Rex Rally</h2></div><button type="button" class="rex-rally-close" aria-label="Salir de Rex Rally">×</button></header><div class="rex-rally-screen"><canvas class="rally-hud" width="720" height="460" aria-label="Circuito del volcán visto desde detrás de tu patinete"></canvas></div><p class="rex-rally-info" role="status"></p><ol aria-label="Resultados"></ol><div class="rex-rally-menu"><button type="button">Practicar</button><button type="button">Buscar carrera online</button></div><div class="rex-rally-controls" hidden><button type="button" aria-label="Girar a la izquierda">◀</button><span>Gira con las flechas</span><button type="button" aria-label="Girar a la derecha">▶</button></div>';
-   document.body.append(panel);canvas=panel.querySelector('.rally-hud');paint=canvas.getContext('2d');try{retro=rexRallyRetro(panel.querySelector('.rex-rally-screen'));}catch(_){retro=null;}background=skyArt();scenery=[0,1,2].map(fernArt);racers=colors.map(racerArt);
+   document.body.append(panel);canvas=panel.querySelector('.rally-hud');paint=canvas.getContext('2d');try{retro=rexRallyRetro(panel.querySelector('.rex-rally-screen'));}catch(_){retro=null;}background=skyArt();scenery=[0,1,2].map(fernArt);
    info=panel.querySelector('p');list=panel.querySelector('ol');controls=panel.querySelector('.rex-rally-controls');
    [practice,join]=panel.querySelectorAll('.rex-rally-menu button');close=panel.querySelector('.rex-rally-close');
    practice.onclick=()=>start('practice');join.onclick=()=>start('online');close.onclick=dismiss;
@@ -9701,6 +9820,7 @@ const rexRallyUi=(()=>{
    });
   }
   if(panel.open)return;
+  void requestRexArt();
   opening=document.activeElement;race=null;resetChase();list.replaceChildren();buttons();info.textContent='Dos vueltas. Los charcos frenan y las rampas dan impulso.';
   panel.showModal();close.focus({preventScroll:true});last=performance.now();frame=requestAnimationFrame(draw);syncTelegramBackButton();
  }
