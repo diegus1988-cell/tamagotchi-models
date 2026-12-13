@@ -771,3 +771,9 @@ header>div:first-child{min-width:0;flex:1 1 125px}
 #game #neighborStreetActions.street-local-actions{grid-template-columns:repeat(2,minmax(0,1fr))}
 #game #neighborStreetActions button[hidden]{display:none!important}
 #game #neighborStreetActions button:disabled{opacity:.62}
+.shelter-shop-group{margin:8px 0 11px;padding:4px 8px;border:1px solid #dcdac2;border-radius:12px;background:#fff9e8}
+.shelter-shop-group h3{margin:5px 0 2px;color:#294c43;font-size:13px}
+.shelter-shop-group .shelter-shop-item:last-child{border-bottom:0}
+.shelter-shop-item strong{display:block;font-size:13px;overflow-wrap:anywhere}
+.shelter-shop-item .shelter-product-state{color:#315d4c;font-weight:800}
+.shelter-shop-item button{min-height:44px;min-width:43px;white-space:nowrap;flex:0 0 auto}

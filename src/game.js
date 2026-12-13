@@ -864,7 +864,7 @@ function dinoRainNow(weather){
  return !!weather&&((Number(weather.precipitation)||0)>0||[51,53,55,56,57,61,63,65,66,67,80,81,82].includes(Number(weather.weather_code)))&&
   ![71,73,75,77,85,86].includes(Number(weather.weather_code));
 }
-function rainHasWindow(type){return ['house','cabin','castle','chalet','garage'].includes(type);}
+function rainHasWindow(type){return ['house','cabin','castle','chalet','garage','palace','villa'].includes(type);}
 function rainPlanLabel(type){
  return rainHasWindow(type)?DINO_PLAN_LABELS.rain:{icon:'🌧️',button:'Arroparnos',line:'Llueve fuera. ¿Nos arropamos un rato?'};
 }
@@ -2120,7 +2120,7 @@ function updateShelterButton(x=player?.x){
  if(brand&&brand.textContent!==caption)brand.textContent=caption;
  b.hidden=!!plotReturn;
  const mode=homeInside?'exit':canEnterGuestShelter()?'guest':homeButtonMode(false,x);
- const label=mode==='exit'?'🚪 Salir':mode==='guest'?'🚪 Entrar a su refugio':mode==='enter'?'🚪 Entrar':activeMapZone(0,true,shelterAppearance.type);
+ const label=mode==='exit'?'🚪 Salir':mode==='guest'?'🚪 Entrar a su refugio':mode==='enter'?'🚪 Entrar':activeMapZone(0,true,effectiveShelter().type);
  if(b.textContent!==label)b.textContent=label;
  if(b.dataset.homeMode!==mode){b.dataset.homeMode=mode;b.classList.toggle('home-active',homeInside);}
 }
@@ -2346,19 +2346,22 @@ function applyOfflineProgress(savedAt,now=Date.now()){
  // Being away changes physical needs, but doesn't take away the fun you shared.
  meters.energy=sleeping?Math.min(100,meters.energy+elapsed*.4):Math.max(0,meters.energy-elapsed*.038);
 }
-const SHELTER_TYPES={house:'Casa',cave:'Cueva',tent:'Tienda de campaña',cabin:'Cabaña',castle:'Castillo',chalet:'Chalet',garage:'Garaje'};
+const SHELTER_TYPES={house:'Casa',cave:'Cueva',tent:'Tienda de campaña',cabin:'Cabaña',castle:'Castillo',chalet:'Chalet',garage:'Garaje',palace:'Palacio de Cristal',villa:'Villa Termal'};
 const SHELTER_PALETTES={forest:'Bosque',sand:'Arena',moon:'Luna'};
 const SHELTER_ENTRIES={arch:'Arco',square:'Recta',canopy:'Con alero'};
+const LUXURY_SHELTERS={palace:{name:'Palacio de Cristal',detail:'Torres de vidrio, vitrales y un salón luminoso.'},villa:{name:'Villa Termal',detail:'Terrazas de piedra y un refugio junto al agua.'}};
 const SHELTER_DECOR={
  none:{name:'Sin adornos'},pots:{name:'Macetas'},
  fern:{name:'Helechos del bosque',zone:'forest',hint:'Descubre el Bosque Antiguo.'},
  trail_crystals:{name:'Cristales del sendero',zone:'cave',hint:'Descubre las Grutas Cristalinas.'},
  golden_lanterns:{name:'Faroles dorados',paid:true},
  crystal_entry:{name:'Umbral de amatista',paid:true},
- starlight_garland:{name:'Guirnalda estelar',paid:true}
+ starlight_garland:{name:'Guirnalda estelar',paid:true},
+ aurora_lights:{name:'Luces de Aurora',paid:true,detail:'Faroles y reflejos en verde, lila y azul.'},
+ jade_garden:{name:'Jardín de Jade',paid:true,detail:'Bambú, plantas y una fuente de piedra.'}
 };
 let shelterAppearance={type:'house',palette:'forest',entry:'arch',decor:'none'};
-let shelterDiscovery=[],shelterDraft=null,shelterMode='edit',shelterShop=null,shelterFocus=null,shelterInvoicePending=false,shelterShopLoading=null;
+let shelterDiscovery=[],shelterDraft=null,shelterMode='edit',shelterShop=null,shelterFocus=null,shelterInvoicePending=false,shelterShopLoading=null,shelterSession=0;
 const owns=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
 function readShelter(raw){
  const s=raw&&typeof raw==='object'?raw:{};
@@ -2368,13 +2371,17 @@ function readShelter(raw){
   discovered:Array.isArray(s.discovered)?[...new Set(s.discovered.filter(k=>k==='forest'||k==='cave'))]:[]
  };
 }
+function ownsShelterProduct(id){return !!shelterShop?.items?.some(item=>item.id===id&&item.owned===true);}
+function ownsShelterType(id){return owns(SHELTER_TYPES,id)&&(!owns(LUXURY_SHELTERS,id)||ownsShelterProduct(id));}
 function ownsShelterDecor(id){
  const dec=SHELTER_DECOR[id];if(!dec)return false;
- return dec.paid?!!shelterShop?.items?.some(item=>item.id===id&&item.owned===true):!dec.zone||shelterDiscovery.includes(dec.zone);
+ return dec.paid?ownsShelterProduct(id):!dec.zone||shelterDiscovery.includes(dec.zone);
 }
+function canApplyShelter(choice){return !!choice&&ownsShelterType(choice.type)&&ownsShelterDecor(choice.decor);}
 function effectiveShelter(pending=false){
  const choice=pending&&shelterDraft?shelterDraft:shelterAppearance;
- return pending||ownsShelterDecor(choice.decor)?choice:{...choice,decor:'none'};
+ if(pending||canApplyShelter(choice))return choice;
+ return {...choice,type:ownsShelterType(choice.type)?choice.type:'house',decor:ownsShelterDecor(choice.decor)?choice.decor:'none'};
 }
 function discoverShelterMaterial(x){
  const key=x>=11800?'cave':x>4320&&x<8500?'forest':null;if(!key||shelterDiscovery.includes(key))return;
@@ -3219,8 +3226,90 @@ function shelterCanvasTools(c){
  const shine=(x,y,r,a,b='#fff0')=>{const g=c.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,a);g.addColorStop(1,b);return g;};
  return {curve,poly,oval,line,fade,shine};
 }
+function paintLuxuryShelterOutside(c,look,p,window){
+ const {curve,poly,oval,line,fade,shine}=shelterCanvasTools(c);
+ const gate=(x,y,w,h,body,trim)=>{
+  const radius=look.entry==='square'?4:Math.min(18,w*.30);
+  curve(x,y,w,h,radius,trim);curve(x+4,y+4,w-8,h-8,Math.max(1,radius-3),body);
+  line([[x+w/2,y+7],[x+w/2,y+h-5]],trim,2);
+  for(const a of [-4,4])oval(x+w/2+a,y+h*.63,1.3,1.3,p.glow);
+  curve(x-6,y+h-3,w+12,7,3,p.panel);
+ };
+ if(look.type==='palace'){
+  const ice='#a5d9d3',dark=p.line,prism=(x,y,w,h)=>{
+   poly([[x,y-h],[x+w,y-h*.33],[x+w*.82,y],[x-w*.82,y],[x-w,y-h*.33]],dark);
+   poly([[x,y-h+5],[x+w-4,y-h*.34],[x+w*.74,y-4],[x-w*.74,y-4],[x-w+4,y-h*.34]],fade(ice,p.roof,218));
+   poly([[x,y-h+5],[x+w-4,y-h*.34],[x+w*.74,y-4],[x-5,y-4]],'#a1d9e03d');
+   poly([[x,y-h+5],[x-w+4,y-h*.34],[x-4,y-h*.32],[x-5,y-4]],'#f5ffe78a');
+   line([[x-w+4,y-h*.34],[x-4,y-h*.32],[x+w-4,y-h*.34]],'#d6f5e080',1.8);
+   line([[x,y-h+5],[x-4,y-h*.32],[x-5,y-4]],'#cfefe3b6',1.7);
+  };
+  prism(170,200,70,153);prism(82,222,39,131);prism(256,222,39,126);
+  curve(66,164,209,64,5,fade(p.panel,ice,215));
+  for(let i=0;i<5;i++)line([[75,174+i*10],[265,174+i*10]],'#527d7d71',1.3);
+  for(const x of [88,230]){
+   oval(x+14,187,39,39,shine(x+14,187,39,'#fff5b66e'));
+   curve(x,173,29,39,13,dark);curve(x+3,176,23,33,10,p.glow);
+   line([[x+14,178],[x+14,207]],dark,1.6);line([[x+4,191],[x+25,191]],dark,1.7);
+  }
+  gate(128,160,84,66,p.roof,dark);
+  curve(115,227,110,5,2,'#acded4');curve(105,233,130,5,2,p.panel);
+  for(const [x,y] of [[167,52],[267,131],[74,115]]){poly([[x,y-8],[x+2,y-2],[x+8,y],[x+2,y+2],[x,y+8],[x-2,y+2],[x-8,y],[x-2,y-2]],'#f5fff3');}
+ }else{
+  const roof=(x,y,w)=>{poly([[x,y+27],[x+w*.5,y],[x+w,y+26],[x+w-6,y+36],[x+w*.5,y+11],[x+8,y+36]],fade(p.roof,p.line,170));line([[x+8,y+24],[x+w*.5,y+3],[x+w-8,y+25]],'#ffe0b459',2);};
+  curve(59,137,222,87,9,fade(p.panel,p.shade,230));
+  curve(98,104,144,72,8,fade(p.panel,p.wall,190));
+  roof(88,74,164);roof(45,111,250);
+  curve(70,166,200,49,9,p.shade);
+  for(const x of [76,113,218,252]){curve(x,157,7,66,2,p.panel);line([[x+2,160],[x+2,218]],'#fff0d380',1.5);}
+  c.save();c.translate(36,38);c.scale(.79,.76);window(79,170);window(222,170);c.restore();
+  gate(138,158,64,66,p.roof,p.line);
+  for(const x of [101,237])for(let i=0;i<3;i++)line([[x-10+i*8,155],[x-10+i*8,170]],p.glow,2);
+  oval(167,237,80,13,'#416c66');oval(167,234,76,10,'#98d4c6');
+  for(const [x,y,d] of [[117,234,21],[149,231,20],[184,236,29],[204,232,16]])line([[x,y],[x+d,y]],'#ddfff0bd',1.4);
+  for(const [x,y] of [[141,230],[169,225],[200,229]]){
+   c.save();c.strokeStyle='#f7fff0a0';c.lineWidth=2;c.lineCap='round';c.beginPath();c.moveTo(x,y);c.bezierCurveTo(x-12,y-8,x+11,y-13,x-2,y-23);c.stroke();c.restore();
+  }
+ }
+}
+function paintLuxuryShelterWall(c,type,p,{curve,poly,oval,line,fade,shine}){
+ if(type==='palace'){
+  c.fillStyle=fade(p.panel,p.roof,268);c.fillRect(0,0,660,261);
+  for(let x=-28;x<660;x+=77){
+   poly([[x,0],[x+78,0],[x+64,150],[x+38,184],[x+11,145]],'#daffed36');
+   poly([[x+4,3],[x+40,76],[x+10,142]],'#f0fff072');
+   line([[x+2,8],[x+39,79],[x+66,132],[x+43,182]],'#f8ffe9a1',1.5);
+  }
+  for(const x of [23,317,616]){
+   curve(x,0,19,261,3,p.line);curve(x+2,0,6,261,2,'#aad8ca');
+   curve(x-4,238,28,14,3,p.shade);line([[x+3,237],[x+3,244]],p.glow,2);
+  }
+  const lamp=(x)=>{
+   line([[x,0],[x,70]],p.line,2);oval(x,85,29,29,shine(x,85,28,'#f8fac779'));
+   poly([[x,69],[x+12,82],[x,100],[x-12,82]],'#a8e8d4');poly([[x,71],[x+5,82],[x,97],[x-7,83]],'#f6fff4');
+  };lamp(236);lamp(418);
+ }else{
+  c.fillStyle=fade(p.panel,p.shade,261);c.fillRect(0,0,660,261);
+  for(const x of [28,305,608]){
+   curve(x,4,36,255,9,p.shade);curve(x+4,8,9,242,5,p.wall);
+   curve(x-3,242,42,12,4,p.panel);
+  }
+  for(let y=169;y<251;y+=14){
+   line([[0,y],[660,y]],'#735d4d69',1.2);
+   for(let x=y%3*15;x<660;x+=56)line([[x,y],[x,y+13]],'#735d4d4a',1.1);
+  }
+  for(const x of [213,398]){
+   curve(x,64,50,80,9,p.shade);curve(x+4,68,42,72,7,p.wall);
+   for(let i=0;i<3;i++){for(let j=0;j<4;j++)poly([[x+12+i*13,75+j*16],[x+17+i*13,81+j*16],[x+12+i*13,87+j*16],[x+7+i*13,81+j*16]],(i+j)%2?p.roof:'#a3c6b0');}
+  }
+  line([[0,161],[660,161]],p.glow,3);line([[0,249],[660,249]],p.line,3);
+  for(const x of [194,465]){oval(x,127,33,36,shine(x,127,31,'#ffecb270'));curve(x-4,111,8,21,3,p.shade);curve(x-2,113,4,12,2,'#fff0b0');}
+ }
+}
+
 function paintSpecialShelterOutside(c,look,p,window){
  const {curve,poly,oval,line,fade}=shelterCanvasTools(c);
+ if(look.type==='palace'||look.type==='villa'){paintLuxuryShelterOutside(c,look,p,window);return;}
  const gate=(x,y,w,h,metal=false)=>{
   const radius=look.entry==='square'?4:Math.min(18,w*.25);
   curve(x,y,w,h,radius,p.line);
@@ -3278,7 +3367,9 @@ function paintSpecialShelterOutside(c,look,p,window){
   curve(62,222,215,8,1,p.shade);line([[108,233],[232,233]],p.line,4);
  }
 }
-function paintSpecialShelterWall(c,type,p,{curve,poly,oval,line,fade}){
+function paintSpecialShelterWall(c,type,p,tools){
+ const {curve,poly,oval,line,fade}=tools;
+ if(type==='palace'||type==='villa'){paintLuxuryShelterWall(c,type,p,tools);return;}
  if(type==='castle'){
   c.fillStyle=fade(p.panel,p.shade,260);c.fillRect(0,0,660,261);
   for(let y=11;y<258;y+=22){
@@ -3338,7 +3429,7 @@ function paintShelterOutside(c,look,preview=false){
   line([[168,67],[214,70],[195,84],[168,75]],p.glow,4);
   if(look.entry==='square')curve(123,175,94,58,4,'#586650');
   if(look.entry==='canopy')poly([[113,165],[220,162],[240,185],[99,185]],p.glow);
- }else if(['castle','chalet','garage'].includes(look.type)){
+ }else if(['castle','chalet','garage','palace','villa'].includes(look.type)){
   paintSpecialShelterOutside(c,look,p,window);
  }else{
   const cabin=look.type==='cabin';
@@ -3382,6 +3473,30 @@ function paintShelterOutside(c,look,preview=false){
  if(look.decor==='starlight_garland'){
   line([[91,157],[132,170],[170,173],[209,168],[250,151]],'#547756',2);
   for(let i=0;i<9;i++){const x=93+i*19,y=155+17*Math.sin(i*Math.PI/8);oval(x,y,12,12,shine(x,y,12,'#fff09caa'));oval(x,y,3,3,'#fff3b7');}
+ }
+ if(look.decor==='aurora_lights'){
+  for(const [x,y,tint] of [[74,205,'#81f1dc'],[266,205,'#d7a1ff']]){
+   oval(x,y+5,37,44,shine(x,y+5,39,tint+'ae'));curve(x-3,208,6,26,2,'#445760');
+   poly([[x-12,y],[x,y-13],[x+12,y],[x+7,y+16],[x-7,y+16]],'#364c5c');
+   poly([[x-8,y+1],[x,y-8],[x+8,y+1],[x+4,y+11],[x-4,y+11]],tint);
+   line([[x,y-8],[x,y+11]],'#fbfffbd9',1.3);
+   curve(x-10,230,20,7,3,'#52706c');
+  }
+  for(const [x,y,w,tint] of [[108,230,27,'#86e4c4'],[157,236,36,'#96ccff'],[223,230,33,'#d7aaff']])oval(x,y,w,7,shine(x,y,w,tint+'99'));
+ }
+ if(look.decor==='jade_garden'){
+  for(const [x,side] of [[58,-1],[282,1]]){
+   oval(x,240,26,6,'#465b4d80');curve(x-17,222,34,16,5,'#435f55');
+   oval(x,223,14,4,'#87a47a');
+   for(let i=0;i<5;i++){
+    const dx=(i-2)*5,h=22+(i*11)%25;
+    line([[x+dx,224],[x+dx+side*7,224-h]],i%2?'#547859':'#8faf72',2.4);
+    for(let n=0;n<3;n++)oval(x+dx+side*(4+n*2),219-h+n*7,6,2.4,n%2?'#649372':'#97b96a');
+   }
+  }
+  oval(170,246,41,9,'#51685c');oval(170,243,37,8,'#a2ad80');oval(170,242,29,5,'#659b91');
+  curve(165,229,10,14,3,'#758c78');oval(170,228,15,4,'#abbe9b');
+  line([[160,231],[155,235],[155,239]],'#addfd2b2',1.5);line([[179,231],[184,236],[184,239]],'#bfe7d4be',1.5);
  }
 }
 const SHELTER_WINDOW_SKIES={
@@ -3453,12 +3568,14 @@ function paintShelterInside(c,look,sky='day',finish=readRoomFinish()){
   for(const x of [70,200,330,460,590])line([[x,0],[x+8,261]],'#7d6a5a55',3);
   oval(317,96,238,156,shine(317,96,250,'#fff7c77d'));
  }else{
-  const special=['castle','chalet','garage'].includes(look.type);
+  const special=['castle','chalet','garage','palace','villa'].includes(look.type);
   if(special)paintSpecialShelterWall(c,look.type,p,tools);
   else for(let i=0;i<20;i++){const k=i*34;if(look.type==='cabin'){if(i<14)line([[0,12+i*18],[660,12+i*18]],'#81635464',2);}else line([[k,4],[k,268]],'#a5815866',1);}
   for(const x of [70,474]){
    paintShelterWindow(c,x,sky,tools);
    if(look.type==='castle')line([[x-4,145],[x-4,57],[x+10,41],[x+58,30],[x+105,41],[x+120,57],[x+120,145]],'#5a5550',5);
+   if(look.type==='palace')line([[x-4,145],[x-4,58],[x+10,45],[x+58,30],[x+105,45],[x+120,58],[x+120,145]],'#acd5cc',3);
+   if(look.type==='villa')line([[x-4,151],[x+120,151]],'#f3d9a8',5);
    if(look.type==='garage')for(const [dx,y] of [[4,55],[111,55],[4,146],[111,146]]){oval(x+dx,y,2,2,'#dde3dd');}
   }
  }
@@ -3470,7 +3587,7 @@ function paintShelterInside(c,look,sky='day',finish=readRoomFinish()){
    for(const x of [70,474])c.rect(x,51,116,100);
    c.clip('evenodd');
   }
-  c.globalAlpha=['cave','castle','chalet','garage'].includes(look.type)?.50:.83;c.fillStyle=fade(paint[1],paint[2],261);c.fillRect(0,0,660,261);c.restore();
+  c.globalAlpha=['cave','castle','chalet','garage','palace','villa'].includes(look.type)?.50:.83;c.fillStyle=fade(paint[1],paint[2],261);c.fillRect(0,0,660,261);c.restore();
  }
  if(rainHasWindow(look.type))for(const x of [70,474])paintRoomCurtain(c,x,finish,tools);
  const [_,light,dark]=ROOM_FLOORS[finish.floor];
@@ -6397,7 +6514,7 @@ async function sendStreetAction(type){
 let guestShelter=null,shelterJoinUntil=0,ownShelterWire='',nextShelterCheck=0,invitedShelter=false,resumeGuestShelter=false;
 function canEnterGuestShelter(){return !!(liveMeetVisit&&!liveMeetVisit.pending||worldMeetInvite&&invitedShelter);}
 const shelterPeers=new Map();
-function dinoShelterCaption(){return guestShelter?'🏡 Refugio de '+guestShelter.name:activeMapZone(0,true,shelterAppearance.type);}
+function dinoShelterCaption(){return guestShelter?'🏡 Refugio de '+guestShelter.name:activeMapZone(0,true,effectiveShelter().type);}
 function sendShelterMessage(type,more={}){
  if(liveSocket?.readyState!==1||!liveSelf)return false;
  try{liveSocket.send(JSON.stringify({type,...more}));return true;}catch(_){return false;}
@@ -8130,7 +8247,7 @@ async function startGame(){
  openingReunionAway=localSave?Math.max(0,Date.now()-saveTime(localSave)):0;
  careMemory=writeDinoAlbumStage(careMemory,ageInfo().stage,careCalendarDay());
  saveCreation();gameStarted=true;notePetInteraction();$('#petTitle').textContent=petName;reflectPetSex();saveProgress();
- if(SHELTER_DECOR[shelterAppearance.decor]?.paid)loadShelterShop();
+ if(owns(LUXURY_SHELTERS,shelterAppearance.type)||SHELTER_DECOR[shelterAppearance.decor]?.paid)loadShelterShop();
  $('#creation').hidden=true;$('#game').hidden=false;
  const webApp=window.Telegram?.WebApp;try{webApp?.ready?.();webApp?.expand?.();if(webApp?.isVersionAtLeast?.('7.7'))webApp.disableVerticalSwipes?.();}catch(error){console.warn('Telegram no pudo ajustar la pantalla',error);}
  bindDinoViewport();
@@ -8832,7 +8949,7 @@ function routeDecision(x,target,manual=false,reach=32){
  return {direction:Math.abs(dx)<reach?0:Math.sign(dx),finish:Math.abs(dx)<reach,cancel:false};
 }
 function activeMapZone(x,inside=false,type='house'){
- if(inside)return ({cabin:'🪵 Mi cabaña',cave:'🪨 Mi cueva',tent:'⛺ Mi tienda',castle:'🏰 Mi castillo',chalet:'🏠 Mi chalet',garage:'🔧 Mi garaje'})[type]||'🏡 Mi casa';
+ if(inside)return ({cabin:'🪵 Mi cabaña',cave:'🪨 Mi cueva',tent:'⛺ Mi tienda',castle:'🏰 Mi castillo',chalet:'🏠 Mi chalet',garage:'🔧 Mi garaje',palace:'💎 Mi palacio',villa:'♨️ Mi villa'})[type]||'🏡 Mi casa';
  if(onSharedPlaza(x))return '🌍 Plaza del Valle';
  if(x>=3900&&x<=4320)return '💧 Riachuelo';
  return x>LAVA_EXIT_X?'💎 Grutas Cristalinas':x>=LAVA_MOUTH_X?'🔥 Cueva de Lava':x>=LAVA_ZONE_START?'🌋 Mirador del Volcán':x>8500?'🪨 Cañón Rojo':x>4320?'🌲 Bosque Antiguo':x>530&&x<1170?'🏞️ Lago de los Juncos':x>2500?'🌄 Colinas Doradas':'🌳 Valle Verde';
@@ -8986,7 +9103,7 @@ async function loadShelterShop(){
  if(!window.Telegram?.WebApp?.initData){shelterShop={enabled:false,items:[]};return shelterShop;}
  shelterShopLoading=(async()=>{
   try{
-   const r=await fetch('/api/shelter-shop',{headers:shelterApi(),cache:'no-store'});
+   const r=await fetch('/api/shelter-shop',{headers:shelterApi(),cache:'no-store',signal:globalThis.AbortSignal?.timeout?.(8500)});
    if(!r.ok)throw Error('No disponible');
    const d=await r.json();if(!d.ok||!Array.isArray(d.items))throw Error('No disponible');
    shelterShop=d;refreshSceneShelter();
@@ -9011,36 +9128,59 @@ function renderShelterEditor(){
  }
  const shop=shelterMode==='shop';$('#shelterEdit').hidden=shop;$('#shelterStore').hidden=!shop;
  $('#shelterDesignTab').setAttribute('aria-selected',String(!shop));$('#shelterShopTab').setAttribute('aria-selected',String(shop));
- $('#applyShelter').disabled=!ownsShelterDecor(look.decor);
+ $('#applyShelter').disabled=!canApplyShelter(look);
  if(!shop)return;
- const list=$('#shelterShopItems');list.replaceChildren();
+ const list=$('#shelterShopItems'),previous=document.activeElement?.dataset.shopFocus;list.replaceChildren();
  const enabled=shelterShop?.enabled===true&&typeof window.Telegram?.WebApp?.openInvoice==='function';
- for(const [id,dec] of Object.entries(SHELTER_DECOR).filter(([,v])=>v.paid)){
-  const item=shelterShop?.items?.find(i=>i.id===id),owned=item?.owned===true;
-  const row=document.createElement('div'),detail=document.createElement('div'),title=document.createElement('strong'),meta=document.createElement('small');
-  row.className='shelter-shop-item';title.textContent=dec.name;
-  meta.textContent=item?.refund_review?'Cargo duplicado en revisión · /paysupport':owned?'En tu colección':enabled&&item?item.stars+' Telegram Stars · pago único':'Vista previa';
-  detail.append(title,meta);row.append(detail);
-  const preview=document.createElement('button');preview.textContent=owned?'Usar':'Ver';preview.type='button';
-  preview.addEventListener('click',()=>{shelterDraft.decor=id;renderShelterEditor();if(!owned)setShelterStatus('Estás viendo cómo quedaría. Aún no se ha aplicado.');});row.append(preview);
-  if(enabled&&!owned&&item&&!item.refund_review){
-   const buy=document.createElement('button');buy.type='button';buy.className='shelter-buy';buy.textContent='⭐ '+item.stars;buy.disabled=shelterInvoicePending;
-   buy.setAttribute('aria-label','Comprar '+dec.name+' por '+item.stars+' Telegram Stars');
-   buy.addEventListener('click',()=>purchaseShelterItem(item));row.append(buy);
+ const groups=[
+  {label:'🏰 Refugios de lujo',key:'type',entries:Object.entries(LUXURY_SHELTERS)},
+  {label:'🎨 Diseños de exterior',key:'decor',entries:Object.entries(SHELTER_DECOR).filter(([,v])=>v.paid)}
+ ];
+ for(const {label,key,entries} of groups){
+  const group=document.createElement('section'),heading=document.createElement('h3');
+  group.className='shelter-shop-group';heading.textContent=label;group.append(heading);list.append(group);
+  for(const [id,product] of entries){
+   const item=shelterShop?.items?.find(i=>i.id===id),owned=item?.owned===true;
+   const row=document.createElement('div'),detail=document.createElement('div'),title=document.createElement('strong'),meta=document.createElement('small');
+   row.className='shelter-shop-item';row.dataset.shelterSku=id;title.textContent=product.name;
+   if(product.detail){const description=document.createElement('small');description.textContent=product.detail;detail.append(title,description);}
+   else detail.append(title);
+   meta.className='shelter-product-state';
+   meta.textContent=item?.refund_review?'Cargo en revisión · /paysupport':owned?'En tu colección':enabled&&item?item.stars+' Stars · pago único':'Vista previa';
+   detail.append(meta);row.append(detail);
+   const preview=document.createElement('button');preview.textContent=owned?'Usar':'Ver';preview.type='button';
+   preview.dataset.shopFocus='preview-'+id;
+   preview.classList.toggle('selected',look[key]===id);preview.setAttribute('aria-pressed',String(look[key]===id));
+   preview.setAttribute('aria-label',(owned?'Usar ':'Ver ')+product.name);
+   preview.addEventListener('click',()=>{
+    shelterDraft[key]=id;
+    if(key==='type'&&!ownsShelterDecor(shelterDraft.decor))shelterDraft.decor='none';
+    if(key==='decor'&&!ownsShelterType(shelterDraft.type))shelterDraft.type=effectiveShelter().type;
+    renderShelterEditor();
+    setShelterStatus(owned?'En tu colección. Pulsa Aplicar para guardarlo.':'Vista previa: no cambia tu refugio ni cobra Stars.');
+    canvas?.scrollIntoView?.({block:'nearest'});
+   });row.append(preview);
+   if(enabled&&!owned&&item&&!item.refund_review){
+    const buy=document.createElement('button');buy.type='button';buy.className='shelter-buy';buy.textContent='⭐ '+item.stars;buy.disabled=shelterInvoicePending;
+    buy.dataset.shopFocus='buy-'+id;
+    buy.setAttribute('aria-label','Comprar '+product.name+' por '+item.stars+' Telegram Stars');
+    buy.addEventListener('click',()=>purchaseShelterItem(item));row.append(buy);
+   }
+   group.append(row);
   }
-  list.append(row);
  }
+ if(previous)[...list.querySelectorAll('button[data-shop-focus]')].find(b=>b.dataset.shopFocus===previous)?.focus({preventScroll:true});
  const terms=$('#shelterTerms'),meta=shelterShop?.terms_version?{version:shelterShop.terms_version,text:shelterShop.terms}:null;
  terms.hidden=!enabled||!meta?.version||!meta?.text;
  $('#shelterTermsText').textContent=meta?.text||'';
  if(!terms.hidden&&terms.dataset.version!==meta.version){terms.dataset.version=meta.version;$('#shelterAccept').checked=false;}
- $('#shelterShopHint').textContent=enabled?'Adornos opcionales: no afectan a las necesidades ni al progreso de Dino.':'Puedes ver los adornos. Las compras todavía no están disponibles aquí.';
+ $('#shelterShopHint').textContent=enabled?'Personalización opcional. Pago único en Telegram Stars, no en estrellas del juego.':'Puedes probar los diseños sin guardar. Las compras no están disponibles aquí.';
 }
 function openShelterEditor(){
  if(guestShelter)return;
  const box=$('#shelterHub');if(!box)return;
  if(typeof closePlazaChat==='function')closePlazaChat();const social=$('#socialHub');if(social)social.hidden=true;
- shelterFocus=document.activeElement;shelterDraft={...shelterAppearance};shelterMode='edit';box.hidden=false;
+ shelterSession++;shelterFocus=document.activeElement;shelterDraft={...shelterAppearance};shelterMode='edit';box.hidden=false;
  setMapRoute(null);touchDirection=0;resetEdgeSteering();autoWalkDirection=0;setShelterStatus('');
  renderShelterEditor();syncTelegramBackButton();
  $('#closeShelter')?.focus?.();
@@ -9050,7 +9190,7 @@ function closeShelterEditor(){
  box.hidden=true;shelterDraft=null;syncTelegramBackButton();shelterFocus?.focus?.();shelterFocus=null;
 }
 function applyShelterEdit(){
- if(!shelterDraft||!ownsShelterDecor(shelterDraft.decor))return;
+ if(!canApplyShelter(shelterDraft)||guestShelter)return;
  shelterAppearance=readShelter(shelterDraft).appearance;
  refreshSceneShelter();saveProgress();closeShelterEditor();toast('🏡 Refugio guardado. Se conservan tus muebles.');
 }
@@ -9060,7 +9200,7 @@ function setShelterTab(mode){
  if(mode==='shop')loadShelterShop();
 }
 async function purchaseShelterItem(item){
- const tg=window.Telegram?.WebApp,terms=shelterShop?.terms_version?{version:shelterShop.terms_version}:null;
+ const tg=window.Telegram?.WebApp,terms=shelterShop?.terms_version?{version:shelterShop.terms_version}:null,session=shelterSession;
  if(shelterInvoicePending||!shelterShop?.enabled||!item?.id||!terms?.version||!tg?.openInvoice)return;
  if(!$('#shelterAccept')?.checked){setShelterStatus('Lee y acepta las condiciones antes de comprar.');$('#shelterAccept')?.focus?.();return;}
  shelterInvoicePending=true;renderShelterEditor();
@@ -9074,10 +9214,15 @@ async function purchaseShelterItem(item){
    let confirmed=false;
    for(let i=0;i<6;i++){
     await loadShelterShop();
-    if(ownsShelterDecor(item.id)){confirmed=true;break;}
+    if(ownsShelterProduct(item.id)){confirmed=true;break;}
     if(i<5)await new Promise(r=>setTimeout(r,1400));
    }
-   if(confirmed&&shelterDraft){shelterDraft.decor=item.id;setShelterStatus('Ya está en tu colección. Pulsa Aplicar para colocarlo.');}
+   if(confirmed&&shelterDraft&&shelterSession===session){
+    const key=owns(LUXURY_SHELTERS,item.id)?'type':'decor';shelterDraft[key]=item.id;
+    if(key==='type'&&!ownsShelterDecor(shelterDraft.decor))shelterDraft.decor='none';
+    if(key==='decor'&&!ownsShelterType(shelterDraft.type))shelterDraft.type=effectiveShelter().type;
+    setShelterStatus('Ya está en tu colección. Pulsa Aplicar para guardarlo.');
+   }
    else setShelterStatus(confirmed?'Compra confirmada.':'La confirmación sigue pendiente. Vuelve a abrir la tienda para comprobarla.');
    finish();
   });
