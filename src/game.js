@@ -5507,10 +5507,35 @@ function openDinoAudio(){
   return Promise.resolve(dinoAudioContext.state==='running'?null:dinoAudioContext.resume()).then(()=>dinoAudioContext.state==='running').catch(()=>false);
  }catch(_){return Promise.resolve(false);}
 }
+// Round off gravel/soil transients and keep the hollow knocks for timber.
+const DINO_STEP_MIX={
+ trail:{gain:.65,cutoff:1520,attack:.006},forest:{gain:.61,cutoff:1720,attack:.005},
+ mud:{gain:.65,cutoff:1380,attack:.004},stone:{gain:.65,cutoff:2380,attack:.003},
+ wood:{gain:.72,cutoff:0,attack:0},
+};
+function playDinoGulp(ctx,now){
+ // Two short, descending bubbles: the small lip pop and the soft swallow.
+ const pop=[
+  {delay:0,duration:.084,from:490,to:208,level:.145,type:'sine'},
+  {delay:.060,duration:.153,from:298,to:117,level:.193,type:'triangle'},
+ ];
+ const cutoff=ctx.createBiquadFilter();cutoff.type='lowpass';cutoff.frequency.value=870;cutoff.connect(dinoAudioMaster);
+ let count=pop.length;
+ for(const {delay,duration,from,to,level,type} of pop){
+  const voice=ctx.createOscillator(),gain=ctx.createGain(),t=now+delay;
+  voice.type=type;voice.frequency.setValueAtTime(from,t);voice.frequency.exponentialRampToValueAtTime(to,t+duration*.71);
+  gain.gain.setValueAtTime(.0001,t);gain.gain.exponentialRampToValueAtTime(level,t+.013);
+  gain.gain.exponentialRampToValueAtTime(.0001,t+duration);
+  voice.connect(gain);gain.connect(cutoff);
+  voice.onended=()=>{voice.disconnect();gain.disconnect();if(--count===0)cutoff.disconnect();};
+  voice.start(t);voice.stop(t+duration);
+ }
+}
 function playDinoSound(kind,ground='trail',strength=1){
  const ctx=dinoAudioContext;if(!dinoSoundEnabled||ctx?.state!=='running'||document.hidden)return;
  try{
   const now=ctx.currentTime;
+  if(kind==='gulp'){playDinoGulp(ctx,now);return;}
   if(kind!=='pet'){
    const key=kind==='water'?'water':ground,clips=dinoFoley.get(key);
    const i=dinoFoleyIndex.get(key)??0,clip=clips?.[i%(clips.length||1)]??clips?.find(Boolean);
@@ -5519,9 +5544,18 @@ function playDinoSound(kind,ground='trail',strength=1){
    const voice=ctx.createBufferSource(),volume=ctx.createGain();
    const ageRate=kind==='step'?({Bebé:1.04,Joven:1,Adulto:.955,Anciano:.93})[ageInfo().stage]??1:1;
    voice.buffer=clip;voice.playbackRate.value=ageRate*(.972+Math.random()*.056);
-   volume.gain.value=(key==='water'?.77:.84)*strength*(i%2?.91:1);
-   voice.connect(volume);volume.connect(dinoAudioMaster);
-   voice.onended=()=>{voice.disconnect();volume.disconnect();};voice.start(now,dinoFoleyOnsets.get(clip)??0);
+   const mix=kind==='step'?(DINO_STEP_MIX[key]??DINO_STEP_MIX.trail):null;
+   const level=(mix?.gain??.77)*strength*(i%2?.91:1);
+   if(mix?.attack){
+    volume.gain.setValueAtTime(level*.31,now);volume.gain.linearRampToValueAtTime(level,now+mix.attack);
+   }else volume.gain.value=level;
+   let tone;
+   if(mix?.cutoff){
+    tone=ctx.createBiquadFilter();tone.type='lowpass';tone.frequency.value=mix.cutoff;tone.Q.value=.12;
+    voice.connect(tone);tone.connect(volume);
+   }else voice.connect(volume);
+   volume.connect(dinoAudioMaster);
+   voice.onended=()=>{voice.disconnect();tone?.disconnect();volume.disconnect();};voice.start(now,dinoFoleyOnsets.get(clip)??0);
    return;
   }
   const voice=ctx.createOscillator(),volume=ctx.createGain(),filter=ctx.createBiquadFilter(),duration=.19;
@@ -5546,7 +5580,7 @@ function dinoFootPlant(scene,dino,canStep){
 function dinoStepSurface(x,puddle){
  if(homeInside){
   const style=(guestShelter?.look??effectiveShelter()).type;
-  return style==='tent'?'trail':(['cave','castle','garage','palace'].includes(style)||activeRoomFinish().floor==='tile')?'stone':'wood';
+  return style==='tent'?'trail':(['cave','castle','garage','palace'].includes(style)||['tile','stone'].includes(activeRoomFinish().floor))?'stone':'wood';
  }
  if(puddle)return 'mud';
  if(onSharedPlaza(x)||(x>8500&&x<=WORLD_W))return 'stone';
@@ -8876,6 +8910,7 @@ class ValleyScene extends Phaser.Scene {
    }
    if(this.butterflyTarget!==b||time-this.huntStarted<60||Math.abs(dx)>77||Math.abs(dy)>58)continue;
    this.butterflyTarget=null;this.butterflyBiteUntil=time+280;b.active=false;b.obj.setVisible(false);
+   playDinoSound('gulp');
    meters.hunger=Math.min(100,meters.hunger+18);meters.happiness=Math.min(100,meters.happiness+7);
    this.createPickupSpark(x,y,0xecc793);toast('🦋 '+petName+' ha atrapado una mariposa.');
    updateHud();saveProgress();
