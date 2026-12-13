@@ -6785,7 +6785,11 @@ $('#privateChatForm')?.addEventListener('submit',event=>{
 });
 async function openOnlineShortcut(mode){
  if(mode==='invite'){openSocialHub('invite');return;}
- if(mode==='friends'){openSocialHub('players','publicWorldEntry');return;}
+ if(mode==='world'){
+  if(!liveRosterReady()||liveRoom!==WORLD_LIVE_REQUEST||liveMeetVisit||worldMeetInvite)openSocialHub('players','publicWorldEntry');
+  await requestPublicWorldEntry();return;
+ }
+ if(mode==='friends'){openSocialHub('players','onlinePlayersNow');return;}
  if(!window.Telegram?.WebApp?.initData){$('#dinoOnlineStatus')?.click();return;}
  if(!onlineRegistered){
   const button=document.querySelector('[data-online-shortcut="'+mode+'"]');if(button?.disabled)return;
@@ -7810,7 +7814,9 @@ history.pushState({dinomundo:true},'','#dinomundo');
 
 bindShelterEditor();
 $('#petChat').addEventListener('click',()=>openSocialHub('pet'));
-$('#social').addEventListener('click',()=>{openSocialHub('players');syncTelegramBackButton();});
+$('#social').addEventListener('click',()=>openOnlineShortcut('friends'));
+$('#socialWorld')?.addEventListener('click',()=>openOnlineShortcut('world'));
+$('#socialInvite')?.addEventListener('click',()=>openOnlineShortcut('invite'));
 $('#socialClose').addEventListener('click',closeSocialHub);$('#plazaClose').addEventListener('click',closePlazaChat);$('#homeDecorToggle').addEventListener('click',()=>{const panel=$('#homeDecorPanel');if(!panel)return;panel.hidden=false;panel.classList.add('expanded');});$('#homeDecorClose').addEventListener('click',()=>{const panel=$('#homeDecorPanel');if(panel){panel.hidden=true;panel.classList.remove('expanded');}});
 document.querySelectorAll('[data-land-home]').forEach(b=>b.addEventListener('click',()=>chooseLandPart('home',b.dataset.landHome)));
 document.querySelectorAll('[data-land-decor]').forEach(b=>b.addEventListener('click',()=>chooseLandPart('decor',b.dataset.landDecor)));

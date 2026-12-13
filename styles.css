@@ -682,3 +682,7 @@ header>div:first-child{min-width:0;flex:1 1 125px}
 #game .chat-alert-options label{display:flex;align-items:center;gap:6px;min-height:34px;font-size:12px;font-weight:850;cursor:pointer}
 #game .chat-alert-options input{width:18px;height:18px;accent-color:#28794a}
 #game .chat-alert-options small{display:block;font-size:10px;line-height:1.2}
+
+#game .online-shortcuts{grid-template-columns:repeat(5,minmax(0,1fr))}
+#game .online-shortcuts button{font-size:clamp(10px,2.7vw,13px)}
+#game #socialActions .social-travel{background:linear-gradient(180deg,#f9ffe9,#e9f4d8);border-color:#b4cf9f}
