@@ -787,20 +787,23 @@ function renderValleyPlan(){
  checkValleyChoiceProgress();
  const plan=plotReturn||guestShelter?null:pickValleyChoice(currentValleyChoices());
  valleyRenderedPlan=plan;
- line.textContent=plan?plan.line:guestShelter||plotReturn?'Vuelve a tu Tierra para ver tus planes del valle.':'No hay otro plan para hoy. Puedes seguir explorando a tu ritmo.';
+ line.textContent=plan?plan.line:guestShelter||plotReturn?'Vuelve a tu Tierra para ver tus planes del valle.':
+  !player?.active?'Preparando un plan…':'No hay otro plan para hoy. Puedes seguir explorando a tu ritmo.';
  go.hidden=!plan;skip.hidden=!plan||plan.key.startsWith('care-');
  if(plan)go.textContent=plan.label;
 }
 function applyValleyPlan(){
  const p=valleyRenderedPlan;
  if(!p||!player?.active||!sceneRef)return;
+ const neighbor=p.mode==='neighbor'?npcs.find(n=>n.name===p.id):null;
+ if(!p.key?.startsWith('care-')&&p.mode!=='water'&&(!currentValleyChoices().some(candidate=>candidate.key===p.key)||
+    p.mode==='neighbor'&&!neighborRematchReady(neighbor,player.x,sceneRef.time.now))){
+  renderValleyPlan();toast('Ese plan ya no está disponible. Te muestro qué puedes hacer ahora.');return;
+ }
  closeDinoPlanPanel();
  if(p.mode==='wake'){wakeUp(true);return;}
  if(p.mode==='water'){routeToValleyWater();return;}
  if(p.mode==='rest'){if(homeInside)performAction('sleep');else visitHomeDoor();return;}
- if(!currentValleyChoices().some(candidate=>candidate.key===p.key)){toast('Ese plan ya no está disponible. Puedes elegir otro.');return;}
- const neighbor=p.mode==='neighbor'?npcs.find(n=>n.name===p.id):null;
- if(p.mode==='neighbor'&&!neighborRematchReady(neighbor,player.x,sceneRef.time.now))return;
  valleyGuide.choice={key:p.key,day:careCalendarDay()};saveProgress();
  if(p.mode==='neighbor'){startNeighborGame(p.game,neighbor);return;}
  if(p.mode==='place'){goToDinoDestination(p.id);return;}
@@ -1033,17 +1036,29 @@ function syncDinoOffer(){
  const accept=$('#acceptDinoPlan'),skip=$('#skipDinoPlan');accept.hidden=!tone;skip.hidden=!tone;if(tone)accept.textContent=tone.button;
 }
 function closeDinoPlanPanel(){
- const panel=$('#dinoPlanPanel');if(panel)panel.hidden=true;syncTelegramBackButton();
+ const panel=$('#dinoPlanPanel'),btn=$('#openDinoPlan');
+ if(!panel||panel.hidden)return;
+ const restore=panel.contains(document.activeElement);
+ panel.hidden=true;btn?.setAttribute('aria-expanded','false');
+ if(restore)btn?.focus({preventScroll:true});
+ syncTelegramBackButton();
 }
 function clearDinoOffer(){if(dinoOffer){dinoOffer=null;syncDinoOffer();}}
 function openDinoPlanPanel(){
- closeNeedsPanel();closeFestivalPanel();
+ const panel=$('#dinoPlanPanel');if(!panel)return;
+ const opening=panel.hidden;
+ closeNeedsPanel();closeFestivalPanel();closeDinoDestinations(false);
+ if(mobileActionsOpen())toggleMobileActions(false);
+ touchDirection=0;resetEdgeSteering();
  if(!dinoOffer){
   const nearby=canPlayCaveMemory(sceneRef)?'crystals':hillRaceNeighbor(sceneRef)?'hillrace':canSearchFossils(sceneRef)?'fossils':null;
   if(nearby)dinoOffer={kind:nearby,expires:Date.now()+DINO_PLAN_LIFE};
  }
  syncDinoOffer();
- const panel=$('#dinoPlanPanel');if(panel)panel.hidden=false;renderValleyPlan();syncTelegramBackButton();
+ panel.hidden=false;$('#openDinoPlan')?.setAttribute('aria-expanded','true');
+ renderValleyPlan();
+ if(opening){const body=panel.querySelector('.dino-plan-scroll');if(body)body.scrollTop=0;$('#closeDinoPlan')?.focus({preventScroll:true});}
+ syncTelegramBackButton();
 }
 function skipDinoPlan(){clearDinoOffer();closeDinoPlanPanel();}
 function startDinoPlan(){
@@ -8857,6 +8872,7 @@ class ValleyScene extends Phaser.Scene {
   });this.input.on('pointerupoutside',()=>{touchDirection=0;this.petTouch=null;});this.input.on('gameout',()=>{touchDirection=0;this.petTouch=null;});
   this.lastPlayerContact=this.time.now;this.greetingPending=openingReunionAway<REUNION_MIN_AWAY;this.greetingUntil=0;queueDinoReunion(this,openingReunionAway);openingReunionAway=0;
   nextAutoBehavior=0;refreshMood();
+  if($('#dinoPlanPanel')?.hidden===false)renderValleyPlan();
   if(bootToPrivateChat&&window.Telegram?.WebApp?.initData){bootToPrivateChat=false;openPrivateChat();}
   // Phaser invoca update() automáticamente: no registrar un segundo listener.
   if(onlineRegistered||!window.Telegram?.WebApp?.initData)connectLive();if(onlineRegistered)syncFriendEffects();
@@ -10748,6 +10764,7 @@ $('#openGuideAlbum')?.addEventListener('click',()=>{
 $('#dinoMapGuide')?.addEventListener('click',e=>{const target=e.target.closest('button[data-map-guide]');if(target)useDinoMapGuide(target.dataset.mapGuide);});
 $('#dinoDestinationList')?.addEventListener('click',e=>{const target=e.target.closest('button[data-destination]');if(target)goToDinoDestination(target.dataset.destination);});
 $('#openDinoPlan')?.addEventListener('click',openDinoPlanPanel);
+$('#dinoPlanPanel')?.addEventListener('click',event=>{if(event.target===event.currentTarget)closeDinoPlanPanel();});
 $('#firstWalkToggle')?.addEventListener('click',()=>{
  const wasOpen=!!firstWalk&&!firstWalk.hidden;
  if(firstWalk)firstWalk.hidden=wasOpen;
