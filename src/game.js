@@ -135,7 +135,7 @@ const DINO_NEEDS=Object.freeze({
  sleeping:{icon:'💤',label:'Está durmiendo',line:'Estoy descansando.',priority:12,repeat:0,quiet:true}
 });
 const DINO_ODOR_WAIT=18*60*1000;
-let firstLitterAt=0,activeDinoNeeds=[],lastNeedRender=null,needAlertAt=0;
+let firstLitterAt=0,activeDinoNeeds=[],needAlertAt=0;
 const dinoNeedSpoken=new Map(),dinoNeedPending=new Set();
 function classifyDinoNeeds(m,life,ctx={},previous=[]){
  const h=(id,value,start,end)=>value<(previous.includes(id)?end:start);
@@ -157,14 +157,64 @@ function classifyDinoNeeds(m,life,ctx={},previous=[]){
 function getDinoNeeds(now=Date.now(),previous=activeDinoNeeds){
  return classifyDinoNeeds(meters,petLife,{thermal:lastThermalStatus,poop:poopCount,litterAt:firstLitterAt,now,sleeping:isSleeping,comfort:now<comfortUntil,bored:petBored,wet:petThermal.wet},previous);
 }
+function dinoNeedAction(key){
+ if(!sceneRef||!player?.active||neighborhood||decorMode())return null;
+ const x=player.x,own=homeInside&&!guestShelter&&!plotReturn;
+ const canGoHome=!homeInside&&!plotReturn&&!canEnterGuestShelter();
+ const home=()=>canGoHome?(nearHomeDoor(x)?{id:'home-enter',label:'Entrar a mi refugio'}:{id:'home-walk',label:'Ir a mi refugio'}):null;
+ if(key==='odor'&&own&&poopCount&&!sceneRef.litterClean&&!sceneRef.litterVisit)return {id:'clean-home',label:'Limpiar caja'};
+ if(isSleeping)return key==='sleeping'?{id:'wake',label:'Despertar'}:null;
+ if(sceneRef.bedWalk)return null;
+ if(key==='sick'&&!petLife.treated)return {id:'medicine',label:'Cuidar salud'};
+ if(key==='crying'||key==='sad')return {id:'pet',label:'Acariciar'};
+ if(key==='thirst'){
+  const accessible=!plotReturn&&(homeInside||onSharedPlaza(x)||lakeDrinkHere(x)||riverDrinkHere(x));
+  return accessible?{id:'drink',label:'Dar agua'}:!plotReturn?{id:'water-walk',label:'Ir a beber'}:null;
+ }
+ if(key==='hunger'){
+  const hasApples=onlineRegistered?(!walletFresh||walletBalance.apples>0):inventory>0;
+  return hasApples?{id:'eat',label:'Dar manzana'}:!plotReturn?{id:'map',label:'Buscar manzanas'}:null;
+ }
+ if(key==='cold')return {id:'warm',label:'Dar calor'};
+ if(key==='hot')return {id:'cool',label:'Refrescar'};
+ if(key==='dirty')return !plotReturn&&(homeInside||lakeDrinkHere(x)||riverDrinkHere(x))?{id:'wash',label:'Dar un baño'}:home();
+ if(key==='tired'||key==='recovery')return own?{id:'sleep',label:'Dormir'}:home();
+ if(key==='odor')return home();
+ if(key==='bored')return {id:'play',label:'Jugar'};
+ return null;
+}
 function dinoNeedElements(box,keys){
  if(!box)return;
+ const rows=keys.map(key=>[key,dinoNeedAction(key)]);
+ const hash=rows.map(([key,action])=>key+':'+(action?.id??'')).join('|');
+ if(box.dataset.needSignature===hash)return;
+ box.dataset.needSignature=hash;
+ const focused=box.contains(document.activeElement)?document.activeElement.dataset.needKey:null;
  box.replaceChildren();
- for(const key of keys){
-  const n=DINO_NEEDS[key],el=document.createElement('li');
-  el.className='dino-need-chip';el.dataset.need=key;el.textContent=n.icon+' '+n.line;box.append(el);
+ for(const [key,action] of rows){
+  const n=DINO_NEEDS[key],el=document.createElement('li'),text=document.createElement('span');
+  el.className='dino-need-chip';el.dataset.need=key;text.textContent=n.icon+' '+n.line;el.append(text);
+  if(action){
+   const b=document.createElement('button');b.type='button';b.dataset.needKey=key;b.dataset.needAction=action.id;
+   b.textContent=action.label;el.append(b);
+  }
+  box.append(el);
  }
  if(!keys.length){const el=document.createElement('li');el.className='dino-need-chip';el.textContent='🌿 Todo bien';box.append(el);}
+ if(focused)box.querySelector('button[data-need-key="'+focused+'"]')?.focus({preventScroll:true});
+}
+function performDinoNeedShortcut(button){
+ const key=button.dataset.needKey,keys=getDinoNeeds();
+ const action=keys.includes(key)?dinoNeedAction(key):null;
+ if(!action||action.id!==button.dataset.needAction){dinoNeedElements($('#dinoNeedDetails'),keys);return;}
+ closeNeedsPanel();
+ if(action.id==='home-walk'){travelToDinoSpot({key:'my-refuge',x:HOME_DOOR_X,reach:54},'tu refugio');return;}
+ if(action.id==='home-enter'){enterHome();return;}
+ if(action.id==='map'){openDinoDestinations();return;}
+ if(action.id==='water-walk'){routeToValleyWater();return;}
+ if(action.id==='clean-home'){cleanHouse();return;}
+ if(action.id==='wake'){wakeUp(true);return;}
+ performAction(action.id);
 }
 function syncDinoNeeds(){
  const now=Date.now(),next=getDinoNeeds(now);
@@ -174,8 +224,7 @@ function syncDinoNeeds(){
   if(!n.quiet&&(!activeDinoNeeds.includes(key)||n.repeat&&now-when>=n.repeat)&&now-when>45000)dinoNeedPending.add(key);
  }
  activeDinoNeeds=next;
- const key=next.join('|');
- if(key!==lastNeedRender){lastNeedRender=key;dinoNeedElements($('#dinoNeedDetails'),next);}
+ if($('#needsPanel')?.hidden===false)dinoNeedElements($('#dinoNeedDetails'),next);
  if(!gameStarted||!sceneRef||hiddenAt||now<needAlertAt||$('#bubble')?.hidden===false)return;
  const alert=$('#dinoNeedAlert'),urgent=next.find(k=>dinoNeedPending.has(k));
  if(!alert||!urgent||$('#needsPanel')?.hidden===false||$('#festivalPanel')?.hidden===false)return;
@@ -10036,6 +10085,7 @@ $('#valleyPlanGo')?.addEventListener('click',applyValleyPlan);
 $('#valleyPlanSkip')?.addEventListener('click',()=>{const p=valleyRenderedPlan;if(!p)return;valleyGuide.choice={key:p.key,day:careCalendarDay()};finishValleyChoice(p.key,'skip');renderValleyPlan();});$('#closeDinoPlan')?.addEventListener('click',closeDinoPlanPanel);
 $('#acceptDinoPlan')?.addEventListener('click',startDinoPlan);$('#skipDinoPlan')?.addEventListener('click',skipDinoPlan);
 $('#dinoAlbum')?.addEventListener('toggle',renderDinoAlbum);$('#openDinoNeeds')?.addEventListener('click',openNeedsPanel);$('#openDinoMood')?.addEventListener('click',openNeedsPanel);$('#closeDinoNeeds')?.addEventListener('click',closeNeedsPanel);
+$('#dinoNeedDetails')?.addEventListener('click',event=>{const b=event.target.closest('button[data-need-key]');if(b)performDinoNeedShortcut(b);});
 $('#openDailyMissions')?.addEventListener('click',openDailyMissions);$('#goTreeMission')?.addEventListener('click',goToTreeMission);
 $('#openDinoFestivals')?.addEventListener('click',openFestivalPanel);$('#closeDinoFestivals')?.addEventListener('click',closeFestivalPanel);
 document.querySelectorAll('[data-festival-decor]').forEach(button=>button.addEventListener('click',()=>chooseFestivalDecoration(button.dataset.festivalDecor)));
