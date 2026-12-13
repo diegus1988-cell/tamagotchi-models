@@ -937,6 +937,9 @@ header>div:first-child{min-width:0;flex:1 1 125px}
 #game #scene>canvas:not(.road-handoff-frame){position:absolute;inset:0;width:100%!important;height:100%!important;margin:0!important}
 #game #scene>canvas.dino-render-source{opacity:0}
 #game #scene>canvas.dino-presented-frame{pointer-events:none;z-index:1}
+#game .world>button.zone{z-index:3}
+#game #gameAppleCount{display:grid;place-content:center;line-height:1.04;gap:2px;padding:4px 5px}
+#game #gameAppleCount>span{display:block;white-space:nowrap}
 /* Let the game palette fill the safe areas in Android and Telegram dark mode. */
 :root{color-scheme:light}
 #scene.image-unavailable{background:linear-gradient(#8ed0e9,#e4f2c9 72%,#7dbb69)}
