@@ -989,16 +989,18 @@ const FIRST_WALK_MOVED=1,FIRST_WALK_PET=2,FIRST_WALK_HOME=4,FIRST_WALK_ALL=7;
 let firstWalk={steps:0,hidden:false};
 function readFirstWalk(raw){
  if(!raw||!Number.isInteger(raw.steps)||raw.steps<0||raw.steps>FIRST_WALK_ALL)return null;
- return {steps:raw.steps,hidden:raw.hidden===true};
+ return {steps:raw.steps,hidden:raw.hidden===true,dismissed:raw.steps===FIRST_WALK_ALL&&raw.dismissed===true};
 }
 function renderFirstWalk(){
  const panel=$('#dinoFirstWalk'),body=$('#firstWalkBody'),button=$('#firstWalkToggle'),shortcut=$('#openDinoPlan');
  if(!panel||!body||!button)return;
- const steps=firstWalk?.steps??0,enabled=!!firstWalk&&!firstWalk.hidden;
- const done=steps===FIRST_WALK_ALL;
+ const steps=firstWalk?.steps??0,done=steps===FIRST_WALK_ALL;
+ const dismissed=done&&firstWalk.dismissed===true,enabled=!!firstWalk&&(done||!firstWalk.hidden);
+ panel.hidden=dismissed;
  shortcut?.classList.toggle('has-first-walk',enabled&&!done);
  const title=$('#firstWalkTitle');title.textContent='🐾 Primer paseo con '+petName;
- body.hidden=!enabled;
+ body.hidden=!enabled||dismissed;button.hidden=done;
+ const dismiss=$('#firstWalkDismiss');if(dismiss)dismiss.hidden=!done||dismissed;
  button.textContent=enabled?'Ocultar guía':firstWalk?'Mostrar guía':'Ver guía';
  button.setAttribute('aria-expanded',String(enabled));
  const completed=[FIRST_WALK_MOVED,FIRST_WALK_PET,FIRST_WALK_HOME].filter(step=>steps&step).length;
@@ -2571,7 +2573,7 @@ function mergeRecentPlacement(remote,local){
  if(!matchDinoIdentity(remote,local))return remote;
  const l=readFirstWalk(local.firstWalk),r=readFirstWalk(remote.firstWalk);
  if(l||r){
-  const mergedWalk=l&&r?{steps:l.steps|r.steps,hidden:saveTime(local)>saveTime(remote)?l.hidden:r.hidden}:l||r;
+  const mergedWalk=l&&r?{steps:l.steps|r.steps,hidden:saveTime(local)>saveTime(remote)?l.hidden:r.hidden,dismissed:l.dismissed||r.dismissed}:l||r;
   if(JSON.stringify(mergedWalk)!==JSON.stringify(remote.firstWalk))remote={...remote,firstWalk:mergedWalk};
  }
  const ts=Number(local.placeChangedAt);
@@ -10765,7 +10767,13 @@ $('#dinoMapGuide')?.addEventListener('click',e=>{const target=e.target.closest('
 $('#dinoDestinationList')?.addEventListener('click',e=>{const target=e.target.closest('button[data-destination]');if(target)goToDinoDestination(target.dataset.destination);});
 $('#openDinoPlan')?.addEventListener('click',openDinoPlanPanel);
 $('#dinoPlanPanel')?.addEventListener('click',event=>{if(event.target===event.currentTarget)closeDinoPlanPanel();});
+$('#firstWalkDismiss')?.addEventListener('click',()=>{
+ if(firstWalk?.steps!==FIRST_WALK_ALL||firstWalk.dismissed)return;
+ firstWalk.dismissed=true;syncDinoOffer();saveProgress();
+ $('#closeDinoPlan')?.focus({preventScroll:true});
+});
 $('#firstWalkToggle')?.addEventListener('click',()=>{
+ if(firstWalk?.steps===FIRST_WALK_ALL)return;
  const wasOpen=!!firstWalk&&!firstWalk.hidden;
  if(firstWalk)firstWalk.hidden=wasOpen;
  else firstWalk={steps:0,hidden:false};

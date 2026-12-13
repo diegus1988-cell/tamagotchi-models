@@ -898,3 +898,7 @@ header>div:first-child{min-width:0;flex:1 1 125px}
 #game #dinoPlanPanel>.dino-detail-card>header{flex:none}
 #game #dinoPlanPanel .dino-plan-scroll{min-height:0;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;padding:0 2px 2px}
 #game #dinoPlanPanel .dino-plan-scroll>p:first-child{margin-top:0}
+
+
+#game #firstWalkDismiss{display:block;width:100%;margin-top:8px}
+#game #firstWalkDismiss[hidden],#game #dinoFirstWalk[hidden]{display:none}
