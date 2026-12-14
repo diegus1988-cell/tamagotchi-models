@@ -868,6 +868,34 @@ function writeDinoPlaceVisit(memory,key,today){
  if(checked[key])return memory;
  return {...memory,albumPlaces:{...checked,[key]:today}};
 }
+const ROAD_CHALLENGES=Object.freeze({
+ gym:{place:'road-right-gym',icon:'🪵',name:'Salto de troncos',detail:'Salta cuando el marcador entre en la franja verde. Acierta 3 de 4.'},
+ butterfly:{place:'road-left-butterfly',icon:'🦋',name:'Escondite de mariposas',detail:'Mira en qué flores se posan las mariposas y tócalas en el mismo orden.'}
+});
+function readRoadChallengeAlbum(raw,today=postcardDay()){
+ const records=new Map();
+ for(const row of (Array.isArray(raw)?raw:[]).slice(-80)){
+  if(!Array.isArray(row)||row.length!==3)continue;
+  const [day,kind,best]=row,max=kind==='gym'?4:kind==='butterfly'?3:0;
+  if(!Number.isSafeInteger(day)||day<today-23||day>today||typeof kind!=='string'||!Object.hasOwn(ROAD_CHALLENGES,kind)||
+   !Number.isInteger(best)||best<3||best>max)continue;
+  const key=day+':'+kind;
+  records.set(key,[day,kind,Math.max(records.get(key)?.[2]??0,best)]);
+ }
+ return [...records.values()].sort((a,b)=>a[0]-b[0]||a[1].localeCompare(b[1]));
+}
+function roadGymMeter(elapsed,attempt=0){
+ const span=[1760,1620,1490,1360][attempt]??1360;
+ const t=(Math.max(0,elapsed)%span)/span;
+ return t<.5?t*2:2-t*2;
+}
+function roadGymHit(progress){return Number.isFinite(progress)&&progress>=.43&&progress<=.71;}
+function roadFlowerSequence(count,rng=Math.random){
+ const left=[0,1,2,3,4,5,6,7,8],result=[];
+ for(let i=0;i<Math.max(0,Math.min(9,count));i++)result.push(left.splice(Math.min(left.length-1,Math.floor(rng()*left.length)),1)[0]);
+ return result;
+}
+
 function readDinoAlbum(raw,today,habits=[]){
  const validDay=day=>Number.isSafeInteger(day)&&day>0&&day<=today;
  const found=new Map(),rows=Array.isArray(raw?.albumDays)?raw.albumDays:habits;
@@ -876,7 +904,7 @@ function readDinoAlbum(raw,today,habits=[]){
   found.set(entry[0],(found.get(entry[0])??0)|entry[1]);
  }
  const albumDays=[...found].sort((a,b)=>a[0]-b[0]).slice(-DINO_ALBUM_KEEP);
- const postcardAlbum=readPostcardAlbum(raw?.postcardAlbum);
+ const postcardAlbum=readPostcardAlbum(raw?.postcardAlbum),roadChallengeAlbum=readRoadChallengeAlbum(raw?.roadChallengeAlbum);
  const guests=new Map();
  for(const entry of (Array.isArray(raw?.albumNeighbors)?raw.albumNeighbors:[]).slice(0,48)){
   if(!Array.isArray(entry)||!validDay(entry[0])||!Number.isInteger(entry[1])||entry[1]<1||entry[1]>=(1<<(DINO_NEIGHBOR_NAMES.length*2)))continue;
@@ -891,7 +919,7 @@ function readDinoAlbum(raw,today,habits=[]){
  const planted=raw?.homeTreeAt,homeTreeAt=Number.isSafeInteger(planted)&&planted>=946684800000&&careCalendarDay(planted)<=today?planted:null;
  const stage=raw?.albumAge,marks=raw?.albumMilestones;
  const albumMilestones=Array.from({length:3},(_,i)=>validDay(marks?.[i])?marks[i]:null);
- return {albumDays,albumMilestones,...(postcardAlbum.length?{postcardAlbum}:{}),...(albumNeighbors.length?{albumNeighbors}:{}),...(albumPlaces&&Object.keys(albumPlaces).length?{albumPlaces}:{}),...(albumFirefly?{albumFirefly}:{}),...(albumLakeStone?{albumLakeStone}:{}),...(albumCrystal?{albumCrystal}:{}),...(albumLunaRace?{albumLunaRace}:{}),...(albumFossils?{albumFossils}:{}),...(albumCoopFossils?{albumCoopFossils}:{}),...(albumObsidian?{albumObsidian}:{}),...(albumHerd?{albumHerd,...(raw.albumHerdLook===true?{albumHerdLook:true}:{})}:{}),...(albumPteroTrail?{albumPteroTrail}:{}),...(homeTreeAt?{homeTreeAt}:{}),...(albumMudTrail?{albumMudTrail}:{}),...(albumGardenNook?{albumGardenNook}:{}),albumAge:Number.isInteger(stage)&&stage>=0&&stage<=3?stage:null};
+ return {albumDays,albumMilestones,...(roadChallengeAlbum.length?{roadChallengeAlbum}:{}),...(postcardAlbum.length?{postcardAlbum}:{}),...(albumNeighbors.length?{albumNeighbors}:{}),...(albumPlaces&&Object.keys(albumPlaces).length?{albumPlaces}:{}),...(albumFirefly?{albumFirefly}:{}),...(albumLakeStone?{albumLakeStone}:{}),...(albumCrystal?{albumCrystal}:{}),...(albumLunaRace?{albumLunaRace}:{}),...(albumFossils?{albumFossils}:{}),...(albumCoopFossils?{albumCoopFossils}:{}),...(albumObsidian?{albumObsidian}:{}),...(albumHerd?{albumHerd,...(raw.albumHerdLook===true?{albumHerdLook:true}:{})}:{}),...(albumPteroTrail?{albumPteroTrail}:{}),...(homeTreeAt?{homeTreeAt}:{}),...(albumMudTrail?{albumMudTrail}:{}),...(albumGardenNook?{albumGardenNook}:{}),albumAge:Number.isInteger(stage)&&stage>=0&&stage<=3?stage:null};
 }
 function writeDinoAlbumMoment(memory,kind,today){
  if(!Object.hasOwn(DINO_ALBUM,kind))return memory;
@@ -986,6 +1014,10 @@ function dinoAlbumRows(memory,today,{neighborDetail=true,showPlaces=true}={}){
  if(showPlaces)for(const [day,id,mask] of a.postcardAlbum??[]){
   if(mask!==7)continue;const route=DINO_POSTCARD_ROUTES[id],list=rows.get(day)??[];
   list.push({id:'postcard-'+id,icon:'📮',line:'Completasteis la ruta de postales «'+route.name+'».'});rows.set(day,list);
+ }
+ if(showPlaces)for(const [day,id,best] of a.roadChallengeAlbum??[]){
+  const game=ROAD_CHALLENGES[id],list=rows.get(day)??[];
+  list.push({id:'road-challenge-'+id,icon:game.icon,line:id==='gym'?'Superasteis el Salto de troncos en el Gimnasio de Troncos.':'Completasteis las tres rondas del Escondite de mariposas.'});rows.set(day,list);
  }
  a.albumMilestones.forEach((day,i)=>{if(!day)return;const list=rows.get(day)??[];list.push({id:'age-'+(i+1),icon:'🎂',line:DINO_ALBUM_MILESTONE_TEXT[i]});rows.set(day,list);});
  return [...rows].sort((a,b)=>b[0]-a[0]);
@@ -2704,6 +2736,7 @@ function updateShelterButton(x=player?.x){
  if(b.dataset.homeMode!==mode){b.dataset.homeMode=mode;b.classList.toggle('home-active',homeInside);}
 }
 function stopToChangeRoom(){
+ closeRoadChallenge(false);
  if(neighborhood)stopStreetBall(neighborhood);
  stopRoomSofa();
  stopGardenNook();stopMudTrail();stopPteroTrail();stopLakeHerdWatch();stopDinoThermalProp();
@@ -2783,7 +2816,7 @@ function renderTreeMission(){
 function openDailyMissions(){
  const panel=$('#dinoMissionsPanel');if(!panel)return;
  closeNeedsPanel();closeFestivalPanel();closeDinoPlanPanel();
- updateDaily();panel.hidden=false;renderPostcardMissions();panel.querySelector('.dino-detail-card')?.scrollTo(0,0);
+ updateDaily();panel.hidden=false;renderPostcardMissions();renderRoadChallengeMissions();panel.querySelector('.dino-detail-card')?.scrollTo(0,0);
  $('#closeDailyMissions')?.focus({preventScroll:true});syncTelegramBackButton();
 }
 function closeDailyMissions(){
@@ -5886,7 +5919,7 @@ const DINO_TAP_LABELS=Object.freeze({
  pterosaur:'Seguir al pterosaurio',mud:'Examinar la huella',firefly:'Observar las luciérnagas',
  hillrace:'Correr con Luna',obsidian:'Recoger la obsidiana',
  road_park:'Descansar en el parque',road_memorial:'Recordar en el cementerio',
- road_butterfly:'Mirar las mariposas',road_gym:'Jugar en el gimnasio',road_water:'Beber en el parque del agua',
+ road_butterfly:'Escondite de mariposas',road_gym:'Salto de troncos',road_water:'Beber en el parque del agua',
  road_picnic:'Descansar en el merendero',road_return:'Volver al valle'
 });
 function worldTapTarget(scene){
@@ -8573,7 +8606,7 @@ function loadStreetNeighbors(scene,path){
   if(scene!==sceneRef||liveMeetVisit&&!liveMeetVisit.roadAccess)return;
   if(data?.ready===false){path.nextRefresh=Date.now()+2400;return;}
   // Do not move signposts out from under the player during a conversation or a quote.
-  if(path.opening||$('#plotVisitConfirm')?.hidden===false||neighborhoodMailbox){path.nextRefresh=Date.now()+3500;return;}
+  if(path.opening||$('#plotVisitConfirm')?.hidden===false||neighborhoodMailbox||roadChallenge&&neighborhood===path){path.nextRefresh=Date.now()+3500;return;}
   applyStreetRoster(scene,path,data);
  }).catch(()=>{}).finally(()=>{path.loading=null;});
 }
@@ -8700,6 +8733,7 @@ function syncWalkingRoad(scene){
  mountNeighborhoodTravel(scene,path);
 }
 function leaveNeighborhood(){
+ closeRoadChallenge(false);
  const path=neighborhood,scene=sceneRef;if(!path||!scene)return;
  stopStreetBall(path);notifyStreetPresence(false);neighborhood=null;closeStreetMailbox();
  updateNearbyInteractionHint(scene,scene.time.now);
@@ -8829,6 +8863,184 @@ function streetLandmarksFor(path){
  }
  return path.activeLandmarks??[];
 }
+let roadChallenge=null;
+function nearestRoadChallenge(kind){
+ const scene=sceneRef,street=neighborhood;
+ if(!scene||!street||!player?.active||homeInside||plotReturn||scene.parcelView||isSleeping||liveMeetVisit||
+   hiddenAt||street.ball||street.opening||(kind==='gym'?street.side!=='right':street.side!=='left'))return null;
+ const spot=streetLandmarkNear(street,logicalRoadX(player.x,scene));
+ return spot?.kind===kind?spot:null;
+}
+function renderRoadChallengeMissions(){
+ const box=$('#dinoRoadMissions');if(!box||$('#dinoMissionsPanel')?.hidden!==false)return;
+ const records=readRoadChallengeAlbum(careMemory.roadChallengeAlbum),day=postcardDay();
+ for(const el of box.querySelectorAll('button[data-road-challenge]')){
+  const kind=el.dataset.roadChallenge,here=!!nearestRoadChallenge(kind),record=records.find(r=>r[0]===day&&r[1]===kind);
+  const title=here?(record?'Repetir':'Jugar'):'Ir →';
+  if(el.textContent!==title)el.textContent=title;
+  el.disabled=!!(plotReturn||guestShelter||liveMeetVisit);
+  const status=el.parentElement.querySelector('small'),label=(record?'✓ Completado hoy · ':'')+dinoDestination(ROAD_CHALLENGES[kind].place).title;
+  if(status.textContent!==label)status.textContent=label;
+  el.setAttribute('aria-label',title+': '+ROAD_CHALLENGES[kind].name);
+ }
+}
+function goToRoadChallenge(kind){
+ const def=ROAD_CHALLENGES[kind];if(!def||!sceneRef||!player?.active||plotReturn||liveMeetVisit||guestShelter)return;
+ if(isSleeping){toast('🌙 Despierta a Dino antes de salir.');return;}
+ closeDailyMissions();
+ if(nearestRoadChallenge(kind)){openRoadChallenge(kind);return;}
+ const place=postcardTarget(def.place);
+ if(place)travelToDinoSpot(place,place.title);
+}
+function cancelRoadChallengeTimer(run){
+ if(!run)return;
+ cancelAnimationFrame(run.raf??0);clearTimeout(run.timer);run.raf=0;run.timer=null;
+}
+function closeRoadChallenge(restore=true){
+ const run=roadChallenge;if(!run)return;
+ roadChallenge=null;cancelRoadChallengeTimer(run);
+ const panel=$('#dinoRoadChallenge');panel.hidden=true;
+ if(run.scene===sceneRef&&run.beat&&sceneRef.careBeatUntil===run.beat)sceneRef.careBeatUntil=0;
+ if(restore){
+  const button=run.focus?.isConnected&&!panel.contains(run.focus)&&run.focus.getClientRects().length?run.focus:$('#zone');
+  button?.focus({preventScroll:true});
+ }
+ syncTelegramBackButton();
+}
+function roadChallengeValid(run){
+ if(roadChallenge!==run||run.scene!==sceneRef||!nearestRoadChallenge(run.kind)){
+  if(roadChallenge===run)closeRoadChallenge(false);
+  return false;
+ }
+ return true;
+}
+function openRoadChallenge(kind){
+ const def=ROAD_CHALLENGES[kind];
+ if(!def||!nearestRoadChallenge(kind))return;
+ if(roadChallenge)return;
+ if(kind==='gym'&&(petLife.sick||meters.energy<22||meters.thirst<22)){toast('💚 Dino necesita un poco de cuidado antes de saltar.');return;}
+ stopDinoReunion();stopStreetBall(neighborhood);removeScooter();clearDinoOffer();cancelNeighborGame();notePetInteraction();
+ const panel=$('#dinoRoadChallenge'),focus=document.activeElement;
+ if(!panel)return;
+ const run={kind,scene:sceneRef,focus,state:'intro',score:0,round:0,at:0,progress:0,startAt:0,practice:false};
+ // Stay at the venue while the modal is open, but do not alter needs or charge for playing.
+ beginCareBeat(3600000);run.beat=sceneRef.careBeatUntil;roadChallenge=run;
+ panel.dataset.kind=kind;panel.hidden=false;
+ $('#dinoRoadTitle').textContent=def.icon+' '+def.name;$('#dinoRoadHow').textContent=def.detail;
+ $('#dinoRoadGym').hidden=kind!=='gym';$('#dinoRoadGarden').hidden=kind!=='butterfly';
+ $('#dinoRoadPractice').checked=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches===true;
+ paintRoadChallenge(run);
+ syncTelegramBackButton();$('#dinoRoadStart').focus({preventScroll:true});
+}
+function paintRoadChallenge(run){
+ const intro=run.state==='intro',result=run.state==='result',isGym=run.kind==='gym';
+ const start=$('#dinoRoadStart');start.hidden=!intro&&!result;start.textContent=result?'Volver a jugar':'Empezar';
+ $('#dinoRoadPracticeRow').hidden=!isGym||!intro&&!result;
+ $('#dinoRoadJump').hidden=!isGym||intro||result;
+ $('#dinoRoadBar').hidden=!isGym||intro||result||run.practice;
+ $('#dinoRoadLook').hidden=isGym||run.state!=='recall';
+ const board=$('#dinoRoadFlowers');board.hidden=isGym||intro||result;
+ const progress=isGym?'Aciertos: '+run.score+' · Saltos: '+run.round+'/4':'Rondas superadas: '+run.round+'/3';
+ $('#dinoRoadProgress').textContent=progress;
+ $('#dinoRoadStatus').textContent=run.message??(intro?'¿Listos?':'');
+ if(!isGym){
+  const step=run.cursor??0,show=run.state==='look',visible=show?run.sequence?.[run.preview??0]:-1;
+  for(const b of board.querySelectorAll('button')){
+   const i=+b.dataset.streetFlower;
+   b.disabled=run.state!=='recall';
+   b.dataset.found=String(!show&&run.sequence?.slice(0,step).includes(i));b.dataset.glowing=String(i===visible);
+   b.textContent=i===visible?'🦋':!show&&run.sequence?.slice(0,step).includes(i)?'🌸':'🌿';
+  }
+ }
+}
+function beginRoadChallenge(){
+ const run=roadChallenge;if(!run||!['intro','result'].includes(run.state)||!roadChallengeValid(run))return;
+ cancelRoadChallengeTimer(run);
+ run.score=0;run.round=0;run.cursor=0;run.message=null;
+ if(run.kind==='gym'){
+  run.practice=$('#dinoRoadPractice').checked;run.state='jump';run.startAt=performance.now();run.cooldown=0;
+  run.message=run.practice?'Practica los saltos a tu ritmo, sin mirar el marcador.':'Toca Saltar cuando el marcador esté en verde.';
+  function draw(now){
+   if(!roadChallengeValid(run)||run.state!=='jump'||run.practice)return;
+   run.progress=roadGymMeter(now-run.startAt,run.round);
+   $('#dinoRoadBar').style.setProperty('--road-dot',(run.progress*100).toFixed(2)+'%');
+   run.raf=requestAnimationFrame(draw);
+  }
+  if(!run.practice)run.raf=requestAnimationFrame(draw);
+  paintRoadChallenge(run);$('#dinoRoadJump').focus({preventScroll:true});
+ }else newRoadFlowerRound(run);
+}
+function roadGymJump(){
+ const run=roadChallenge,now=performance.now();
+ if(!run||run.kind!=='gym'||run.state!=='jump'||!roadChallengeValid(run)||now<run.cooldown)return;
+ const hit=run.practice||roadGymHit(roadGymMeter(now-run.startAt,run.round));
+ run.round++;run.score+=Number(hit);run.cooldown=now+340;run.startAt=now;
+ if(hit){specialAnim='dino-play';specialAnimUntil=Date.now()+420;player.setVelocityY(-275);showPetThought('✨');}
+ if(run.round===4){finishRoadChallenge(run,run.score>=3);return;}
+ run.message=hit?'¡Buen salto!':'Ese quedó atrás. Prueba con el siguiente.';
+ paintRoadChallenge(run);
+}
+function newRoadFlowerRound(run){
+ run.sequence=roadFlowerSequence(run.round+2);watchRoadFlowers(run);
+}
+function watchRoadFlowers(run=roadChallenge){
+ if(!run||run.kind!=='butterfly'||!roadChallengeValid(run)||!run.sequence)return;
+ cancelRoadChallengeTimer(run);run.state='look';run.cursor=0;run.preview=0;
+ function reveal(){
+  if(!roadChallengeValid(run))return;
+  if(run.preview>=run.sequence.length){
+   run.state='recall';run.message='Ahora toca las flores en ese orden.';paintRoadChallenge(run);
+   $('#dinoRoadFlowers button')?.focus({preventScroll:true});return;
+  }
+  run.message='Mira la flor '+(run.preview+1)+' de '+run.sequence.length+' (fila '+(1+Math.floor(run.sequence[run.preview]/3))+', columna '+(1+run.sequence[run.preview]%3)+').';paintRoadChallenge(run);
+  run.timer=setTimeout(()=>{
+   if(!roadChallengeValid(run))return;
+   const i=run.preview;run.preview=-1;paintRoadChallenge(run);
+   run.timer=setTimeout(()=>{run.preview=i+1;reveal();},190);
+  },run.sequence.length<4?930:820);
+ }
+ reveal();
+}
+function chooseRoadFlower(i){
+ const run=roadChallenge;
+ if(!run||run.kind!=='butterfly'||run.state!=='recall'||!roadChallengeValid(run))return;
+ if(i!==run.sequence[run.cursor]){
+  run.cursor=0;run.message='Ese no era el orden. Puedes volver a mirar, sin perder la ronda.';paintRoadChallenge(run);return;
+ }
+ run.cursor++;
+ if(run.cursor<run.sequence.length){run.message='Vas bien. Busca la siguiente flor.';paintRoadChallenge(run);return;}
+ run.round++;run.score=run.round;showPetThought('🦋');
+ if(run.round===3){finishRoadChallenge(run,true);return;}
+ run.state='look';run.preview=-1;run.message='¡Ronda superada! Vamos con una más.';paintRoadChallenge(run);
+ run.timer=setTimeout(()=>{if(roadChallengeValid(run))newRoadFlowerRound(run);},720);
+}
+function finishRoadChallenge(run,success){
+ if(!roadChallengeValid(run))return;
+ cancelRoadChallengeTimer(run);
+ run.state='result';run.message=success?'¡Reto completado! Se guarda en Recuerdos.':'Necesitas acertar 3 saltos. Puedes volver a intentarlo.';
+ if(success){
+  const day=postcardDay(),prior=readRoadChallengeAlbum(careMemory.roadChallengeAlbum,day);
+  careMemory={...careMemory,roadChallengeAlbum:readRoadChallengeAlbum([...prior,[day,run.kind,run.score]],day)};
+  if(!prior.some(r=>r[0]===day&&r[1]===run.kind))showPetThought('🏅');
+  saveProgress();renderDinoAlbum();
+ }
+ paintRoadChallenge(run);$('#dinoRoadStart')?.focus({preventScroll:true});
+}
+function bindRoadChallenges(){
+ $('#dinoRoadClose')?.addEventListener('click',()=>closeRoadChallenge());
+ $('#dinoRoadStart')?.addEventListener('click',beginRoadChallenge);
+ $('#dinoRoadJump')?.addEventListener('click',roadGymJump);
+ $('#dinoRoadLook')?.addEventListener('click',()=>watchRoadFlowers());
+ $('#dinoRoadChallenge')?.addEventListener('click',e=>{if(e.target.id==='dinoRoadChallenge')closeRoadChallenge();});
+ $('#dinoRoadMissions')?.addEventListener('click',e=>{const b=e.target.closest('button[data-road-challenge]');if(b&&!b.disabled)goToRoadChallenge(b.dataset.roadChallenge);});
+ const board=$('#dinoRoadFlowers');
+ for(let i=0;board&&i<9;i++){
+  const b=document.createElement('button');b.type='button';b.dataset.streetFlower=String(i);
+  b.setAttribute('aria-label','Flor, fila '+(1+Math.floor(i/3))+', columna '+(1+i%3));b.textContent='🌿';board.append(b);
+ }
+ board?.addEventListener('click',e=>{const b=e.target.closest('button[data-street-flower]');if(b&&!b.disabled)chooseRoadFlower(Number(b.dataset.streetFlower));});
+}
+
 function streetLandmarkNear(path,x,reach=130){
  if(!path||!Number.isFinite(x))return null;
  const n=roadDistance(path.side,x);
@@ -8836,7 +9048,8 @@ function streetLandmarkNear(path,x,reach=130){
 }
 function useStreetLandmark(spot){
  const street=neighborhood,scene=sceneRef;
- if(!street||!scene||!player?.active||streetLandmarkNear(street,player.x)!==spot||street.ball||street.opening)return;
+ if(!street||!scene||!player?.active||streetLandmarkNear(street,logicalRoadX(player.x,scene))!==spot||street.ball||street.opening)return;
+ if(Object.hasOwn(ROAD_CHALLENGES,spot.kind)){openRoadChallenge(spot.kind);return;}
  const now=scene.time.now,used=street.landmarkUsed??=new Map();
  if(now-(used.get(spot.kind)??-Infinity)<7000){toast('Espera unos segundos antes de volver a interactuar.');return;}
  used.set(spot.kind,now);
@@ -8847,9 +9060,7 @@ function useStreetLandmark(spot){
   player.setFlipX(lastSide==='right');markDinoPlacement();saveProgress();toast('🌿 De vuelta al valle.');return;
  }
  if(spot.kind==='water'){performAction('drink');return;}
- if(spot.kind==='gym'){performAction('play');return;}
  if(spot.kind==='park'||spot.kind==='picnic'){performAction('pet');toast((spot.kind==='park'?'🌿 Un descanso entre helechos con ':'🧺 Un descanso en el merendero con ')+petName+'.');return;}
- if(spot.kind==='butterfly'){showPetThought('🦋');toast('🦋 '+petName+' mira las mariposas entre las flores.');return;}
  showPetThought('🌼');toast('🌼 '+spot.title+' · Un rincón tranquilo para recordar a los dinos del valle.');
 }
 function roadVenueArt(scene,kind){
@@ -11946,7 +12157,7 @@ class ValleyScene extends Phaser.Scene {
  if(time>=(this.nextMapPosition??0)){this.nextMapPosition=time+180;syncLiveMeetGuide();updateShelterButton(player.x);zoneChip.dataset.position=String(Math.round(player.x));
    if(!plotReturn&&!homeInside&&!neighborhood)discoverShelterMaterial(player.x);
    observeDinoPlace(this,zone,time,!plotReturn&&!homeInside);
-   syncPostcardShortcut();renderPostcardMissions();
+   syncPostcardShortcut();renderPostcardMissions();renderRoadChallengeMissions();
   }
   updateExplorerQuest(zone);
   this.nearNpc=near;
@@ -13652,7 +13863,7 @@ $('#actionToolbar')?.addEventListener('click',event=>{
  if(event.target.closest('[data-primary-action]')&&mobileActionsOpen())toggleMobileActions(false);
 });
 $('#scene')?.addEventListener('pointerdown',e=>{if(!e.target.closest?.('#moveLeft,#moveRight')&&mobileActionsOpen())toggleMobileActions(false);},{passive:true});
-function hasDinoDetailPanel(){return $('#streetMailbox')?.hidden===false||$('#dinoConnectionPanel')?.hidden===false||isCoopFossilOpen()||isTttBoardOpen()||isRpsPanel()||isCoopStepsPanel()||$('#plotVisitConfirm')?.hidden===false||$('#fossilPartners')?.hidden===false||$('#fossilPanel')?.hidden===false||$('#caveMemoryPanel')?.hidden===false||$('#dinoDestinations')?.hidden===false||$('#dinoPlanPanel')?.hidden===false||$('#needsPanel')?.hidden===false||$('#dinoMissionsPanel')?.hidden===false||$('#festivalPanel')?.hidden===false||$('#plotGuestPanel')?.hidden===false;}
+function hasDinoDetailPanel(){return $('#dinoRoadChallenge')?.hidden===false||$('#streetMailbox')?.hidden===false||$('#dinoConnectionPanel')?.hidden===false||isCoopFossilOpen()||isTttBoardOpen()||isRpsPanel()||isCoopStepsPanel()||$('#plotVisitConfirm')?.hidden===false||$('#fossilPartners')?.hidden===false||$('#fossilPanel')?.hidden===false||$('#caveMemoryPanel')?.hidden===false||$('#dinoDestinations')?.hidden===false||$('#dinoPlanPanel')?.hidden===false||$('#needsPanel')?.hidden===false||$('#dinoMissionsPanel')?.hidden===false||$('#festivalPanel')?.hidden===false||$('#plotGuestPanel')?.hidden===false;}
 function hasDinoBackLayer(){
  return !!(rexRallyUi.active()||decorMode()||sceneRef?.hillRace||hasDinoDetailPanel()||plazaOpen||
   $('#privateChatOverlay')?.hidden===false||$('#socialHub')?.hidden===false||
@@ -13715,6 +13926,7 @@ function closePlazaChat(){
 }
 function closeSocialHub(){requestedPublicEntry=false;const hub=$('#socialHub');if(hub)hub.hidden=true;dockSocialGameBar();syncTelegramBackButton();}
 function handleAppBack(){
+ if(roadChallenge){closeRoadChallenge();return;}
  if(rexRallyUi.active()){rexRallyUi.dismiss();return;}
  if($('#streetMailbox')?.hidden===false){closeStreetMailbox();return;}
  if(decorMode()){closeRoomDecor();return;}
@@ -13812,6 +14024,7 @@ $('#valleyTogetherPet')?.addEventListener('change',renderValleyTogether);
 $('#valleyTogetherGames')?.addEventListener('click',event=>{
  const button=event.target.closest('button[data-valley-game]');if(button)chooseValleyTogetherGame(button.dataset.valleyGame);
 });
+bindRoadChallenges();
 $('#dinoPostcardRoutes')?.addEventListener('click',e=>{const b=e.target.closest('button[data-postcard-route]');if(b&&!b.disabled)usePostcardStop(b.dataset.postcardRoute,b.dataset.postcardPlace);});
 $('#dinoPostcardShortcut')?.addEventListener('click',e=>{const b=e.currentTarget;capturePostcard(b.dataset.postcardRoute,b.dataset.postcardPlace);});
 $('#dinoMorePlanList')?.addEventListener('click',e=>{const b=e.target.closest('button[data-more-plan]');if(b&&!b.disabled)useMoreDinoPlan(b.dataset.morePlan);});
@@ -14019,6 +14232,7 @@ function maybeBootToFriendInbox(){
  if(!capurexRestoreBlocked&&(bootToFriendInbox||bootToGeneralChat||bootToPrivateChat||bootToPublicPlaza)&&window.Telegram?.WebApp?.initData&&!cloudRestorePending&&localProgressLoaded&&!cloudSaveUnverified)void startGame();
 }
 function suspendProgress(){
+ closeRoadChallenge(false);
  stopDinoAmbience(true);stopScooterRoll(true);
  stopGardenNook();stopMudTrail();stopPteroTrail();stopLakeHerdWatch();stopDinoThermalProp();
  stopHillRace();if(isWaitingFossilInvite())closeCoopFossilGame();closeFossilPartners();closeCaveMemory(false);closeFossilDig(false);closeDinoDestinations(false);stopLakeStone();stopFireflyWatch();stopDinoMealVisual();stopDinoBowl();stopLitterCleaning();stopDinoWash();cancelNeighborGame();stopDinoReunion();stopRainTogether();if(sceneRef?.dinoPlanMotion)setMapRoute(null);clearDinoOffer();closeDinoPlanPanel();
