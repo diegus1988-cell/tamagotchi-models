@@ -3357,6 +3357,26 @@ const SHELTER_DECOR={
  bamboo_fence:{name:'Valla de bambú y sendero',paid:true,detail:'Bambú atado y piedras hasta la puerta.'},
  firefly_garden:{name:'Jardín de luciérnagas',paid:true,detail:'Flores violetas y puntitos de luz.'}
 };
+const DINO_NURSERY_COSMETICS=Object.freeze({
+ nursery_quilt:{name:'Manta de nubes',detail:'Una mantita bordada para el borde del nido.'},
+ nursery_plush:{name:'Triceratops de peluche',detail:'Un compañero blandito junto al nido.'},
+ nursery_mobile:{name:'Móvil de estrellas',detail:'Estrellas doradas y una luna sobre el nido.'},
+ nursery_lamp:{name:'Luz de luciérnaga',detail:'Una lamparita ámbar con un brillo suave.'},
+});
+function readNurseryCosmetics(raw){
+ return Array.isArray(raw)?[...new Set(raw.filter(k=>typeof k==='string'&&Object.hasOwn(DINO_NURSERY_COSMETICS,k)))].slice(0,4):[];
+}
+function nurseryCosmeticsActive(look=shelterAppearance){
+ return readNurseryCosmetics(look?.nursery).filter(ownsShelterProduct);
+}
+function equipNurseryCosmetic(id){
+ if(!Object.hasOwn(DINO_NURSERY_COSMETICS,id)||!ownsShelterProduct(id))return false;
+ const current=new Set(readNurseryCosmetics(shelterAppearance.nursery));
+ if(current.has(id))current.delete(id);else current.add(id);
+ shelterAppearance={...shelterAppearance,nursery:[...current]};
+ if(shelterDraft)shelterDraft.nursery=[...current];
+ saveProgress();return true;
+}
 const DINO_HOUSE_SIGN={house_sign:{name:'Cartel personalizado',detail:'Pon un nombre propio en la fachada y cámbialo las veces que quieras.'}};
 function dinoHouseSign(raw){
  if(typeof raw!=='string')return '';
@@ -3370,7 +3390,7 @@ function readShelter(raw){
  const s=raw&&typeof raw==='object'?raw:{};
  return {
   appearance:{type:owns(SHELTER_TYPES,s.type)?s.type:'house',palette:owns(SHELTER_PALETTES,s.palette)?s.palette:'forest',
-   entry:owns(SHELTER_ENTRIES,s.entry)?s.entry:'arch',decor:owns(SHELTER_DECOR,s.decor)?s.decor:'none',flag:s.flag==='ES'?'ES':'',sign:dinoHouseSign(s.sign)},
+   entry:owns(SHELTER_ENTRIES,s.entry)?s.entry:'arch',decor:owns(SHELTER_DECOR,s.decor)?s.decor:'none',flag:s.flag==='ES'?'ES':'',sign:dinoHouseSign(s.sign),nursery:readNurseryCosmetics(s.nursery)},
   discovered:Array.isArray(s.discovered)?[...new Set(s.discovered.filter(k=>k==='forest'||k==='cave'))]:[]
  };
 }
@@ -10123,10 +10143,34 @@ const bootToGeneralChat=new URLSearchParams(location.search).get('chat')==='1';
 let bootToPrivateChat=new URLSearchParams(location.search).get('private')==='1';
 const bootToPublicPlaza=new URLSearchParams(location.search).get('plaza')==='1';
 let friendInboxPending=null,friendInboxSig='',friendInboxCount=0,friendInboxSeen=null,friendInboxResponse=null,friendInboxWrite=false,friendInboxRevision=0;
-let nurseryPendingCount=0,nurseryRequest=null,nurseryLastFetch=0,nurseryBabies=[],nurserySignature='';
+let nurseryPendingCount=0,nurseryNewsCount=0,nurseryRequest=null,nurseryLastFetch=0,nurseryBabies=[],nurserySignature='';
+let shopGiftUnread=0,shopGiftSignature='',shopGiftWriting=null;
+function renderShopGiftInbox(data){
+ if(!Array.isArray(data.gifts)||!Number.isSafeInteger(data.gift_unread))return;
+ const view=$('#shopGiftInbox'),list=$('#shopGiftInboxList'),status=$('#shopGiftInboxStatus');
+ shopGiftUnread=data.gift_unread;
+ const sig=JSON.stringify(data.gifts);if(sig===shopGiftSignature)return;
+ shopGiftSignature=sig;if(!view||!list)return;
+ view.hidden=!data.gifts.length;list.replaceChildren();
+ for(const entry of data.gifts){
+  const buttons=entry.seen?[]:[makeSocialButton('Marcar como visto',async()=>{
+   if(shopGiftWriting)return;
+   const pending=friendInboxPending;
+   shopGiftWriting=entry.id;friendInboxRevision++;if(status)status.textContent='';
+   try{
+    if(pending)await pending;
+    const updated=await socialApi('/api/social/inbox',{kind:'shop_gift_seen',id:entry.id});
+    renderShopGiftInbox(updated);updateFriendInboxBell();
+   }catch(e){if(status)status.textContent=e.message;}
+   finally{shopGiftWriting=null;}
+  })];
+  const card=onlinePetCard({name:(entry.seen?'':'🔔 ')+'🎁 '+entry.sender+' te regaló '+entry.title},buttons);
+  list.append(card);
+ }
+}
 function friendInboxOpen(){return !$('#socialHub')?.hidden&&!$('#socialInboxPanel')?.hidden;}
 function updateFriendInboxBell(){
- const {unread,pending,total:count}=inboxBadgeState({messages:privateUnread.size,news:plotInboxUnread,friends:friendInboxCount+nurseryPendingCount,invites:onlineMeetBadge});
+ const {unread,pending,total:count}=inboxBadgeState({messages:privateUnread.size,news:plotInboxUnread+nurseryNewsCount+shopGiftUnread,friends:friendInboxCount+nurseryPendingCount,invites:onlineMeetBadge});
  syncInboxSummary(unread,pending);
  for(const id of ['gameInboxCount','tabInboxCount']){
   const badge=$('#'+id);if(!badge)continue;badge.hidden=!count;badge.textContent=count>99?'99+':String(count);
@@ -10160,12 +10204,13 @@ function renderFriendInbox(data){
  if(data.count>data.requests.length){const more=document.createElement('small');more.textContent='Mostrando las solicitudes más recientes. Al responder, aparecerán las demás.';list.append(more);}
 }
 function loadFriendInbox(force=false){
- if(friendInboxWrite||hiddenAt||!capuOnlineAccount()||!force&&!onlineRegistered)return;
+ if(friendInboxWrite||shopGiftWriting||hiddenAt||!capuOnlineAccount()||!force&&!onlineRegistered)return;
  if(friendInboxPending)return friendInboxPending;
  const status=$('#friendInboxStatus'),revision=friendInboxRevision;
  friendInboxPending=fetch('/api/social/inbox',{headers:apiHeaders(),cache:'no-store',signal:globalThis.AbortSignal?.timeout?.(8500)}).then(async r=>{
   const data=await r.json();if(!r.ok||!Array.isArray(data.requests)||!Number.isSafeInteger(data.count))throw Error(data.error||'No se pudieron cargar los avisos.');
   if(friendInboxWrite||revision!==friendInboxRevision)return;
+  renderShopGiftInbox(data);
   const prev=friendInboxSeen;
   inboxRequestCheckFailed=false;friendInboxResponse=data;friendInboxCount=data.count;friendInboxSeen=new Set(data.requests.map(x=>x.target));
   updateFriendInboxBell();
@@ -10556,13 +10601,24 @@ async function refreshDinoNursery(force=false){
  nurseryLastFetch=Date.now();
  nurseryRequest=socialApi('/api/social/family?view=home').then(data=>{
   if(!Array.isArray(data.requests)||!Array.isArray(data.babies))return;
-  nurseryPendingCount=data.requests.length;nurseryBabies=data.babies;updateFriendInboxBell();
+  const news=Array.isArray(data.news)?data.news:[];
+  nurseryPendingCount=data.requests.length;nurseryNewsCount=news.length;nurseryBabies=data.babies;updateFriendInboxBell();
   const sig=JSON.stringify(data);if(nurserySignature===sig)return;nurserySignature=sig;
   const inbox=$('#familyInboxList');
   if(inbox){inbox.replaceChildren();for(const e of data.requests){
    const answer=async action=>{await socialApi('/api/social/family',{target:e.target,action,request_id:e.request_id});toast(action==='accept'?'🥚 ¡Tenéis un huevo en el nido!':'Propuesta descartada.');await refreshDinoNursery(true);};
    inbox.append(onlinePetCard({name:e.name+' propone tener un huevo'},[makeSocialButton('Aceptar el huevo',()=>answer('accept')),makeSocialButton('Ahora no',()=>answer('decline'))]));
   }}
+  const nurseryNews=$('#familyNews'),newsList=$('#familyNewsList');
+  if(nurseryNews&&newsList){
+   nurseryNews.hidden=!news.length;newsList.replaceChildren();
+   for(const e of news){
+    const name=e.phase==='egg'?'🥚 Hay un huevo nuevo en tu refugio.':'🐣 ¡Ha nacido '+e.name+'!';
+    newsList.append(onlinePetCard({name},[makeSocialButton('Marcar como visto',async()=>{
+     await socialApi('/api/social/family',{action:'notice_read',request_id:e.id,phase:e.phase});await refreshDinoNursery(true);
+    })]));
+   }
+  }
   const panel=$('#dinoNurseryPanel'),box=$('#dinoNurseryList');
   if(panel&&box){panel.hidden=!nurseryBabies.length;box.replaceChildren(...nurseryBabies.map(nurseryLine));}
  }).catch(()=>{}).finally(()=>{nurseryRequest=null;});
@@ -10570,7 +10626,7 @@ async function refreshDinoNursery(force=false){
 }
 function drawDinoNursery(scene){
  const current=homeInside&&!guestShelter&&!invitedShelter&&!decorMode()?nurseryBabies[0]:null;
- const sig=current?[current.id,current.stage,current.color,current.markings].join('-'):'';
+ const equipped=nurseryCosmeticsActive(),sig=current?[current.id,current.stage,current.color,current.markings,...equipped].join('-'):'';
  if(scene.nurseryArt&&scene.nurseryArtKey===sig)return;
  scene.nurseryArt?.destroy();scene.nurseryArt=null;scene.nurseryArtKey=sig;
  if(!current)return;
@@ -10588,7 +10644,62 @@ function drawDinoNursery(scene){
   art.fillStyle(marks,.9);art.fillCircle(-7,-16,3);art.fillCircle(-15,-13,2.5);
   art.fillStyle(0x244138,1);art.fillCircle(17,-29,3);art.fillStyle(0xfff9e3,1);art.fillCircle(18,-30,1);
  }
+ paintNurseryCosmetics(art,equipped);
  scene.nurseryArt=art;
+}
+function paintNurseryCosmetics(g,ids){
+ if(ids.includes('nursery_quilt')){
+  g.fillStyle(0x567eb0,.98);g.fillRoundedRect(-21,2,43,12,4);
+  g.fillStyle(0x95bdcf,.94);g.fillEllipse(0,3,44,7);
+  for(const [x,y] of [[-13,6],[1,8],[14,6]]){
+   g.fillStyle(0xf6efda,1);g.fillEllipse(x,y,7,3);g.fillCircle(x-1,y-1,2.1);
+  }
+  g.lineStyle(1,0x354c7b,.9);g.lineBetween(-17,12,18,12);
+ }
+ if(ids.includes('nursery_plush')){
+  const x=-42;
+  g.fillStyle(0x3e463f,.20);g.fillEllipse(x,9,23,5);
+  g.fillStyle(0x7aa68b,1);g.fillEllipse(x,0,20,13);g.fillEllipse(x+7,-7,14,13);
+  g.fillStyle(0xa6c49c,1);g.fillEllipse(x+1,-9,10,14);
+  g.fillStyle(0xf1dbac,1);g.fillTriangle(x+7,-10,x+12,-11,x+10,-16);g.fillTriangle(x+11,-6,x+16,-7,x+12,-9);
+  g.fillStyle(0x2d4943,1);g.fillCircle(x+9,-7,1.3);
+ }
+ if(ids.includes('nursery_mobile')){
+  g.lineStyle(1.7,0xa88b5c,1);g.lineBetween(19,-35,19,-68);g.lineBetween(19,-68,-17,-66);
+  for(const [x,y] of [[-14,-53],[0,-46],[13,-51]]){
+   g.lineStyle(.85,0xbd9e62,.95);g.lineBetween(x,-66,x,y);
+   g.fillStyle(0xf3cb79,1);
+   if(x===0){g.fillCircle(x,y+3,4);g.fillStyle(0xc5ac69,1);g.fillCircle(x+2,y+2,2.7);}
+   else{g.fillTriangle(x-3,y+3,x,y-1,x+3,y+3);g.fillTriangle(x-3,y+1,x,y+5,x+3,y+1);}
+  }
+ }
+ if(ids.includes('nursery_lamp')){
+  const x=43,y=-9;
+  for(let i=4;i>0;i--){g.fillStyle(0xffcf70,.035+i*.009);g.fillCircle(x,y,5+i*4);}
+  g.fillStyle(0x6a764c,1);g.fillRoundedRect(x-9,y-7,18,21,5);
+  g.fillStyle(0xffd877,1);g.fillRoundedRect(x-6,y-4,12,14,4);
+  g.lineStyle(1,0xe29d4f,.9);g.lineBetween(x,y-3,x,y+9);
+  g.fillStyle(0xfff0a3,1);g.fillCircle(x-2,y+2,1.5);g.fillCircle(x+3,y+5,1.1);
+ }
+}
+function createNurseryShopPreview(id){
+ const box=document.createElement('figure');box.className='nursery-shop-preview';
+ const canvas=document.createElement('canvas');canvas.width=220;canvas.height=132;canvas.setAttribute('role','img');canvas.setAttribute('aria-label','Vista previa: '+DINO_NURSERY_COSMETICS[id].name);
+ const c=canvas.getContext('2d');if(!c)return box;
+ c.translate(110,97);c.scale(1.18,1.18);
+ const color=(n,a)=>'rgba('+((n>>16)&255)+','+((n>>8)&255)+','+(n&255)+','+a+')';
+ const g={fillStyle:(n,a)=>c.fillStyle=color(n,a),lineStyle:(sw,n,a)=>{c.lineWidth=sw;c.strokeStyle=color(n,a);},
+ fillCircle:(x,y,r)=>{c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fill();},
+ fillEllipse:(x,y,w,h)=>{c.beginPath();c.ellipse(x,y,w/2,h/2,0,0,Math.PI*2);c.fill();},
+ lineBetween:(x,y,u,v)=>{c.beginPath();c.moveTo(x,y);c.lineTo(u,v);c.stroke();},
+ fillTriangle:(x,y,u,v,a,b)=>{c.beginPath();c.moveTo(x,y);c.lineTo(u,v);c.lineTo(a,b);c.closePath();c.fill();},
+ fillRoundedRect:(x,y,w,h,r)=>{c.beginPath();if(c.roundRect)c.roundRect(x,y,w,h,r);else c.rect(x,y,w,h);c.fill();}};
+ g.fillStyle(0x594e46,.32);g.fillEllipse(0,8,66,13);g.fillStyle(0x976239,1);g.fillEllipse(0,2,61,24);
+ g.fillStyle(0x9ebd84,1);g.fillEllipse(-5,-13,31,22);g.fillEllipse(11,-28,28,25);
+ g.fillStyle(0x32433a,1);g.fillCircle(17,-29,3);g.fillStyle(0xf9eed8,1);g.fillCircle(18,-30,1);
+ paintNurseryCosmetics(g,[...new Set([...nurseryCosmeticsActive(),id])]);
+ const desc=document.createElement('figcaption');desc.textContent='Vista previa en tu nido. Solo decorativo.';
+ box.append(canvas,desc);return box;
 }
 function initDinoLookControls(){
  const panel=$('#dinoAppearancePanel'),select=$('#dinoLookColor'),custom=$('#dinoLookCustom'),apply=$('#dinoLookApply'),msg=$('#dinoLookStatus');
@@ -13107,7 +13218,7 @@ async function startGame(){
  openingReunionAway=localSave?Math.max(0,Date.now()-saveTime(localSave)):0;
  careMemory=writeDinoAlbumStage(careMemory,ageInfo().stage,careCalendarDay());
  saveCreation();gameStarted=true;notePetInteraction();$('#petTitle').textContent=petName;reflectPetSex();saveProgress();
- if(capuSyncMode==='android'||shelterAppearance.sign||owns(LUXURY_SHELTERS,shelterAppearance.type)||SHELTER_DECOR[shelterAppearance.decor]?.paid||dinoVehicle!=='scooter'||Object.keys(dinoWardrobe).length)loadShelterShop();
+ if(capuSyncMode==='android'||readNurseryCosmetics(shelterAppearance.nursery).length||shelterAppearance.sign||owns(LUXURY_SHELTERS,shelterAppearance.type)||SHELTER_DECOR[shelterAppearance.decor]?.paid||dinoVehicle!=='scooter'||Object.keys(dinoWardrobe).length)loadShelterShop();
  $('#creation').hidden=true;$('#game').hidden=false;syncDinoOffer();
  const webApp=window.Telegram?.WebApp;syncDinoTelegramChrome(webApp,true);try{webApp?.ready?.();webApp?.expand?.();if(webApp?.isVersionAtLeast?.('7.7'))webApp.disableVerticalSwipes?.();}catch(error){console.warn('Telegram no pudo ajustar la pantalla',error);}
  bindDinoViewport();
@@ -14414,7 +14525,8 @@ function renderShelterEditor(){
   {id:'ride',label:'🚲 Vehículos',key:'ride',entries:Object.entries(DINO_SHOP_VEHICLES)},
   {id:'refuge',label:'🏰 Refugios de lujo',key:'type',entries:Object.entries(LUXURY_SHELTERS)},
   {id:'design',label:'🎨 Diseños de exterior',key:'decor',entries:Object.entries(SHELTER_DECOR).filter(([,v])=>v.paid)},
-  {id:'design',label:'🪧 Cartel de la fachada',key:'sign',entries:Object.entries(DINO_HOUSE_SIGN)}
+  {id:'design',label:'🪧 Cartel de la fachada',key:'sign',entries:Object.entries(DINO_HOUSE_SIGN)},
+  {id:'nursery',label:'🪺 Bebé y nido',key:'nursery',entries:Object.entries(DINO_NURSERY_COSMETICS)}
  ];
  for(const {id:section,label,key,entries} of groups){
   if(dinoShopFilter!=='all'&&dinoShopFilter!==section)continue;
@@ -14422,7 +14534,7 @@ function renderShelterEditor(){
   group.className='shelter-shop-group';heading.textContent=label;group.append(heading);list.append(group);
   for(const [id,product] of entries){
    const item=shelterShop?.items?.find(i=>i.id===id),owned=item?.owned===true||id==='scooter';
-   const repeat=key==='supplies',equipped=key==='wear'?dinoWardrobeEquipped(id):key==='ride'&&dinoVehicle===id;
+   const repeat=key==='supplies',equipped=key==='wear'?dinoWardrobeEquipped(id):key==='nursery'?nurseryCosmeticsActive().includes(id):key==='ride'&&dinoVehicle===id;
    const row=document.createElement('div'),detail=document.createElement('div'),title=document.createElement('strong'),meta=document.createElement('small');
    row.className='shelter-shop-item';row.dataset.shelterSku=id;title.textContent=product.name;
    if(product.detail){const description=document.createElement('small');description.textContent=product.detail;detail.append(title,description);}
@@ -14430,6 +14542,16 @@ function renderShelterEditor(){
    meta.className='shelter-product-state';
    meta.textContent=item?.refund_review?'Cargo en revisión · /paysupport':equipped?'Equipado':owned?(id==='scooter'?'Siempre disponible':item?.gifted?'🎁 Regalo recibido':'En tu colección'):item?(admin?'Gratis · administrador':item.stars+' Telegram Stars'+(repeat?' · paquete':' · pago único')):repeat?'Se compra desde Telegram':'Disponible en la tienda de Telegram';
    detail.append(meta);row.append(detail);
+   if(key==='nursery'){
+    const view=makeSocialButton(dinoShopPreview===id?'Ocultar':'Ver en el nido',()=>{dinoShopPreview=dinoShopPreview===id?null:id;renderShelterEditor();});
+    view.dataset.shopFocus='swatch-'+id;view.setAttribute('aria-label','Vista previa de '+product.name);row.append(view);
+    if(owned){
+     const toggle=makeSocialButton(equipped?'Quitar del nido':'Poner en el nido',()=>{
+      if(equipNurseryCosmetic(id)){renderShelterEditor();setShelterStatus(equipped?'Accesorio retirado.':nurseryBabies.length?'Accesorio puesto en tu nido.':'Guardado. Se verá cuando tengas un huevo o una cría.');}
+     });
+     toggle.dataset.shopFocus='equip-'+id;row.append(toggle);
+    }
+   }
    if(key==='sign'){
     const signButton=document.createElement('button');signButton.type='button';signButton.textContent=owned?'Editar cartel':'Ver cartel';
     signButton.dataset.shopFocus='sign-'+id;
@@ -14477,7 +14599,7 @@ function renderShelterEditor(){
     buy.setAttribute('aria-label',admin?'Recoger '+product.name+' gratis':'Comprar '+product.name+' por '+item.stars+' Telegram Stars');
     buy.addEventListener('click',()=>purchaseShelterItem(item));row.append(buy);
    }
-   if(enabled&&!repeat&&item&&shelterShop?.gift_friends?.length){
+   if(enabled&&!repeat&&item&&item.giftable!==false&&shelterShop?.gift_friends?.length){
     const detailGift=document.createElement('details'),caption=document.createElement('summary');caption.textContent='🎁 Regalar';detailGift.append(caption);
     const select=document.createElement('select');select.setAttribute('aria-label','Amigo que recibe '+product.name);
     select.append(new Option('Elige un amigo',''),...shelterShop.gift_friends.map(f=>new Option(f.name,f.id)));
@@ -14486,6 +14608,7 @@ function renderShelterEditor(){
    }
    group.append(row);
    if(dinoShopPreview===id&&(key==='ride'||key==='wear'))group.append(createCatalogPreview(key,id,product.name));
+   else if(dinoShopPreview===id&&key==='nursery')group.append(createNurseryShopPreview(id));
   }
  }
  if(previous)[...list.querySelectorAll('button[data-shop-focus]')].find(b=>b.dataset.shopFocus===previous)?.focus({preventScroll:true});
