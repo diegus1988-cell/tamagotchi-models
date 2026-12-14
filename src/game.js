@@ -870,13 +870,53 @@ function writeDinoPlaceVisit(memory,key,today){
 }
 const ROAD_CHALLENGES=Object.freeze({
  gym:{place:'road-right-gym',icon:'🪵',name:'Salto de troncos',detail:'Salta cuando el marcador entre en la franja verde. Acierta 3 de 4.'},
- butterfly:{place:'road-left-butterfly',icon:'🦋',name:'Escondite de mariposas',detail:'Mira en qué flores se posan las mariposas y tócalas en el mismo orden.'}
+ butterfly:{place:'road-left-butterfly',icon:'🦋',name:'Escondite de mariposas',detail:'Mira en qué flores se posan las mariposas y tócalas en el mismo orden.'},
+ water:{place:'road-right-water',icon:'💧',name:'Canales de agua',detail:'Toca los canales para girarlos y lleva el agua desde la fuente hasta la charca. Tres tableros, sin cronómetro.'}
 });
+const WATER_BOARD_SOLUTIONS=Object.freeze([
+ Object.freeze([10,12,5,6,3,12,9,10,3]),
+ Object.freeze([12,3,9,5,10,12,3,10,10]),
+ Object.freeze([10,10,12,5,6,9,6,3,10])
+]);
+const WATER_PIPE_ARMS=Object.freeze([[1,32,0,'arriba'],[2,64,32,'derecha'],[4,32,64,'abajo'],[8,0,32,'izquierda']]);
+function rotateWaterPipe(mask,turns=1){
+ for(let i=0;i<turns%4;i++)mask=((mask<<1)&15)|(mask>>3);
+ return mask;
+}
+function waterPipeFlow(board){
+ if(!Array.isArray(board)||board.length!==9||!(board[0]&8))return {wet:[],solved:false};
+ const wet=new Set([0]),queue=[0];
+ for(let i=0;i<queue.length;i++){
+  const pos=queue[i],mask=board[pos],col=pos%3,row=Math.floor(pos/3);
+  const links=[[1,row>0?pos-3:-1,4],[2,col<2?pos+1:-1,8],[4,row<2?pos+3:-1,1],[8,col>0?pos-1:-1,2]];
+  for(const [arm,other,opposite] of links)if((mask&arm)&&other>=0&&!wet.has(other)&&(board[other]&opposite)){
+   wet.add(other);queue.push(other);
+  }
+ }
+ return {wet:[...wet],solved:wet.has(8)&&!!(board[8]&2)};
+}
+function newWaterBoard(round,rng=Math.random){
+ const source=WATER_BOARD_SOLUTIONS[round]??WATER_BOARD_SOLUTIONS[0];
+ const board=source.map(p=>rotateWaterPipe(p,Math.min(3,Math.max(0,Math.floor(rng()*4)))));
+ // Always begin unsolved, even if a shuffle happened to preserve a valid route.
+ if(waterPipeFlow(board).solved){while(board[0]&8)board[0]=rotateWaterPipe(board[0]);}
+ return board;
+}
+function pipeSvg(ns='http://www.w3.org/2000/svg'){
+ const el=document.createElementNS(ns,'svg');el.setAttribute('viewBox','0 0 64 64');
+ el.setAttribute('aria-hidden','true');el.setAttribute('focusable','false');
+ for(const [name,width] of [['edge',24],['case',17],['water',9]]){
+  const line=document.createElementNS(ns,'path');line.setAttribute('class','water-pipe-'+name);line.setAttribute('stroke-width',String(width));line.setAttribute('fill','none');el.append(line);
+ }
+ return el;
+}
+
+function roadDiscoveryBit(kind){return kind==='gym'?1:kind==='butterfly'?2:kind==='water'?4:0;}
 function readRoadChallengeAlbum(raw,today=postcardDay()){
  const records=new Map();
  for(const row of (Array.isArray(raw)?raw:[]).slice(-80)){
   if(!Array.isArray(row)||row.length!==3)continue;
-  const [day,kind,best]=row,max=kind==='gym'?4:kind==='butterfly'?3:0;
+  const [day,kind,best]=row,max=kind==='gym'?4:roadDiscoveryBit(kind)?3:0;
   if(!Number.isSafeInteger(day)||day<today-23||day>today||typeof kind!=='string'||!Object.hasOwn(ROAD_CHALLENGES,kind)||
    !Number.isInteger(best)||best<3||best>max)continue;
   const key=day+':'+kind;
@@ -905,7 +945,7 @@ function readDinoAlbum(raw,today,habits=[]){
  }
  const albumDays=[...found].sort((a,b)=>a[0]-b[0]).slice(-DINO_ALBUM_KEEP);
  const postcardAlbum=readPostcardAlbum(raw?.postcardAlbum),roadChallengeAlbum=readRoadChallengeAlbum(raw?.roadChallengeAlbum);
- const roadDiscoveries=(Number.isInteger(raw?.roadDiscoveries)?raw.roadDiscoveries&3:0)|roadChallengeAlbum.reduce((bits,row)=>bits|(row[1]==='gym'?1:2),0);
+ const roadDiscoveries=(Number.isInteger(raw?.roadDiscoveries)?raw.roadDiscoveries&7:0)|roadChallengeAlbum.reduce((bits,row)=>bits|roadDiscoveryBit(row[1]),0);
  const guests=new Map();
  for(const entry of (Array.isArray(raw?.albumNeighbors)?raw.albumNeighbors:[]).slice(0,48)){
   if(!Array.isArray(entry)||!validDay(entry[0])||!Number.isInteger(entry[1])||entry[1]<1||entry[1]>=(1<<(DINO_NEIGHBOR_NAMES.length*2)))continue;
@@ -1018,7 +1058,7 @@ function dinoAlbumRows(memory,today,{neighborDetail=true,showPlaces=true}={}){
  }
  if(showPlaces)for(const [day,id,best] of a.roadChallengeAlbum??[]){
   const game=ROAD_CHALLENGES[id],list=rows.get(day)??[];
-  list.push({id:'road-challenge-'+id,icon:game.icon,line:id==='gym'?'Superasteis el Salto de troncos en el Gimnasio de Troncos.':'Completasteis las tres rondas del Escondite de mariposas.'});rows.set(day,list);
+  list.push({id:'road-challenge-'+id,icon:game.icon,line:id==='gym'?'Superasteis el Salto de troncos en el Gimnasio de Troncos.':(id==='water'?'Llevasteis el agua hasta las tres charcas en el Parque del Agua.':'Completasteis las tres rondas del Escondite de mariposas.')});rows.set(day,list);
  }
  a.albumMilestones.forEach((day,i)=>{if(!day)return;const list=rows.get(day)??[];list.push({id:'age-'+(i+1),icon:'🎂',line:DINO_ALBUM_MILESTONE_TEXT[i]});rows.set(day,list);});
  return [...rows].sort((a,b)=>b[0]-a[0]);
@@ -5920,7 +5960,7 @@ const DINO_TAP_LABELS=Object.freeze({
  pterosaur:'Seguir al pterosaurio',mud:'Examinar la huella',firefly:'Observar las luciérnagas',
  hillrace:'Correr con Luna',obsidian:'Recoger la obsidiana',
  road_park:'Descansar en el parque',road_memorial:'Recordar en el cementerio',
- road_butterfly:'Escondite de mariposas',road_gym:'Salto de troncos',road_water:'Beber en el parque del agua',
+ road_butterfly:'Escondite de mariposas',road_gym:'Salto de troncos',road_water:'Abrir Parque del Agua',
  road_picnic:'Descansar en el merendero',road_return:'Volver al valle'
 });
 function worldTapTarget(scene){
@@ -5984,8 +6024,8 @@ function syncWorldTapButton(scene,hint,t){
  if(hint.label!==label){hint.label=label;button.setAttribute('aria-label',label);button.title=label;}
  const caption=button.querySelector('.dino-door-caption');
  if(caption){
-  const challenge=t.spot?.kind==='gym'||t.spot?.kind==='butterfly';
-  const shown=t.land?(t.land.canEnter?'Entrar':'Tocar puerta'):challenge?(t.spot.kind==='gym'?'Jugar a los saltos':'Jugar a las mariposas'):'';
+  const challenge=t.spot?.kind==='gym'||t.spot?.kind==='butterfly'||t.spot?.kind==='water';
+  const shown=t.land?(t.land.canEnter?'Entrar':'Tocar puerta'):challenge?(t.spot.kind==='gym'?'Jugar a los saltos':t.spot.kind==='water'?'Beber o jugar':'Jugar a las mariposas'):'';
   caption.hidden=!shown;if(caption.textContent!==shown)caption.textContent=shown;
  }
 }
@@ -8872,7 +8912,7 @@ let roadChallenge=null;
 function nearestRoadChallenge(kind){
  const scene=sceneRef,street=neighborhood;
  if(!scene||!street||!player?.active||homeInside||plotReturn||scene.parcelView||isSleeping||liveMeetVisit||
-   hiddenAt||street.ball||street.opening||(kind==='gym'?street.side!=='right':street.side!=='left'))return null;
+   hiddenAt||street.ball||street.opening||(kind==='butterfly'?street.side!=='left':street.side!=='right'))return null;
  const spot=streetLandmarkNear(street,logicalRoadX(player.x,scene));
  return spot?.kind===kind?spot:null;
 }
@@ -8932,23 +8972,24 @@ function openRoadChallenge(kind){
  beginCareBeat(3600000);run.beat=sceneRef.careBeatUntil;roadChallenge=run;
  panel.dataset.kind=kind;panel.hidden=false;
  $('#dinoRoadTitle').textContent=def.icon+' '+def.name;$('#dinoRoadHow').textContent=def.detail;
- $('#dinoRoadGym').hidden=kind!=='gym';$('#dinoRoadGarden').hidden=kind!=='butterfly';
+ $('#dinoRoadGym').hidden=kind!=='gym';$('#dinoRoadGarden').hidden=kind!=='butterfly';$('#dinoRoadWater').hidden=kind!=='water';
  $('#dinoRoadPractice').checked=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches===true;
  paintRoadChallenge(run);
  syncTelegramBackButton();$('#dinoRoadStart').focus({preventScroll:true});
 }
 function paintRoadChallenge(run){
- const intro=run.state==='intro',result=run.state==='result',isGym=run.kind==='gym';
+ const intro=run.state==='intro',result=run.state==='result',isGym=run.kind==='gym',isWater=run.kind==='water';
  const start=$('#dinoRoadStart');start.hidden=!intro&&!result;start.textContent=result?'Volver a jugar':'Empezar';
  $('#dinoRoadPracticeRow').hidden=!isGym||!intro&&!result;
  $('#dinoRoadJump').hidden=!isGym||intro||result;
  $('#dinoRoadBar').hidden=!isGym||intro||result||run.practice;
  $('#dinoRoadLook').hidden=isGym||run.state!=='recall';
  const board=$('#dinoRoadFlowers');board.hidden=isGym||intro||result;
- const progress=isGym?'Aciertos: '+run.score+' · Saltos: '+run.round+'/4':'Rondas superadas: '+run.round+'/3';
+ const progress=isGym?'Aciertos: '+run.score+' · Saltos: '+run.round+'/4':isWater?'Charcas llenas: '+run.round+'/3':'Rondas superadas: '+run.round+'/3';
  $('#dinoRoadProgress').textContent=progress;
  $('#dinoRoadStatus').textContent=run.message??(intro?'¿Listos?':'');
- if(!isGym){
+ if(isWater)paintWaterBoard(run);
+ if(run.kind==='butterfly'){
   const step=run.cursor??0,show=run.state==='look',visible=show?run.sequence?.[run.preview??0]:-1;
   for(const b of board.querySelectorAll('button')){
    const i=+b.dataset.streetFlower;
@@ -8973,7 +9014,7 @@ function beginRoadChallenge(){
   }
   if(!run.practice)run.raf=requestAnimationFrame(draw);
   paintRoadChallenge(run);$('#dinoRoadJump').focus({preventScroll:true});
- }else newRoadFlowerRound(run);
+ }else if(run.kind==='water')beginWaterBoard(run);else newRoadFlowerRound(run);
 }
 function roadGymJump(){
  const run=roadChallenge,now=performance.now();
@@ -9025,13 +9066,14 @@ function finishRoadChallenge(run,success){
  run.state='result';run.message=success?'¡Reto completado! Se guarda en Recuerdos.':'Necesitas acertar 3 saltos. Puedes volver a intentarlo.';
  if(success){
   const day=postcardDay(),prior=readRoadChallengeAlbum(careMemory.roadChallengeAlbum,day);
-  careMemory={...careMemory,roadDiscoveries:(careMemory.roadDiscoveries??0)|(run.kind==='gym'?1:2)|prior.reduce((bits,r)=>bits|(r[1]==='gym'?1:2),0),roadChallengeAlbum:readRoadChallengeAlbum([...prior,[day,run.kind,run.score]],day)};
+  careMemory={...careMemory,roadDiscoveries:(careMemory.roadDiscoveries??0)|roadDiscoveryBit(run.kind)|prior.reduce((bits,r)=>bits|roadDiscoveryBit(r[1]),0),roadChallengeAlbum:readRoadChallengeAlbum([...prior,[day,run.kind,run.score]],day)};
   if(!prior.some(r=>r[0]===day&&r[1]===run.kind))showPetThought('🏅');
   saveProgress();renderDinoAlbum();
  }
  paintRoadChallenge(run);$('#dinoRoadStart')?.focus({preventScroll:true});
 }
 function bindRoadChallenges(){
+ bindWaterChallenge();
  $('#dinoRoadClose')?.addEventListener('click',()=>closeRoadChallenge());
  $('#dinoRoadStart')?.addEventListener('click',beginRoadChallenge);
  $('#dinoRoadJump')?.addEventListener('click',roadGymJump);
@@ -9044,6 +9086,60 @@ function bindRoadChallenges(){
   b.setAttribute('aria-label','Flor, fila '+(1+Math.floor(i/3))+', columna '+(1+i%3));b.textContent='🌿';board.append(b);
  }
  board?.addEventListener('click',e=>{const b=e.target.closest('button[data-street-flower]');if(b&&!b.disabled)chooseRoadFlower(Number(b.dataset.streetFlower));});
+}
+
+function beginWaterBoard(run){
+ if(!roadChallengeValid(run))return;
+ run.waterStart=newWaterBoard(run.round);run.waterBoard=[...run.waterStart];run.state='pipes';
+ run.message='Gira los canales para llevar el agua de la fuente a la charca.';
+ paintRoadChallenge(run);$('#dinoWaterBoard button')?.focus({preventScroll:true});
+}
+function paintWaterBoard(run){
+ const play=run.state==='pipes',linked=run.state==='pipe-win',open=play||linked;
+ $("#dinoRoadWaterDrink").hidden=run.state!=="intro"&&run.state!=="result";
+ $('#dinoWaterPuzzle').hidden=!open;$('#dinoWaterNext').hidden=!linked;
+ $('#dinoWaterReset').hidden=!play;
+ let water={wet:[],solved:false};
+ if(run.waterBoard)water=waterPipeFlow(run.waterBoard);
+ for(const btn of $('#dinoWaterBoard').querySelectorAll('button')){
+  const i=+btn.dataset.waterTile,mask=run.waterBoard?.[i]??0,wet=water.wet.includes(i);
+  btn.dataset.wet=String(wet);btn.disabled=!play;
+  const [a,b]=WATER_PIPE_ARMS.filter(([bit])=>mask&bit);
+  if(!a||!b)continue;
+  const d=mask===5||mask===10?`M${a[1]},${a[2]} L${b[1]},${b[2]}`:`M${a[1]},${a[2]} Q32,32 ${b[1]},${b[2]}`;
+  if(btn.dataset.mask!==String(mask)){
+   btn.dataset.mask=String(mask);btn.querySelectorAll('path').forEach(p=>p.setAttribute('d',d));
+  }
+  btn.setAttribute('aria-label','Fila '+(1+Math.floor(i/3))+', columna '+(1+i%3)+': '+a[3]+' y '+b[3]+(wet?' · con agua':'')+(i===0?' · entrada de la fuente':i===8?' · salida a la charca':''));
+ }
+}
+function turnWaterTile(index){
+ const run=roadChallenge;
+ if(!run||run.kind!=='water'||run.state!=='pipes'||!roadChallengeValid(run)||!Number.isInteger(index)||index<0||index>=9)return;
+ run.waterBoard[index]=rotateWaterPipe(run.waterBoard[index]);notePetInteraction();
+ if(waterPipeFlow(run.waterBoard).solved){
+  run.round++;run.score=run.round;showPetThought('💦');
+  if(run.round===3){finishRoadChallenge(run,true);return;}
+  run.state='pipe-win';run.message='¡El agua ha llegado a la charca!';
+  paintRoadChallenge(run);$('#dinoWaterNext').focus({preventScroll:true});return;
+ }
+ paintWaterBoard(run);
+}
+function bindWaterChallenge(){
+ const board=$('#dinoWaterBoard');
+ for(let i=0;board&&i<9;i++){
+  const btn=document.createElement('button');btn.type='button';btn.dataset.waterTile=String(i);btn.className='water-pipe-tile';btn.append(pipeSvg());board.append(btn);
+ }
+ board?.addEventListener('click',e=>{const b=e.target.closest('button[data-water-tile]');if(b&&!b.disabled)turnWaterTile(+b.dataset.waterTile);});
+ $('#dinoWaterNext')?.addEventListener('click',()=>{const r=roadChallenge;if(r?.kind==='water'&&r.state==='pipe-win')beginWaterBoard(r);});
+ $('#dinoWaterReset')?.addEventListener('click',()=>{
+  const r=roadChallenge;if(r?.kind!=='water'||r.state!=='pipes'||!roadChallengeValid(r))return;
+  r.waterBoard=[...r.waterStart];r.message='Canal reiniciado.';paintRoadChallenge(r);$('#dinoWaterBoard button')?.focus({preventScroll:true});
+ });
+ $('#dinoRoadWaterDrink')?.addEventListener('click',()=>{
+  const r=roadChallenge;if(r?.kind!=='water'||!roadChallengeValid(r))return;
+  closeRoadChallenge(false);performAction('drink');
+ });
 }
 
 function streetLandmarkNear(path,x,reach=130){
@@ -9064,7 +9160,6 @@ function useStreetLandmark(spot){
   leaveNeighborhood();setPlotScenePlacement(entry,OUTDOOR_SPAWN_Y,false);
   player.setFlipX(lastSide==='right');markDinoPlacement();saveProgress();toast('🌿 De vuelta al valle.');return;
  }
- if(spot.kind==='water'){performAction('drink');return;}
  if(spot.kind==='park'||spot.kind==='picnic'){performAction('pet');toast((spot.kind==='park'?'🌿 Un descanso entre helechos con ':'🧺 Un descanso en el merendero con ')+petName+'.');return;}
  showPetThought('🌼');toast('🌼 '+spot.title+' · Un rincón tranquilo para recordar a los dinos del valle.');
 }
@@ -12713,7 +12808,7 @@ function performAction(kind,touchStroke=false,touchHand=0){
  if(actionLock&&lastCareCommand===kind)return;
  actionLock=true;lastCareCommand=kind;clearTimeout(careUnlockTimer);
  careUnlockTimer=setTimeout(()=>{actionLock=false;lastCareCommand='';},420);
- const x=player.x,nearRiver=x>3930&&x<4300,nearLake=x>530&&x<1170,streetWater=streetLandmarkNear(neighborhood,x)?.kind==='water';
+ const x=player.x,nearRiver=x>3930&&x<4300,nearLake=x>530&&x<1170,streetWater=streetLandmarkNear(neighborhood,logicalRoadX(x))?.kind==='water';
  if(kind==='pet'){
    const now=Date.now(),recent=now<comfortUntil;comfortUntil=now+5200;
    if(!recent)meters.happiness=Math.min(100,meters.happiness+9);
@@ -12972,7 +13067,7 @@ function mapRoadGuideState(g,scene){
   return {key:'wait',label:'No disponible',hint:'Vuelve a tu Tierra para jugar'};
  if(isSleeping)return {key:'wait',label:'En pausa',hint:'Despierta a Dino para jugar'};
  const spot=nearestRoadChallenge(g.roadChallenge);
- if(!spot)return {key:'route',label:'Ir →',hint:g.roadChallenge==='gym'?'Camino del este · acierta 3 de 4 saltos':'Camino del oeste · recuerda el orden de las flores'};
+ if(!spot)return {key:'route',label:'Ir →',hint:g.roadChallenge==='gym'?'Camino del este · acierta 3 de 4 saltos':g.roadChallenge==='water'?'Camino del este · conecta la fuente con la charca':'Camino del oeste · recuerda el orden de las flores'};
  if(g.roadChallenge==='gym'&&(petLife.sick||meters.energy<22||meters.thirst<22))
   return {key:'wait',label:'En pausa',hint:'Dino necesita cuidados antes de saltar'};
  return {key:'play',label:'Jugar',hint:g.hint};
@@ -12999,7 +13094,7 @@ function mapActivityArrival(destination,title,direct=false){
 
 function dinoDestination(key){return DINO_DESTINATIONS.find(point=>point.key===key)??null;}
 function mapAdventureDone(guide,memory){
- if(guide.roadChallenge)return !!((memory?.roadDiscoveries??0)&(guide.roadChallenge==='gym'?1:2))||readRoadChallengeAlbum(memory?.roadChallengeAlbum).some(r=>r[1]===guide.roadChallenge);
+ if(guide.roadChallenge)return !!((memory?.roadDiscoveries??0)&roadDiscoveryBit(guide.roadChallenge))||readRoadChallengeAlbum(memory?.roadChallengeAlbum).some(r=>r[1]===guide.roadChallenge);
  const day=memory?.[guide.memory];return Number.isSafeInteger(day)&&day>0;
 }
 function mapAdventureCount(memory){return mapGuideEntries().filter(g=>mapAdventureDone(g,memory)).length;}
