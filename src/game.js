@@ -8207,7 +8207,6 @@ function snapshotRoad(path){
 }
 function mountNeighborhoodTravel(scene,path){
  neighborhood=path;path.near=null;
- for(const p of Object.values(peerSprites)){p.sprite.setVisible(false);p.badge?.setVisible(false);p.bubble?.setVisible(false);}
  $('#game').classList.add('on-neighbor-street');
  notifyStreetPresence(true);syncStreetDoorControls(true);
 }
@@ -8272,35 +8271,21 @@ const ROAD_LAND_FIRST=235, ROAD_LAND_SPAN=345;
 function roadCrossingSlot(index){return ROAD_LAND_FIRST+ROAD_LAND_SPAN*index;}
 function roadLandSlot(distance){return Math.max(0,Math.round((distance-ROAD_LAND_FIRST)/ROAD_LAND_SPAN));}
 function normalizeStreetHouses(data,path){
- const unique=new Map();
+ const unique=new Set(),occupied=new Set(),lands=[];
  for(const p of Array.isArray(data?.houses)?data.houses:[]){
-  if(/^[a-f0-9]{20}$/.test(p?.key??'')&&!unique.has(p.key)&&unique.size<30)unique.set(p.key,p);
- }
- const occupied=new Set(),fixed=new Map(),current=roadDistance(path.side,player?.x??0);
- const camera=sceneRef?.cameras?.main,visible=Math.max(625,(camera?.width??800)/(camera?.zoom||1)*.5+215);
- // Keep any lot in view still while the roster changes. Reflow only lots out of view.
- for(const old of path.houses){
-  if(old.local||!unique.has(old.key)||!Number.isFinite(old.distance)||Math.abs(old.distance-current)>visible)continue;
-  const slot=roadLandSlot(old.distance);
-  if(!occupied.has(slot)){occupied.add(slot);fixed.set(old.key,slot);}
- }
- const jobs=[...unique.values()].map((p,index)=>({p,desired:
-  Number.isSafeInteger(p.slot)&&p.slot>=0&&p.slot<128?p.slot:index}));
- const assigned=new Map(fixed);
- // Reserve the offered global rank, if present, before filling any conflicts.
- for(const {p,desired} of jobs)if(!assigned.has(p.key)&&!occupied.has(desired)){
-  occupied.add(desired);assigned.set(p.key,desired);
- }
- for(const {p} of jobs)if(!assigned.has(p.key)){
-  let i=0;while(occupied.has(i))i++;occupied.add(i);assigned.set(p.key,i);
- }
- return jobs.map(({p})=>{
-  const slot=assigned.get(p.key),distance=roadCrossingSlot(slot),verifiedLook=p.lookVerified!==false&&typeof p.shelter==='string'&&Object.hasOwn(SHELTER_TYPES,p.shelter);
+  const slot=p?.slot;
+  // The server assigns the same physical address to every player.
+  // Never reuse a hidden address or invent a slot from this client's viewport.
+  if(!/^[a-f0-9]{20}$/.test(p?.key??'')||unique.has(p.key)||lands.length>=30||
+     !Number.isSafeInteger(slot)||slot<0||slot>=128||occupied.has(slot))continue;
+  unique.add(p.key);occupied.add(slot);
+  const distance=roadCrossingSlot(slot),verifiedLook=p.lookVerified!==false&&typeof p.shelter==='string'&&Object.hasOwn(SHELTER_TYPES,p.shelter);
   const look=verifiedLook?readShelter({type:p.shelter,palette:p.color,entry:p.entry,decor:p.decor}).appearance:null;
-  return {key:p.key,name:String(p.name||'Una mascota').replace(/[\p{Cc}\p{Cf}]/gu,' ').trim().slice(0,24)||'Una mascota',sex:p.sex,
+  lands.push({key:p.key,name:String(p.name||'Una mascota').replace(/[\p{Cc}\p{Cf}]/gu,' ').trim().slice(0,24)||'Una mascota',sex:p.sex,
    shelter:look?.type??null,palette:look?.palette??null,entry:look?.entry??null,decor:look?.decor??null,
-   verifiedLook,self:p.self===true,slot,distance,x:roadX(path.side,distance)};
- }).sort((a,b)=>a.slot-b.slot);
+   verifiedLook,self:p.self===true,slot,distance,x:roadX(path.side,distance)});
+ }
+ return lands.sort((a,b)=>a.slot-b.slot);
 }
 function sharedRoadLands(path,scene=sceneRef){
  const roster=scene?.roadRoster;
@@ -8329,7 +8314,8 @@ function loadStreetNeighbors(scene,path){
   const requestedSocket=liveSocket;
   roster.pending=socialApi('/api/world/neighborhood?layout=shared'+streetInviteQuery().replace('?','&')).then(data=>{
    if(requestedSocket!==liveSocket)return null;
-   roster.at=Date.now();roster.data=data;roster.authorized=new Set(Array.isArray(data?.houses)?data.houses.map(h=>h?.key):[]);return data;
+   if(data?.ready!==true)return null;
+    roster.at=Date.now();roster.data=data;roster.authorized=new Set(Array.isArray(data?.houses)?data.houses.map(h=>h?.key):[]);return data;
   }).finally(()=>{roster.pending=null;});
  }
  path.loading=(roster.pending??Promise.resolve(roster.data)).then(data=>{
@@ -8339,6 +8325,12 @@ function loadStreetNeighbors(scene,path){
   // Do not move signposts out from under the player during a conversation or a quote.
   if(path.opening||$('#plotVisitConfirm')?.hidden===false||neighborhoodMailbox){path.nextRefresh=Date.now()+3500;return;}
   const remote=normalizeStreetHouses(data,path);
+  const trip=scene.destinationRoute;
+  if(trip?.landSide===path.side){
+   const next=remote.find(land=>land.key===trip.landKey);
+   if(!next){setMapRoute(null);toast('Esta tierra ya no está conectada.');}
+   else if(next.x!==trip.x){scene.mapRoute=next.x;trip.x=next.x;}
+  }
   if(!remote.length)path.nextRefresh=Date.now()+3300;
   const sig=remote.map(p=>JSON.stringify([p.key,p.name,p.sex,p.distance,p.shelter,p.palette,p.entry,p.decor,p.verifiedLook])).join('|');
   if(path.rosterSig===sig)return;
@@ -11498,7 +11490,7 @@ function dinoLivePositionInterval(otherPets,urgent){
  return urgent?85:otherPets>=19?165:100;
 }
 function sendLivePetPosition(scene,time){
- if(time-lastNetSend<85)return;
+ if(liveSocket?.readyState!==1||time-lastNetSend<85)return;
  const x=Math.round(player.x),road=liveRoom===WORLD_LIVE_REQUEST&&!homeInside&&!plotReturn&&(x<0||x>WORLD_W)?x:null;
  const nx=Math.round(Math.max(0,Math.min(WORLD_W,x))/WORLD_W*1000)/10,ny=Math.round(player.y),now=Date.now();
  const state=!homeInside&&!player.body.blocked.down?'jump':isSleeping?'sleep':specialAnim&&now<specialAnimUntil?specialAnim.replace('dino-',''):Math.abs(player.body.velocity.x)>10?'run':currentMood==='Feliz'?'happy':['Triste','Agotado','Sediento','Hambriento','Incómodo'].includes(currentMood)?'sad':'idle';
@@ -11512,7 +11504,7 @@ function sendLivePetPosition(scene,time){
  }
  if(time-lastNetSend<dinoLivePositionInterval(populated,urgent))return;
  if(!urgent&&now-lastWhisperMove<=4000&&Math.abs(nx-lastNetX)<=.12&&Math.abs(ny-lastNetY)<=3&&Math.abs((road??0)-(scene.lastLiveRoad??0))<=3)return;
- liveSocket.send(JSON.stringify({type:'move',x:nx,y:ny,facing,state,crouching:crouched,homeInside:!!homeInside,homeAnchor:scene.sendHomeAnchor===true,ride,ridePose,road}));
+ try{liveSocket.send(JSON.stringify({type:'move',x:nx,y:ny,facing,state,crouching:crouched,homeInside:!!homeInside,homeAnchor:scene.sendHomeAnchor===true,ride,ridePose,road}));}catch(_){return;}
  scene.lastLiveRide=ride;scene.lastLiveRidePose=ridePose;scene.lastLiveRoad=road;
  scene.sendHomeAnchor=false;lastWhisperMove=now;lastWhisperHome=homeInside;lastNetX=nx;lastNetY=ny;lastNetState=state;lastNetFacing=facing;lastNetCrouching=crouched;lastNetSend=time;
 }
@@ -12494,7 +12486,7 @@ function renderDinoConnectedLands(){
    const fresh=sharedRoadLands(path).find(p=>p.key===land.key);
    if(!fresh){toast('Esta tierra ya no está conectada.');return;}
    if(neighborhood===path&&Math.abs(player.x-fresh.x)<28){toast('📍 Ya estás en la Tierra de '+fresh.name+'.');return;}
-   travelToDinoSpot({key:'land-'+land.key,x:fresh.x,reach:21},'la Tierra de '+fresh.name);
+   travelToDinoSpot({key:'land-'+land.key,x:fresh.x,reach:21,landSide:side,landKey:land.key},land.self?'mi tierra':'la Tierra de '+fresh.name);
   });
   box.append(row);
  }
@@ -12560,7 +12552,7 @@ function travelToDinoSpot(place,title){
  sceneRef.careBeatUntil=0;sceneRef.petTouch=null;
  setMapRoute(null);
  if(Math.abs(player.x-place.x)<(place.reach??32)){toast('📍 Ya estás en '+title+'.');return;}
- setMapRoute(place.x);sceneRef.destinationRoute={key:place.key,x:place.x,reach:place.reach,title};
+ setMapRoute(place.x);sceneRef.destinationRoute={key:place.key,x:place.x,reach:place.reach,landSide:place.landSide,landKey:place.landKey,title};
  toast('🗺️ Rumbo a '+title+'.');
 }
 function routeDecision(x,target,manual=false,reach=32){
@@ -12589,7 +12581,12 @@ function setMapRoute(target=null,announce=false){
 }
 function arriveDirectlyOnRoute(){
  const scene=sceneRef,target=scene?.mapRoute;
- if(!Number.isFinite(target)||roadSide(target)&&!DINO_ROAD_DESTINATIONS.some(place=>place.x===target)||scene.dinoPlanMotion||!player?.active||homeInside||plotReturn||liveMeetVisit?.pending)return;
+ if(!Number.isFinite(target)||scene.dinoPlanMotion||!player?.active||homeInside||plotReturn||liveMeetVisit?.pending)return;
+ const side=roadSide(target),land=scene.destinationRoute?.landKey;
+ if(land&&!sharedRoadLands(scene.streetSides?.[side]).some(p=>p.key===land&&p.x===target)){
+  toast('No pude confirmar esa tierra. Abre el mapa para volver a buscarla.');return;
+ }
+ if(side&&!land&&!DINO_ROAD_DESTINATIONS.some(place=>place.x===target))return;
  const title=activeDinoMapTrip(scene)?.title??activeMapZone(target);
  const meetPeer=scene.destinationRoute?.key==='meet'?dinoMeetFocus?.uid:null;
  // Map targets on the banks are valid; arbitrary meeting points in deep water are not spawn points.
