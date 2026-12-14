@@ -15520,6 +15520,7 @@ function ensureOnlineRegistration(manual=false){
 window.addEventListener('online',()=>{if(!gameStarted||hiddenAt)return;if(onlineRegistered){flushPickupQueue();if(!liveReplaced){if(liveRetry)clearTimeout(liveRetry);liveRetry=null;connectLive(liveRoom);}}else ensureOnlineRegistration(true);});
 async function registerOnlinePet(){if(capuAndroidOnline())return true;const tg=window.Telegram?.WebApp;if(!tg?.initData)return false;const response=await fetch('/api/setup',{method:'POST',headers:{'content-type':'application/json','x-telegram-init-data':tg.initData},signal:globalThis.AbortSignal?.timeout?.(8500),body:JSON.stringify({name:petName,species:'Dinosaurio',sex:sex==='macho'?'male':'female',color})});if(!response.ok){let detail='No se pudo registrar la mascota online.';try{const data=await response.json();detail=data.error||detail;}catch(_){}throw Object.assign(new Error(detail),{status:response.status});}return true;}
 let dinoViewportBound=false,dinoViewportHeight=0,dinoLegacyViewport=null;
+let dinoChatIdleHeight=0,nativeChatIme=null;
 function validDinoHeight(value){return Number.isFinite(value)&&value>100?value:null;}
 function layoutDinoChat(){
  const vv=window.visualViewport,tg=window.Telegram?.WebApp,screen=$('#dinoChatScreen');
@@ -15529,10 +15530,30 @@ function layoutDinoChat(){
  const inner=validDinoHeight(window.innerHeight)??Infinity;
  const keys=navigator.virtualKeyboard?.boundingRect;
  const keyboardEdge=keys?.height>0&&keys.y>offsetTop?keys.y-offsetTop:Infinity;
- const height=Math.max(1,Math.floor(Math.min(validDinoHeight(vv?.height)??inner,inner,validDinoHeight(tg?.viewportHeight)??Infinity,keyboardEdge)));
+ const editing=screen.contains(document.activeElement)&&dinoTextControl(document.activeElement);
+ const nativeEdge=nativeChatIme>0&&Number.isFinite(inner)?Math.max(108,inner-nativeChatIme-offsetTop):Infinity;
+ const height=Math.max(1,Math.floor(Math.min(validDinoHeight(vv?.height)??inner,inner,validDinoHeight(tg?.viewportHeight)??Infinity,keyboardEdge,nativeEdge)));
+ if(!editing)dinoChatIdleHeight=height;
+ // Older standalone builds may report no IME geometry at all. Keep the draft
+ // reachable there rather than placing its controls behind an unreported keyboard.
+ const legacy=nativeLinkedGameAddress&&editing&&nativeChatIme===null&&height>=dinoChatIdleHeight-50;
+ const logs=[...screen.querySelectorAll('.plaza-chat-overlay:not([hidden]) .chat-log')];
+ const atEnd=logs.filter(el=>el.scrollHeight-el.scrollTop-el.clientHeight<48);
  screen.style.cssText='--chat-vw:'+width+'px;--chat-vh:'+height+'px;--chat-vleft:'+Math.max(0,Math.floor(vv?.offsetLeft||0))+'px;--chat-vtop:'+offsetTop+'px;';
  screen.classList.toggle('chat-compact',height<435);
  screen.classList.toggle('chat-very-short',height<250);
+ screen.classList.toggle('chat-legacy-ime',legacy);
+ for(const log of atEnd)log.scrollTop=log.scrollHeight;
+}
+function bindNativeChatIme(){
+ if(!nativeLinkedGameAddress)return;
+ window.capurexSetChatIme=overlap=>{
+  if(!Number.isFinite(overlap)||overlap<0||overlap>2000)return;
+  nativeChatIme=overlap;
+  if(!$('#dinoChatScreen')?.hidden)layoutDinoChat();
+ };
+ const initialIme=window.capurexChatIme;
+ if(Number.isFinite(initialIme))window.capurexSetChatIme(initialIme);
 }
 function showDinoChat(panel){
  const screen=$('#dinoChatScreen');layoutDinoChat();screen.hidden=false;panel.hidden=false;
@@ -17554,6 +17575,7 @@ window.addEventListener('keydown',e=>{
 });
 // Preserve the exact URL that the APK checks before allowing the microphone.
 const nativeLinkedGameAddress=location.origin==='https://capurex.lalibertadmovil.workers.dev'&&location.pathname==='/play'&&location.search==='?apkDemo=1&singleSave=android';
+bindNativeChatIme();
 function pushDinoHistory(){
  if(nativeLinkedGameAddress){
   const canonical=location.pathname+location.search;
