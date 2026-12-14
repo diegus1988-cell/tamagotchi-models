@@ -13035,7 +13035,8 @@ const rexRallyUi=(()=>{
 const slingshotLevelMs=45000,slingshotStride=64,slingshotLevels=[
  {name:'Planeadores',interval:1170,flight:4200,scale:1.04},
  {name:'Corrientes del valle',interval:1020,flight:3710,scale:.98},
- {name:'Viento del volcán',interval:850,flight:3200,scale:.94}
+ {name:'Viento del volcán',interval:850,flight:3200,scale:.94},
+ {name:'Ráfagas de ceniza',interval:740,flight:2420,scale:.74}
 ],slingshotDuration=slingshotLevels.length*slingshotLevelMs;
 function slingshotBird(seed,i,elapsed){
  if(!Number.isInteger(i)||i<0||elapsed<0||elapsed>=slingshotDuration)return null;
@@ -13046,7 +13047,7 @@ function slingshotBird(seed,i,elapsed){
  if(t<0||t>=1)return null;
  let n=Math.imul(seed^Math.imul(i+1,0x9e3779b1),0x85ebca6b);n^=n>>>16;
  const left=(n&1)===1, wave=.5+((n>>>9)&7)*.07;
- return {i,left,x:left?-.19+t*1.38:1.19-t*1.38,y:.19+((n>>>1)&7)*.061+Math.sin((t*(1.55+nLevel*.33)+wave)*Math.PI*2)*.037,
+ return {i,direction:left?1:-1,x:left?-.19+t*1.38:1.19-t*1.38,y:.19+((n>>>1)&7)*.061+Math.sin((t*(1.55+nLevel*.33)+wave)*Math.PI*2)*(nLevel===3?.073:.037),
   scale:(.86+((n>>>6)&7)*.035)*scale,phase:Math.floor((elapsed+i*181)/85)%6};
 }
 function slingshotVisible(seed,elapsed){
@@ -13061,23 +13062,36 @@ function slingshotVisible(seed,elapsed){
 function slingshotPodium(players){
  return [...players].sort((a,b)=>b.points-a.points||a.lastHit-b.lastHit||a.order-b.order);
 }
+
+// Painted and fallback sheets both start facing right; direction is movement, not spawn side.
+function slingshotFacing(bird){return bird.direction===-1?-1:1;}
+function slingshotPick(seed,elapsed,x,y,hit){
+ const targets=[];
+ for(const b of slingshotVisible(seed,elapsed)){
+  if(hit(b.i)||b.x<-.01||b.x>1.01)continue;
+  const radius=b.i>=3*slingshotStride?[.088,.062]:[.106,.074];
+  const d=((b.x-x)/(radius[0]*b.scale))**2+((b.y-y)/(radius[1]*b.scale))**2;
+  if(d<=1)targets.push({i:b.i,d});
+ }
+ return targets.sort((a,b)=>a.d-b.d)[0]?.i??null;
+}
 const GAME_LANE_X=3768;
 const slingshotUi=(()=>{
  let panel,canvas,c,backdrop,frame,opener,notice,list,badge,timer,point,practice,join,leave,
-  mode='',game=null,rankView=false,rankRequest=0,rankDeadline=0,rankOffset=0,rankRows=[],rankRetry=0,hits=new Set(),pending=new Map(),arcs=[],nextPoll=0,nextSend=0,aim=1,aimAt=0;
+  mode='',game=null,rankView=false,rankArchive=false,rankRequest=0,rankDeadline=0,rankOffset=0,rankRows=[],rankRetry=0,hits=new Set(),shots=new Map(),arcs=[],score=0,shot=0,seenShot=0,nextPoll=0,nextSend=0,aim=1,aimAt=0;
  const W=420,H=418,launchX=103,launchY=338,duration=slingshotDuration;
  const active=()=>panel?.open===true;
  const network=()=>mode==='online'||mode==='solo';
- const localKey=()=> 'capurex-tiro-record-v2:'+Math.floor(Number(bornAt)||0);
- const localBest=()=>{try{const n=Number(localStorage.getItem(localKey()));return Number.isSafeInteger(n)&&n>0?n:0;}catch(_){return 0;}};
- function rememberBest(n){if(n>localBest())try{localStorage.setItem(localKey(),String(n));}catch(_){}}
+ const localKey=()=> 'capurex-tiro-record-v3:'+Math.floor(Number(bornAt)||0);
+ const localBest=()=>{try{const raw=localStorage.getItem(localKey()),n=Number(raw);return raw!==null&&Number.isSafeInteger(n)?n:null;}catch(_){return null;}};
+ function rememberBest(n){if(localBest()===null||n>localBest())try{localStorage.setItem(localKey(),String(n));}catch(_){}}
  function sendBoard(offset=rankOffset){
   if(!socketOK())return false;
   rankDeadline=performance.now()+4000;rankRetry=performance.now()+1800;
-  try{liveSocket.send(JSON.stringify({type:'sling_board',request:++rankRequest,offset}));return true;}catch(_){return false;}
+  try{liveSocket.send(JSON.stringify({type:'sling_board',request:++rankRequest,offset,archive:rankArchive}));return true;}catch(_){return false;}
  }
  function rankMessage(label){
-  const n=localBest();return label+(n?' · Récord en este móvil: '+n:'');
+  const n=localBest();return label+(n!==null?' · Récord en este móvil: '+n:'');
  }
  function drawBoard(rows,offset=0){
   list.replaceChildren();if(!rows.length)return;
@@ -13090,24 +13104,25 @@ const slingshotUi=(()=>{
  }
  function showBoard(){
   if(!active()||network()||mode==='practice')return;
-  rankView=true;rankOffset=0;rankRows=[];rankDeadline=0;rankRetry=performance.now()+1800;
+  rankView=true;rankArchive=false;rankOffset=0;rankRows=[];rankDeadline=0;rankRetry=performance.now()+1800;
+  panel.querySelector('.sling-history').textContent='Ver marcas de 3 niveles';
   panel.querySelector('#slingTitle').textContent='Ranking de Tiro al vuelo';
   panel.querySelector('.sling-field').hidden=true;
   panel.querySelector('.sling-more').hidden=true;
   list.setAttribute('aria-label','Ranking de Tiro al vuelo');list.replaceChildren();updateButtons();
-  notice.textContent=rankMessage(socketOK()?'Cargando las mejores marcas…':'Conéctate al mundo online para ver las mejores marcas.');
+  notice.textContent=rankMessage(socketOK()?'Cargando el ranking de la nueva temporada…':'Conéctate al mundo online para ver las mejores marcas.');
   if(socketOK())sendBoard();
  }
  function leaveBoard(){
-  rankView=false;rankRequest++;rankDeadline=0;rankRows=[];rankOffset=0;mode='';game=null;hits.clear();pending.clear();arcs=[];
+  rankView=false;rankRequest++;rankDeadline=0;rankRows=[];rankOffset=0;mode='';game=null;hits.clear();shots.clear();arcs=[];score=0;shot=0;seenShot=0;
   panel.querySelector('#slingTitle').textContent='Tiro al vuelo';panel.querySelector('.sling-field').hidden=false;panel.querySelector('.sling-more').hidden=true;
   list.setAttribute('aria-label','Clasificación completa de la ronda');list.replaceChildren();updateButtons();
-  notice.textContent='Tres niveles de 45 s. Toca los voladores: un punto por acierto.';
+  notice.textContent='Cuatro niveles de 45 s. Acierto +1 · Fallo −1.';
  }
  const socketOK=()=>liveRoom===WORLD_LIVE_REQUEST&&!!hasPublicWorld&&liveRosterReady();
  const send=(type,props={})=>{
   if(!socketOK())return false;
-  try{liveSocket.send(JSON.stringify({type,id:game?.id,series:2,solo:mode==='solo',...props}));return true;}catch(_){return false;}
+  try{liveSocket.send(JSON.stringify({type,id:game?.id,series:3,solo:mode==='solo',...props}));return true;}catch(_){return false;}
  };
  function ell(g,x,y,w,h,fill){
   g.fillStyle=fill;g.beginPath();g.ellipse(x,y,w,h,0,0,Math.PI*2);g.fill();
@@ -13150,7 +13165,7 @@ const slingshotUi=(()=>{
  }
  function birdArt(g,b){
   const px=b.x*W,py=b.y*H,scale=b.scale;
-  g.save();g.translate(px,py);g.scale(b.left?-scale:scale,scale);
+  g.save();g.translate(px,py);g.scale(slingshotFacing(b)*scale,scale);
   if(flyArt)g.drawImage(flyArt,b.phase%4*FLY_ART_W,(b.phase>>2)*FLY_ART_H,FLY_ART_W,FLY_ART_H,-64,-49,128,98);
   else{
    const sprite=texture('dm-pterosaur-'+b.phase);if(sprite)g.drawImage(sprite,-63,-35,126,70);
@@ -13179,7 +13194,7 @@ const slingshotUi=(()=>{
   for(const [i,p] of players.entries()){
    const row=document.createElement('li'),rank=document.createElement('b'),name=document.createElement('span'),score=document.createElement('strong');
    row.dataset.rank=String(i+1);rank.textContent=['🥇','🥈','🥉'][i]??(i+1)+'.';rank.setAttribute('aria-label',(i+1)+'º');
-   name.textContent=p.name+(p.uid===self?' (tú)':'');score.textContent=p.points+' '+(p.points===1?'acierto':'aciertos');
+   name.textContent=p.name+(p.uid===self?' (tú)':'');score.textContent=p.points+' '+(p.points===1?'punto':'puntos');
    row.append(rank,name,score);list.append(row);
   }
  }
@@ -13187,12 +13202,12 @@ const slingshotUi=(()=>{
   const running=network()||mode==='practice';
   practice.hidden=join.hidden=rankView||running;leave.hidden=rankView||!running;
   panel.querySelector('.sling-ranking').hidden=rankView||running;
-  panel.querySelector('.sling-back').hidden=!rankView;
+  panel.querySelector('.sling-back').hidden=!rankView;panel.querySelector('.sling-history').hidden=!rankView;
   join.disabled=!socketOK();
  }
  function stop(local=false){
   if(network()&&(!game?.start||local))send('sling_leave');
-  mode='';game=null;hits.clear();pending.clear();arcs=[];nextSend=0;updateButtons();
+  mode='';game=null;hits.clear();shots.clear();arcs=[];score=0;shot=0;seenShot=0;nextSend=0;updateButtons();
  }
  function close(){
   if(!active())return;
@@ -13212,29 +13227,29 @@ const slingshotUi=(()=>{
   }else if(!network()&&mode!=='practice')join.disabled=!socketOK();
   const elapsed=game?.start?now-game.start:0;
   if(mode==='practice'&&elapsed>=duration){
-   const best=hits.size>localBest();rememberBest(hits.size);mode='result';
-   notice.textContent=(best?'¡Nuevo récord en este móvil! ':'Partida terminada. ')+hits.size+' puntos · Sin conexión, marca local.';updateButtons();
+   const best=shot>0&&(localBest()===null||score>localBest());if(shot>0)rememberBest(score);mode='result';
+   notice.textContent=(best?'¡Nuevo récord en este móvil! ':'Partida terminada. ')+score+' puntos · Sin conexión, marca local.';updateButtons();
   }
   const playing=!!game?.start&&elapsed>=0&&elapsed<duration&&(mode==='practice'||network());
   const level=Math.min(slingshotLevels.length-1,Math.floor(Math.max(0,elapsed)/slingshotLevelMs));
   const levelText='Nivel '+(level+1)+'/'+slingshotLevels.length+' · '+slingshotLevels[level].name;
   if(badge.textContent!==levelText)badge.textContent=levelText;
   canvas.dataset.active=playing?'1':'0';canvas.dataset.level=String(level+1);
-  if(playing)for(const b of slingshotVisible(game.seed,elapsed))if(!hits.has(b.i)&&!pending.has(b.i))birdArt(c,b);
-  for(const [i,deadline] of pending)if(now>deadline)pending.delete(i);
+  if(playing)for(const b of slingshotVisible(game.seed,elapsed))if(!hits.has(b.i))birdArt(c,b);
+  for(const [id,a] of shots)if(now-a.at>2100)shots.delete(id);
   for(const a of arcs){
    const t=Math.max(0,Math.min(1,(now-a.at)/150));
    if(t<1){
     const ax=launchX*(1-t)+a.x*t,ay=launchY*(1-t)+a.y*t-19*Math.sin(Math.PI*t);
     ell(c,ax,ay,5,4,'#e9b564');ell(c,ax-1,ay-1,2.4,1.4,'#fff1c1');
-   }else if(a.hit&&(mode==='practice'||hits.has(a.id))){
-    const progress=Math.min(.99,(now-a.at-150)/480);
-    for(let k=0;k<8;k++){const a0=k*Math.PI/4,d=4+progress*28;ell(c,a.x+Math.cos(a0)*d,a.y+Math.sin(a0)*d,2.5*(1-progress),2*(1-progress),'#ffdf84');}
-    c.save();c.globalAlpha=1-progress;c.fillStyle='#fff0bb';c.strokeStyle='#49372b';c.lineWidth=3;c.font='900 22px system-ui';c.strokeText('+1',a.x-8,a.y-progress*25);c.fillText('+1',a.x-8,a.y-progress*25);c.restore();
+   }else if(a.delta&&now>=a.result){
+    const progress=Math.min(.99,(now-a.result)/510),hit=a.delta>0,mark=hit?'+1':'−1';
+    if(hit)for(let k=0;k<8;k++){const a0=k*Math.PI/4,d=4+progress*28;ell(c,a.x+Math.cos(a0)*d,a.y+Math.sin(a0)*d,2.5*(1-progress),2*(1-progress),'#ffdf84');}
+    const x=Math.min(W-29,Math.max(4,a.x-8));c.save();c.globalAlpha=1-progress;c.fillStyle=hit?'#fff0bb':'#ffb3a5';c.strokeStyle='#49372b';c.lineWidth=3;c.font='900 22px system-ui';c.strokeText(mark,x,a.y-progress*25);c.fillText(mark,x,a.y-progress*25);c.restore();
    }
   }
-  arcs=arcs.filter(a=>now-a.at<615);
-  if(point.textContent!==String(hits.size))point.textContent=String(hits.size);
+  arcs=arcs.filter(a=>a.delta?now<a.result+510:now-a.at<2100);
+  if(point.textContent!==String(score))point.textContent=String(score);
   const remaining=playing?String(Math.ceil((slingshotLevelMs-elapsed%slingshotLevelMs)/1000))+' s':network()&&!game?.start&&game?.waiting?String(Math.max(0,Math.ceil((game.waiting-now)/1000)))+' s':network()&&game?.start&&elapsed>=duration||mode==='result'?'0 s':'45 s';
   if(timer.textContent!==remaining)timer.textContent=remaining;
   if(game?.start&&elapsed<0&&mode!=='result'){
@@ -13244,47 +13259,47 @@ const slingshotUi=(()=>{
  }
  function shoot(e){
   const now=performance.now(),elapsed=now-(game?.start??now);
-  if(e.isPrimary===false||canvas.dataset.active!=='1'||!game||elapsed>=duration||elapsed<0||now-nextSend<120)return;
+  if(e.isPrimary===false||canvas.dataset.active!=='1'||!game||elapsed>=duration||elapsed<0||now-nextSend<145)return;
   if(network()&&!socketOK())return;
   const rect=canvas.getBoundingClientRect(),x=(e.clientX-rect.left)/rect.width,y=(e.clientY-rect.top)/rect.height;
-  if(x<0||x>1||y<0||y>.78)return;
-  const targets=[];
-  for(const b of slingshotVisible(game.seed,elapsed)){
-   if(hits.has(b.i)||pending.has(b.i)||b.x<-.01||b.x>1.01)continue;
-   const d=((b.x-x)/(.106*b.scale))**2+((b.y-y)/(.074*b.scale))**2;if(d<=1)targets.push({i:b.i,d});
-  }
-  const target=targets.sort((a,b)=>a.d-b.d)[0];nextSend=now;aim=1;aimAt=now;
-  arcs.push({x:x*W,y:y*H,at:now,hit:!!target,id:target?.i});
+  if(x<0||x>1||y<0||y>1)return;
+  nextSend=now;aim=1;aimAt=now;
+  const a={x:x*W,y:y*H,at:now,delta:0};arcs.push(a);
   playDinoSound('ballTap','trail',.30);
-  if(!target)return;
-  if(mode==='practice'){hits.add(target.i);playDinoSound('ballTap','trail',.49);}
-  else if(send('sling_hit',{bird:target.i,x,y}))pending.set(target.i,now+1800);
+  if(mode==='practice'){
+   const i=slingshotPick(game.seed,elapsed,x,y,i=>hits.has(i));
+   a.delta=i===null?-1:1;a.result=now+150;score+=a.delta;shot++;
+   if(i!==null){hits.add(i);playDinoSound('ballTap','trail',.49);}
+  }else if(send('sling_shot',{shot:++shot,elapsed:Math.round(elapsed),x,y}))shots.set(shot,a);
  }
  function receive(m){
   if(!active())return;
   if(m.type==='sling_board'){
-   if(!rankView||m.request!==rankRequest||!Array.isArray(m.rows))return;
+   if(!rankView||m.request!==rankRequest||(m.archive===true)!==rankArchive||!Array.isArray(m.rows))return;
    rankDeadline=0;rankOffset=m.offset;
    rankRows=m.offset===0?m.rows:[...rankRows,...m.rows];drawBoard(rankRows);
    panel.querySelector('.sling-more').hidden=!m.more;
-   notice.textContent=rankMessage(rankRows.length?'Mejor marca de cada mascota · Solo y Online'+(m.best!=null?' · Tu mejor marca: '+m.best:''):'Aún no hay marcas en este mundo. ¡Juega la primera!');
+   const label=rankArchive?'Marcas de 3 niveles':'Temporada de 4 niveles';
+   notice.textContent=rankRows.length?label+' · Solo y Online'+(m.best!=null?' · Tu mejor marca: '+m.best:''):rankArchive?'No hay marcas anteriores en este mundo.':rankMessage('Aún no hay marcas en este mundo. ¡Juega la primera!');
    if(!rankRows.length)rankRetry=performance.now()+15000;
    return;
   }
   if(!network()||rankView)return;
   if(m.type==='sling_closed'){stop();notice.textContent=m.notice||'La ronda se cerró.';return;}
   if(game?.id&&game.id!==m.id||!game&&m.done||m.solo!==(mode==='solo'))return;
-  if(!Array.isArray(m.hits)||!Array.isArray(m.players))return;
+  if(!Array.isArray(m.hits)||!Array.isArray(m.players)||!Number.isSafeInteger(m.points)||!Number.isSafeInteger(m.shot)||m.shot<seenShot)return;
   const now=performance.now(),start=m.start?now+m.start-m.now:0;
   game={id:m.id,seed:m.seed,start:game?.start||start,waiting:now+m.waiting-m.now,received:now};
-  if(m.hits.length>hits.size&&pending.size)playDinoSound('ballTap','trail',.49);
-  hits=new Set(m.hits);for(const h of hits)pending.delete(h);
+  const a=shots.get(m.shot);
+  if(a&&m.delta){a.delta=m.delta;a.result=Math.max(now,a.at+150);if(m.delta>0)playDinoSound('ballTap','trail',.49);}
+  for(const id of shots.keys())if(id<=m.shot)shots.delete(id);
+  shot=Math.max(shot,m.shot);seenShot=m.shot;score=m.points;hits=new Set(m.hits);
   if(m.done){
    const versus=mode==='online';mode='result';
-   notice.textContent=(versus?'¡Así queda la ronda! ':'Partida en solitario terminada. ')+hits.size+' puntos'+(hits.size?' · Consulta tu marca en Ranking.':'.');
+   notice.textContent=(versus?'¡Así queda la ronda! ':'Partida en solitario terminada. ')+score+' puntos'+(m.shot?' · Consulta tu marca en Ranking.':'.');
    showRank(m.players,versus,m.self);updateButtons();if(versus)list.focus({preventScroll:true});return;
   }
-  const desc=m.start?'Toca los voladores: un punto por acierto.':'Esperando rivales · '+m.players.length+' en la ronda';
+  const desc=m.start?'Toca los voladores · Acierto +1 · Fallo −1.':'Esperando rivales · '+m.players.length+' en la ronda';
   if(notice.textContent!==desc)notice.textContent=desc;
  }
  function begin(ranked){
@@ -13307,10 +13322,11 @@ const slingshotUi=(()=>{
  }
  function make(){
   panel=document.createElement('dialog');panel.className='sling-panel';panel.setAttribute('aria-labelledby','slingTitle');
-  panel.innerHTML='<header><div><small>ZONA DE JUEGOS</small><h2 id="slingTitle">Tiro al vuelo</h2></div><button type="button" class="sling-close" aria-label="Volver al juego">×</button></header><div class="sling-field"><canvas width="420" height="418" aria-label="Campo de tiro: toca al volador para lanzar"></canvas><div class="sling-level" aria-live="polite"></div><div class="sling-hud"><span>⏱ <b data-clock>45 s</b></span><span>🎯 <b data-points>0</b> aciertos</span></div></div><p role="status">Toca un volador y Dino lanza. Cada acierto suma un punto.</p><div class="sling-menu"><button type="button">Jugar solo</button><button type="button">Competir online</button><button type="button" hidden>Salir de la ronda</button><button type="button" class="sling-ranking">🏆 Ranking</button><button type="button" class="sling-back" hidden>Volver a Tiro al vuelo</button></div><ol aria-label="Clasificación completa de la ronda" tabindex="-1"></ol><button type="button" class="sling-more" hidden>Ver más jugadores</button>';
+  panel.innerHTML='<header><div><small>ZONA DE JUEGOS</small><h2 id="slingTitle">Tiro al vuelo</h2></div><button type="button" class="sling-close" aria-label="Volver al juego">×</button></header><div class="sling-field"><canvas width="420" height="418" aria-label="Campo de tiro: toca al volador para lanzar"></canvas><div class="sling-level" aria-live="polite"></div><div class="sling-hud"><span>⏱ <b data-clock>45 s</b></span><span>🎯 <b data-points>0</b> puntos</span></div></div><p role="status">Dispara a los voladores. Acierto +1 · Fallo −1.</p><div class="sling-menu"><button type="button">Jugar solo</button><button type="button">Competir online</button><button type="button" hidden>Salir de la ronda</button><button type="button" class="sling-ranking">🏆 Ranking</button><button type="button" class="sling-back" hidden>Volver a Tiro al vuelo</button><button type="button" class="sling-history" hidden>Ver marcas de 3 niveles</button></div><ol aria-label="Clasificación completa de la ronda" tabindex="-1"></ol><button type="button" class="sling-more" hidden>Ver más jugadores</button>';
   document.body.append(panel);canvas=panel.querySelector('canvas');c=canvas.getContext('2d');notice=panel.querySelector('p');list=panel.querySelector('ol');timer=panel.querySelector('[data-clock]');point=panel.querySelector('[data-points]');badge=panel.querySelector('.sling-level');
   [practice,join,leave]=panel.querySelectorAll('.sling-menu button');practice.onclick=()=>begin(false);join.onclick=()=>begin(true);leave.onclick=()=>{stop(true);notice.textContent='Has salido de la ronda.';};
   panel.querySelector('.sling-ranking').onclick=showBoard;panel.querySelector('.sling-back').onclick=leaveBoard;panel.querySelector('.sling-more').onclick=()=>sendBoard(rankOffset+24);
+  panel.querySelector('.sling-history').onclick=e=>{rankArchive=!rankArchive;rankOffset=0;rankRows=[];rankDeadline=0;rankRetry=performance.now()+1800;list.replaceChildren();panel.querySelector('.sling-more').hidden=true;e.currentTarget.textContent=rankArchive?'Ver temporada actual':'Ver marcas de 3 niveles';notice.textContent=socketOK()?'Cargando…':'Conéctate al mundo online para ver las marcas.';sendBoard(0);};
   panel.querySelector('.sling-close').onclick=close;panel.addEventListener('cancel',e=>{e.preventDefault();close();});
   canvas.addEventListener('pointerdown',shoot);window.addEventListener('keydown',e=>{if(active()&&['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key)&&e.target!==document.activeElement?.closest('button'))e.stopImmediatePropagation();},true);
  }
