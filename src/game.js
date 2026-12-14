@@ -2787,7 +2787,7 @@ function updateShelterButton(x=player?.x){
  if(b.dataset.homeMode!==mode){b.dataset.homeMode=mode;b.classList.toggle('home-active',homeInside);}
 }
 function stopToChangeRoom(){
- closeRoadChallenge(false);
+ dismissDinoScout();closeRoadChallenge(false);
  if(neighborhood)stopStreetBall(neighborhood);
  stopRoomSofa();
  stopGardenNook();stopMudTrail();stopPteroTrail();stopLakeHerdWatch();stopDinoThermalProp();
@@ -6153,6 +6153,56 @@ const DINO_TAP_LABELS=Object.freeze({
  road_butterfly:'Escondite de mariposas',road_gym:'Salto de troncos',road_water:'Abrir Parque del Agua',
  road_picnic:'Descansar en el merendero',road_return:'Volver al valle'
 });
+const DINO_SCOUT_CLUES=Object.freeze({
+ herd:{line:'Mira la manada. Creo que se acerca a beber.',memory:'albumHerd'},
+ stones:{line:'Esas piedras planas podrían saltar sobre el agua.',memory:'albumLakeStone'},
+ fossils:{line:'Esa piedra tiene una forma rara. ¿La cepillamos?',memory:'albumFossils'},
+ crystals:{line:'¡Los cristales se encienden en orden! Fíjate.',memory:'albumCrystal'},
+ obsidian:{line:'Esa piedra negra brilla junto al puente.',memory:'albumObsidian'},
+ pterosaur:{line:'Ese pterosaurio parece esperar que lo sigamos.',memory:'albumPteroTrail'},
+ mud:{line:'Esas huellas parecen frescas. ¿Adónde irán?',memory:'albumMudTrail'},
+ firefly:{line:'Veo lucecitas entre los árboles. Vamos despacio.',memory:'albumFirefly'},
+ road_butterfly:{line:'¡Una mariposa se esconde entre las flores!',challenge:'butterfly'},
+ road_water:{line:'La fuente está separada de la charca. ¿Unimos los canales?',challenge:'water'}
+});
+const DINO_SCOUT_MIN_PAUSE=420,DINO_SCOUT_GAP=16000,DINO_SCOUT_REPEAT=180000;
+function dinoScoutClue(target,memory){
+ if(!target||target.land||!Object.hasOwn(DINO_SCOUT_CLUES,target.key)||target.key==='mud'&&target.i!==0)return null;
+ const clue=DINO_SCOUT_CLUES[target.key];
+ if(clue.memory&&memory?.[clue.memory]||clue.challenge&&((memory?.roadDiscoveries??0)&roadDiscoveryBit(clue.challenge)))return null;
+ return clue;
+}
+function dismissDinoScout(scene=sceneRef){
+ const bubble=$('#dinoScoutClue');
+ if(scene){scene.dinoScoutActive=null;scene.dinoScoutCandidate=null;}
+ if(bubble&&!bubble.hidden)bubble.hidden=true;
+}
+function syncDinoScoutClue(scene,target,time,moving=false){
+ const bubble=$('#dinoScoutClue');if(!bubble||scene!==sceneRef)return;
+ const x=logicalRoadX(player?.x,scene),blocked=moving||Math.abs(player?.body?.velocity?.x??0)>19||
+  !target||homeInside||isSleeping||hiddenAt||plotReturn||guestShelter||scene.parcelView||scene.mapRoute!=null||!!scene.scooter;
+ const active=scene.dinoScoutActive;
+ if(active){
+  if(blocked||target.key!==active.key||Math.abs(x-active.x)>30||!dinoScoutClue(target,careMemory)){dismissDinoScout(scene);return;}
+  return; // A hint stays readable indefinitely until Dino moves or the player closes/uses it.
+ }
+ if(blocked){scene.dinoScoutCandidate=null;return;}
+ if(time<(scene.dinoScoutNextAt??0)||$('#dinoNeedAlert')?.hidden===false||$('#bubble')?.hidden===false||
+   $('#dinoPostcardShortcut')?.hidden===false||scene.bedWalk||scene.neighborGame||Date.now()<(scene.careBeatUntil??0))return;
+ const clue=dinoScoutClue(target,careMemory);
+ if(!clue)return;
+ const seen=scene.dinoScoutSeen??=new Map();
+ if(time-(seen.get(target.key)??-Infinity)<DINO_SCOUT_REPEAT)return;
+ if(scene.dinoScoutCandidate?.key!==target.key){scene.dinoScoutCandidate={key:target.key,since:time};return;}
+ if(time-scene.dinoScoutCandidate.since<DINO_SCOUT_MIN_PAUSE)return;
+ scene.dinoScoutActive={key:target.key,x};scene.dinoScoutNextAt=time+DINO_SCOUT_GAP;seen.set(target.key,time);
+ // If the actual interaction arrow is high in a shallow frame, keep it above the bubble.
+ const arrowTop=parseFloat(scene.nearbyInteraction?.top??'90');
+ bubble.dataset.below=String(Number.isFinite(arrowTop)&&arrowTop<31&&scene.scale.height>=160);
+ $('#dinoScoutText').textContent=clue.line;
+ bubble.hidden=false;
+}
+
 function worldTapTarget(scene){
  if(scene!==sceneRef||!player?.active||homeInside||plotReturn||isSleeping||hiddenAt||hasDinoDetailPanel()||
   ['#socialHub','#shelterHub','#plazaChatOverlay','#privateChatOverlay','#plotVisitConfirm','#needsPanel','#dinoMissionsPanel','#festivalPanel','#dinoPlanPanel'].some(id=>$(id)?.hidden===false))return null;
@@ -6169,6 +6219,7 @@ function worldTapTarget(scene){
  return nearbyInteractionTarget(scene);
 }
 function activateWorldTap(scene,t){
+ dismissDinoScout(scene);
  if(t.land){useStreetDoor(t.land,t.street);return;}
  if(t.spot){useStreetLandmark(t.spot);return;}
  if(t.key==='plant'||t.key==='tree'||t.key==='shade')useHomeTree(scene);
@@ -6219,7 +6270,7 @@ function syncWorldTapButton(scene,hint,t){
   caption.hidden=!shown;if(caption.textContent!==shown)caption.textContent=shown;
  }
 }
-function updateNearbyInteractionHint(scene,time){
+function updateNearbyInteractionHint(scene,time,moving=false){
  const hint=scene.nearbyInteraction;if(!hint)return;
  const t=worldTapTarget(scene);
  if(scene.fossilGround?.hit?.input)scene.fossilGround.hit.input.enabled=t?.key==='fossils';
@@ -6231,6 +6282,7 @@ function updateNearbyInteractionHint(scene,time){
   if(canTap)scene.forestFireflyTap.setPosition(t.x,GROUND_Y-78);
  }
  syncWorldTapButton(scene,hint,t);
+ syncDinoScoutClue(scene,hint.target,time,moving);
 }
 
 function mountDinoParallax(scene){
@@ -12343,7 +12395,7 @@ class ValleyScene extends Phaser.Scene {
   const acting=decorMode()||!!this.sofaRest||careBeat||Object.values(dinoCareAnimations).includes(specialAnim);
   const garden=gardenNookMotion(this,time,interactionNow,textEntry||manual||acting||bed||rainCalm||fireflyPose||stonePose||!!specialAnim||
    ['#needsPanel','#dinoMissionsPanel','#festivalPanel','#dinoPlanPanel','#socialHub','#plazaChatOverlay','#privateChatOverlay'].some(id=>$(id)?.hidden===false));
-  syncLakeStoneBanks(this);syncFossilGround(this);syncCaveMemoryCrystals(this,time);updateNearbyInteractionHint(this,time);
+  syncLakeStoneBanks(this);syncFossilGround(this);syncCaveMemoryCrystals(this,time);updateNearbyInteractionHint(this,time,manual||!!route.direction);
   const canTravel=!isSleeping&&!bed&&!acting;
   updateFirstWalkMotion(this,canTravel,manualLeft,manualRight);
   const left=canTravel&&(manualLeft||(!manualRight&&(route.direction<0||garden.direction<0||!garden.direction&&!garden.pose&&autoWalkDirection<0))),right=canTravel&&(manualRight||(!manualLeft&&(route.direction>0||garden.direction>0||!garden.direction&&!garden.pose&&autoWalkDirection>0)));
@@ -14465,6 +14517,8 @@ $('#valleyTogetherGames')?.addEventListener('click',event=>{
 });
 bindRoadChallenges();bindPostcardGallery();
 $('#dinoPostcardRoutes')?.addEventListener('click',e=>{const b=e.target.closest('button[data-postcard-route]');if(b&&!b.disabled)usePostcardStop(b.dataset.postcardRoute,b.dataset.postcardPlace);});
+$('#dinoScoutClose')?.addEventListener('pointerdown',e=>e.stopPropagation());
+$('#dinoScoutClose')?.addEventListener('click',e=>{e.stopPropagation();dismissDinoScout();});
 $('#dinoPostcardShortcut')?.addEventListener('click',e=>{const b=e.currentTarget;captureAlbumPostcard(b.dataset.postcardPlace);});
 $('#dinoMorePlanList')?.addEventListener('click',e=>{const b=e.target.closest('button[data-more-plan]');if(b&&!b.disabled)useMoreDinoPlan(b.dataset.morePlan);});
 $('#valleyPlanSkip')?.addEventListener('click',()=>{const p=valleyRenderedPlan;if(!p)return;valleyGuide.choice={key:p.key,day:careCalendarDay()};finishValleyChoice(p.key,'skip');renderValleyPlan();});$('#closeDinoPlan')?.addEventListener('click',closeDinoPlanPanel);
@@ -14671,7 +14725,7 @@ function maybeBootToFriendInbox(){
  if(!capurexRestoreBlocked&&(bootToFriendInbox||bootToGeneralChat||bootToPrivateChat||bootToPublicPlaza)&&window.Telegram?.WebApp?.initData&&!cloudRestorePending&&localProgressLoaded&&!cloudSaveUnverified)void startGame();
 }
 function suspendProgress(){
- closeRoadChallenge(false);
+ dismissDinoScout();closeRoadChallenge(false);
  stopDinoAmbience(true);stopScooterRoll(true);
  stopGardenNook();stopMudTrail();stopPteroTrail();stopLakeHerdWatch();stopDinoThermalProp();
  stopHillRace();if(isWaitingFossilInvite())closeCoopFossilGame();closeFossilPartners();closeCaveMemory(false);closeFossilDig(false);closeDinoDestinations(false);stopLakeStone();stopFireflyWatch();stopDinoMealVisual();stopDinoBowl();stopLitterCleaning();stopDinoWash();cancelNeighborGame();stopDinoReunion();stopRainTogether();if(sceneRef?.dinoPlanMotion)setMapRoute(null);clearDinoOffer();closeDinoPlanPanel();
