@@ -2191,6 +2191,70 @@ function canSearchFossils(s){
   !s.bedWalk&&!s.neighborGame&&!s.pendingNeighborGame&&!s.hillRace&&s.mapRoute==null&&
   !homeInside&&!plotReturn&&!isSleeping&&!petLife.sick&&meters.energy>=30&&meters.hunger>=30&&meters.thirst>=30;
 }
+const GUIJO_DIG_X=9650;
+function mountGuijoRock(scene){
+ const rock=scene.add.graphics().setPosition(GUIJO_DIG_X,GROUND_Y-NPC_REAR_LANE).setDepth(3.92).setName('guijo-quarry-rock').setVisible(false);
+ const hull=[[-18,0],[-22,-7],[-16,-19],[-5,-25],[9,-22],[19,-16],[23,-6],[15,1]];
+ const shape=(pts,color)=>{rock.fillStyle(color);rock.beginPath();rock.moveTo(...pts[0]);for(const p of pts.slice(1))rock.lineTo(...p);rock.closePath();rock.fillPath();};
+ shape(hull,0x514e4a);
+ shape([[-18,-9],[-14,-18],[-5,-23],[8,-20],[14,-14],[4,-10],[-5,-12],[-12,-7]],0xbea18a);
+ shape([[-18,-9],[-12,-7],[-5,-12],[4,-10],[3,-3],[-13,-2]],0x907668);
+ shape([[4,-10],[14,-14],[18,-13],[21,-7],[14,-1],[3,-3]],0x71605a);
+ rock.lineStyle(1.2,0xe4c3a2,.78);rock.lineBetween(-11,-17,-3,-20);rock.lineBetween(8,-18,14,-15);
+ for(const [x,y,t] of [[-13,-15,0x8c9870],[-9,-17,0x9dab7e],[-11,-14,0xa7a377],[0,-19,0xccad8f],[4,-16,0xab907d],[16,-6,0x9c8175]]){
+  rock.fillStyle(t,.8);rock.fillRect(x,y,2,2);
+ }
+ scene.guijoRock={rock,action:null};
+}
+function guijoNearby(scene){
+ return scene===sceneRef&&!!scene.guijoRock&&!scene.guijoRock.action&&!neighborhood&&!guestShelter&&!liveMeetVisit&&
+  canSearchFossils(scene)&&Math.abs(player.x-GUIJO_DIG_X)<=82&&Math.abs(player.body.velocity.x)<48;
+}
+function stopGuijoRock(scene){
+ const view=scene?.guijoRock,r=view?.action;if(!r)return;
+ r.tween?.stop();r.finish?.remove(false);r.beat?.remove(false);
+ if(r.neighbor?.obj?.active){r.neighbor.joinedGame=false;r.neighbor.obj.setAngle(0);r.neighbor.target=r.neighbor.home;r.neighbor.replanAt=scene.time.now+500;}
+ view.rock.setPosition(GUIJO_DIG_X,GROUND_Y-NPC_REAR_LANE).setRotation(0);view.action=null;
+}
+function syncGuijoRock(scene){
+ const view=scene.guijoRock;if(!view)return;
+ view.rock.setVisible(!homeInside&&!plotReturn&&!guestShelter&&!neighborhood&&Math.abs(player.x-GUIJO_DIG_X)<500);
+ if(view.action&&(!view.rock.visible||hiddenAt||Math.abs(player.x-GUIJO_DIG_X)>115||!canSearchFossils(scene)||hasDinoDetailPanel()))stopGuijoRock(scene);
+}
+function helpGuijo(scene){
+ if(!guijoNearby(scene))return;
+ const view=scene.guijoRock,neighbor=npcs.find(n=>n.name==='Guijo'&&n.obj?.active);
+ if(!neighbor)return;
+ void openDinoAudio();
+ stopDinoReunion(scene);resetEdgeSteering();touchDirection=0;autoWalkDirection=0;scene.petTouch=null;
+ player.setVelocityX(0).setAccelerationX(0);
+ neighbor.joinedGame=true;neighbor.obj.setVelocityX(0).setFlipX(false).setX(GUIJO_DIG_X+45).setAngle(0);
+ if(scene.anims.exists(neighbor.key+'-talk'))neighbor.obj.anims.play(neighbor.key+'-talk',true);
+ toast('🪨 Guijo: «¡Aparto la roca con la cola y tú cepillas el fósil!»');
+ const action=view.action={neighbor};
+ const reduce=reduceWindMotion(scene);
+ if(!reduce)action.tween=scene.tweens.add({targets:neighbor.obj,angle:7,duration:185,yoyo:true,ease:'Sine.easeInOut'});
+ action.beat=scene.time.delayedCall(280,()=>{
+  if(scene!==sceneRef||view.action!==action)return;
+  action.tween=scene.tweens.add({targets:view.rock,x:GUIJO_DIG_X-85,rotation:reduce?0:-1.55,duration:reduce?80:420,ease:'Cubic.easeOut'});
+  if(!reduce)scene.createPickupSpark?.(GUIJO_DIG_X-17,GROUND_Y-14-NPC_REAR_LANE,0xdfb790);
+  playDinoSound('step','stone',.72);
+ });
+ action.finish=scene.time.delayedCall(750,()=>{
+  if(scene!==sceneRef||view.action!==action)return;
+  const ready=canSearchFossils(scene)&&!hasDinoDetailPanel()&&Math.abs(player.x-GUIJO_DIG_X)<=115;
+  stopGuijoRock(scene);
+  if(ready)openFossils(scene,'Guijo');
+ });
+}
+function goToGuijo(){
+ if(!sceneRef||!player?.active)return;
+ if(dinoAwayFromOwnLand()){toast('Vuelve a tu Tierra antes de ir a la cantera.');return;}
+ closeSocialHub();
+ if(guijoNearby(sceneRef)){closeDinoDestinations(false);helpGuijo(sceneRef);return;}
+ travelToDinoSpot({key:'guijo-quarry',x:GUIJO_DIG_X,reach:35},'la cantera de Guijo. Toca la flecha para ayudarlo');
+}
+
 function mountFossilGround(scene){
  const g=scene.add.graphics({x:FOSSIL_DIG_X,y:GROUND_Y-5}).setDepth(1.48).setName('fossil-ground').setVisible(false);
  g.fillStyle(0x56372b,.32);g.fillEllipse(0,0,124,27);
@@ -2240,15 +2304,21 @@ function paintFossilDig(line){
  $('#fossilHint').hidden=run.done;$('#fossilAgain').hidden=!run.done;
  $('#fossilInvite').hidden=!canInviteCoopFossils()||!run.done&&run.tiles.some(t=>t.brushed>0);
 }
-function startFossilDig(){
- fossilDig={tiles:makeFossilDig(),hint:-1,done:false};
+function startFossilDig(guide=''){
+ fossilDig={tiles:makeFossilDig(),hint:-1,done:false,guide};
+ if(guide==='Guijo'){
+  const i=fossilDig.tiles.findIndex(tile=>tile.kind);
+  fossilDig.hint=i;fossilDig.tiles[i].brushed=1;
+  paintFossilDig('Guijo: bajo la roca estaba la piedra '+(i+1)+'. ¡Dale el último cepillado!');
+  return;
+ }
  paintFossilDig('Cepilla dos veces cada piedra para retirar el polvo. Hay tres fósiles.');
 }
-function openFossils(s){
+function openFossils(s,guide=''){
  const panel=$('#fossilPanel');if(!panel||!panel.hidden||!canSearchFossils(s))return;
  stopDinoReunion(s);stopDinoWash(s);stopDinoMealVisual(s);resetEdgeSteering();
  touchDirection=0;autoWalkDirection=0;s.petTouch=null;player.setVelocityX(0).setAccelerationX(0);
- startFossilDig();panel.hidden=false;updateNearbyInteractionHint(s,s.time.now);$('#closeFossils')?.focus();syncTelegramBackButton();
+ startFossilDig(guide);panel.hidden=false;updateNearbyInteractionHint(s,s.time.now);$('#closeFossils')?.focus();syncTelegramBackButton();
 }
 function closeFossilDig(restoreFocus=true){
  const panel=$('#fossilPanel');if(!panel||panel.hidden)return;
@@ -2266,7 +2336,7 @@ function pickFossilTile(index){
  run.done=step.done;
  if(step.done){
   if(!careMemory.albumFossils){careMemory={...careMemory,albumFossils:careCalendarDay()};renderDinoAlbum();saveProgress();}
-  paintFossilDig('¡Encontrasteis los tres fósiles!');$('#fossilAgain')?.focus();return;
+  paintFossilDig(run.guide?'¡Encontrasteis los tres fósiles con Guijo!':'¡Encontrasteis los tres fósiles!');$('#fossilAgain')?.focus();return;
  }
  paintFossilDig(step.kind?FOSSIL_SHAPES[step.kind].name+' al descubierto. Lleváis '+step.found+' de 3.':step.brushed===1?'Se desprende el polvo. Cepilla otra vez.':'No había fósil en esa piedra.');
 }
@@ -4780,7 +4850,8 @@ const NEIGHBORS=[
  {name:'Tiza',art:8,species:'Protoceratops',shape:'frill',home:3730,range:[3400,3850],food:3780,water:3475,shade:3810,social:.82,curious:.49,speed:45,color:'#c590a0',accent:'#f2d8ab',first:'¿Ves los dibujos en las piedras de la plaza? Siempre encuentro uno nuevo.',play:'¡Pásamela bajita! Con esta gola no veo por encima de mí.',rain:'Me quedo a cubierto. Con suelo mojado los dibujos en la piedra se ven mejor.'},
  {name:'Junco',art:7,species:'Espinosaurio',shape:'sail',home:5530,range:[4360,5840],food:5250,water:4395,shade:5675,social:.60,curious:.72,speed:61,color:'#739993',accent:'#e5b263',first:'En el riachuelo reconozco a los peces por cómo se mueve el agua.',play:'¡A ver si puedes imitar mis pasos sin hacer ruido!',rain:'Con estas gotas no hay quien distinga un pez de un charco.'},
  {name:'Chispa',art:9,species:'Carnotauro',shape:'horns',home:11150,range:[10470,11810],food:10660,shade:11350,social:.75,curious:.85,speed:88,color:'#b66a52',accent:'#f3bf80',first:'Las piedras del volcán aguantan el calor hasta que se esconden las últimas luces.',play:'Dame dos pasos de ventaja. ¡Es broma, mejor te los doy yo!',rain:'Hoy las piedras resbalan; mejor guardo la carrera para luego.'},
- {name:'Caña',species:'Parasaurolofo',art:11,home:CANA_LAKE_X,range:[1030,1155],food:1125,water:1060,shade:1150,social:.44,curious:.68,speed:45,color:'#628d76',accent:'#e9bf88',first:'¿Oyes el lago entre los juncos? Yo le contesto con mi cresta.',play:'¡Te enseño tres melodías! Toca la flecha cuando quieras probar.'}
+ {name:'Caña',species:'Parasaurolofo',art:11,home:CANA_LAKE_X,range:[1030,1155],food:1125,water:1060,shade:1150,social:.44,curious:.68,speed:45,color:'#628d76',accent:'#e9bf88',first:'¿Oyes el lago entre los juncos? Yo le contesto con mi cresta.',play:'¡Te enseño tres melodías! Toca la flecha cuando quieras probar.'},
+ {name:'Guijo',species:'Anquilosaurio',art:12,home:GUIJO_DIG_X+45,range:[9625,9755],food:9740,shade:9710,social:.44,curious:.64,speed:41,color:'#99867d',accent:'#d8caa0',first:'La cantera guarda historias debajo de cada piedra. ¿Buscamos una?',play:'¡Mi cola aparta la roca, tu brocha encuentra el fósil!'}
 ];
 const NPC_ART_URL='https://raw.githubusercontent.com/diegus1988-cell/tamagotchi-models/319d609ffb518804e13c0311fd38a51bba71235e/art/neighbors/valley-neighbors.webp';
 const npcAtlases=[
@@ -4851,6 +4922,22 @@ function installNpcArt(scene){
    px[i]=r*(1-t)+(lum*.57+10)*t;
    px[i+1]=g*(1-t)+(lum*.94+15)*t;
    px[i+2]=b*(1-t)+(lum*.80+13)*t;
+  }
+  ctx.putImageData(art,0,0);
+  for(let f=0;f<16;f++)tex.add(f,0,(f%4)*w,Math.floor(f/4)*h,w,h);
+  tex.refresh();
+  for(const [name,ids] of Object.entries(npcGroups))
+   scene.anims.create({key:key+'-'+name,frames:ids.map(frame=>({key,frame})),frameRate:name==='walk'?9:name==='sleep'?2:name==='graze'?6:4,repeat:-1});
+ }
+ if(scene.textures.exists('neighbor-art-3')&&!scene.textures.exists('neighbor-art-12')){
+  const key='neighbor-art-12',source=scene.textures.get('neighbor-art-3').getSourceImage();
+  const tex=scene.textures.createCanvas(key,w*4,h*4),ctx=tex.getContext();ctx.drawImage(source,0,0);
+  const art=ctx.getImageData(0,0,w*4,h*4),px=art.data;
+  for(let i=0;i<px.length;i+=4){
+   if(!px[i+3])continue;
+   const r=px[i],g=px[i+1],b=px[i+2],lum=r*.29+g*.58+b*.13;
+   const pale=Math.max(0,Math.min(1,(lum-139)/69));
+   px[i]=r*.12+lum*.88;px[i+1]=g*.27+(lum*.83+10)*.73;px[i+2]=b*.15+(lum*.98-6-pale*22)*.85;
   }
   ctx.putImageData(art,0,0);
   for(let f=0;f<16;f++)tex.add(f,0,(f%4)*w,Math.floor(f/4)*h,w,h);
@@ -6828,6 +6915,8 @@ function nearbyInteractionTarget(scene){
  if(x>=2580&&x<=3080)return hillRaceNearbyTarget(scene);
  if(nearObsidian(x)&&!specialAnim&&Date.now()>=(scene.careBeatUntil??0)&&canDiscoverObsidian(scene))
   return {key:'obsidian',x:LAVA_OBSIDIAN_X,y:GROUND_Y-124};
+ if(guijoNearby(scene)&&Math.abs(x-GUIJO_DIG_X)<=Math.abs(x-FOSSIL_DIG_X))
+  return {key:'guijo',x:GUIJO_DIG_X,y:GROUND_Y-121};
  if(Math.abs(x-FOSSIL_DIG_X)<=112&&Math.abs(player.body.velocity.x)<48&&
   !specialAnim&&Date.now()>=(scene.careBeatUntil??0)&&canSearchFossils(scene))
   return {key:'fossils',x:FOSSIL_DIG_X,y:GROUND_Y-123};
@@ -6844,7 +6933,7 @@ function nearbyInteractionTarget(scene){
  return x>=5850&&x<=8120?fireflyNearbyTarget(scene):null;
 }
 const DINO_TAP_LABELS=Object.freeze({
- cana:'Jugar con Caña',aurora:'Mirar la aurora',games_lane:'Entrar en Zona de Juegos',
+ guijo:'Ayudar a Guijo',cana:'Jugar con Caña',aurora:'Mirar la aurora',games_lane:'Entrar en Zona de Juegos',
  plant:'Plantar el árbol',tree:'Acercarte a tu árbol',shade:'Descansar a la sombra del árbol',
  seat:'Sentarte con Dino',herd:'Observar la manada',stones:'Cruzar por las piedras',
  fountain:'Beber en la fuente',fossils:'Buscar fósiles',crystals:'Jugar con los cristales',
@@ -7000,6 +7089,7 @@ function activateWorldTap(scene,t){
  if(t.key==='plant'||t.key==='tree'||t.key==='shade')useHomeTree(scene);
  else if(t.key==='seat')joinGardenNook(scene);
  else if(t.key==='cana')canaSongOpen(scene);
+ else if(t.key==='guijo')helpGuijo(scene);
  else if(t.key==='herd')startLakeHerdWatch(scene);
  else if(t.key==='stones')startLakeStone(scene);
  else if(t.key==='fountain')performAction('drink');
@@ -7044,7 +7134,7 @@ function syncWorldTapButton(scene,hint,t){
  const caption=button.querySelector('.dino-door-caption');
  if(caption){
   const challenge=t.spot?.kind==='gym'||t.spot?.kind==='butterfly'||t.spot?.kind==='water';
-  const shown=t.key==='cana'?'Jugar con Caña':t.door?'Tocar puerta':t.land?(t.land.canEnter?'Entrar':'Tocar puerta'):challenge?(t.spot.kind==='gym'?'Jugar a los saltos':t.spot.kind==='water'?'Beber o jugar':'Jugar a las mariposas'):'';
+  const shown=t.key==='guijo'?'Ayudar a Guijo':t.key==='cana'?'Jugar con Caña':t.door?'Tocar puerta':t.land?(t.land.canEnter?'Entrar':'Tocar puerta'):challenge?(t.spot.kind==='gym'?'Jugar a los saltos':t.spot.kind==='water'?'Beber o jugar':'Jugar a las mariposas'):'';
   caption.hidden=!shown;if(caption.textContent!==shown)caption.textContent=shown;
  }
 }
@@ -14395,7 +14485,7 @@ class ValleyScene extends Phaser.Scene {
   mountHomeTree(this);
   mountMudTrail(this);
   mountGardenNook(this);
-  mountFossilGround(this);
+  mountFossilGround(this);mountGuijoRock(this);
   mountCaveMemoryCrystals(this);
   mountForestFireflyTap(this);
   mountNearbyInteractionHint(this);
@@ -14712,7 +14802,7 @@ class ValleyScene extends Phaser.Scene {
   const acting=decorMode()||!!this.sofaRest||careBeat||Object.values(dinoCareAnimations).includes(specialAnim);
   const garden=gardenNookMotion(this,time,interactionNow,textEntry||manual||acting||bed||rainCalm||fireflyPose||stonePose||!!specialAnim||
    ['#needsPanel','#dinoMissionsPanel','#festivalPanel','#dinoPlanPanel','#socialHub','#plazaChatOverlay','#privateChatOverlay'].some(id=>$(id)?.hidden===false));
-  syncLakeStoneBanks(this);syncFossilGround(this);syncCaveMemoryCrystals(this,time);updateNearbyInteractionHint(this,time,manual||!!route.direction);
+  syncLakeStoneBanks(this);syncFossilGround(this);syncGuijoRock(this);syncCaveMemoryCrystals(this,time);updateNearbyInteractionHint(this,time,manual||!!route.direction);
   const canTravel=!isSleeping&&!bed&&!acting;
   updateFirstWalkMotion(this,canTravel,manualLeft,manualRight);
   const left=canTravel&&(manualLeft||(!manualRight&&(route.direction<0||garden.direction<0||!garden.direction&&!garden.pose&&autoWalkDirection<0))),right=canTravel&&(manualRight||(!manualLeft&&(route.direction>0||garden.direction>0||!garden.direction&&!garden.pose&&autoWalkDirection>0)));
@@ -16430,6 +16520,7 @@ $('#skate').addEventListener('click',()=>socialTrick('skate'));
 $('#joke').addEventListener('click',()=>{closeSocialHub();socialTrick('joke');});
 $('#prank').addEventListener('click',()=>{closeSocialHub();socialTrick('prank');});
 document.querySelectorAll('[data-sling-ranking]').forEach(b=>b.addEventListener('click',()=>slingshotUi.open(false,true)));
+for(const button of document.querySelectorAll('[data-guijo-route]'))button.addEventListener('click',goToGuijo);
 for(const button of document.querySelectorAll('[data-cana-route]'))button.addEventListener('click',goToCana);
 $('#canaSongClose').addEventListener('click',canaSongClose);
 $('#canaSong').addEventListener('cancel',e=>{e.preventDefault();canaSongClose();});
