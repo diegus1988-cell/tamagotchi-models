@@ -11031,6 +11031,15 @@ function createNurseryShopPreview(id,{isolated=false}={}){
  const desc=document.createElement('figcaption');desc.textContent=current?'Así se verá en tu nido. No cambia tu partida.':'Ejemplo con una cría. No necesitas tener una para ver el accesorio.';
  box.append(canvas,desc);return box;
 }
+async function restoreDinoManualColor(){
+ if(!capuOnlineAccount()||capuSyncMode==='hold')return;
+ try{
+  const res=await fetch('/api/social/look',{headers:apiHeaders(),cache:'no-store',signal:globalThis.AbortSignal?.timeout?.(2200)});
+  if(!res.ok)return;
+  const data=await res.json();
+  if(/^#[a-f0-9]{6}$/.test(data?.color??''))color=data.color;
+ }catch(_){}
+}
 function initDinoLookControls(){
  const panel=$('#dinoAppearancePanel'),select=$('#dinoLookColor'),custom=$('#dinoLookCustom'),apply=$('#dinoLookApply'),msg=$('#dinoLookStatus');
  if(!panel||!select||!custom||!apply||!msg)return;
@@ -11041,15 +11050,26 @@ function initDinoLookControls(){
  select.addEventListener('change',()=>{if(select.value!=='custom')custom.value=select.value;});
  custom.addEventListener('input',()=>{select.value=options.some(([k])=>k===custom.value)?custom.value:'custom';});
  apply.addEventListener('click',async()=>{
-  if(apply.disabled||cloudRestorePending||!gameStarted||capuSyncMode==='hold')return;
+  if(apply.disabled)return;
+  if(cloudRestorePending||!gameStarted||capuSyncMode==='hold'){msg.textContent='Espera a que se cargue tu partida.';return;}
+  if(capuSyncMode==='android'&&!capuAndroidOnline()){msg.textContent='Cierra y abre CapuRex para renovar tu sesión.';return;}
   const next=custom.value.toLowerCase();if(!/^#[a-f0-9]{6}$/.test(next))return;
   if(next===color){msg.textContent='Ese ya es su color.';return;}
-  apply.disabled=true;msg.textContent='';
+  apply.disabled=true;select.disabled=true;custom.disabled=true;msg.textContent='Guardando color…';
   try{
-   if(capuOnlineAccount()){if(!onlineRegistered)throw Error('Conecta tu partida para guardar el color.');await socialApi('/api/social/look',{color:next});}
+   if(capuOnlineAccount()){
+    let stored;
+    try{stored=await socialApi('/api/social/look',{color:next});}
+    catch(error){
+     if(error.status!==409||!await ensureOnlineRegistration(true))throw error;
+     stored=await socialApi('/api/social/look',{color:next});
+    }
+    if(!stored?.ok||stored.color!==next)throw Error('El color no se confirmó. Vuelve a intentarlo.');
+   }
    color=next;saveProgress();if(!capuSyncActive)saveCreation();
    reflectRestoredCreation();refreshDinoAppearance(true);updateHud();reset();msg.textContent='Color guardado.';
-  }catch(e){msg.textContent=e.message;}finally{apply.disabled=false;}
+  }catch(e){msg.textContent=[401,403].includes(e.status)?'Cierra y abre CapuRex para renovar tu sesión y vuelve a intentarlo.':e.message||'No se pudo guardar el color.';}
+  finally{apply.disabled=false;select.disabled=false;custom.disabled=false;}
  });
  reset();
 }
@@ -13581,7 +13601,7 @@ async function startGame(){
  void openDinoAudio();
  dinoStarting=true;
  const startButton=$('#start'),label=startButton.textContent;startButton.disabled=true;startButton.textContent='Entrando…';startButton.setAttribute('aria-busy','true');
- try{await waitForDinoBootArt();}
+ try{await Promise.all([waitForDinoBootArt(),restoreDinoManualColor()]);}
  finally{
   dinoStarting=false;startButton.disabled=false;startButton.textContent=label;startButton.setAttribute('aria-busy','false');
  }
@@ -15547,6 +15567,11 @@ $('#dinoMorePlanList')?.addEventListener('click',e=>{const b=e.target.closest('b
 $('#valleyPlanSkip')?.addEventListener('click',()=>{const p=valleyRenderedPlan;if(!p)return;valleyGuide.choice={key:p.key,day:careCalendarDay()};finishValleyChoice(p.key,'skip');renderValleyPlan();});$('#closeDinoPlan')?.addEventListener('click',closeDinoPlanPanel);
 $('#acceptDinoPlan')?.addEventListener('click',startDinoPlan);$('#skipDinoPlan')?.addEventListener('click',skipDinoPlan);
 $('#openCapuSettings')?.addEventListener('click',e=>openCapuSettings('game',e.currentTarget));
+$('#openDinoLookSettings')?.addEventListener('click',()=>{
+ openCapuSettings('game',$('#openCapuSettings'));
+ const panel=$('#dinoAppearancePanel');if(!panel)return;
+ panel.open=true;requestAnimationFrame(()=>panel.scrollIntoView({block:'nearest'}));
+});
 $('#openCapuGuideFromPlan')?.addEventListener('click',e=>openCapuSettings('guide',e.currentTarget));
 $('#chatOpenPreferences')?.addEventListener('click',e=>openCapuSettings('online',e.currentTarget));
 $('#capuGuideFirstWalk')?.addEventListener('click',openCapuFirstWalk);
