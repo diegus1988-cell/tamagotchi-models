@@ -3384,6 +3384,7 @@ function dinoHouseSign(raw){
  return clean.length<=26&&/^[\p{L}\p{N} &'’!-]+$/u.test(clean)&&!/(?:https?|telegram|whatsapp)/iu.test(clean)?clean:'';
 }
 let shelterAppearance={type:'house',palette:'forest',entry:'arch',decor:'none',flag:'',sign:''};
+let shelterDraftShopPreview=false;
 let shelterDiscovery=[],shelterDraft=null,shelterMode='edit',shelterShop=null,shelterFocus=null,shelterInvoicePending=false,shelterShopLoading=null,shelterSession=0;
 const owns=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
 function readShelter(raw){
@@ -8426,7 +8427,7 @@ function renderPlazaGames(){
    const peer=livePeers[picker.value];
    if(!livePeerVisible(peer,String(picker.value),performance.now())){
     if(!peer?.friendId){onlineMeetNotice('Esta mascota dejó de estar disponible.');return;}
-    await goToPublicExterior({...peer,id:peer.friendId});
+    await goToPublicExterior({...peer,id:peer.friendId},report);
     return;
    }
    const shown=livePeerSceneX(peer);
@@ -9102,44 +9103,59 @@ function directOutdoorPosition(x,{rejoin=false}={}){
  saveProgress();
  if(rejoin&&capuOnlineAccount()&&onlineRegistered)connectLive(WORLD_LIVE_REQUEST,true);
 }
-async function goToPublicExterior(p,status=onlineMeetNotice){
- const key=[p?.friendId,p?.id].find(v=>/^[a-f0-9]{20}$/i.test(v??'')),scene=sceneRef;
+async function goToPublicExterior(p,status=onlineMeetNotice,source='social'){
+ const key=[p?.friendId,p?.id,p?.key].find(v=>/^[a-f0-9]{20}$/i.test(v??''))?.toLowerCase(),scene=sceneRef;
  if(!/^[a-f0-9]{20}$/.test(key??'')||!scene||!player?.active){status('Esa mascota no está disponible.');return;}
  if(!capuOnlineAccount()){status('Conecta tu cuenta de CapuRex para visitar otras Tierras.');return;}
  const trip=++outsideNavigation;
- const active=()=>trip===outsideNavigation&&scene===sceneRef&&$('#socialHub')?.hidden===false;
+ const active=()=>trip===outsideNavigation&&scene===sceneRef&&(source==='map'?$('#dinoDestinations')?.hidden===false&&$('#dinoMapTravel')?.hidden===false:$('#socialHub')?.hidden===false&&$('#playersSocialPanel')?.hidden===false);
  status('Buscando el camino a la Tierra de '+(p.name||'esa mascota')+'…');
  try{
   if(!onlineRegistered&&!await ensureOnlineRegistration(true)){if(active())status('No se pudo conectar tu partida. Vuelve a intentarlo.');return;}
   if(!active())return;
-  if(liveMeetVisit||guestShelter||plotReturn||liveRoom!==WORLD_LIVE_REQUEST)returnFromLiveMeet(true);
+  if(liveMeetVisit||guestShelter||plotReturn||liveRoom!==WORLD_LIVE_REQUEST){
+   // Verify the exact selected address before abandoning a current visit.
+   const directory=await socialApi('/api/world/neighborhood?layout=directory&target='+encodeURIComponent(key)+streetInviteQuery().replace('?','&'));
+   if(!active())return;
+   if(directory?.ready!==true||!directory.houses?.some(h=>h?.key===key&&h.self!==true&&Number.isInteger(h.slot))){
+    status('Esa Tierra no está conectada o no está abierta en este mundo. No te he movido a otra Tierra.');return;
+   }
+   returnFromLiveMeet(true,true);
+  }
   else if(!liveRosterReady())connectLive(WORLD_LIVE_REQUEST);
-  let fresh=null,socket=null;
+  let fresh=null,socket=null,target=null,available=false;
   for(let i=0;i<18&&active();i++){
    if(liveRoom===WORLD_LIVE_REQUEST&&liveRosterReady()&&!liveMeetVisit&&!guestShelter&&!plotReturn){
     socket=liveSocket;
-    fresh=await socialApi('/api/world/neighborhood?layout=shared'+streetInviteQuery().replace('?','&'));
+    fresh=await socialApi('/api/world/neighborhood?layout=shared&target='+encodeURIComponent(key)+streetInviteQuery().replace('?','&'));
     if(!active())return;
-    if(socket===liveSocket&&fresh?.ready===true&&fresh.houses?.some(h=>h?.key===key&&!h.self))break;
-    if(i>=4&&socket===liveSocket&&fresh?.ready===true)break;
+    if(socket===liveSocket&&fresh?.ready===true&&Array.isArray(fresh.houses)){
+     const own=fresh.houses.find(h=>h?.self===true&&Number.isInteger(h.slot)&&h.slot>=0&&h.slot<128);
+     const hit=fresh.houses.find(h=>h?.key===key&&h.self!==true&&Number.isInteger(h.slot)&&h.slot>=0&&h.slot<128);
+     available=!!own;
+     if(own&&hit&&own.slot!==hit.slot&&fresh.houses.filter(h=>h?.slot===hit.slot).length===1){
+      target=hit;break;
+     }
+    }
    }
    await new Promise(resolve=>setTimeout(resolve,300));
   }
   if(!active())return;
-  if(socket!==liveSocket||fresh?.ready!==true){status('Todavía no pude conectar con el camino. Vuelve a tocar «Visitar Tierra».');return;}
-  if(!Array.isArray(fresh.houses)||!fresh.houses.some(h=>h?.key===key&&!h.self)){
-   status('Su Tierra no está abierta en este mundo. Puedes invitar a la mascota a donde estás.');return;
-  }
+  if(socket!==liveSocket||!available){status('Todavía no pude conectar con el camino. Vuelve a tocar «Visitar Tierra».');return;}
+  if(!target){status('Esa Tierra no está conectada o no está abierta en este mundo. No te he movido a otra Tierra.');return;}
   clearMeetNavigation();
   const roster=scene.roadRoster??={};
   roster.routeGeneration=(roster.routeGeneration??0)+1;
   Object.assign(roster,{at:Date.now(),socket,data:fresh,authorized:new Set(fresh.houses.map(h=>h.key))});
   const paths=['left','right'].map(side=>roadProfiles(scene,side));
   for(const path of paths)applyStreetRoster(scene,path,fresh);
-  const target=paths.flatMap(path=>sharedRoadLands(path,scene)).find(l=>l.key===key);
-  if(!target){status('Su tierra todavía no tiene un punto en el camino.');return;}
+  const destination=paths.flatMap(path=>sharedRoadLands(path,scene)).find(l=>l.key===key&&l.slot===target.slot);
+  if(!destination){status('Su Tierra todavía no tiene un punto en el camino. Vuelve a intentarlo.');return;}
+  directOutdoorPosition(destination.x);
+  const arrived=connectedRoadLotAt(logicalRoadX(),scene);
+  if(arrived?.key!==key){status('No pude confirmar la llegada a la Tierra elegida.');return;}
   status('');closeSocialHub();closeDinoDestinations(false);
-  directOutdoorPosition(target.x);
+  toast('📍 Tierra de '+arrived.name+'.');
  }catch(_){if(active())status('No pude abrir el camino ahora. Vuelve a intentarlo.');}
 }
 // The road keeps its exact address and socket. At a player's doorstep render
@@ -10095,7 +10111,7 @@ async function loadOnlinePlayers(more=false){
    if(!/^[a-f0-9]{20}$/i.test(p.id??'')||seen.has(p.id))continue;
    seen.add(p.id);const buttons=[];
    if(p.canInvite)buttons.push(makeSocialButton('Invitar a donde estoy',()=>sendOnlineMeeting(p,'world')));
-   if(p.visit!=='closed'||publicLivePlotPeers().some(peer=>peer.id===p.id))buttons.push(makeSocialButton('Ir a su Tierra',()=>goToPublicExterior(p)));
+   if(p.visit!=='closed'||publicLivePlotPeers().some(peer=>peer.id===p.id))buttons.push(makeSocialButton('Visitar Tierra',()=>goToPublicExterior(p)));
    const card=onlinePetCard(p,buttons);card.dataset.peer=p.id;
    if(!buttons.length){const note=document.createElement('small');note.textContent='No acepta invitaciones ni visitas.';card.append(note);}
    box.append(card);
@@ -10235,9 +10251,9 @@ function rememberLiveMeetOrigin(){
   liveMeetOrigin={x:neighborhood?keep.worldX:player.x,y:player.y,facing:player.flipX,placement:keep,pending:true};
  }
 }
-function returnFromLiveMeet(keepPanel=false){
+function returnFromLiveMeet(keepPanel=false,keepWorld=false){
  leaveGuestShelter();invitedShelter=false;resumeGuestShelter=false;
- const origin=liveMeetOrigin,wasTerrain=!!liveMeetVisit?.terrain;if(neighborhood)leaveNeighborhood();liveMeetVisit=null;worldMeetInvite=null;liveMeetOrigin=null;dinoMeetFocus=null;
+ const origin=liveMeetOrigin,wasTerrain=!!liveMeetVisit?.terrain;if(neighborhood)leaveNeighborhood();liveMeetVisit=null;if(!keepWorld)worldMeetInvite=null;liveMeetOrigin=null;dinoMeetFocus=null;
  if(wasTerrain)refreshSceneShelter();
  updateDinoMeetStatus('');if(keepPanel!==true)closeSocialHub();
  if(origin&&player?.active){
@@ -10346,7 +10362,7 @@ $('#visitSearch')?.addEventListener('submit',async event=>{
    const item=document.createElement('article'),description=document.createElement('div'),title=document.createElement('b'),detail=document.createElement('small');
    title.textContent=socialPetLabel(pet);detail.textContent=[pet.species,pet.stage].filter(Boolean).join(' · ');
    description.append(title,detail);
-   const visit=makeSocialButton('Ir a su Tierra',async()=>{
+   const visit=makeSocialButton('Visitar Tierra',async()=>{
     visitSearchStatus('');
     await goToPublicExterior(pet,visitSearchStatus);
    });
@@ -10766,7 +10782,7 @@ async function loadFriends(){
    if(state.friend==='none')row.append(makeSocialButton('Solicitar amistad',()=>bond('friend_request')));
    if(state.friend==='incoming')row.append(makeSocialButton('Aceptar amistad',()=>bond('friend_accept')),makeSocialButton('Rechazar',()=>bond('friend_remove')));
    if(state.friend==='outgoing')row.append(makeSocialButton('Cancelar solicitud',()=>bond('friend_remove')));
-   row.append(makeSocialButton('🏡 Ir a su Tierra',()=>goToPublicExterior(f)));
+   row.append(makeSocialButton('🏡 Visitar Tierra',()=>goToPublicExterior(f,visitSearchStatus)));
    row.append(makeSocialButton('👋 Saludar',async()=>{const out=await socialApi('/api/visit',{target:f.id,action:'hello'});toast(out.message||'👋 Saludo enviado.');}));
    if(state.friend==='friends'){
     const more=document.createElement('details'),caption=document.createElement('summary');caption.textContent='Cuidar, regalar y relación';
@@ -13274,7 +13290,7 @@ window.addEventListener('keydown',event=>{
  if(gameStarted&&!hiddenAt&&(/^(Arrow| |a$|d$|Enter|Escape)/i.test(event.key)||$('#game')?.contains?.(event.target)))notePetInteraction();
 });
 $('#openPrivateChat')?.addEventListener('click',()=>openPrivateChat(whisperPartner));
-$('#quickPrivateChat')?.addEventListener('click',()=>openPrivateChat(whisperPartner));
+$('#chatGoGeneral')?.addEventListener('click',()=>openPlazaChat());
 $('#privateChatClose')?.addEventListener('click',closePrivateChat);
 $('#privateChatTarget')?.addEventListener('change',event=>{const uid=event.target.value;chooseWhisperPartner(uid,dinoWhisperTargets().find(p=>p.uid===uid));syncWhisperTargets(true);renderWhisperChat('bottom');});
 $('#privateChatText')?.addEventListener('input',event=>{
@@ -14034,21 +14050,15 @@ function renderDinoConnectedLands(){
  placePin(HOME_DOOR_X,null,'Mi tierra · Refugio');
  if(!labels.length||visiting){
   const note=document.createElement('small');
-  note.textContent=!labels.length?(directory?'No hay otras tierras abiertas ahora.':capuOnlineAccount()?'Actualizando las tierras del mundo…':'Conecta tu cuenta para ver las tierras online.'):'Puedes ver las tierras durante la visita. Para seguir el camino, vuelve a tu tierra.';
+  note.textContent=!labels.length?(directory?'No hay otras tierras abiertas ahora.':capuOnlineAccount()?'Actualizando las tierras del mundo…':'Conecta tu cuenta para ver las tierras online.'):'Toca otra Tierra para ir directamente a su refugio exterior.';
   box.append(note);
  }
  for(const land of labels){
-  const side=land.side,path=paths.find(p=>p.side===side);
-  const row=makeSocialButton('🏡 Tierra de '+land.name+' · '+(side==='left'?'Oeste':'Este'),()=>{
-   const fresh=sharedRoadLands(path).find(p=>p.key===land.key);
-   if(!fresh){toast('Todavía no pude confirmar esta tierra.');return;}
-   if(neighborhood===path&&Math.abs(logicalRoadX()-fresh.x)<28){toast('📍 Ya estás en la Tierra de '+fresh.name+'.');return;}
-   travelToDinoSpot({key:'land-'+land.key,x:fresh.x,reach:21,landSide:side,landKey:land.key},'la Tierra de '+fresh.name);
-  });
+  const side=land.side;
+  const row=makeSocialButton('🏡 Tierra de '+land.name+' · '+(side==='left'?'Oeste':'Este'),()=>goToPublicExterior(land,t=>toast(t),'map'));
   const atRefuge=atTheirRefuge.has(land.key),label=atRefuge?' · En su refugio':'';
   if(atRefuge)row.append(document.createTextNode(label));
   row.prepend(pin(land.petColor));placePin(land.x,land.petColor,land.name+label);
-  row.disabled=visiting||!drawable.some(p=>p.key===land.key);
   box.append(row);
  }
 }
@@ -14343,7 +14353,6 @@ $('#joke').addEventListener('click',()=>{closeSocialHub();socialTrick('joke');})
 $('#prank').addEventListener('click',()=>{closeSocialHub();socialTrick('prank');});
 $('#soloTtt')?.addEventListener('click',()=>startSoloTtt());
 $('#openRexRally')?.addEventListener('click',rexRallyUi.open);
-$('#challenge').addEventListener('click',()=>openOnlineShortcut('games'));
 $('#socialOptions')?.addEventListener('click',()=>openSocialHub('privacy'));
 $('#socialBall')?.addEventListener('click',()=>startSocialOrNeighborGame('ball'));
 $('#socialPlay')?.addEventListener('click',()=>startSocialOrNeighborGame('jumps'));
@@ -14353,7 +14362,6 @@ $('#acceptChallenge').addEventListener('click',()=>{if(!pendingChallenge||liveSo
 
 $('#rest').addEventListener('click',()=>performAction('sleep'));$('#quickWake')?.addEventListener('click',()=>performAction('sleep'));
 $('#visit').addEventListener('click',()=>startSocialOrNeighborGame('wave'));
-$('#chat').addEventListener('click',()=>openPlazaChat());
 
 let plazaOpen=false,backButtonBound=false;
 const shelterApi=()=>apiHeaders();
@@ -14503,10 +14511,17 @@ function renderShelterEditor(){
   name.setAttribute('aria-invalid',String(!!look.sign&&!dinoHouseSign(look.sign)));
  }
  if(notice)notice.textContent=ownsShelterProduct('house_sign')?'Hasta 26 caracteres. Déjalo vacío si no quieres mostrarlo.':'Desbloquéalo en Tienda Stars para escribir tu propio cartel.';
- const shop=shelterMode==='shop';$('#shelterEdit').hidden=shop;$('#shelterStore').hidden=!shop;
- $('#shelterDesignTab').setAttribute('aria-selected',String(!shop));$('#shelterShopTab').setAttribute('aria-selected',String(shop));
- $('#applyShelter').hidden=shop&&showDinoOrders;
- $('#applyShelter').disabled=!canApplyShelter(look);
+ const shop=shelterMode==='shop';
+ root.dataset.mode=shelterMode;
+ $('#shelterTitle').textContent=shop?'🛍️ Tienda':'Diseño del exterior';
+ $('#closeShelter').setAttribute('aria-label',shop?'Cerrar tienda':'Cerrar diseño del exterior');
+ $('#shelterEdit').hidden=shop;$('#shelterStore').hidden=!shop;
+ const housePreview=shop&&!showDinoOrders&&Boolean(shelterDraftShopPreview);
+ root.querySelector('.shelter-stage')?.classList.toggle('shop-house-preview',housePreview);
+ if(ctx&&housePreview&&shelterDraftShopPreview==='sign')paintShelterOutside(ctx,{...look,sign:'La casa de Dino'},true);
+ const apply=$('#applyShelter');apply.hidden=shop&&(!housePreview||shelterDraftShopPreview!=='house');
+ apply.textContent=shop?'Guardar en mi refugio':'Guardar diseño';
+ apply.disabled=!canApplyShelter(look);
  if(!shop)return;
  $('#shelterOrders').hidden=!showDinoOrders;
  $('#shelterShowOrders').setAttribute('aria-expanded',String(showDinoOrders));
@@ -14557,7 +14572,7 @@ function renderShelterEditor(){
     signButton.dataset.shopFocus='sign-'+id;
     signButton.addEventListener('click',()=>{
      if(owned){setShelterTab('edit');$('#shelterSignText')?.focus();return;}
-     if(ctx){paintShelterOutside(ctx,{...look,sign:'La casa de Dino'},true);setShelterStatus('Vista previa. Desbloquea el cartel para escribir tu propio nombre.');}
+     if(ctx){shelterDraftShopPreview='sign';renderShelterEditor();setShelterStatus('Vista previa. Desbloquea el cartel para escribir tu propio nombre.');canvas?.scrollIntoView?.({block:'nearest'});}
     });row.append(signButton);
    }
    if(key==='type'||key==='decor'){
@@ -14566,7 +14581,7 @@ function renderShelterEditor(){
    preview.classList.toggle('selected',look[key]===id);preview.setAttribute('aria-pressed',String(look[key]===id));
    preview.setAttribute('aria-label',(owned?'Usar ':'Ver ')+product.name);
    preview.addEventListener('click',()=>{
-    shelterDraft[key]=id;
+    shelterDraftShopPreview='house';shelterDraft[key]=id;
     if(key==='type'&&!ownsShelterDecor(shelterDraft.decor))shelterDraft.decor='none';
     if(key==='decor'&&!ownsShelterType(shelterDraft.type))shelterDraft.type=effectiveShelter().type;
     renderShelterEditor();
@@ -14616,13 +14631,16 @@ function renderShelterEditor(){
  terms.hidden=!enabled||!meta?.version||!meta?.text;
  $('#shelterTermsText').textContent=meta?.text||'';
  if(!terms.hidden&&terms.dataset.version!==meta.version){terms.dataset.version=meta.version;$('#shelterAccept').checked=false;}
- $('#shelterShopHint').textContent=admin?'Acceso de administrador: todo el catálogo es gratis.':enabled?'Pagas con Telegram Stars. Lo que recibes en la mochila es moneda del juego.':'Explora la tienda. Las compras no están disponibles aquí.';
+ const needsTelegram=!admin&&typeof window.Telegram?.WebApp?.openInvoice!=='function';
+ $('#shelterOpenInTelegram').hidden=!needsTelegram;
+ $('#shelterShopHint').textContent=admin?'Acceso de administrador: todo el catálogo es gratis.':enabled?'Los precios se muestran en Telegram Stars. Las estrellas de tu mochila son del juego.':needsTelegram?'Puedes explorar la tienda aquí. Para pagar con Telegram Stars, abre el juego desde el bot.':shelterShopLoading||!shelterShop?'Cargando precios…':'No se pudieron cargar las compras. Cierra la tienda y vuelve a abrirla.';
 }
 function openShelterEditor(mode='edit'){
- if(guestShelter){if(mode==='shop')toast('La tienda se abre fuera del refugio de otra mascota.');return;}
+ if(guestShelter&&mode!=='shop'){toast('Puedes diseñar tu exterior al salir del refugio de otra mascota.');return;}
  const box=$('#shelterHub');if(!box)return;
- if(typeof closePlazaChat==='function')closePlazaChat();const social=$('#socialHub');if(social)social.hidden=true;
- shelterSession++;shelterFocus=document.activeElement;shelterDraft={...shelterAppearance};shelterMode=mode==='shop'?'shop':'edit';dinoShopFilter='all';dinoShopPreview=null;showDinoOrders=false;dinoOrdersRequest++;box.hidden=false;
+ closePrivateChat();closePlazaChat();if(!$('#socialHub')?.hidden)closeSocialHub();
+ if(!$('#dinoDestinations')?.hidden)closeDinoDestinations();
+ shelterSession++;shelterFocus=document.activeElement;shelterDraftShopPreview=false;shelterDraft={...shelterAppearance};shelterMode=mode==='shop'?'shop':'edit';dinoShopFilter='all';dinoShopPreview=null;showDinoOrders=false;dinoOrdersRequest++;box.hidden=false;
  setMapRoute(null);touchDirection=0;resetEdgeSteering();autoWalkDirection=0;setShelterStatus('');
  renderShelterEditor();if(capuOnlineAccount())loadShelterShop().then(()=>{if(shelterDraft)renderShelterEditor();});syncTelegramBackButton();
  $('#closeShelter')?.focus?.();
@@ -14632,13 +14650,13 @@ function closeShelterEditor(){
  box.hidden=true;shelterDraft=null;showDinoOrders=false;dinoOrdersRequest++;syncTelegramBackButton();shelterFocus?.focus?.();shelterFocus=null;
 }
 function applyShelterEdit(){
- if(!canApplyShelter(shelterDraft)||guestShelter)return;
+ if(!canApplyShelter(shelterDraft))return;
  shelterAppearance=readShelter(shelterDraft).appearance;
  refreshSceneShelter();saveProgress();closeShelterEditor();toast('🏡 Refugio guardado. Se conservan tus muebles.');
 }
 function setShelterTab(mode){
  if(!shelterDraft)return;
- shelterMode=mode;showDinoOrders=false;dinoOrdersRequest++;setShelterStatus('');renderShelterEditor();
+ shelterMode=mode;shelterDraftShopPreview=false;showDinoOrders=false;dinoOrdersRequest++;setShelterStatus('');renderShelterEditor();
  if(mode==='shop')loadShelterShop();
 }
 const dinoAdminGrantKeys=new Map();
@@ -14698,7 +14716,7 @@ function bindShelterEditor(){
  $('#gameShopShortcut')?.addEventListener('click',()=>openShelterEditor('shop'));
  $('#shelterShopFilters')?.addEventListener('click',e=>{
   const f=e.target.closest('button[data-shop-filter]');if(!f||!shelterDraft)return;
-  dinoShopFilter=f.dataset.shopFilter;dinoShopPreview=null;renderShelterEditor();
+  dinoShopFilter=f.dataset.shopFilter;dinoShopPreview=null;shelterDraftShopPreview=false;renderShelterEditor();
  });
  $('#homeTreeAction')?.addEventListener('click',()=>useHomeTree());
  $('#gardenNookAction')?.addEventListener('pointerdown',()=>{if(sceneRef?.gardenNook?.run?.phase==='rest')joinGardenNook();});
@@ -14708,8 +14726,6 @@ function bindShelterEditor(){
  $('#shelterSignShop')?.addEventListener('click',()=>{setShelterTab('shop');dinoShopFilter='design';renderShelterEditor();requestAnimationFrame(()=>$('#shelterShopItems [data-shelter-sku="house_sign"]')?.scrollIntoView?.({block:'nearest'}));});
  $('#closeShelter')?.addEventListener('click',closeShelterEditor);
  $('#applyShelter')?.addEventListener('click',applyShelterEdit);
- $('#shelterDesignTab')?.addEventListener('click',()=>setShelterTab('edit'));
- $('#shelterShopTab')?.addEventListener('click',()=>setShelterTab('shop'));
  $('#shelterShowOrders')?.addEventListener('click',toggleDinoOrderHistory);
  $('#shelterOrdersRefresh')?.addEventListener('click',loadDinoOrderHistory);
  $('#shelterHub')?.addEventListener('click',event=>{
@@ -14855,9 +14871,6 @@ history.pushState({dinomundo:true},'','#capurex');
 
 bindShelterEditor();
 $('#petChat').addEventListener('click',()=>openSocialHub('pet'));
-$('#social').addEventListener('click',()=>openOnlineShortcut('friends'));
-$('#socialWorld')?.addEventListener('click',()=>openOnlineShortcut('world'));
-$('#socialInvite')?.addEventListener('click',()=>openOnlineShortcut('invite'));
 $('#socialClose').addEventListener('click',closeSocialHub);$('#plazaClose').addEventListener('click',closePlazaChat);$('#useRoomSofa')?.addEventListener('click',useRoomSofa);$('#useRoomLamp')?.addEventListener('click',toggleRoomLamp);$('#homeDecorToggle').addEventListener('click',openRoomDecor);$('#homeDecorClose').addEventListener('click',closeRoomDecor);$('#roomDecorUndo').addEventListener('click',()=>decorateRoom('undo'));for(const button of document.querySelectorAll('[data-room-decor-tab]'))button.addEventListener('click',()=>{roomDecorTab=button.dataset.roomDecorTab;roomColorPicker=false;roomSlotReplace=-1;roomSlotStatus='';if(roomDecorTab==='designs')loadRoomSlots();$('#roomDecorChoices').scrollLeft=0;renderRoomDecorTools();});
 $('#enterMyPlot').addEventListener('click',()=>openOnlineShortcut('friends'));
 
@@ -14871,7 +14884,6 @@ document.querySelectorAll('[data-dino-question]').forEach(button=>button.addEven
  field.value=button.dataset.dinoQuestion;sendPetChat();
 }));
 $('#petChatText').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();sendPetChat();}});
-$('#openPlazaChat').addEventListener('click',()=>{closeSocialHub();openPlazaChat();});
 $('#leaveHillRace')?.addEventListener('click',()=>stopHillRace());
 $('#closeCaveMemory')?.addEventListener('click',()=>closeCaveMemory());
 $('#closeFossils')?.addEventListener('click',closeFossilDig);
