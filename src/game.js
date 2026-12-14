@@ -16962,6 +16962,8 @@ $('#petChat').addEventListener('click',()=>openSocialHub('pet'));
 $('#socialClose').addEventListener('click',closeSocialHub);$('#socialExteriorVisitBack')?.addEventListener('click',closeSocialHub);$('#mapExteriorVisitBack')?.addEventListener('click',()=>closeDinoDestinations());$('#plazaClose').addEventListener('click',closePlazaChat);$('#useRoomSofa')?.addEventListener('click',useRoomSofa);$('#useRoomLamp')?.addEventListener('click',toggleRoomLamp);$('#homeDecorToggle').addEventListener('click',openRoomDecor);$('#homeDecorClose').addEventListener('click',closeRoomDecor);$('#roomDecorUndo').addEventListener('click',()=>decorateRoom('undo'));for(const button of document.querySelectorAll('[data-room-decor-tab]'))button.addEventListener('click',()=>{roomDecorTab=button.dataset.roomDecorTab;roomColorPicker=false;roomSlotReplace=-1;roomSlotStatus='';if(roomDecorTab==='designs')loadRoomSlots();$('#roomDecorChoices').scrollLeft=0;renderRoomDecorTools();});
 refreshCapuNews();
 window.addEventListener('storage',e=>{if(e.key===capuNewsSeenKey||e.key===null)refreshCapuNews();});
+$('#capuNewsFirstWalk').addEventListener('click',()=>{closeSocialHub();openCapuFirstWalk();});
+$('#capuNewsGuide').addEventListener('click',()=>openCapuSettings('guide'));
 $('#capuNewsGames').addEventListener('click',()=>openSocialHub('players','socialGamesArea'));
 $('#enterMyPlot').addEventListener('click',()=>openSocialHub('players','onlinePlayersNow'));
 

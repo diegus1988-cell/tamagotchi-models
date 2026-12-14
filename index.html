@@ -1,4 +1,4 @@
-<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="theme-color" content="#d7e4c9"><meta name="color-scheme" content="light"><meta name="apple-mobile-web-app-title" content="CapuRex"><meta property="og:title" content="CapuRex"><meta property="og:image" content="https://capurex.lalibertadmovil.workers.dev/art/brand/capurex-logo.jpg?v=109"><title>CapuRex</title><link rel="icon" type="image/png" href="/art/brand/capurex-192.png?v=109"><link rel="apple-touch-icon" href="/art/brand/capurex-192.png?v=109"><link rel="stylesheet" href="styles.css?v=20261214-capurex-213"><style>
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="theme-color" content="#d7e4c9"><meta name="color-scheme" content="light"><meta name="apple-mobile-web-app-title" content="CapuRex"><meta property="og:title" content="CapuRex"><meta property="og:image" content="https://capurex.lalibertadmovil.workers.dev/art/brand/capurex-logo.jpg?v=109"><title>CapuRex</title><link rel="icon" type="image/png" href="/art/brand/capurex-192.png?v=109"><link rel="apple-touch-icon" href="/art/brand/capurex-192.png?v=109"><link rel="stylesheet" href="styles.css?v=20261214-capurex-214"><style>
 /* A matched pair: fixed hit boxes, mirrored art and an equal distance from each edge. */
 #game .world .edge-move{width:44px;height:44px;min-width:44px;min-height:44px;top:68%;padding:0}
 #game .world #moveLeft{left:max(0px,calc(env(safe-area-inset-left,0px) - 6px));justify-items:start}
@@ -292,9 +292,16 @@ button#gameAppleCount:hover{filter:brightness(.96)}
 #socialHub [data-social-tab="news"],.online-shortcuts [data-online-shortcut="games"]{position:relative}
 #socialHub [data-social-tab="news"]{font-size:clamp(11px,3.2vw,16px);min-width:0}
 .capu-news-dot:not([hidden]){position:absolute;inset:4px 5px auto auto;width:8px;height:8px;border-radius:50%;background:#c96a0d;outline:1px solid #fff3cc;pointer-events:none}
+#game #newsSocialPanel:not([hidden]){flex:1 1 0;min-height:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior-y:contain;touch-action:pan-y;-webkit-overflow-scrolling:touch;padding:0 4px 14px;scrollbar-width:thin}
+#game #newsSocialPanel>*{flex:0 0 auto;min-width:0}
+#game #socialHub:has(#newsSocialPanel:not([hidden])){overflow:hidden}
 #newsSocialPanel article{border-top:1px solid #aeb89c;padding:12px 0}
 #newsSocialPanel h3,#newsSocialPanel h4{margin:0 0 5px}
 #newsSocialPanel p{margin:0 0 9px}
+#capuNewsStart{background:#e8f1db;border:1px solid #b9c9a8;border-radius:12px;padding:12px;margin:12px 0}
+#capuNewsStart ol{padding-inline-start:1.35rem;margin:6px 0 10px}
+#capuNewsStart li+li{margin-top:5px}
+#capuNewsStart .dino-social-buttons{display:flex;flex-wrap:wrap;gap:8px}
 </style>
 </head><body>
 <section id="creation" class="screen">
@@ -470,7 +477,8 @@ button#gameAppleCount:hover{filter:brightness(.96)}
 <li><b>Juegos:</b> elige a la otra mascota para jugar juntos. Para hablar, toca Chat y elige General o Privado.</li>
 <li><b>Avisos:</b> toca la campana para ver solicitudes, mensajes y regalos. En Ajustes → Online puedes elegir qué avisos recibes por Telegram.</li>
 </ol></details>
-<details><summary>🛍️ Tienda y regalos</summary><p>Tienda se abre desde la barra principal. Puedes ver ropa, vehículos, diseños y accesorios para crías antes de comprar. Los precios de compra son en Telegram Stars, que no son las ⭐ que ganas jugando.</p><p>Si un artículo se puede regalar, verás «Regalar» en su ficha. Los regalos confirmados aparecen en la campana de quien los recibe.</p></details>
+<details><summary>🎮 Minijuegos y novedades</summary><p>Abre Juegos para probar Tiro al vuelo, Pesca en los Juncos o Tiro al gol. Cada uno tiene su propio ranking. Un punto en Juegos te avisa de algo nuevo: abre Novedades, justo debajo de Jugadores.</p></details>
+<details><summary>🛍️ Tienda, Mochila y regalos</summary><p>Tienda se abre desde la barra principal. Puedes ver ropa, vehículos, diseños y accesorios para crías antes de comprar. Los precios de compra son en Telegram Stars, que no son las ⭐ que ganas jugando.</p><p>Si un artículo se puede regalar, verás «Regalar» en su ficha. Los regalos confirmados aparecen en la campana de quien los recibe.</p><p>Toca la manzana de arriba para abrir Mochila. Las compras y los regalos del hogar también aparecen en «Mi refugio → Compras y regalos de mi refugio». No cambian tu diseño hasta que tú los coloques.</p></details>
 </section>
 <section id="capuFeedback" hidden aria-labelledby="capuFeedbackHeading">
  <h3 id="capuFeedbackHeading">Cuéntanos qué podemos mejorar</h3>
@@ -587,6 +595,17 @@ button#gameAppleCount:hover{filter:brightness(.96)}
   <div class="dino-visit-search" aria-labelledby="capuNewsTitle">
    <h3 id="capuNewsTitle" tabindex="-1">📣 Novedades</h3>
    <p>Juegos nuevos y mejoras importantes de CapuRex.</p>
+   <section id="capuNewsStart" aria-labelledby="capuNewsStartTitle">
+    <h4 id="capuNewsStartTitle">🐾 Empieza aquí</h4>
+    <p>Tu primer día con Dino. No necesitas comprar nada.</p>
+    <ol>
+     <li><b>Da un paseo.</b> Mantén pulsada una de las flechas de los bordes para caminar.</li>
+     <li><b>Cuida a Dino.</b> Abre Cuidado para darle agua, de comer o una caricia.</li>
+     <li><b>Visita tu refugio.</b> Toca «Mi casa» y, al llegar, «Entrar».</li>
+    </ol>
+    <div class="dino-social-buttons"><button id="capuNewsFirstWalk" type="button">🐾 Abrir primer paseo</button><button id="capuNewsGuide" type="button">📘 Cómo jugar</button></div>
+   </section>
+   <h4>Últimas novedades</h4>
    <!-- Incluye una entrada por actualización importante. Conserva los ID y pon el mayor primero. -->
    <article data-capu-news="213"><small><time datetime="2026-12-14">14 de diciembre</time> · Mejoras</small><h4>Mochila y Refugio al día</h4><p>Los objetos que compras o te regalan aparecen en Mochila. Los del hogar también salen en Mi refugio, listos para colocar cuando quieras.</p></article>
    <article data-capu-news="209"><small><time datetime="2026-12-14">14 de diciembre</time> · Juego</small><h4>Tiro al gol</h4><p>Quince tiros, cinco niveles y un ranking para competir por el podio.</p><button id="capuNewsGames" type="button">🎮 Ver juegos</button></article>
@@ -714,7 +733,7 @@ button#gameAppleCount:hover{filter:brightness(.96)}
 </section><form class="live-chat-panel" id="privateChatForm"><input id="privateChatText" aria-label="Mensaje privado" aria-describedby="privateDraftHint" maxlength="180" autocomplete="off" placeholder="Mensaje privado…"><button type="submit" id="privateChatSend">Enviar</button></form></div><div class="plaza-chat-overlay" role="dialog" aria-modal="true" aria-label="Chat general" id="plazaChatOverlay" hidden><div class="plaza-chat-head"><b>💬 Chat general · <span id="plazaWorld">Plaza online</span></b><button id="plazaClose" aria-label="Cerrar chat">✕</button></div><nav class="chat-mode-switch" aria-label="Tipo de chat"><strong>General</strong><button type="button" id="openPrivateChat">🔒 Ir al chat privado <b id="chatPrivateBadge" class="chat-unread-badge" aria-hidden="true" hidden></b></button></nav><p class="chat-notices-link">El chat general es de tu mundo. <button id="chatOpenPreferences" type="button">Ajustar avisos</button></p><div class="chat-log visible" id="chatLog" aria-live="polite"></div><small id="countryChatTyping" class="dino-chat-typing" hidden></small><small id="countryChatStatus" class="country-chat-status" role="status" aria-live="polite"></small><div class="live-chat-panel" id="liveChatPanel"><input id="liveText" aria-label="Mensaje al chat general" maxlength="180" placeholder="Habla con los jugadores…"><button id="liveSend" type="button" disabled>Enviar</button></div></div></div><script>
 (()=>{
  const start=document.getElementById('start'),status=document.getElementById('bootStatus'),retry=document.getElementById('bootRetry');
- const moduleURL='./src/game.js?v=20261214-capurex-213';
+ const moduleURL='./src/game.js?v=20261214-capurex-214';
  const tgURL='https://telegram.org/js/telegram-web-app.js?62';
  const cdn='https://cdn.jsdelivr.net/npm/phaser@3.90.0/dist/phaser.min.js';
  const integrity='sha384-AvQiDMZAVLda3VtAoU5MCfBz8pzXhteb2CiUJeKBmPlWzpXj1uJ96Km11+YuFNu/';
