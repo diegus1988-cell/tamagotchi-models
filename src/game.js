@@ -8984,16 +8984,29 @@ function discardVoiceDraft(){
 function resetVoiceNoteTools(){
  ++voiceEpoch;voiceOpening=0;stopVoiceTake(true);voiceTake=null;discardVoiceDraft();resetVoicePlayback();voiceNotice('');
 }
+async function captureCapuMicrophone(stillWanted){
+ const media=navigator.mediaDevices;
+ try{return await media.getUserMedia({audio:true,video:false});}
+ catch(error){
+  if(!['NotReadableError','AbortError'].includes(error?.name)||!stillWanted())throw error;
+  // Some devices need a moment to release the input after dismissing the keyboard.
+  await new Promise(resolve=>setTimeout(resolve,380));
+  if(!stillWanted())throw error;
+  return media.getUserMedia({audio:true,video:false});
+ }
+}
 async function startVoiceNote(){
  const other=currentVoiceFriend();
  if(!voiceNotesAllowed||!other||voiceTake||voiceOpening||voiceDraft||voiceSending)return;
  const supported=typeof MediaRecorder==='function'&&CAPU_VOICE_MIMES.find(t=>MediaRecorder.isTypeSupported(t));
  if(!navigator.mediaDevices?.getUserMedia||!supported){voiceNotice('Aquí no se puede grabar audio. Puedes escribir un mensaje.');return;}
  const epoch=++voiceEpoch;voiceOpening=epoch;let stream=null;
- voiceNotice('Esperando permiso del micrófono…');syncVoiceNoteControls();
+ if(document.activeElement===$('#privateChatText'))document.activeElement.blur();
+ const stillWanted=()=>epoch===voiceEpoch&&!document.hidden&&!$('#privateChatOverlay').hidden&&currentVoiceFriend()?.uid===other.uid;
+ voiceNotice('Abriendo el micrófono…');syncVoiceNoteControls();
  try{
-  stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true},video:false});
-  if(epoch!==voiceEpoch||document.hidden||$('#privateChatOverlay').hidden||currentVoiceFriend()?.uid!==other.uid){stream.getTracks().forEach(t=>t.stop());return;}
+  stream=await captureCapuMicrophone(stillWanted);
+  if(!stillWanted()){stream.getTracks().forEach(t=>t.stop());return;}
   const rec=new MediaRecorder(stream,{mimeType:supported,audioBitsPerSecond:48000});
   const t={rec,stream,other,parts:[],bytes:0,cancelled:false};
   voiceTake=t;
@@ -9018,7 +9031,7 @@ async function startVoiceNote(){
   stream?.getTracks().forEach(t=>t.stop());
   if(epoch===voiceEpoch){
    voiceTake=null;
-   voiceNotice(error?.name==='NotAllowedError'?'No tengo acceso al micrófono. Revisa el permiso de CapuRex y el acceso al micrófono en Android.':error?.name==='NotReadableError'?'El micrófono no está disponible. Si lo está usando otra app, ciérrala y vuelve a probar.':'No se pudo iniciar la grabación. Puedes seguir por escrito.');
+   voiceNotice(error?.name==='NotAllowedError'?'No tengo acceso al micrófono. Revisa el permiso de CapuRex y el acceso al micrófono en Android.':['NotReadableError','AbortError'].includes(error?.name)?'Android no pudo iniciar el micrófono. No sabemos si lo usa otra app. Prueba la Grabadora de tu teléfono.':'No se pudo iniciar la grabación. Puedes seguir por escrito.');
   }
  }
  finally{if(voiceOpening===epoch)voiceOpening=0;syncVoiceNoteControls();}
@@ -15363,7 +15376,6 @@ window.addEventListener('online',()=>{if(!gameStarted||hiddenAt)return;if(online
 async function registerOnlinePet(){if(capuAndroidOnline())return true;const tg=window.Telegram?.WebApp;if(!tg?.initData)return false;const response=await fetch('/api/setup',{method:'POST',headers:{'content-type':'application/json','x-telegram-init-data':tg.initData},signal:globalThis.AbortSignal?.timeout?.(8500),body:JSON.stringify({name:petName,species:'Dinosaurio',sex:sex==='macho'?'male':'female',color})});if(!response.ok){let detail='No se pudo registrar la mascota online.';try{const data=await response.json();detail=data.error||detail;}catch(_){}throw Object.assign(new Error(detail),{status:response.status});}return true;}
 let dinoViewportBound=false,dinoViewportHeight=0,dinoLegacyViewport=null;
 function validDinoHeight(value){return Number.isFinite(value)&&value>100?value:null;}
-let capuChatFullHeight=0,capuChatFullWidth=0;
 function layoutDinoChat(){
  const vv=window.visualViewport,tg=window.Telegram?.WebApp,screen=$('#dinoChatScreen');
  if(!screen)return;
@@ -15373,15 +15385,9 @@ function layoutDinoChat(){
  const keys=navigator.virtualKeyboard?.boundingRect;
  const keyboardEdge=keys?.height>0&&keys.y>offsetTop?keys.y-offsetTop:Infinity;
  const height=Math.max(1,Math.floor(Math.min(validDinoHeight(vv?.height)??inner,inner,validDinoHeight(tg?.viewportHeight)??Infinity,keyboardEdge)));
- const writing=!!document.activeElement?.matches('#liveText,#privateChatText');
- if(!writing||Math.abs(width-capuChatFullWidth)>60){capuChatFullHeight=height;capuChatFullWidth=width;}
- const resized=height<capuChatFullHeight-60||keyboardEdge!==Infinity;
  screen.style.cssText='--chat-vw:'+width+'px;--chat-vh:'+height+'px;--chat-vleft:'+Math.max(0,Math.floor(vv?.offsetLeft||0))+'px;--chat-vtop:'+offsetTop+'px;';
  screen.classList.toggle('chat-compact',height<435);
  screen.classList.toggle('chat-very-short',height<250);
- // Fullscreen WebViews can overlay the keyboard without resizing the page.
- screen.classList.toggle('chat-writing-no-resize',writing&&!resized&&
-  (navigator.maxTouchPoints>0||window.matchMedia('(pointer:coarse)').matches));
 }
 function showDinoChat(panel){
  const screen=$('#dinoChatScreen');layoutDinoChat();screen.hidden=false;panel.hidden=false;
