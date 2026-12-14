@@ -7940,23 +7940,30 @@ function paintPetAge(age){
  if(next.getAttribute('aria-label')!==full){next.setAttribute('aria-label',full);next.title=full;}
 }
 function setMood(label,emoji){
+ // The HUD can suggest a care need without changing Dino's underlying mood or animation.
  currentMood=label;
- const node=$('#petMood'),text=emoji+' '+label;if(node&&node.textContent!==text)node.textContent=text;
- const badge=$('#dinoMoodBadge');if(!badge)return;
- if(badge.textContent!==emoji)badge.textContent=emoji;
- const summary='Estado de '+petName+': '+label;
- if(badge.getAttribute('aria-label')!==summary){badge.setAttribute('aria-label',summary);badge.title=label;}
- const tone=['Llorando','Enfermo','Recuperándose','Sediento','Hambriento','Agotado','Triste','Sucio'].includes(label)?'care':'calm';
- if(badge.dataset.tone!==tone)badge.dataset.tone=tone;
+ const thermal=lastThermalStatus==='cold'?['Tiene frío','🥶']:lastThermalStatus==='hot'?['Tiene calor','🥵']:null;
+ const priority=['Dormido','Enfermo','Recuperándose'].includes(label);
+ const [shown,symbol]=thermal&&!priority?thermal:[label,emoji];
+ const node=$('#petMood'),text=symbol+' '+shown;if(node&&node.textContent!==text)node.textContent=text;
+ const badge=$('#dinoMoodBadge');
+ if(badge){
+  if(badge.textContent!==symbol)badge.textContent=symbol;
+  const summary='Estado de '+petName+': '+shown;
+  if(badge.getAttribute('aria-label')!==summary){badge.setAttribute('aria-label',summary);badge.title=shown;}
+  const tone=thermal&&!priority||['Llorando','Enfermo','Recuperándose','Sediento','Hambriento','Agotado','Triste','Sucio'].includes(shown)?'care':'calm';
+  if(badge.dataset.tone!==tone)badge.dataset.tone=tone;
+ }
+ const sensation=$('#petThermal');
+ if(sensation){
+  const [detail,icon]=thermal&&priority?thermal:['',''];
+  sensation.hidden=!icon;if(sensation.textContent!==icon)sensation.textContent=icon;
+  if(sensation.getAttribute('aria-label')!==detail){sensation.setAttribute('aria-label',detail);sensation.title=detail;}
+ }
 }
 function refreshMood(){
  syncDinoNeeds();
  const [label,emoji]=petFeeling(meters,petLife,{sleep:isSleeping,comfort:Date.now()<comfortUntil,bored:petBored});setMood(label,emoji);
- const sensation=$('#petThermal');if(sensation){
-  const cold=lastThermalStatus==='cold',hot=lastThermalStatus==='hot',icon=cold?'🥶':hot?'🥵':'',info=cold?'Tiene frío':hot?'Tiene calor':'';
-  sensation.hidden=!icon;if(sensation.textContent!==icon)sensation.textContent=icon;
-  if(sensation.getAttribute('aria-label')!==info){sensation.setAttribute('aria-label',info);sensation.title=info;}
- }
  const btn=$('#petMedicine');if(btn)btn.hidden=!petLife.sick||petLife.treated;const quick=$('#quickWake');if(quick)quick.hidden=!homeInside||!isSleeping;
 }
 function petTone(){return isSleeping?0xb7c9bd:currentMood==='Enfermo'?0xb8c3ae:currentMood==='Llorando'?0xd5c8ca:currentMood==='Recuperándose'?0xe5e6cc:0xffffff;}
