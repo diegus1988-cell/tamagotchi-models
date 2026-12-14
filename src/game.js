@@ -8962,10 +8962,24 @@ function syncVoiceNoteControls(){
  const audience=$('#dinoVoiceTarget'),target=other?'Solo para '+other.name:'Disponible solo entre las dos cuentas de prueba.';
  if(audience.textContent!==target)audience.textContent=target;
 }
+function clearVoiceCountdown(t){
+ clearInterval(t.countdown);
+ const n=$('#dinoVoiceRemaining');
+ if(n&&voiceTake===t){n.hidden=true;n.textContent='';delete n.dataset.urgent;}
+}
+function renderVoiceCountdown(t){
+ if(voiceTake!==t||t.rec.state!=='recording')return;
+ const n=$('#dinoVoiceRemaining');if(!n)return;
+ const left=Math.max(0,Math.ceil((t.deadline-performance.now())/1000));
+ const label=left===1?'Queda 1 s':'Quedan '+left+' s';
+ if(n.textContent!==label)n.textContent=label;
+ n.dataset.urgent=String(left<=5);
+ n.hidden=false;
+}
 function stopVoiceTake(cancel=false){
  const t=voiceTake;if(!t)return;
  if(cancel)t.cancelled=true;
- clearTimeout(t.timer);
+ clearTimeout(t.timer);clearVoiceCountdown(t);
  if(t.rec.state!=='inactive'){try{t.rec.stop();}catch(_){}}
  t.stream.getTracks().forEach(track=>track.stop());
 }
@@ -9017,7 +9031,7 @@ async function startVoiceNote(){
   };
   rec.onerror=()=>{t.cancelled=true;voiceNotice('Se interrumpió la grabación.');stopVoiceTake(true);};
   rec.onstop=()=>{
-   clearTimeout(t.timer);stream.getTracks().forEach(x=>x.stop());
+   clearTimeout(t.timer);clearVoiceCountdown(t);stream.getTracks().forEach(x=>x.stop());
    if(voiceTake!==t)return;
    voiceTake=null;
    if(t.cancelled||!t.bytes){if(!t.cancelled)voiceNotice('No se grabó audio.');syncVoiceNoteControls();return;}
@@ -9025,8 +9039,10 @@ async function startVoiceNote(){
    voiceDraft={blob,url:URL.createObjectURL(blob),friend:other.friendId,request:crypto.randomUUID()};
    $('#dinoVoicePreview').src=voiceDraft.url;voiceNotice('Escucha la nota o envíala.');syncVoiceNoteControls();
   };
-  rec.start(300);t.timer=setTimeout(()=>stopVoiceTake(),CAPU_VOICE_LIMIT);
-  voiceNotice('Grabando · máximo 30 segundos.');
+  rec.start(300);t.deadline=performance.now()+CAPU_VOICE_LIMIT;
+  t.timer=setTimeout(()=>{if(voiceTake===t)stopVoiceTake();},CAPU_VOICE_LIMIT);
+  renderVoiceCountdown(t);t.countdown=setInterval(()=>renderVoiceCountdown(t),200);
+  voiceNotice('Grabando. Se detiene sola a los 30 segundos.');
  }catch(error){
   stream?.getTracks().forEach(t=>t.stop());
   if(epoch===voiceEpoch){
