@@ -10035,9 +10035,10 @@ const bootToGeneralChat=new URLSearchParams(location.search).get('chat')==='1';
 let bootToPrivateChat=new URLSearchParams(location.search).get('private')==='1';
 const bootToPublicPlaza=new URLSearchParams(location.search).get('plaza')==='1';
 let friendInboxPending=null,friendInboxSig='',friendInboxCount=0,friendInboxSeen=null,friendInboxResponse=null,friendInboxWrite=false,friendInboxRevision=0;
+let nurseryPendingCount=0,nurseryRequest=null,nurseryLastFetch=0,nurseryBabies=[],nurserySignature='';
 function friendInboxOpen(){return !$('#socialHub')?.hidden&&!$('#socialInboxPanel')?.hidden;}
 function updateFriendInboxBell(){
- const {unread,pending,total:count}=inboxBadgeState({messages:privateUnread.size,news:plotInboxUnread,friends:friendInboxCount,invites:onlineMeetBadge});
+ const {unread,pending,total:count}=inboxBadgeState({messages:privateUnread.size,news:plotInboxUnread,friends:friendInboxCount+nurseryPendingCount,invites:onlineMeetBadge});
  syncInboxSummary(unread,pending);
  for(const id of ['gameInboxCount','tabInboxCount']){
   const badge=$('#'+id);if(!badge)continue;badge.hidden=!count;badge.textContent=count>99?'99+':String(count);
@@ -10045,7 +10046,7 @@ function updateFriendInboxBell(){
  const label=$('#gameInboxLabel'),bell=$('#gameInboxBell');if(label&&label.textContent!=='Avisos')label.textContent='Avisos';
  if(bell){bell.dataset.pending=String(count>0);bell.setAttribute('aria-label',count?'Avisos: '+unread+' sin leer y '+pending+' por responder':'Avisos');}
 }
-function openFriendInbox(){openSocialHub('inbox');renderPrivateInboxBadges();refreshPrivateInbox(true);watchVisiblePlotRows();const panel=$('#socialInboxPanel');if(panel)panel.scrollTop=0;}
+function openFriendInbox(){openSocialHub('inbox');void refreshDinoNursery(true);renderPrivateInboxBadges();refreshPrivateInbox(true);watchVisiblePlotRows();const panel=$('#socialInboxPanel');if(panel)panel.scrollTop=0;}
 async function resolveFriendInbox(entry,accept){
  if(friendInboxWrite)return;friendInboxWrite=true;friendInboxRevision++;
  const status=$('#friendInboxStatus');
@@ -10089,7 +10090,7 @@ function loadFriendInbox(force=false){
  return friendInboxPending;
 }
 $('#gameInboxBell')?.addEventListener('click',openFriendInbox);
-$('#refreshFriendInbox')?.addEventListener('click',()=>{loadFriendInbox(true);loadOnlineMeetInbox(true);refreshPrivateInbox(true);loadPlotInbox(true);});
+$('#refreshFriendInbox')?.addEventListener('click',()=>{loadFriendInbox(true);loadOnlineMeetInbox(true);refreshPrivateInbox(true);loadPlotInbox(true);void refreshDinoNursery(true);});
 $('#privateInboxOpenChat')?.addEventListener('click',()=>openPrivateChat(privateInboxGroups()[0]?.peer.uid??whisperPartner));
 $('#refreshOnlinePlayers')?.addEventListener('click',()=>{
  delete $('#onlinePlayersList').dataset.expanded;onlineRosterSig='';loadOnlinePlayers();loadOnlineMeetInbox(true);
@@ -10184,7 +10185,7 @@ function applyDinoMeetSpot(m,instant=false){
  else updateDinoMeetStatus(indoor?'📍 Estás frente al refugio. No tienes permiso para entrar.':'📍 Llegaste cerca de '+m.meet.name+' · '+activeMapZone(near));
 }
 
-setInterval(()=>{loadOnlineMeetInbox();loadFriendInbox();loadPlotInbox();if(canShowGlobalOnline())loadOnlinePlayers();},7500);
+setInterval(()=>{loadOnlineMeetInbox();loadFriendInbox();loadPlotInbox();void refreshDinoNursery();if(canShowGlobalOnline())loadOnlinePlayers();},7500);
 let dinoVisitSearchRun=0;
 function visitSearchStatus(text){
  const note=$('#visitSearchStatus');if(note){note.hidden=!text;note.textContent=text;}
@@ -10450,6 +10451,77 @@ function renderPlotVisitTools(){
  for(const id of ['plotMess','plotScare','plotLeaveNote']){const button=$('#'+id);if(button)button.hidden=!guest||!arrived;}
  const exit=$('#plotPublicExit');if(exit)exit.textContent=arrived?'Volver a mi plaza':'Cancelar y volver a mi plaza';
 }
+function nurseryLine(baby){
+ const line=document.createElement('div'),icon=baby.stage==='Huevo'?'🥚':'🦕';
+ line.textContent=baby.stage==='Huevo'?icon+' Huevo · '+(baby.hatch_at>Date.now()?'abre en '+Math.max(1,Math.ceil((baby.hatch_at-Date.now())/3600000))+' h':'a punto de abrir'):
+  icon+' '+baby.name+' · '+baby.stage+(baby.age_days?' · '+baby.age_days+' d':'');
+ for(const [name,value] of [['Color',baby.color],['Manchas',baby.markings]]){
+  if(!/^#[a-f0-9]{6}$/i.test(value||''))continue;
+  const dot=document.createElement('span');dot.className='nursery-color-dot';dot.title=name;dot.setAttribute('aria-label',name+' heredado');dot.style.backgroundColor=value;line.append(dot);
+ }
+ return line;
+}
+async function refreshDinoNursery(force=false){
+ if(!capuOnlineAccount()||hiddenAt||(!onlineRegistered&&!force)||nurseryRequest||!force&&Date.now()-nurseryLastFetch<24000)return nurseryRequest;
+ nurseryLastFetch=Date.now();
+ nurseryRequest=socialApi('/api/social/family?view=home').then(data=>{
+  if(!Array.isArray(data.requests)||!Array.isArray(data.babies))return;
+  nurseryPendingCount=data.requests.length;nurseryBabies=data.babies;updateFriendInboxBell();
+  const sig=JSON.stringify(data);if(nurserySignature===sig)return;nurserySignature=sig;
+  const inbox=$('#familyInboxList');
+  if(inbox){inbox.replaceChildren();for(const e of data.requests){
+   const answer=async action=>{await socialApi('/api/social/family',{target:e.target,action,request_id:e.request_id});toast(action==='accept'?'🥚 ¡Tenéis un huevo en el nido!':'Propuesta descartada.');await refreshDinoNursery(true);};
+   inbox.append(onlinePetCard({name:e.name+' propone tener un huevo'},[makeSocialButton('Aceptar el huevo',()=>answer('accept')),makeSocialButton('Ahora no',()=>answer('decline'))]));
+  }}
+  const panel=$('#dinoNurseryPanel'),box=$('#dinoNurseryList');
+  if(panel&&box){panel.hidden=!nurseryBabies.length;box.replaceChildren(...nurseryBabies.map(nurseryLine));}
+ }).catch(()=>{}).finally(()=>{nurseryRequest=null;});
+ return nurseryRequest;
+}
+function drawDinoNursery(scene){
+ const current=homeInside&&!guestShelter&&!invitedShelter&&!decorMode()?nurseryBabies[0]:null;
+ const sig=current?[current.id,current.stage,current.color,current.markings].join('-'):'';
+ if(scene.nurseryArt&&scene.nurseryArtKey===sig)return;
+ scene.nurseryArt?.destroy();scene.nurseryArt=null;scene.nurseryArtKey=sig;
+ if(!current)return;
+ const x=ROOM_PICTURE.cx-151,y=roomPetTargetY(scene)+54,art=scene.add.graphics().setPosition(x,y).setDepth(4.5);
+ const skin=hexColor(current.color),marks=hexColor(current.markings);
+ art.fillStyle(0x563e33,.26);art.fillEllipse(0,8,66,13);
+ art.fillStyle(0x976239,1);art.fillEllipse(0,2,61,24);
+ art.lineStyle(3,0xd1a66d,.87);for(let i=-2;i<=2;i++)art.lineBetween(i*9,8,i*9+8,15);
+ if(current.stage==='Huevo'){
+  art.fillStyle(0xffeed1,1);art.fillEllipse(0,-17,31,43);
+  art.fillStyle(skin,.88);art.fillCircle(5,-11,4.2);art.fillCircle(-5,-21,3.8);art.fillCircle(3,-27,2.4);
+ }else{
+  art.fillStyle(skin,1);art.fillEllipse(-5,-13,31,22);art.fillEllipse(11,-28,28,25);
+  art.fillTriangle(-10,-19,-31,-11,-10,-8);art.fillEllipse(1,-5,13,7);art.fillEllipse(18,-22,14,9);
+  art.fillStyle(marks,.9);art.fillCircle(-7,-16,3);art.fillCircle(-15,-13,2.5);
+  art.fillStyle(0x244138,1);art.fillCircle(17,-29,3);art.fillStyle(0xfff9e3,1);art.fillCircle(18,-30,1);
+ }
+ scene.nurseryArt=art;
+}
+function initDinoLookControls(){
+ const panel=$('#dinoAppearancePanel'),select=$('#dinoLookColor'),custom=$('#dinoLookCustom'),apply=$('#dinoLookApply'),msg=$('#dinoLookStatus');
+ if(!panel||!select||!custom||!apply||!msg)return;
+ const options=[...new Map([...document.querySelectorAll('#colors [data-color]')].map(b=>[b.dataset.color,b.getAttribute('aria-label')])).entries()];
+ select.replaceChildren(...options.map(([hex,title])=>new Option(title,hex)),new Option('Personalizado','custom'));
+ const reset=()=>{custom.value=color;select.value=options.some(([k])=>k===color)?color:'custom';};
+ panel.addEventListener('toggle',()=>{if(panel.open)reset();});
+ select.addEventListener('change',()=>{if(select.value!=='custom')custom.value=select.value;});
+ custom.addEventListener('input',()=>{select.value=options.some(([k])=>k===custom.value)?custom.value:'custom';});
+ apply.addEventListener('click',async()=>{
+  if(apply.disabled||cloudRestorePending||!gameStarted||capuSyncMode==='hold')return;
+  const next=custom.value.toLowerCase();if(!/^#[a-f0-9]{6}$/.test(next))return;
+  if(next===color){msg.textContent='Ese ya es su color.';return;}
+  apply.disabled=true;msg.textContent='';
+  try{
+   if(capuOnlineAccount()){if(!onlineRegistered)throw Error('Conecta tu partida para guardar el color.');await socialApi('/api/social/look',{color:next});}
+   color=next;saveProgress();if(!capuSyncActive)saveCreation();
+   reflectRestoredCreation();refreshDinoAppearance(true);updateHud();reset();msg.textContent='Color guardado.';
+  }catch(e){msg.textContent=e.message;}finally{apply.disabled=false;}
+ });
+ reset();
+}
 async function renderDinoFamily(box,friend){
  try{
   const family=await socialApi('/api/social/family?target='+encodeURIComponent(friend.id));
@@ -10458,13 +10530,15 @@ async function renderDinoFamily(box,friend){
   summary.textContent='💞 Cariño: '+family.affection+' / '+family.next_threshold+' para otro bebé. Jugar juntos suma cariño y no se gasta.';
   if(!family.babies.length)summary.textContent='💞 Cariño: '+family.affection+' / '+family.next_threshold+' para el primer bebé. Jugar juntos suma cariño.';
   box.append(summary);
-  for(const baby of family.babies){const line=document.createElement('span');line.textContent='🦕 '+baby.name+' · '+baby.stage+' · '+baby.age_days+' d';box.append(line);}
+  for(const baby of family.babies)box.append(nurseryLine(baby));
   if(!family.active)return;
   const actions=document.createElement('div');actions.className='dino-social-buttons';
-  const action=async(kind,id)=>{await socialApi('/api/social/family',{target:friend.id,action:kind,request_id:id});await renderDinoFamily(box,friend);};
-  if(family.pending?.direction==='incoming')actions.append(makeSocialButton('Aceptar tener un bebé',()=>action('accept',family.pending.request_id)),makeSocialButton('Ahora no',()=>action('decline',family.pending.request_id)));
+  const action=async(kind,id)=>{await socialApi('/api/social/family',{target:friend.id,action:kind,request_id:id});if(kind==='accept')toast('🥚 ¡Tenéis un huevo en el nido!');await Promise.all([renderDinoFamily(box,friend),refreshDinoNursery(true)]);};
+  if(family.pending?.direction==='incoming'){if(family.both_adult)actions.append(makeSocialButton('Aceptar el huevo',()=>action('accept',family.pending.request_id)));actions.append(makeSocialButton('Ahora no',()=>action('decline',family.pending.request_id)));}
   else if(family.pending?.direction==='outgoing')actions.append(makeSocialButton('Cancelar propuesta de bebé',()=>action('cancel',family.pending.request_id)));
-  else if(family.affection>=family.next_threshold)actions.append(makeSocialButton('🪺 Proponer tener un bebé',()=>action('request',crypto.randomUUID())));
+  else if(!family.both_adult)actions.append(document.createTextNode('Los dos Dinos tienen que ser adultos.'));
+  else if(family.incubating)actions.append(document.createTextNode('Ya hay un huevo en vuestro nido.'));
+  else if(family.affection>=family.next_threshold)actions.append(makeSocialButton('🪺 Proponer tener un huevo',()=>action('request',crypto.randomUUID())));
   box.append(actions);
  }catch(e){box.textContent=e.message;}
 }
@@ -12636,7 +12710,7 @@ class ValleyScene extends Phaser.Scene {
    if(homeInside||plotReturn){const line=$('#neighborLine');if(line&&!line.hidden)line.hidden=true;}
   }
   if(liveRosterReady()&&!publicPlazaRetry)sendLivePetPosition(this,time);
-  syncLiveShelter(time);drawShelterGift(this);
+  syncLiveShelter(time);drawShelterGift(this);drawDinoNursery(this);
   const peerNow=performance.now();
   Object.values(peerSprites).forEach(p=>{
    const indoor=homeInside?shelterPeers.get(p.uid):null;
@@ -12853,7 +12927,7 @@ function ensureOnlineRegistration(manual=false){
  dinoLinkProblem='';liveFeed('🌐 Conectando tu dinosaurio a la plaza…');
  registrationPending=registerOnlinePet().then(ok=>{
   if(!ok)return false;
-  onlineRegistered=true;registrationFailures=0;loadFriendInbox();loadChatAlerts();
+  onlineRegistered=true;registrationFailures=0;loadFriendInbox();void refreshDinoNursery(true);loadChatAlerts();
   if(!hiddenAt){reportPetSnapshot(true);if(sceneRef)connectLive(liveRoom);syncFriendEffects();flushPickupQueue();}
   if(!friendEffectsTimer)friendEffectsTimer=setInterval(syncFriendEffects,20000);
   return true;
@@ -14834,6 +14908,7 @@ window.addEventListener('pageshow',resumeProgress);
 document.querySelectorAll('[data-sex]').forEach(b=>b.addEventListener('click',()=>{if(cloudRestorePending)return;sex=b.dataset.sex;document.querySelectorAll('[data-sex]').forEach(x=>x.classList.toggle('selected',x===b));renderDinoAdoption();saveCreation();}));
 document.querySelectorAll('[data-color]').forEach(b=>b.addEventListener('click',()=>{if(cloudRestorePending)return;color=b.dataset.color;document.querySelectorAll('[data-color]').forEach(x=>x.classList.toggle('selected',x===b));renderDinoAdoption();saveCreation();}));
 renderDinoAdoption();
+initDinoLookControls();
 syncDinoHomeShortcut();
 restoreCloudProgress();
 maybeBootToFriendInbox();
