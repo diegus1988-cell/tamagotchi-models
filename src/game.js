@@ -4679,11 +4679,13 @@ const DINO_BODY_FRAMES=Object.freeze({
  'scoot-glide':[[0,.96,-.021,1,-12],[1,.977,-.027,1,-12]],
  'scoot-push':[[0,.94,-.092,1,-12],[1,.955,-.106,1,-12]],
  'scoot-brake':[[0,.91,.068,1,-12],[1,.935,.083,1,-12]],
- 'cycle-rest':[[0,.925,-.046,1,-8,-7,0],[1,.945,-.040,1,-8,-7,0]],
- 'cycle-pedal':[[0,.92,-.067,1,-8,-6,-1],[1,.94,-.044,1,-8,-7,1]],
- 'cycle-brake':[[0,.90,.040,1,-9,-8,0],[1,.93,.060,1,-8,-9,0]]
+ 'cycle-rest':[[0,.96,-.035,1,-19,-16,0],[1,.97,-.035,1,-19,-16,0]],
+ 'cycle-pedal':[[0,.96,-.05,1,-19,-16,-1],[1,.97,-.035,1,-19,-16,1]],
+ 'cycle-brake':[[0,.94,.02,1,-20,-16,0],[1,.96,.04,1,-19,-16,0]],
+ 'moto-rest':[[0,.97,-.045,1,-12,-23,0],[1,.98,-.041,1,-12,-23,0]],
+ 'moto-brake':[[0,.95,.023,1,-13,-22,0],[1,.97,.032,1,-12,-22,0]]
 });
-const DINO_BODY_TEMPOS={cold:10,pant:8,sorrow:2,'tired-walk':8.3,'tired-run':11.1,lean:6,'lean-left':10,'lean-right':10,soften:2.5,wake:10,'scoot-glide':4,'scoot-push':6,'scoot-brake':6,'cycle-rest':4,'cycle-pedal':7,'cycle-brake':7};
+const DINO_BODY_TEMPOS={cold:10,pant:8,sorrow:2,'tired-walk':8.3,'tired-run':11.1,lean:6,'lean-left':10,'lean-right':10,soften:2.5,wake:10,'scoot-glide':4,'scoot-push':6,'scoot-brake':6,'cycle-rest':4,'cycle-pedal':7,'cycle-brake':7,'moto-rest':4,'moto-brake':7};
 function paintDinoBodyFrame(ctx,source,index,desc,w=160,h=144){
  const [frame,squash,lean,width=1,dy=0,dx=0]=desc,x=index%6*w,y=Math.floor(index/6)*h,sole=132;
  ctx.save();ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip();
@@ -4692,11 +4694,12 @@ function paintDinoBodyFrame(ctx,source,index,desc,w=160,h=144){
  ctx.restore();
 }
 function paintMountedDinoFrame(ctx,source,index,desc,name,coat=false){
- const w=160,h=144,x=index%6*w,y=Math.floor(index/6)*h;
+ const w=160,h=144,x=index%6*w,y=Math.floor(index/6)*h,moto=name.startsWith('moto-');
  paintDinoBodyFrame(ctx,source,index,desc,w,h);
  // Preserve Rex's painted head, abdomen, scales and tail. The lower standing
  // silhouette is replaced by bent legs and new forearms painted from his skin.
- ctx.clearRect(x+32,y+108,101,28);if(coat)return;
+ const hipY=moto?88:82;
+ ctx.clearRect(x,y+hipY+7,w,144-hipY-7);if(coat)return;
  const skin=[];
  try{const img=ctx.getImageData(x+61,y+80,37,23).data;let r=0,g=0,b=0,n=0;
   for(let i=0;i<img.length;i+=4)if(img[i+3]>245){r+=img[i];g+=img[i+1];b+=img[i+2];n++;}
@@ -4705,19 +4708,21 @@ function paintMountedDinoFrame(ctx,source,index,desc,name,coat=false){
  const src=skin.length?skin:[160,110,66],rgb=(k,q=0)=>'rgb('+src.map(v=>Math.max(0,Math.min(255,Math.round(v*k+q)))).join(',')+')';
  const pic=ctx;pic.save();pic.translate(x,y);
  const {oval,line}=shelterCanvasTools(pic);
- const phase=desc[6]??0,brake=name==='cycle-brake',pedal=name==='cycle-pedal';
- const yPedal=114+(pedal?phase*4:0),gripY=81,footX=83+(pedal?phase*4:0);
+ const phase=desc[6]??0,pedal=name==='cycle-pedal',hipX=moto?55:61,gripY=moto?79:81;
+ const gripX=moto?98:100,footX=moto?88:84+(pedal?phase*5:0),footY=moto?115:116+(pedal?phase*4:0);
  const limb=(points,width,shadow,face)=>{
-  line(points,rgb(shadow),width+2.2);line(points,rgb(face),width);
-  line(points.map(([a,b])=>[a+.45,b-1]),rgb(face+.16,5),width*.44);
+  line(points,rgb(shadow),width+1.6);line(points,rgb(face),width);
+  line(points.map(([a,b])=>[a+.45,b-.9]),rgb(face+.16,5),width*.38);
  };
- limb([[69,95],[71,108],[86,111-(pedal?phase*2:0)]],7,.43,.70);
- oval(88,111-(pedal?phase*2:0),6,3,rgb(.66));
- limb([[74,91],[88+(brake?1:-2),104],[footX,yPedal]],9,.53,.98);
- oval(footX+4,yPedal,8,3.5,rgb(.83));oval(footX+2,yPedal-1.6,6,2.2,rgb(1.05,4));
- limb([[97,84],[100,91],[110,gripY]],5,.42,.71);
- limb([[92+(brake?1:0),83],[101,86],[102,gripY]],6,.48,.91);
- oval(103,gripY,4.8,3.6,rgb(.80));oval(103,gripY-1.35,3.6,1.45,rgb(1.12,3));
+ // The saddle, pegs/pedals and handlebar are the anchors in the vehicle drawing.
+ // Use the same coordinates on local, preview and remote sprite sheets.
+ limb([[hipX-3,hipY-2],[hipX+11,hipY+8],[footX-7,footY-(pedal?phase*5:3)]],5,.43,.70);
+ oval(footX-5,footY-(pedal?phase*5:3),4,2.1,rgb(.66));
+ limb([[hipX,hipY-3],[hipX+17,hipY+7],[footX,footY]],6.5,.51,.98);
+ oval(footX+3,footY,6,2.5,rgb(.83));oval(footX+2,footY-1,4,1.3,rgb(1.05,4));
+ limb([[hipX+21,hipY-13],[gripX-9,gripY+2],[gripX+2,gripY]],3.5,.42,.71);
+ limb([[hipX+22,hipY-14],[gripX-9,gripY+3],[gripX,gripY]],4.5,.48,.91);
+ oval(gripX,gripY,3.8,2.6,rgb(.84));
  pic.restore();
 }
 function makeDinoBodyPoses(scene,sheet){
@@ -4731,7 +4736,7 @@ function makeDinoBodyPoses(scene,sheet){
  for(const [name,frames] of Object.entries(DINO_BODY_FRAMES)){
   const start=index;
   for(const desc of frames){
-   if(name.startsWith('cycle-')){
+   if(/^(?:cycle|moto)-/.test(name)){
     paintMountedDinoFrame(bc,base,index,desc,name);
     if(cc)paintMountedDinoFrame(cc,coatSource,index,desc,name,true);
    }else{
@@ -4763,8 +4768,12 @@ function wardrobeCrown(pixels,{sleep=false,front=false,fallback=false}={}){
  return null;
 }
 function paintWardrobeHat(c,x,y,{sleep=false,front=false,age=0}={}){
- const u=sleep?.72:age===0?.85:1;
- c.save();c.translate(x,y);c.rotate(front?0:sleep?.13:.10);c.scale(u,u);
+ // The brim sits at the crown rather than a full hat-height below it.
+ // Later stages have a longer muzzle, so a side-facing hat sits behind the brow.
+ const width=sleep?.68:front?[.79,.89,.87,.86][age]:[.76,.83,.82,.82][age];
+ const height=sleep?.64:Math.min(width,Math.max(.59,(y+4)/25));
+ const dx=sleep?-2:front?0:[-3,-5,-5,-5][age],dy=sleep?3:front?-5:-5;
+ c.save();c.translate(x+dx,Math.max(14,y+dy));c.rotate(front?0:sleep?.09:.055);c.scale(width,height);
  const {oval,line}=shelterCanvasTools(c);
  const knit=c.createLinearGradient(-15,-10,11,13);knit.addColorStop(0,'#e5a181');knit.addColorStop(.4,'#c86760');knit.addColorStop(1,'#8e3c56');
  c.beginPath();c.moveTo(-20,10);c.bezierCurveTo(-20,-2,-13,-12,-5,-12);
@@ -4843,8 +4852,10 @@ function wardrobeTexture(scene,sheet,id){
  const count=Object.values(DINO_BODY_FRAMES).reduce((sum,frames)=>sum+frames.length,0);
  const body=scene.textures.createCanvas(extra,w*cols,h*Math.ceil(count/cols)),bc=body.getContext();
  let index=0;
- for(const arr of Object.values(DINO_BODY_FRAMES))for(const desc of arr){
-  paintDinoBodyFrame(bc,tex.getSourceImage(),index,desc,w,h);
+ for(const [name,arr] of Object.entries(DINO_BODY_FRAMES))for(const desc of arr){
+  const source=tex.getSourceImage();
+  if(name.startsWith('cycle-')||name.startsWith('moto-'))paintMountedDinoFrame(bc,source,index,desc,name,true);
+  else paintDinoBodyFrame(bc,source,index,desc,w,h);
   body.add(index,0,(index%cols)*w,Math.floor(index/cols)*h,w,h);index++;
  }
  body.refresh();return [key,extra];
@@ -11542,7 +11553,7 @@ const bootToGeneralChat=new URLSearchParams(location.search).get('chat')==='1';
 let bootToPrivateChat=new URLSearchParams(location.search).get('private')==='1';
 const bootToPublicPlaza=new URLSearchParams(location.search).get('plaza')==='1';
 let friendInboxPending=null,friendInboxSig='',friendInboxCount=0,friendInboxSeen=null,friendInboxResponse=null,friendInboxWrite=false,friendInboxRevision=0;
-let nurseryPendingCount=0,nurseryNewsCount=0,nurseryRequest=null,nurseryLastFetch=0,nurseryBabies=[],nurserySignature='';
+let partnerPendingCount=0,nurseryPendingCount=0,nurseryNewsCount=0,nurseryRequest=null,nurseryLastFetch=0,nurseryBabies=[],nurserySignature='';
 let shopGiftUnread=0,shopGiftSignature='',shopGiftWriting=null,shopGiftCollectionSignature='';
 function renderShopGiftInbox(data){
  if(!Array.isArray(data.gifts)||!Number.isSafeInteger(data.gift_unread))return;
@@ -11572,7 +11583,7 @@ function renderShopGiftInbox(data){
 }
 function friendInboxOpen(){return !$('#socialHub')?.hidden&&!$('#socialInboxPanel')?.hidden;}
 function updateFriendInboxBell(){
- const {unread,pending,total:count}=inboxBadgeState({messages:privateUnread.size,news:plotInboxUnread+nurseryNewsCount+shopGiftUnread,friends:friendInboxCount+nurseryPendingCount,invites:onlineMeetBadge});
+ const {unread,pending,total:count}=inboxBadgeState({messages:privateUnread.size,news:plotInboxUnread+nurseryNewsCount+shopGiftUnread,friends:friendInboxCount+nurseryPendingCount+partnerPendingCount,invites:onlineMeetBadge});
  syncInboxSummary(unread,pending);
  for(const id of ['gameInboxCount','tabInboxCount']){
   const badge=$('#'+id);if(!badge)continue;badge.hidden=!count;badge.textContent=count>99?'99+':String(count);
@@ -12052,8 +12063,27 @@ async function refreshDinoNursery(force=false){
  nurseryRequest=socialApi('/api/social/family?view=home').then(data=>{
   if(!Array.isArray(data.requests)||!Array.isArray(data.babies))return;
   const news=Array.isArray(data.news)?data.news:[];
+  const partners=Array.isArray(data.partners)?data.partners:[];partnerPendingCount=partners.length;
   nurseryPendingCount=data.requests.length;nurseryNewsCount=news.length;nurseryBabies=data.babies;updateFriendInboxBell();
   const sig=JSON.stringify(data);if(nurserySignature===sig)return;nurserySignature=sig;
+  const partnerBox=$('#partnerInboxList');partnerBox.hidden=!partners.length;partnerBox.replaceChildren();
+  if(partners.length){
+   const heading=document.createElement('h4');heading.textContent='Propuestas de pareja';partnerBox.append(heading);
+   for(const e of partners){
+    let busy=false;
+    const answer=async kind=>{
+     if(busy)return;busy=true;
+     try{
+      await socialApi('/api/social/bonds',{target:e.target,kind});
+      toast(kind==='love_accept'?'💞 ¡Solicitud aceptada!':'Propuesta descartada.');
+      await refreshDinoNursery(true);
+     }finally{busy=false;}
+    };
+    partnerBox.append(onlinePetCard({name:e.name+' quiere ser tu pareja'},[
+     makeSocialButton('Aceptar pareja',()=>answer('love_accept')),makeSocialButton('Ahora no',()=>answer('love_remove'))
+    ]));
+   }
+  }
   const inbox=$('#familyInboxList');
   if(inbox){inbox.replaceChildren();for(const e of data.requests){
    const answer=async action=>{await socialApi('/api/social/family',{target:e.target,action,request_id:e.request_id});toast(action==='accept'?'🥚 ¡Tenéis un huevo en el nido!':'Propuesta descartada.');await refreshDinoNursery(true);};
@@ -12852,7 +12882,7 @@ function dinoPeerLook(peer){
 }
 function removePeerAtlas(scene,key){
  for(const suffix of Object.keys(peerRexClips)){const clip=key+'-'+suffix;if(scene.anims.exists(clip))scene.anims.remove(clip);}
- for(const pose of ['scoot-glide','scoot-push','scoot-brake','cycle-rest','cycle-pedal','cycle-brake']){
+ for(const pose of ['scoot-glide','scoot-push','scoot-brake','cycle-rest','cycle-pedal','cycle-brake','moto-rest','moto-brake']){
   const clip=key+'-'+pose;if(scene.anims.exists(clip))scene.anims.remove(clip);
  }
  if(scene.textures.exists(key+'-ride'))scene.textures.remove(key+'-ride');
@@ -12872,14 +12902,14 @@ function getPeerRexAtlas(scene,look,art){
   for(const [suffix,[start,end,frameRate,repeat]] of Object.entries(peerRexClips)){
    scene.anims.create({key:look.key+'-'+suffix,frames:scene.anims.generateFrameNumbers(look.key,{start,end}),frameRate,repeat});
   }
-  const source=tex.getSourceImage(),rideTex=scene.textures.createCanvas(look.key+'-ride',w*6,h*2);
+  const source=tex.getSourceImage(),rideTex=scene.textures.createCanvas(look.key+'-ride',w*6,h*3);
   if(rideTex){
    const rc=rideTex.getContext();
-   ['scoot-glide','scoot-push','scoot-brake','cycle-rest','cycle-pedal','cycle-brake'].forEach((pose,i)=>{
+   ['scoot-glide','scoot-push','scoot-brake','cycle-rest','cycle-pedal','cycle-brake','moto-rest','moto-brake'].forEach((pose,i)=>{
     const start=i*2;
     DINO_BODY_FRAMES[pose].forEach((frame,j)=>{
      const n=start+j;
-     if(pose.startsWith('cycle-'))paintMountedDinoFrame(rc,source,n,frame,pose);
+     if(/^(?:cycle|moto)-/.test(pose))paintMountedDinoFrame(rc,source,n,frame,pose);
      else paintDinoBodyFrame(rc,source,n,frame,w,h);
      rideTex.add(n,0,n%6*w,Math.floor(n/6)*h,w,h);
     });
@@ -12934,7 +12964,7 @@ function syncRemoteDinoRide(scene,p,sku){
  if(p.rideArt&&p.rideArt.sku!==sku){p.rideArt.deck.destroy();p.rideArt=null;}
  if(!sku)return;
  const sprite=p.sprite,r=p.rideArt??=buildDinoRide(scene,sku,sprite,sprite.depth+.1);
- const scale=sku==='scooter'?Math.min(1.02,p.look.scale):p.look.scale,face=sprite.flipX?-1:1,meta=DINO_RIDES[sku];
+ const scale=p.look.scale,face=sprite.flipX?-1:1,meta=DINO_RIDES[sku];
  r.spin=(r.spin+(sprite.x-r.previousX)*face*57.2958/(meta.radius*scale))%360;
  r.previousX=sprite.x;
  r.deck.setVisible(true).setPosition(sprite.x,sprite.y+dinoForegroundY(sprite)+60*p.look.scale-(meta.radius+(sku==='scooter'?5:3))*scale).setScale(face*scale,scale);
@@ -15235,7 +15265,7 @@ class ValleyScene extends Phaser.Scene {
   if(this.scooter&&!isSleeping&&!specialAnim){
    const ride=this.scooter,variant=ride.sku;
    if(variant==='scooter'&&grounded)pose='dino-scoot-'+ride.pose;
-   else if(variant!=='scooter')pose='dino-cycle-'+(ride.pose==='brake'?'brake':variant==='bike'&&grounded&&Math.abs(player.body.velocity.x)>24?'pedal':'rest');
+   else if(variant!=='scooter')pose='dino-'+(variant==='motorbike'?'moto-':'cycle-')+(ride.pose==='brake'?'brake':variant==='bike'&&grounded&&Math.abs(player.body.velocity.x)>24?'pedal':'rest');
   }
   if(!isSleeping&&!acting&&!bed&&!landing&&!this.scooter&&!waterContact&&grounded&&!manual&&!route.direction&&Math.abs(player.body.velocity.x)<13&&time<(this.greetingUntil??0)&&['Contento','Feliz'].includes(currentMood))pose='dino-hello';
   if(this.reunionActive?.pose&&!this.scooter&&!landing&&!bed&&grounded)pose=this.reunionActive.pose;
@@ -15352,7 +15382,7 @@ class ValleyScene extends Phaser.Scene {
    const riding=typeof ride==='string'&&Object.hasOwn(DINO_RIDES,ride);
    const ridePose=livePeers[p.uid]?.ridePose,rolling=state==='run'||moving;
    const mountClip=!riding?'':ride==='scooter'?(state==='jump'?'':'scoot-'+(['glide','push','brake'].includes(ridePose)?ridePose:'glide')):
-    'cycle-'+(ridePose==='brake'?'brake':ride==='bike'&&rolling&&state!=='jump'?'pedal':'rest');
+    (ride==='motorbike'?'moto-':'cycle-')+(ridePose==='brake'?'brake':ride==='bike'&&rolling&&state!=='jump'?'pedal':'rest');
    const clip=mountClip&&this.anims.exists(p.key+'-'+mountClip)?p.key+'-'+mountClip:anim;
    if(p.sprite.anims.currentAnim?.key!==clip)p.sprite.anims.play(clip,true);
    syncRemoteDinoRide(this,p,riding?ride:null);
@@ -16848,7 +16878,7 @@ function scooterArtMotion({vx,ax,x,previousX,previousSpeed,brakeFor=0,spin=0,dt,
 function updateScooter(scene,delta){
  const ride=scene.scooter;if(!ride)return;
  const body=player.body,velocity=body.velocity;
- const scale=ride.sku==='scooter'?Math.min(1.02,player.scaleX):player.scaleX,face=player.flipX?-1:1,reduce=reduceWindMotion(scene);
+ const scale=player.scaleX,face=player.flipX?-1:1,reduce=reduceWindMotion(scene);
  const radius=DINO_RIDES[ride.sku].radius,allowPush=ride.sku==='scooter';
  const motion=scooterArtMotion({...ride,vx:velocity.x,ax:body.acceleration.x,x:player.x,dt:delta,scale,grounded:body.blocked.down,reduce,radius,allowPush});
  Object.assign(ride,motion);
@@ -17139,10 +17169,10 @@ let catalogGem=null;
 function paintCatalogRider(ctx,sku){
  const scene=sceneRef;
  // Same atlas used while driving; no change to the player or the save.
- const key=sku==='scooter'?'dino-scoot-glide':'dino-cycle-rest';
+ const key=sku==='scooter'?'dino-scoot-glide':sku==='motorbike'?'dino-moto-rest':'dino-cycle-rest';
  const frame=scene?.anims.get(key)?.frames?.[0]?.frame,atlas=scene?.textures.get('dino-body')?.getSourceImage();
  ctx.save();ctx.translate(160,120);ctx.scale(1.2,1.2);
- const rideY=116,baseX=-80,baseY=-rideY;
+ const rideY=sku==='motorbike'?115:sku==='scooter'?120:116,baseX=-80,baseY=-rideY;
  if(sku!=='scooter')paintDinoCycle(ctx,sku,{});
  if(frame&&atlas){
   ctx.drawImage(atlas,frame.cutX,frame.cutY,160,144,baseX,baseY,160,144);
