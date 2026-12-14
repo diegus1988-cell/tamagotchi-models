@@ -467,7 +467,7 @@ function dinoNeedAction(key){
   return accessible?{id:'drink',label:'Dar agua'}:!plotReturn?{id:'water-walk',label:'Ir a beber'}:null;
  }
  if(key==='hunger'){
-  const hasApples=onlineRegistered?(!walletFresh||walletBalance.apples>0):inventory>0;
+  const hasApples=onlineRegistered?(shelterShop?.admin_free===true||!walletFresh||walletBalance.apples>0):inventory>0;
   return hasApples?{id:'eat',label:'Dar manzana'}:!plotReturn?{id:'map',label:'Buscar manzanas'}:null;
  }
  if(key==='cold')return {id:'warm',label:'Dar calor'};
@@ -544,7 +544,7 @@ function syncCareCommandHints(needs=activeDinoNeeds){
  const scene=sceneRef,x=player?.x,own=homeInside&&!plotReturn&&!guestShelter;
  const draw=gameStarted&&scene&&player?.active&&!decorMode();
  const place={asleep:isSleeping,indoors:homeInside,own,canHome:!homeInside&&!plotReturn&&!scene?.parcelView&&!canEnterGuestShelter(),
-  apples:onlineRegistered?(!walletFresh||walletBalance.apples>0):inventory>0,
+  apples:onlineRegistered?(shelterShop?.admin_free===true||!walletFresh||walletBalance.apples>0):inventory>0,
   bath:!plotReturn&&(homeInside||lakeDrinkHere(x)||riverDrinkHere(x)),
   cleaning:!!(scene?.litterClean||scene?.litterVisit),bathing:!!scene?.washRitual,drinking:!!(scene?.bowlSip||['bowl','fountain','water-valley'].includes(scene?.dinoPlanMotion?.kind)),bedWalk:!!scene?.bedWalk,eating:!!scene?.mealVisual};
  const marks=draw?careCommandHints(needs,place):new Map();
@@ -3357,14 +3357,20 @@ const SHELTER_DECOR={
  bamboo_fence:{name:'Valla de bambú y sendero',paid:true,detail:'Bambú atado y piedras hasta la puerta.'},
  firefly_garden:{name:'Jardín de luciérnagas',paid:true,detail:'Flores violetas y puntitos de luz.'}
 };
-let shelterAppearance={type:'house',palette:'forest',entry:'arch',decor:'none'};
+const DINO_HOUSE_SIGN={house_sign:{name:'Cartel personalizado',detail:'Pon un nombre propio en la fachada y cámbialo las veces que quieras.'}};
+function dinoHouseSign(raw){
+ if(typeof raw!=='string')return '';
+ const clean=raw.normalize('NFC').replace(/[\p{Cc}\p{Cf}]/gu,' ').trim().replace(/ +/g,' ');
+ return clean.length<=26&&/^[\p{L}\p{N} &'’!-]+$/u.test(clean)&&!/(?:https?|telegram|whatsapp)/iu.test(clean)?clean:'';
+}
+let shelterAppearance={type:'house',palette:'forest',entry:'arch',decor:'none',flag:'',sign:''};
 let shelterDiscovery=[],shelterDraft=null,shelterMode='edit',shelterShop=null,shelterFocus=null,shelterInvoicePending=false,shelterShopLoading=null,shelterSession=0;
 const owns=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
 function readShelter(raw){
  const s=raw&&typeof raw==='object'?raw:{};
  return {
   appearance:{type:owns(SHELTER_TYPES,s.type)?s.type:'house',palette:owns(SHELTER_PALETTES,s.palette)?s.palette:'forest',
-   entry:owns(SHELTER_ENTRIES,s.entry)?s.entry:'arch',decor:owns(SHELTER_DECOR,s.decor)?s.decor:'none'},
+   entry:owns(SHELTER_ENTRIES,s.entry)?s.entry:'arch',decor:owns(SHELTER_DECOR,s.decor)?s.decor:'none',flag:s.flag==='ES'?'ES':'',sign:dinoHouseSign(s.sign)},
   discovered:Array.isArray(s.discovered)?[...new Set(s.discovered.filter(k=>k==='forest'||k==='cave'))]:[]
  };
 }
@@ -3419,11 +3425,11 @@ function ownsShelterDecor(id){
  const dec=SHELTER_DECOR[id];if(!dec)return false;
  return dec.paid?ownsShelterProduct(id):!dec.zone||shelterDiscovery.includes(dec.zone);
 }
-function canApplyShelter(choice){return !!choice&&ownsShelterType(choice.type)&&ownsShelterDecor(choice.decor);}
+function canApplyShelter(choice){return !!choice&&ownsShelterType(choice.type)&&ownsShelterDecor(choice.decor)&&(!choice.sign||!!dinoHouseSign(choice.sign)&&ownsShelterProduct('house_sign'));}
 function effectiveShelter(pending=false){
  const choice=pending&&shelterDraft?shelterDraft:shelterAppearance;
  if(pending||canApplyShelter(choice))return choice;
- return {...choice,type:ownsShelterType(choice.type)?choice.type:'house',decor:ownsShelterDecor(choice.decor)?choice.decor:'none'};
+ return {...choice,type:ownsShelterType(choice.type)?choice.type:'house',decor:ownsShelterDecor(choice.decor)?choice.decor:'none',sign:ownsShelterProduct('house_sign')?dinoHouseSign(choice.sign):''};
 }
 function discoverShelterMaterial(x){
  const key=x>=11800?'cave':x>4320&&x<8500?'forest':null;if(!key||shelterDiscovery.includes(key))return;
@@ -4796,6 +4802,24 @@ function paintShelterOutside(c,look,preview=false){
   for(const [x,y] of [[68,213],[103,200],[115,215],[238,205],[263,213],[279,198]]){
    oval(x,y,10,9,shine(x,y,9,'#e9f692a0'));oval(x,y,1.8,1.8,'#fff8ba');
   }
+ }
+ if(look.flag==='ES'){
+  line([[44,235],[44,136]],'#735d4d',3);
+  line([[43,233],[43,138]],'#dfbd83',1);
+  oval(44,134,3.8,3.8,'#e3bf72');
+  poly([[45,142],[58,139],[69,143],[83,140],[83,166],[69,169],[58,165],[45,168]],'#b62a3b');
+  poly([[45,148],[58,145],[69,149],[83,146],[83,160],[69,163],[58,159],[45,162]],'#f6ca52');
+  curve(52,151,6,6,1,'#c64548');
+  line([[46,144],[58,141],[69,145],[82,142]],'#ffcba542',1);
+ }
+ const sign=dinoHouseSign(look.sign);
+ if(sign){
+  const y=look.type==='tent'?106:112;
+  line([[134,y+8],[138,y+21]],'#54403a',2);line([[205,y+8],[201,y+21]],'#54403a',2);
+  curve(87,y-13,166,30,7,'#49362f');curve(90,y-11,160,25,5,'#a9784e');
+  line([[96,y+9],[242,y+9]],'#6b493c',1);
+  c.save();c.fillStyle='#fff1cf';c.font='bold 14px system-ui, sans-serif';c.textAlign='center';c.textBaseline='middle';
+  c.fillText(sign,170,y+1,145);c.restore();
  }
 }
 const SHELTER_WINDOW_SKIES={
@@ -8333,6 +8357,13 @@ function renderPlazaGames(){
  const box=$('#plazaPlayers');if(!box)return;
  box.replaceChildren();
  const current=liveRosterReady()?Object.values(livePeers).filter(x=>String(x.uid)!==String(liveSelf)):[];
+ const tools=document.createElement('div');tools.className='dino-social-buttons';
+ tools.append(
+  makeSocialButton('🌍 Ir a la plaza',requestPublicWorldEntry),
+  makeSocialButton('🏡 Buscar Tierra',()=>{$('#visitSearch')?.scrollIntoView?.({block:'start'});$('#visitSearchName')?.focus({preventScroll:true});}),
+  makeSocialButton('📨 Invitar amigos',()=>switchSocialTab('invite'))
+ );
+ box.append(tools);
  const inWorld=liveRoom===WORLD_LIVE_REQUEST,info=document.createElement('p');
  info.className='dino-live-room-info';
  info.textContent=liveRosterReady()?(inWorld?'🌍 '+activePublicWorldName():'🏡 Tierra privada')+' · '+liveRoomCount()+' en esta sala, incluyéndote.':
@@ -8362,10 +8393,12 @@ function renderPlazaGames(){
   await socialApi('/api/social/bonds',{target:peer.friendId,kind:'friend_request'});toast('🤝 Solicitud enviada.');await loadFriends();
  }));
  if(inWorld){
-  const visit=makeSocialButton('🏡 Ir a su Tierra',async()=>{
+  const visitStatus=document.createElement('small');visitStatus.setAttribute('role','status');
+  const report=t=>{visitStatus.textContent=t;visitStatus.hidden=!t;};report('');
+  const visit=makeSocialButton('🏡 Visitar Tierra',async()=>{
    const peer=publicLivePlotPeers().find(p=>String(p.uid)===picker.value);
    if(!peer)throw Error('Esta mascota ya no está disponible en la sala.');
-   await goToPublicExterior(peer);
+   await goToPublicExterior(peer,report);
   });
   const syncVisit=()=>{visit.hidden=!publicLivePlotPeers().some(p=>String(p.uid)===picker.value);};
   picker.addEventListener('change',syncVisit);syncVisit();
@@ -8377,14 +8410,14 @@ function renderPlazaGames(){
     return;
    }
    const shown=livePeerSceneX(peer);
-   if(!Number.isFinite(shown)){await goToPublicExterior(peer);return;}
+   if(!Number.isFinite(shown)){await goToPublicExterior({...peer,id:peer.friendId},report);return;}
    const x=sceneRef?.parcelView?logicalRoadX(shown):roadSide(shown)?shown:outdoorSpawnX(Math.max(80,Math.min(WORLD_W-80,shown)));
    rememberLiveMeetOrigin();liveMeetOrigin.pending=false;dinoMeetFocus={uid:String(peer.uid),name:peer.name};
    closeSocialHub();travelToDinoSpot({key:'meet',x,reach:54},'el punto de encuentro con '+peer.name);
    syncLiveMeetGuide();
   });
   const visitRow=document.createElement('div');visitRow.className='dino-social-buttons';visitRow.append(go,visit);
-  box.append(picker,modes,visitRow);
+  box.append(picker,visitRow,visitStatus,modes);
  }else box.append(picker,modes);
 }
 let fossilWaitTimer=null;
@@ -8811,7 +8844,7 @@ const STREET_LOCALS={
 };
 function activeConnectedLand(){return liveMeetVisit&&!liveMeetVisit.pending?liveMeetVisit.terrain??null:null;}
 function connectedLandLook(raw){
- return raw?.shelter?readShelter({type:raw.shelter,palette:raw.color,entry:raw.entry,decor:raw.decor}).appearance:null;
+ return raw?.shelter?readShelter({type:raw.shelter,palette:raw.color,entry:raw.entry,decor:raw.decor,flag:raw.flag,sign:raw.sign}).appearance:null;
 }
 function roadX(side,d){return side==='left'?-d:WORLD_W+d;}
 function roadDistance(side,x){return side==='left'?-x:x-WORLD_W;}
@@ -8949,9 +8982,9 @@ function normalizeStreetHouses(data,path){
      !Number.isSafeInteger(slot)||slot<0||slot>=128||occupied.has(slot))continue;
   unique.add(p.key);occupied.add(slot);
   const distance=roadCrossingSlot(slot,home),verifiedLook=p.lookVerified!==false&&typeof p.shelter==='string'&&Object.hasOwn(SHELTER_TYPES,p.shelter);
-  const look=verifiedLook?readShelter({type:p.shelter,palette:p.color,entry:p.entry,decor:p.decor}).appearance:null;
+  const look=verifiedLook?readShelter({type:p.shelter,palette:p.color,entry:p.entry,decor:p.decor,flag:p.flag,sign:p.sign}).appearance:null;
   lands.push({key:p.key,name:String(p.name||'Una mascota').replace(/[\p{Cc}\p{Cf}]/gu,' ').trim().slice(0,24)||'Una mascota',sex:p.sex,
-   shelter:look?.type??null,palette:look?.palette??null,entry:look?.entry??null,decor:look?.decor??null,
+   shelter:look?.type??null,palette:look?.palette??null,entry:look?.entry??null,decor:look?.decor??null,flag:look?.flag??'',sign:look?.sign??'',
    verifiedLook,tree:['sapling','young','mature'].includes(p.tree)?p.tree:null,self:false,friend:p.friend===true,canEnter:p.canEnter===true,canKnock:p.canKnock===true,petColor:/^#[a-f0-9]{6}$/i.test(p.petColor??"")?p.petColor:null,slot,distance,x:roadX(path.side,distance)});
  }
  return lands.sort((a,b)=>a.distance-b.distance);
@@ -9024,7 +9057,7 @@ function applyStreetRoster(scene,path,data){
    else if(next.x!==trip.x){scene.mapRoute=next.x;trip.x=next.x;}
   }
   if(!remote.length)path.nextRefresh=Date.now()+3300;
-  const sig=remote.map(p=>JSON.stringify([p.key,p.name,p.sex,p.distance,p.shelter,p.palette,p.entry,p.decor,p.tree,p.verifiedLook,p.canEnter,p.canKnock,p.petColor])).join('|');
+  const sig=remote.map(p=>JSON.stringify([p.key,p.name,p.sex,p.distance,p.shelter,p.palette,p.entry,p.decor,p.flag,p.sign,p.tree,p.verifiedLook,p.canEnter,p.canKnock,p.petColor])).join('|');
   if(path.rosterSig===sig)return;
   path.rosterSig=sig;
   path.houses=[...path.houses.filter(p=>p.local),...remote];path.playerHomes=remote.length;
@@ -9050,18 +9083,32 @@ function directOutdoorPosition(x,{rejoin=false}={}){
  if(rejoin&&capuOnlineAccount()&&onlineRegistered)connectLive(WORLD_LIVE_REQUEST,true);
 }
 async function goToPublicExterior(p,status=onlineMeetNotice){
- const key=p?.id??p?.friendId,scene=sceneRef;
+ const key=[p?.friendId,p?.id].find(v=>/^[a-f0-9]{20}$/i.test(v??'')),scene=sceneRef;
  if(!/^[a-f0-9]{20}$/.test(key??'')||!scene||!player?.active){status('Esa mascota no está disponible.');return;}
- if(liveRoom!==WORLD_LIVE_REQUEST||!liveRosterReady()||liveMeetVisit||guestShelter||plotReturn){
-  status('Vuelve a tu mundo para ir al exterior de otra tierra.');return;
- }
- const trip=++outsideNavigation,socket=liveSocket;
+ if(!capuOnlineAccount()){status('Conecta tu cuenta de CapuRex para visitar otras Tierras.');return;}
+ const trip=++outsideNavigation;
+ const active=()=>trip===outsideNavigation&&scene===sceneRef&&$('#socialHub')?.hidden===false;
+ status('Buscando el camino a la Tierra de '+(p.name||'esa mascota')+'…');
  try{
-  const fresh=await socialApi('/api/world/neighborhood?layout=shared'+streetInviteQuery().replace('?','&'));
-  if(trip!==outsideNavigation||scene!==sceneRef||socket!==liveSocket||!liveRosterReady()||$('#socialHub')?.hidden)return;
-  if(fresh?.ready!==true){status('Todavía no pude cargar el camino. Vuelve a tocar «Ir a su Tierra».');return;}
+  if(!onlineRegistered&&!await ensureOnlineRegistration(true)){if(active())status('No se pudo conectar tu partida. Vuelve a intentarlo.');return;}
+  if(!active())return;
+  if(liveMeetVisit||guestShelter||plotReturn||liveRoom!==WORLD_LIVE_REQUEST)returnFromLiveMeet(true);
+  else if(!liveRosterReady())connectLive(WORLD_LIVE_REQUEST);
+  let fresh=null,socket=null;
+  for(let i=0;i<18&&active();i++){
+   if(liveRoom===WORLD_LIVE_REQUEST&&liveRosterReady()&&!liveMeetVisit&&!guestShelter&&!plotReturn){
+    socket=liveSocket;
+    fresh=await socialApi('/api/world/neighborhood?layout=shared'+streetInviteQuery().replace('?','&'));
+    if(!active())return;
+    if(socket===liveSocket&&fresh?.ready===true&&fresh.houses?.some(h=>h?.key===key&&!h.self))break;
+    if(i>=4&&socket===liveSocket&&fresh?.ready===true)break;
+   }
+   await new Promise(resolve=>setTimeout(resolve,300));
+  }
+  if(!active())return;
+  if(socket!==liveSocket||fresh?.ready!==true){status('Todavía no pude conectar con el camino. Vuelve a tocar «Visitar Tierra».');return;}
   if(!Array.isArray(fresh.houses)||!fresh.houses.some(h=>h?.key===key&&!h.self)){
-   status('Su tierra no está disponible en este mundo. Puedes invitar a la mascota a donde estás.');return;
+   status('Su Tierra no está abierta en este mundo. Puedes invitar a la mascota a donde estás.');return;
   }
   clearMeetNavigation();
   const roster=scene.roadRoster??={};
@@ -9073,7 +9120,7 @@ async function goToPublicExterior(p,status=onlineMeetNotice){
   if(!target){status('Su tierra todavía no tiene un punto en el camino.');return;}
   status('');closeSocialHub();closeDinoDestinations(false);
   directOutdoorPosition(target.x);
- }catch(_){if(trip===outsideNavigation)status('No pude abrir el camino ahora. Vuelve a intentarlo.');}
+ }catch(_){if(active())status('No pude abrir el camino ahora. Vuelve a intentarlo.');}
 }
 // The road keeps its exact address and socket. At a player's doorstep render
 // the actual Valley scene where the owner stands, instead of a roadside replica.
@@ -9163,7 +9210,7 @@ function mountStreetScenery(scene,x,force=false){
    if(!sides.has(k))sides.set(k,paintStreetChunk(scene,path,i,biome));
   }
   for(const p of sharedRoadLands(path,scene))if(Math.abs(p.distance-d)<ROAD_DRAW_AHEAD+ROAD_LAND_SPAN*.5){
-   const key=[side,p.key,p.distance,p.name,p.shelter,p.palette,p.entry,p.decor,p.tree,p.verifiedLook].join(':');gates.add(key);
+   const key=[side,p.key,p.distance,p.name,p.shelter,p.palette,p.entry,p.decor,p.flag,p.sign,p.tree,p.verifiedLook].join(':');gates.add(key);
    if(!gateViews.has(key))gateViews.set(key,paintRoadCrossing(scene,p));
   }
   for(const [layer,speed] of [.16,.33,.56].entries()){
@@ -9232,8 +9279,8 @@ function paintRoadCrossing(scene,p){
  g.add(scene.add.text(0,-29,p.self?'Mi tierra':'Tierra de '+p.name,{fontFamily:'system-ui,sans-serif',fontSize:'16px',fontStyle:'bold',color:'#fff5da',stroke:'#273d2f',strokeThickness:4,align:'center',wordWrap:{width:267}}).setOrigin(.5,1).setName('street-owner-sign'));
  // An unavailable or unverified appearance never gets replaced with an invented home.
  if(!p.verifiedLook)return g;
- const look=readShelter({type:p.shelter,palette:p.palette,entry:p.entry,decor:p.decor}).appearance;
- const key='street-facade-158-'+[look.type,look.palette,look.entry,look.decor].join('-');
+ const look=readShelter({type:p.shelter,palette:p.palette,entry:p.entry,decor:p.decor,flag:p.flag,sign:p.sign}).appearance;
+ const key='street-facade-183-'+[look.type,look.palette,look.entry,look.decor,look.flag,encodeURIComponent(look.sign)].join('-');
  if(!scene.textures.exists(key)){const tex=scene.textures.createCanvas(key,340,270);paintShelterOutside(tex.getContext(),look);tex.refresh();}
  const refs=scene.roadFacadeRefs??=new Map();
  refs.set(key,(refs.get(key)??0)+1);
@@ -9781,10 +9828,10 @@ function paintStreetChunk(scene,path,index,biome){
   }
  }
  for(const p of homes){
-  const key='street-home-'+[p.shelter,p.palette,p.entry,p.decor].join('-');
+  const key='street-home-'+[p.shelter,p.palette,p.entry,p.decor,p.flag,encodeURIComponent(p.sign||'')].join('-');
   if(!scene.textures.exists(key)){
    const t=scene.textures.createCanvas(key,340,270);
-   paintShelterOutside(t.getContext(),{type:p.shelter,palette:p.palette,entry:p.entry,decor:p.decor});t.refresh();
+   paintShelterOutside(t.getContext(),{type:p.shelter,palette:p.palette,entry:p.entry,decor:p.decor,flag:p.flag,sign:p.sign});t.refresh();
   }
   add(scene.add.ellipse(localX(p),GROUND_Y-2,246,20,0x294239,.24).setDepth(1.37));
   add(scene.add.image(localX(p),GROUND_Y-108,key).setScale(.9).setDepth(1.42).setName('street-home-'+p.key));
@@ -10293,8 +10340,10 @@ async function plotPrank(kind){
  if(out.wallet){walletRevision++;walletBalance=out.wallet;walletFresh=true;updateHud();updateWalletSummary();}
  toast('⭐ '+out.message);
 }
-function confirmPlotPrank(kind){
+async function confirmPlotPrank(kind){
  const box=$('#plotVisitConfirm');
+ const catalog=shelterShop?.ok?shelterShop:await loadShelterShop();
+ if(catalog?.admin_free===true){await plotPrank(kind).catch(e=>toast(e.message));return;}
  $('#plotVisitDetails').textContent=(kind==='mess'?'Dejar una caca':'Gastar una broma')+' cuesta 1 ⭐ ganada jugando. Si no admite bromas, no se cobra.';
  $('#plotVisitNo').onclick=closePlotConfirm;
  $('#plotVisitYes').onclick=()=>{if(box.hidden)return;closePlotConfirm();plotPrank(kind).catch(e=>toast(e.message));};
@@ -13058,7 +13107,7 @@ async function startGame(){
  openingReunionAway=localSave?Math.max(0,Date.now()-saveTime(localSave)):0;
  careMemory=writeDinoAlbumStage(careMemory,ageInfo().stage,careCalendarDay());
  saveCreation();gameStarted=true;notePetInteraction();$('#petTitle').textContent=petName;reflectPetSex();saveProgress();
- if(owns(LUXURY_SHELTERS,shelterAppearance.type)||SHELTER_DECOR[shelterAppearance.decor]?.paid||dinoVehicle!=='scooter'||Object.keys(dinoWardrobe).length)loadShelterShop();
+ if(capuSyncMode==='android'||shelterAppearance.sign||owns(LUXURY_SHELTERS,shelterAppearance.type)||SHELTER_DECOR[shelterAppearance.decor]?.paid||dinoVehicle!=='scooter'||Object.keys(dinoWardrobe).length)loadShelterShop();
  $('#creation').hidden=true;$('#game').hidden=false;syncDinoOffer();
  const webApp=window.Telegram?.WebApp;syncDinoTelegramChrome(webApp,true);try{webApp?.ready?.();webApp?.expand?.();if(webApp?.isVersionAtLeast?.('7.7'))webApp.disableVerticalSwipes?.();}catch(error){console.warn('Telegram no pudo ajustar la pantalla',error);}
  bindDinoViewport();
@@ -14335,6 +14384,14 @@ function renderShelterEditor(){
   const id=btn.dataset.shelterValue,unlock=ownsShelterDecor(id);btn.disabled=!unlock;
   btn.querySelector('small').textContent=unlock?(id==='none'?'Exterior sencillo':'Disponible'):SHELTER_DECOR[id].hint;
  }
+ const flag=$('#shelterSpainFlag'),name=$('#shelterSignText'),notice=$('#shelterSignInfo');
+ if(flag)flag.checked=look.flag==='ES';
+ if(name){
+  name.disabled=!ownsShelterProduct('house_sign');
+  if(document.activeElement!==name)name.value=look.sign||'';
+  name.setAttribute('aria-invalid',String(!!look.sign&&!dinoHouseSign(look.sign)));
+ }
+ if(notice)notice.textContent=ownsShelterProduct('house_sign')?'Hasta 26 caracteres. Déjalo vacío si no quieres mostrarlo.':'Desbloquéalo en Tienda Stars para escribir tu propio cartel.';
  const shop=shelterMode==='shop';$('#shelterEdit').hidden=shop;$('#shelterStore').hidden=!shop;
  $('#shelterDesignTab').setAttribute('aria-selected',String(!shop));$('#shelterShopTab').setAttribute('aria-selected',String(shop));
  $('#applyShelter').hidden=shop&&showDinoOrders;
@@ -14356,7 +14413,8 @@ function renderShelterEditor(){
   {id:'wear',label:'🧣 Ropa de Dino',key:'wear',entries:Object.entries(DINO_WARDROBE)},
   {id:'ride',label:'🚲 Vehículos',key:'ride',entries:Object.entries(DINO_SHOP_VEHICLES)},
   {id:'refuge',label:'🏰 Refugios de lujo',key:'type',entries:Object.entries(LUXURY_SHELTERS)},
-  {id:'design',label:'🎨 Diseños de exterior',key:'decor',entries:Object.entries(SHELTER_DECOR).filter(([,v])=>v.paid)}
+  {id:'design',label:'🎨 Diseños de exterior',key:'decor',entries:Object.entries(SHELTER_DECOR).filter(([,v])=>v.paid)},
+  {id:'design',label:'🪧 Cartel de la fachada',key:'sign',entries:Object.entries(DINO_HOUSE_SIGN)}
  ];
  for(const {id:section,label,key,entries} of groups){
   if(dinoShopFilter!=='all'&&dinoShopFilter!==section)continue;
@@ -14370,8 +14428,16 @@ function renderShelterEditor(){
    if(product.detail){const description=document.createElement('small');description.textContent=product.detail;detail.append(title,description);}
    else detail.append(title);
    meta.className='shelter-product-state';
-   meta.textContent=item?.refund_review?'Cargo en revisión · /paysupport':equipped?'Equipado':owned?(id==='scooter'?'Siempre disponible':'En tu colección'):item?(admin?'Gratis · administrador':item.stars+' Telegram Stars'+(repeat?' · paquete':' · pago único')):repeat?'Se compra desde Telegram':'Disponible en la tienda de Telegram';
+   meta.textContent=item?.refund_review?'Cargo en revisión · /paysupport':equipped?'Equipado':owned?(id==='scooter'?'Siempre disponible':item?.gifted?'🎁 Regalo recibido':'En tu colección'):item?(admin?'Gratis · administrador':item.stars+' Telegram Stars'+(repeat?' · paquete':' · pago único')):repeat?'Se compra desde Telegram':'Disponible en la tienda de Telegram';
    detail.append(meta);row.append(detail);
+   if(key==='sign'){
+    const signButton=document.createElement('button');signButton.type='button';signButton.textContent=owned?'Editar cartel':'Ver cartel';
+    signButton.dataset.shopFocus='sign-'+id;
+    signButton.addEventListener('click',()=>{
+     if(owned){setShelterTab('edit');$('#shelterSignText')?.focus();return;}
+     if(ctx){paintShelterOutside(ctx,{...look,sign:'La casa de Dino'},true);setShelterStatus('Vista previa. Desbloquea el cartel para escribir tu propio nombre.');}
+    });row.append(signButton);
+   }
    if(key==='type'||key==='decor'){
    const preview=document.createElement('button');preview.textContent=owned?'Usar':'Ver';preview.type='button';
    preview.dataset.shopFocus='preview-'+id;
@@ -14411,6 +14477,13 @@ function renderShelterEditor(){
     buy.setAttribute('aria-label',admin?'Recoger '+product.name+' gratis':'Comprar '+product.name+' por '+item.stars+' Telegram Stars');
     buy.addEventListener('click',()=>purchaseShelterItem(item));row.append(buy);
    }
+   if(enabled&&!repeat&&item&&shelterShop?.gift_friends?.length){
+    const detailGift=document.createElement('details'),caption=document.createElement('summary');caption.textContent='🎁 Regalar';detailGift.append(caption);
+    const select=document.createElement('select');select.setAttribute('aria-label','Amigo que recibe '+product.name);
+    select.append(new Option('Elige un amigo',''),...shelterShop.gift_friends.map(f=>new Option(f.name,f.id)));
+    const give=makeSocialButton(admin?'Enviar gratis':'Regalar por ⭐ '+item.stars,()=>{if(!select.value){setShelterStatus('Elige a quién enviar el regalo.');return;}return purchaseShelterItem(item,select.value);});
+    detailGift.append(select,give);row.append(detailGift);
+   }
    group.append(row);
    if(dinoShopPreview===id&&(key==='ride'||key==='wear'))group.append(createCatalogPreview(key,id,product.name));
   }
@@ -14428,7 +14501,7 @@ function openShelterEditor(mode='edit'){
  if(typeof closePlazaChat==='function')closePlazaChat();const social=$('#socialHub');if(social)social.hidden=true;
  shelterSession++;shelterFocus=document.activeElement;shelterDraft={...shelterAppearance};shelterMode=mode==='shop'?'shop':'edit';dinoShopFilter='all';dinoShopPreview=null;showDinoOrders=false;dinoOrdersRequest++;box.hidden=false;
  setMapRoute(null);touchDirection=0;resetEdgeSteering();autoWalkDirection=0;setShelterStatus('');
- renderShelterEditor();if(mode==='shop')loadShelterShop();syncTelegramBackButton();
+ renderShelterEditor();if(capuOnlineAccount())loadShelterShop().then(()=>{if(shelterDraft)renderShelterEditor();});syncTelegramBackButton();
  $('#closeShelter')?.focus?.();
 }
 function closeShelterEditor(){
@@ -14446,7 +14519,7 @@ function setShelterTab(mode){
  if(mode==='shop')loadShelterShop();
 }
 const dinoAdminGrantKeys=new Map();
-async function purchaseShelterItem(item){
+async function purchaseShelterItem(item,giftTo=null){
  const tg=window.Telegram?.WebApp,terms=shelterShop?.terms_version?{version:shelterShop.terms_version}:null,session=shelterSession;
  const admin=shelterShop?.admin_free===true;
  if(shelterInvoicePending||!item?.id||!admin&&(!shelterShop?.enabled||!terms?.version||!tg?.openInvoice))return;
@@ -14454,12 +14527,13 @@ async function purchaseShelterItem(item){
  shelterInvoicePending=true;renderShelterEditor();
  const finish=()=>{shelterInvoicePending=false;if(shelterMode==='shop')renderShelterEditor();};
  try{
-  const key=admin?(dinoAdminGrantKeys.get(item.id)||crypto.randomUUID()):null;
-  if(key)dinoAdminGrantKeys.set(item.id,key);
-  const req=await fetch('/api/shelter-shop/invoice',{method:'POST',headers:shelterApi(),signal:globalThis.AbortSignal?.timeout?.(8500),body:JSON.stringify({id:item.id,terms_version:terms?.version,request_id:key})});
+  const nonceKey=item.id+':'+(giftTo||'');
+  const key=admin||giftTo?(dinoAdminGrantKeys.get(nonceKey)||crypto.randomUUID()):null;
+  if(key)dinoAdminGrantKeys.set(nonceKey,key);
+  const req=await fetch('/api/shelter-shop/invoice',{method:'POST',headers:shelterApi(),signal:globalThis.AbortSignal?.timeout?.(8500),body:JSON.stringify({id:item.id,terms_version:terms?.version,request_id:key,...(giftTo?{gift_to:giftTo}:{})})});
   const data=await req.json();
   if(admin&&req.ok&&data.ok&&data.granted&&data.admin_free){
-   dinoAdminGrantKeys.delete(item.id);await Promise.all([loadShelterShop(),loadWallet()]);setShelterStatus('Recogido gratis. Ya está en tu mochila.');finish();return;
+   dinoAdminGrantKeys.delete(nonceKey);await Promise.all([loadShelterShop(),loadWallet()]);setShelterStatus(giftTo?'Regalo enviado gratis.':'Recogido gratis. Ya está en tu mochila.');finish();return;
   }
   if(!req.ok||!data.ok||!data.invoice_url||admin){const wait=Number(data.retry_after_seconds);throw Error((data.error||'No se pudo abrir la compra.')+(Number.isFinite(wait)&&wait>0?' Si no hubo ningún cargo, puedes reintentar en '+Math.ceil(wait/60)+' min.':''));}
   tg.openInvoice(data.invoice_url,async status=>{
@@ -14481,6 +14555,7 @@ async function purchaseShelterItem(item){
    const sameEditor=!!shelterDraft&&shelterSession===session;
    if(confirmation==='fulfilled'){
     await Promise.all([loadShelterShop(),loadWallet()]);
+    if(giftTo){dinoAdminGrantKeys.delete(nonceKey);setShelterStatus('Regalo enviado. Ya está en la colección de tu amigo.');finish();return;}
     if(sameEditor&&shelterDraft&&shelterSession===session){
      const key=owns(LUXURY_SHELTERS,item.id)?'type':owns(SHELTER_DECOR,item.id)?'decor':null;
      if(key){
@@ -14505,6 +14580,9 @@ function bindShelterEditor(){
  $('#homeTreeAction')?.addEventListener('click',()=>useHomeTree());
  $('#gardenNookAction')?.addEventListener('pointerdown',()=>{if(sceneRef?.gardenNook?.run?.phase==='rest')joinGardenNook();});
  $('#gardenNookAction')?.addEventListener('click',()=>useGardenNook());
+ $('#shelterSpainFlag')?.addEventListener('change',e=>{if(shelterDraft){shelterDraft.flag=e.target.checked?'ES':'';renderShelterEditor();}});
+ $('#shelterSignText')?.addEventListener('input',e=>{if(shelterDraft&&ownsShelterProduct('house_sign')){shelterDraft.sign=e.target.value;renderShelterEditor();if(shelterDraft.sign&&!dinoHouseSign(shelterDraft.sign))setShelterStatus('Usa un nombre corto sin enlaces ni símbolos extraños.');else setShelterStatus('');}});
+ $('#shelterSignShop')?.addEventListener('click',()=>{setShelterTab('shop');dinoShopFilter='design';renderShelterEditor();requestAnimationFrame(()=>$('#shelterShopItems [data-shelter-sku="house_sign"]')?.scrollIntoView?.({block:'nearest'}));});
  $('#closeShelter')?.addEventListener('click',closeShelterEditor);
  $('#applyShelter')?.addEventListener('click',applyShelterEdit);
  $('#shelterDesignTab')?.addEventListener('click',()=>setShelterTab('edit'));
