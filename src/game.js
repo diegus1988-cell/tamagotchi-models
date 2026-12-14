@@ -3546,16 +3546,41 @@ function beginLitterVisit(scene){
   if(homeInside&&!hiddenAt&&!isSleeping&&!scene.bedWalk&&player?.active&&Math.abs(player.x-roomFixedX('litter'))<56)addLitterWaste();
  });
 }
-function advanceDinoPassiveNeeds(m,seconds,{inside=false,walking=false,sleeping=false,plaza=false,hot=false,litter=0}={}){
+const DINO_HAPPINESS_ALONE_PER_HOUR=10;
+// Don't apply the new rule retroactively to unattended time before release.
+const DINO_HAPPINESS_RULE_AT=Date.parse('2026-12-14T20:40:00Z');
+function dinoHappinessAlone(value,seconds,{sleeping=false,accompanied=false}={}){
+ if(sleeping||accompanied)return value;
+ return Math.max(0,value-Math.max(0,Number(seconds)||0)*(DINO_HAPPINESS_ALONE_PER_HOUR/3600));
+}
+function dinoHappinessAway(value,savedAt,now,sleeping){
+ if(!Number.isFinite(savedAt)||savedAt<=0||!Number.isFinite(now))return value;
+ const since=Math.max(savedAt,now-30*86400000,DINO_HAPPINESS_RULE_AT);
+ // Preserve fractions across foreground/background and across device reloads.
+ return dinoHappinessAlone(value,Math.max(0,now-since)/1000,{sleeping});
+}
+function dinoHasCompany(scene,monotonicNow){
+ if(isSleeping||!player?.active)return false;
+ // Recent direct contact counts; opening a menu once is not indefinite company.
+ if(Number.isFinite(petLastInteractionAt)&&monotonicNow-petLastInteractionAt<=12000)return true;
+ if(scene.neighborGame||neighborhood?.ball||scene.rainMoment||scene.rainTogether||
+    liveGame?.type==='pet_game_state'&&!liveGame.paused&&Number(liveGame.remainingMs)>0)return true;
+ const nearby=nearbySocialPets();
+ return nearby.some(p=>{
+  const x=homeInside?Number(p.x)/100*WORLD_W:livePeerSceneX(p);
+  return Number.isFinite(x)&&Math.abs(player.x-x)<=180;
+ });
+}
+
+function advanceDinoPassiveNeeds(m,seconds,{inside=false,walking=false,sleeping=false,plaza=false,hot=false,accompanied=false,joyElapsed=seconds}={}){
  const elapsed=Math.max(0,Math.min(3,Number(seconds)||0));
  const hunger=sleeping?DINO_SLEEP_HUNGER_PER_MIN/60:inside?.022:.044;
  const thirst=sleeping?DINO_SLEEP_THIRST_PER_MIN/60:inside?.024:plaza?.037:.047;
  const hygiene=!inside&&walking?.026:.012;
- const fun=.015+(inside?Math.min(5,litter)*.003:0);
  m.hunger=Math.max(0,m.hunger-hunger*elapsed);
  m.thirst=Math.max(0,m.thirst-(thirst+(!sleeping&&!inside&&hot?.008:0))*elapsed);
  m.clean=Math.max(0,m.clean-hygiene*elapsed);
- m.happiness=Math.max(0,m.happiness-fun*elapsed);
+ m.happiness=dinoHappinessAlone(m.happiness,joyElapsed,{sleeping,accompanied});
  if(!sleeping)m.energy=Math.max(0,m.energy-(walking?.038:.009)*elapsed);
 }
 const DINO_SLEEP_POTTY_GRACE=45*60000,DINO_POTTY_MIN_AWAY=60000;
@@ -3580,7 +3605,7 @@ function applyOfflineProgress(savedAt,now=Date.now()){
  meters.hunger=Math.max(0,meters.hunger-elapsed*(sleeping?DINO_SLEEP_HUNGER_PER_MIN:.075));
  meters.thirst=Math.max(0,meters.thirst-elapsed*(sleeping?DINO_SLEEP_THIRST_PER_MIN:.095));
  meters.clean=Math.max(0,meters.clean-elapsed*(sleeping?.014:.026));
- // Being away changes physical needs, but doesn't take away the fun you shared.
+ meters.happiness=dinoHappinessAway(meters.happiness,Number(savedAt),now,sleeping);
  meters.energy=sleeping?Math.min(100,meters.energy+elapsed*.4):Math.max(0,meters.energy-elapsed*.038);
 }
 const SHELTER_TYPES={house:'Casa',cave:'Cueva',tent:'Tienda de campaña',cabin:'Cabaña',castle:'Castillo',chalet:'Chalet',garage:'Garaje',palace:'Palacio de Cristal',villa:'Villa Termal'};
@@ -14560,7 +14585,7 @@ class ValleyScene extends Phaser.Scene {
     if(Math.abs(dx)<55){autoWalkDirection=0;autoWalkUntil=0;player.setAccelerationX(0);player.setVelocityX(0);beginLitterVisit(this);}
     else if(!autoWalkDirection){autoWalkDirection=dx<0?-1:1;autoWalkUntil=time+700;}
    }
-   if(time-lastHud>1000){const seconds=Math.min(3,(time-lastHud)/1000);updateThermalStatus(seconds,waterContact);advanceDinoPassiveNeeds(meters,seconds,{inside:homeInside,walking:Math.abs(player.body.velocity.x)>24,sleeping:isSleeping,plaza:!plotReturn&&onSharedPlaza(player.x),hot:lastThermalStatus==='hot',litter:poopCount});const health=advancePetLife(petLife,meters,seconds,{resting:isSleeping,sheltered:homeInside});if(health==='sick'||health==='recovered')saveProgress();if(health==='recovered')showPetThought('💚');updateHud();refreshMood();lastHud=time;}
+   if(time-lastHud>1000){const seconds=Math.min(3,(time-lastHud)/1000);updateThermalStatus(seconds,waterContact);advanceDinoPassiveNeeds(meters,seconds,{inside:homeInside,walking:Math.abs(player.body.velocity.x)>24,sleeping:isSleeping,plaza:!plotReturn&&onSharedPlaza(player.x),hot:lastThermalStatus==='hot',accompanied:dinoHasCompany(this,interactionNow),joyElapsed:(time-lastHud)/1000});const health=advancePetLife(petLife,meters,seconds,{resting:isSleeping,sheltered:homeInside});if(health==='sick'||health==='recovered')saveProgress();if(health==='recovered')showPetThought('💚');updateHud();refreshMood();lastHud=time;}
   if(time-lastSave>12000){savedWorldX=homeInside?homeReturnX:logicalRoadX(player.x,this);saveProgress();lastSave=time;}savedWorldX=homeInside?homeReturnX:logicalRoadX(player.x,this);
   const npcWorld={now:time,wet:(localWeather?.precipitation??0)>0,dark:worldSceneLight?.isDay===false,playerX:homeInside||plotReturn||isSleeping?null:player.x,neighbors:npcs};
   npcs.forEach(n=>{updateNeighbor(n,npcWorld);n.shadow?.setPosition(n.obj.x,GROUND_Y+1).setVisible(!homeInside&&!plotReturn);});
