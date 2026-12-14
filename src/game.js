@@ -1533,7 +1533,7 @@ function syncDinoOffer(){
  const icon=$('#dinoPlanShortcutIcon'),symbol=tone?.icon||'🧭';if(icon&&icon.textContent!==symbol)icon.textContent=symbol;
  const starter=firstWalk&&!firstWalk.hidden&&firstWalk.steps!==FIRST_WALK_ALL;
  btn.setAttribute('aria-label',speaker?speaker+' te invita a jugar':tone?'Dino tiene un plan':starter?'Plan · Primer paseo':'Planes de Dino y del vecindario');
- renderFirstWalk();
+ renderFirstWalk();syncPlanCount();
  const title=$('#dinoPlanTitle');if(title)title.textContent=speaker?'🤝 Invitación de '+speaker:'🐾 Un plan de Dino';
  $('#dinoPlanText').textContent=tone?(speaker?speaker+': ':'')+'«'+tone.line+'»':'Aquí aparecen los planes de Dino y las invitaciones de los vecinos.';
  const accept=$('#acceptDinoPlan'),skip=$('#skipDinoPlan');accept.hidden=!tone;skip.hidden=!tone;if(tone)accept.textContent=tone.button;
@@ -3027,7 +3027,7 @@ function capturePostcard(id,key){
  const after=old|bit;
  const collection=readPostcardCollection(careMemory.postcardCollection,rows,day);
  careMemory={...careMemory,postcardCollection:{...collection,[key]:collection[key]??day},postcardAlbum:readPostcardAlbum([...rows,[day,id,after]],day)};
- notePetInteraction();showPetThought('📸');saveProgress();renderDinoAlbum();
+ notePetInteraction();showPetThought('📸');saveProgress();renderDinoAlbum();syncMissionCount();
  toast(after===7?'📮 Álbum: ruta «'+route.name+'» completada.':'📸 Postal guardada: '+DINO_POSTCARD_NOTES[key]+'.');
  renderPostcardMissions();syncPostcardShortcut();return true;
 }
@@ -3078,18 +3078,21 @@ function syncPostcardShortcut(){
  if(btn.hidden===!!found)btn.hidden=!found;
  if(found&&(btn.dataset.postcardPlace!==found.key||btn.dataset.postcardRoute!==(found.id??''))){btn.dataset.postcardRoute=found.id??'';btn.dataset.postcardPlace=found.key;btn.title='Guardar postal en '+found.place.title;btn.setAttribute('aria-label',btn.title);}
 }
-function renderMoreDinoPlans(){
- const panel=$('#dinoMorePlans');if(!panel)return;
+function moreDinoPlanViews(){
  const blocked=!!(plotReturn||guestShelter||liveMeetVisit),scene=sceneRef;
  const safe=meters.energy>=24&&meters.thirst>=34&&!isSleeping&&!petLife.sick;
  const day=postcardDay(),x=homeInside?HOME_DOOR_X:player?.x??HOME_DOOR_X;
- const views=!blocked&&scene&&safe?DINO_MAP_GUIDE.filter(g=>!(g.key==='obsidian'&&careMemory.albumObsidian)).map((guide,i)=>{
+ return !blocked&&scene&&safe?DINO_MAP_GUIDE.filter(g=>!(g.key==='obsidian'&&careMemory.albumObsidian)).map((guide,i)=>{
   const sky=activitySkyBlock(guide.key,worldSceneLight?.isDay,localWeather);
   const state=homeInside?null:mapGuideState(guide,scene);
   const wait=sky||(state?.key==='wait'&&guide.near(x)?state.hint:null)||null;
   const rank=(state?.key==='play'?-8000:0)+(wait?27000:0)+Math.abs(guide.x-x)/2+((day+i*3)%11)*470;
   return {guide,wait,play:state?.key==='play'&&!wait,rank};
  }).sort((a,b)=>a.rank-b.rank).slice(0,3):[];
+}
+function renderMoreDinoPlans(){
+ const panel=$('#dinoMorePlans');if(!panel)return;
+ const views=moreDinoPlanViews();syncPlanCount({main:valleyRenderedPlan,more:views});
  panel.hidden=!views.length;
  const list=$('#dinoMorePlanList');
  const sig=JSON.stringify(views.map(v=>[v.guide.key,v.wait,v.play]));if(list.dataset.sig===sig)return;list.dataset.sig=sig;
@@ -3112,11 +3115,59 @@ function useMoreDinoPlan(key){
  if(state.key==='play')g.start(scene);else travelToDinoSpot(g,g.area);
 }
 
+function countDailyMissions(day,records,quest){
+ const today=new Date(day*CARE_DAY_MS).toISOString().slice(0,10);
+ return postcardRoutes(day).filter(id=>postcardMask(records,day,id)!==7).length+
+  Number(quest?.day===today&&quest.claimed===false&&quest.progress<quest.target);
+}
+function dailyQuestForNow(){
+ const day=new Date().toISOString().slice(0,10);
+ if(capuOnlineAccount())return onlineDaily?.day===day?onlineDaily:null;
+ if(dailyQuest?.day!==day)initDailyQuest();
+ return dailyQuest;
+}
+function countAvailablePlans({main=null,offer=null,more=[],starter=false,social=false}={}){
+ const keys=new Set(more.filter(r=>!r.wait).map(r=>'activity:'+r.guide.key));
+ if(main)keys.add(main.mode==='activity'?'activity:'+main.id:
+  main.mode==='neighbor'?'neighbor:'+main.id+':'+main.game:'main:'+main.key);
+ if(offer)keys.add(offer.kind==='rematch'?'neighbor:'+offer.name+':'+offer.mode:
+  ['fireflies','stones','crystals','fossils','hillrace','herd','mudtracks','pterosaur'].includes(offer.kind)?'activity:'+offer.kind:'offer:'+offer.kind);
+ if(starter)keys.add('first-walk');
+ if(social)keys.add('plaza-activity');
+ return keys.size;
+}
+function renderHudCount({badgeId,detailId,buttonId,count,label,detail}){
+ const badge=$('#'+badgeId),status=$('#'+detailId),button=$('#'+buttonId),value=String(count);
+ if(badge){
+  if(badge.hidden===!!count)badge.hidden=!count;
+  if(badge.textContent!==value)badge.textContent=value;
+ }
+ if(status&&status.textContent!==detail)status.textContent=detail;
+ if(button&&button.getAttribute('aria-description')!==label)button.setAttribute('aria-description',label);
+}
+function syncMissionCount(quest=dailyQuestForNow()){
+ if(!gameStarted)return;
+ const day=postcardDay(),n=countDailyMissions(day,readPostcardAlbum(careMemory.postcardAlbum,day),quest);
+ const detail=n===0?'Ya completaste las misiones de hoy.':n===1?'Te queda 1 misión de hoy.':'Te quedan '+n+' misiones de hoy.';
+ renderHudCount({badgeId:'dinoMissionCount',detailId:'dinoMissionCountDetail',buttonId:'openDailyMissions',count:n,label:detail,detail});
+}
+function syncPlanCount({main=null,more=null}={}){
+ if(!gameStarted||!sceneRef||!player?.active)return;
+ const accessible=!plotReturn&&!guestShelter&&!liveMeetVisit;
+ const offer=accessible&&dinoOffer&&dinoOffer.expires>Date.now()&&!isSleeping?dinoOffer:null;
+ const guiding=accessible&&!isSleeping&&firstWalk&&!firstWalk.hidden&&firstWalk.steps!==FIRST_WALK_ALL;
+ const chosen=accessible?(main??pickValleyChoice(currentValleyChoices())):null;
+ const options=accessible?(more??moreDinoPlanViews()):[];
+ const n=countAvailablePlans({main:chosen,offer,more:options,starter:guiding,social:accessible&&!isSleeping&&valleyTogetherPeers().length>0});
+ const detail=n===0?'No hay planes disponibles ahora.':n===1?'1 plan disponible ahora.':n+' planes disponibles ahora.';
+ renderHudCount({badgeId:'dinoPlanCount',detailId:'dinoPlanCountDetail',buttonId:'openDinoPlan',count:n,label:detail,detail});
+}
+
 function updateDaily(){
- const online=capuOnlineAccount(),q=online?onlineDaily:dailyQuest;
+ const online=capuOnlineAccount(),q=dailyQuestForNow();
  const text=q?(q.claimed?'🏆 Misión diaria completada · +5 💎':('🎯 '+q.title+' · '+q.progress+'/'+q.target+' · Premio: 5 💎')):online?'🎯 Misión diaria · esperando conexión':'🎯 Misión diaria';
  for(const id of ['#daily','#dailyStatus']){const el=$(id);if(el&&el.textContent!==text)el.textContent=text;}
- renderTreeMission();
+ renderTreeMission();syncMissionCount(q);
 }
 function applyOnlineDaily(result,notify=false){
  const q=result?.quest;
@@ -6712,7 +6763,7 @@ function reflectPetSex(){
  marker.textContent=female?'♀':'♂';marker.setAttribute('aria-label',label);marker.title=label;
 }
 function updateHud(){
- updateHomeCareUI();
+ updateHomeCareUI();syncPlanCount();
  const stars=$('#starCount');if(stars){const amount=walletFresh?String(walletBalance.stars??0):'—';if(stars.textContent!==amount){stars.textContent=amount;stars.setAttribute('aria-label',walletFresh?amount+' estrellas del juego':'Estrellas del juego: saldo no disponible');}}const gc=$('#gemCount');if(gc)gc.textContent=walletFresh?walletBalance.diamonds:gems;updateDaily();
  const age=ageInfo();paintPetAge(age);if(player&&lastAgeStage&&age.stage!==lastAgeStage){careMemory=writeDinoAlbumStage(careMemory,age.stage,careCalendarDay());renderDinoAlbum();saveProgress();refreshDinoAppearance();player.setScale(1.05*age.scale);if(!homeInside){player.body.reset(outdoorSpawnX(player.x),Math.min(player.y,OUTDOOR_SPAWN_Y));sceneRef.wasGrounded=false;}toast('🎉 ¡'+petName+' ha cambiado de etapa! Ahora es '+age.stage.toLowerCase()+'.');}lastAgeStage=age.stage;
  for(const [k,v] of Object.entries(meters)){const el=$('#'+k);if(el)el.value=Math.round(v);}const inv=$('#inventory');if(inv)inv.textContent=walletFresh?walletBalance.apples:inventory;
