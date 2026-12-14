@@ -574,6 +574,8 @@ function syncDinoNeeds(){
  if(!gameStarted||!sceneRef||hiddenAt||now<needAlertAt||$('#bubble')?.hidden===false)return;
  const alert=$('#dinoNeedAlert'),urgent=next.find(k=>dinoNeedPending.has(k));
  if(!alert||!urgent||$('#needsPanel')?.hidden===false||$('#dinoMissionsPanel')?.hidden===false||$('#festivalPanel')?.hidden===false)return;
+ if(sceneRef.petWish&&DINO_WISH_CARE_FIRST.includes(urgent))closeDinoWish();
+ else if(sceneRef.petWish&&['bored','sad','crying'].includes(urgent)){dinoNeedPending.delete(urgent);dinoNeedSpoken.set(urgent,now);return;}
  const n=DINO_NEEDS[urgent];dinoNeedPending.delete(urgent);dinoNeedSpoken.set(urgent,now);needAlertAt=now+14500;
  alert.textContent=n.icon+' '+petName+': «'+n.line+'»';alert.hidden=false;
  clearTimeout(syncDinoNeeds.timer);syncDinoNeeds.timer=setTimeout(()=>{alert.hidden=true;},3900);
@@ -2787,7 +2789,7 @@ function updateShelterButton(x=player?.x){
  if(b.dataset.homeMode!==mode){b.dataset.homeMode=mode;b.classList.toggle('home-active',homeInside);}
 }
 function stopToChangeRoom(){
- dismissDinoScout();closeRoadChallenge(false);
+ dismissDinoScout();closeDinoWish();closeRoadChallenge(false);
  if(neighborhood)stopStreetBall(neighborhood);
  stopRoomSofa();
  stopGardenNook();stopMudTrail();stopPteroTrail();stopLakeHerdWatch();stopDinoThermalProp();
@@ -2822,6 +2824,7 @@ function enterHome(){
 }
 function leaveHome(){
  if(!player?.active||!sceneRef||!homeInside)return;
+ closeDinoWish();
  closeRoomDecor();stopRoomSofa();
  if(guestShelter){const name=guestShelter.name;leaveGuestShelter();updateDinoMeetStatus('📍 Fuera del refugio de '+name);return;}
  shelterPeers.clear();
@@ -6153,6 +6156,77 @@ const DINO_TAP_LABELS=Object.freeze({
  road_butterfly:'Escondite de mariposas',road_gym:'Salto de troncos',road_water:'Abrir Parque del Agua',
  road_picnic:'Descansar en el merendero',road_return:'Volver al valle'
 });
+const DINO_WISH_GAP=15*60*1000;
+const DINO_WISH_CARE_FIRST=['sick','recovery','thirst','hunger','tired','cold','hot'];
+function dinoWishKind(needs){
+ if(needs.some(key=>DINO_WISH_CARE_FIRST.includes(key)))return null;
+ return needs.includes('crying')||needs.includes('sad')?'comfort':needs.includes('bored')?'ball':null;
+}
+function closeDinoWish(scene=sceneRef){
+ const w=scene?.petWish,box=$('#dinoWish');
+ if(w){scene.petWish=null;w.ball?.destroy();}
+ if(box&&!box.hidden)box.hidden=true;
+}
+function paintDinoWish(w,line,label='',busy=false){
+ const box=$('#dinoWish'),btn=$('#dinoWishAction');
+ if(!box||!btn)return;
+ $('#dinoWishName').textContent=petName;
+ $('#dinoWishText').textContent=line;
+ btn.hidden=!label;
+ if(label&&btn.textContent!==label)btn.textContent=label;
+ btn.setAttribute('aria-disabled',String(busy));
+ box.hidden=false;
+}
+const DINO_WISH_PANELS=['#socialHub','#needsPanel','#dinoMissionsPanel','#festivalPanel','#homeDecorPanel','#shelterHub','#plotGuestPanel','#plazaChatOverlay','#privateChatOverlay','#dinoPlanPanel','#dinoDestinations','#fossilPanel','#caveMemoryPanel'];
+function updateDinoWish(scene,time,move,activity,grounded,route,wet){
+ const w=scene.petWish;
+ const blocked=move||activity||!grounded||wet||route||hiddenAt||document.hidden||isSleeping||guestShelter||plotReturn||scene.parcelView||scene.scooter||scene.bedWalk||scene.neighborGame||neighborhood?.ball||liveGame||
+  scene.litterVisit||scene.litterClean||scene.reunionActive||scene.gardenNook?.run||scene.lakeHerdWatch||scene.lakeStone||scene.fireflyWatch||scene.hillRace||roadChallenge||
+  Math.abs(player.body.velocity.x)>15||DINO_WISH_PANELS.some(id=>$(id)?.hidden===false);
+ if(blocked||(w&&(homeInside!==w.inside||Math.abs(player.x-w.x)>20))){if(w)closeDinoWish(scene);return;}
+ if(!w&&(!petBored&&meters.happiness>=49||time<(scene.nextPetWishAt??0)||scene.dinoScoutActive||$('#dinoNeedAlert')?.hidden===false||$('#dinoPostcardShortcut')?.hidden===false||$('#bubble')?.hidden===false||specialAnim))return;
+ const needs=getDinoNeeds();
+ if(w){
+  if(needs.some(key=>DINO_WISH_CARE_FIRST.includes(key))||
+    w.phase==='offer'&&(w.kind==='ball'&&(needs.includes('sad')||needs.includes('crying')||!petBored)||w.kind==='comfort'&&!needs.some(k=>k==='sad'||k==='crying'))){closeDinoWish(scene);return;}
+  if(w.phase==='rolling'){
+   const t=Math.min(1,(time-w.at)/920),edge=Math.sin(Math.PI*t);
+   w.ball.setPosition(w.ballX+w.dir*edge*52,w.ballY-Math.sin(Math.PI*(t%0.5)*2)*3).setAngle(w.dir*edge*245);
+   if(t>=1){
+    playDinoSound('ballTap','trail',.6);
+    if(w.count<3){w.phase='waiting';paintDinoWish(w,'¡Aquí va de vuelta!','⚽ Rodar otra vez · '+w.count+'/3');}
+    else{
+     w.phase='done';w.ball.destroy();w.ball=null;
+     meters.happiness=Math.min(100,meters.happiness+18);meters.energy=Math.max(0,meters.energy-3);
+     rememberPetCare('ball');lastActivity='play';refreshMood();updateHud();saveProgress();
+     specialAnim='dino-happy';specialAnimUntil=Date.now()+1050;showPetThought('💚');
+     paintDinoWish(w,'¡Me ha encantado jugar contigo!');
+    }
+   }
+  }
+  return;
+ }
+ const kind=dinoWishKind(needs);if(!kind)return;
+ const camera=scene.cameras.main.worldView,dir=player.x<(camera.left+camera.right)/2?1:-1;
+ const ballX=player.x+dir*27,ballY=homeInside?player.y+20:player.body.bottom+dinoForegroundY()-10;
+ const wish={kind,x:player.x,inside:homeInside,ballX,ballY,dir,phase:'offer',count:0};
+ if(kind==='ball')wish.ball=createVisibleBall(ballX,ballY).setDisplaySize(24,24).setDepth(DINO_FRONT_DEPTH+.21).setName('dino-wish-ball');
+ scene.petWish=wish;scene.nextPetWishAt=time+DINO_WISH_GAP;
+ if(kind==='ball')paintDinoWish(wish,'He traído mi pelota. ¿Me la ruedas?','⚽ Rodar la pelota');
+ else paintDinoWish(wish,'¿Me haces un mimo? Me vendría bien tu compañía.','💚 Acariciar');
+}
+function acceptDinoWish(){
+ const scene=sceneRef,w=scene?.petWish;
+ if(!w||!['offer','waiting'].includes(w.phase)||hiddenAt||document.hidden||isSleeping||actionLock||touchDirection||Math.abs(player?.body?.velocity?.x??0)>15)return;
+ if(getDinoNeeds().some(key=>DINO_WISH_CARE_FIRST.includes(key))){closeDinoWish(scene);return;}
+ if(w.kind==='comfort'){
+  performAction('pet');scene.petWish=w;w.phase='done';
+  paintDinoWish(w,'Gracias por quedarte conmigo. 💚');return;
+ }
+ notePetInteraction();w.phase='rolling';w.at=scene.time.now;w.count++;
+ playDinoSound('ballTap','trail',.74);paintDinoWish(w,'¡Voy!','⚽ Rodando… '+w.count+'/3',true);
+}
+
 const DINO_SCOUT_CLUES=Object.freeze({
  herd:{line:'Mira la manada. Creo que se acerca a beber.',memory:'albumHerd'},
  stones:{line:'Esas piedras planas podrían saltar sobre el agua.',memory:'albumLakeStone'},
@@ -6187,7 +6261,7 @@ function syncDinoScoutClue(scene,target,time,moving=false){
   return; // A hint stays readable indefinitely until Dino moves or the player closes/uses it.
  }
  if(blocked){scene.dinoScoutCandidate=null;return;}
- if(time<(scene.dinoScoutNextAt??0)||$('#dinoNeedAlert')?.hidden===false||$('#bubble')?.hidden===false||
+ if(scene.petWish||time<(scene.dinoScoutNextAt??0)||$('#dinoNeedAlert')?.hidden===false||$('#bubble')?.hidden===false||
    $('#dinoPostcardShortcut')?.hidden===false||scene.bedWalk||scene.neighborGame||Date.now()<(scene.careBeatUntil??0))return;
  const clue=dinoScoutClue(target,careMemory);
  if(!clue)return;
@@ -12428,6 +12502,7 @@ class ValleyScene extends Phaser.Scene {
    player.setVelocityY(lifeStage==='Anciano'?-510:lifeStage==='Bebé'?-530:-570);
   }
   const grounded=onFloor&&!jump;
+  updateDinoWish(this,time,keyboardLeft||keyboardRight||!!steering,acting||bed||textEntry,grounded,!!route.direction,waterContact);
   if(!nextAutoBehavior)nextAutoBehavior=time+26000+Math.random()*12000;
   offerCareMemoryGreeting(this,time,specialAnim!=='dino-wake'&&grounded&&!bed&&!acting&&!isSleeping&&!manual&&!route.direction&&!this.scooter&&!waterContact&&!plotReturn&&Math.abs(player.body.velocity.x)<12);
   updateDinoInitiative(this,time,!herdPose&&!this.gardenNook?.run&&specialAnim!=='dino-wake'&&grounded&&!bed&&!acting&&!isSleeping&&!manual&&!route.direction&&!this.scooter&&!waterContact&&!this.butterflyTarget&&Math.abs(player.body.velocity.x)<12);
@@ -12459,6 +12534,7 @@ class ValleyScene extends Phaser.Scene {
    else if(time>=nextBlinkAt){nextBlinkAt=time+4600+Math.random()*5900;pose='dino-blink';}
   }
   if(garden.pose&&grounded&&!landing)pose=garden.pose;
+  if(this.petWish?.phase==='rolling'&&grounded&&!landing)pose='dino-play';
   if(grounded&&!this.scooter&&!manual&&!specialAnim&&!isSleeping){
    if(neighborhood?.ball)pose='dino-play';
    else if(time<(neighborhood?.happyUntil??0))pose='dino-happy';
@@ -13127,6 +13203,7 @@ function paintDinoThermalProp(scene,time){
 
 function performAction(kind,touchStroke=false,touchHand=0){
  if(!player||!sceneRef||decorMode())return;
+ closeDinoWish();
  if(neighborhood)stopStreetBall(neighborhood);
  stopRoomSofa();notePetInteraction();
  const thermalCare=kind==='warm'||kind==='cool';
@@ -14517,7 +14594,11 @@ $('#valleyTogetherGames')?.addEventListener('click',event=>{
 });
 bindRoadChallenges();bindPostcardGallery();
 $('#dinoPostcardRoutes')?.addEventListener('click',e=>{const b=e.target.closest('button[data-postcard-route]');if(b&&!b.disabled)usePostcardStop(b.dataset.postcardRoute,b.dataset.postcardPlace);});
-$('#dinoScoutClose')?.addEventListener('pointerdown',e=>e.stopPropagation());
+for(const [id,action] of [['dinoWishAction',acceptDinoWish],['dinoWishClose',()=>closeDinoWish()]]){
+ const el=$('#'+id);el?.addEventListener('pointerdown',e=>e.stopPropagation());
+ el?.addEventListener('click',e=>{e.stopPropagation();action();});
+}
+$('#dinoScoutClose')?.addEventListener('pointerdown' ,e=>e.stopPropagation());
 $('#dinoScoutClose')?.addEventListener('click',e=>{e.stopPropagation();dismissDinoScout();});
 $('#dinoPostcardShortcut')?.addEventListener('click',e=>{const b=e.currentTarget;captureAlbumPostcard(b.dataset.postcardPlace);});
 $('#dinoMorePlanList')?.addEventListener('click',e=>{const b=e.target.closest('button[data-more-plan]');if(b&&!b.disabled)useMoreDinoPlan(b.dataset.morePlan);});
@@ -14725,7 +14806,7 @@ function maybeBootToFriendInbox(){
  if(!capurexRestoreBlocked&&(bootToFriendInbox||bootToGeneralChat||bootToPrivateChat||bootToPublicPlaza)&&window.Telegram?.WebApp?.initData&&!cloudRestorePending&&localProgressLoaded&&!cloudSaveUnverified)void startGame();
 }
 function suspendProgress(){
- dismissDinoScout();closeRoadChallenge(false);
+ dismissDinoScout();closeDinoWish();closeRoadChallenge(false);
  stopDinoAmbience(true);stopScooterRoll(true);
  stopGardenNook();stopMudTrail();stopPteroTrail();stopLakeHerdWatch();stopDinoThermalProp();
  stopHillRace();if(isWaitingFossilInvite())closeCoopFossilGame();closeFossilPartners();closeCaveMemory(false);closeFossilDig(false);closeDinoDestinations(false);stopLakeStone();stopFireflyWatch();stopDinoMealVisual();stopDinoBowl();stopLitterCleaning();stopDinoWash();cancelNeighborGame();stopDinoReunion();stopRainTogether();if(sceneRef?.dinoPlanMotion)setMapRoute(null);clearDinoOffer();closeDinoPlanPanel();
