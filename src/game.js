@@ -8128,7 +8128,21 @@ function refreshCapuNews(markRead=false){
  $('[data-social-tab="news"]').setAttribute('aria-label',unread?'Novedades, sin leer':'Novedades');
  $('[data-online-shortcut="games"]').setAttribute('aria-label',unread?'Juegos, hay novedades sin leer':'Juegos');
 }
-function switchSocialTab(tab){$('#newsSocialPanel').hidden=tab!=='news';refreshCapuNews(tab==='news');if(tab==='news')$('#newsSocialPanel').scrollTop=0;if(tab!=='players'&&$('#playersSocialPanel')?.hidden===false){++outsideNavigation;exteriorVisitFeedback('social','');}document.querySelectorAll('[data-social-tab]').forEach(b=>b.classList.toggle('active',b.dataset.socialTab===tab));$('#socialInboxPanel').hidden=tab!=='inbox';if(tab==='inbox'){loadFriendInbox(true);loadOnlineMeetInbox(true);loadPlotInbox(true);watchVisiblePlotRows();}else resetPlotSeen();$('#petSocialPanel').hidden=tab!=='pet';$('#playersSocialPanel').hidden=tab!=='players';$('#inviteSocialPanel').hidden=tab!=='invite';$('#landSocialPanel').hidden=tab!=='land';if(tab==='land')loadMyPlotNotes();if(tab==='players'){renderPublicWorldEntry();loadFriends();loadOnlinePlayers();loadOnlineMeetInbox(true);$('#returnOwnPublicWorld').hidden=!worldMeetInvite;}if(tab==='invite')prepareDinoInvite();dockSocialGameBar();}
+function renderCapuNewsFirstWalk(){
+ const steps=firstWalk?.steps??0;
+ const tasks=[
+  [FIRST_WALK_MOVED,'Ahora: da un paseo.','Mantén pulsada una flecha del borde para caminar.'],
+  [FIRST_WALK_PET,'Ahora: acaricia a Dino.','Abre Cuidado y toca «Acariciar».'],
+  [FIRST_WALK_HOME,'Ahora: visita tu refugio.','Toca «Mi casa» y al llegar pulsa «Entrar».']
+ ];
+ const remaining=tasks.filter(([bit])=>!(steps&bit)),next=remaining[0];
+ $('#capuNewsWalkCount').textContent=(tasks.length-remaining.length)+' de '+tasks.length+' pasos';
+ $('#capuNewsWalkTask').textContent=next?.[1]??'¡Primer paseo completado!';
+ $('#capuNewsWalkHint').textContent=next?.[2]??'Si te apetece seguir jugando, prueba a pescar en los Juncos.';
+ $('#capuNewsFirstWalk').hidden=!next;
+ $('#capuNewsFirstGame').hidden=!!next;
+}
+function switchSocialTab(tab){$('#newsSocialPanel').hidden=tab!=='news';refreshCapuNews(tab==='news');if(tab==='news'){renderCapuNewsFirstWalk();$('#newsSocialPanel').scrollTop=0;}if(tab!=='players'&&$('#playersSocialPanel')?.hidden===false){++outsideNavigation;exteriorVisitFeedback('social','');}document.querySelectorAll('[data-social-tab]').forEach(b=>b.classList.toggle('active',b.dataset.socialTab===tab));$('#socialInboxPanel').hidden=tab!=='inbox';if(tab==='inbox'){loadFriendInbox(true);loadOnlineMeetInbox(true);loadPlotInbox(true);watchVisiblePlotRows();}else resetPlotSeen();$('#petSocialPanel').hidden=tab!=='pet';$('#playersSocialPanel').hidden=tab!=='players';$('#inviteSocialPanel').hidden=tab!=='invite';$('#landSocialPanel').hidden=tab!=='land';if(tab==='land')loadMyPlotNotes();if(tab==='players'){renderPublicWorldEntry();loadFriends();loadOnlinePlayers();loadOnlineMeetInbox(true);$('#returnOwnPublicWorld').hidden=!worldMeetInvite;}if(tab==='invite')prepareDinoInvite();dockSocialGameBar();}
 
 let walletBalance={apples:0,diamonds:0,stars:0},walletFresh=false,seenCareRequests=new Set(),careRequestsInitialized=false;
 function pickupStorageKey(){
@@ -16963,6 +16977,7 @@ $('#socialClose').addEventListener('click',closeSocialHub);$('#socialExteriorVis
 refreshCapuNews();
 window.addEventListener('storage',e=>{if(e.key===capuNewsSeenKey||e.key===null)refreshCapuNews();});
 $('#capuNewsFirstWalk').addEventListener('click',()=>{closeSocialHub();openCapuFirstWalk();});
+$('#capuNewsFirstGame').addEventListener('click',()=>capuFishingUi.open(false,true));
 $('#capuNewsGuide').addEventListener('click',()=>openCapuSettings('guide'));
 $('#capuNewsGames').addEventListener('click',()=>openSocialHub('players','socialGamesArea'));
 $('#enterMyPlot').addEventListener('click',()=>openSocialHub('players','onlinePlayersNow'));
