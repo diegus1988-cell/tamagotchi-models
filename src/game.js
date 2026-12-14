@@ -14375,11 +14375,14 @@ function renderDinoMapPresence(list){
   mapDestinationLabel(button);
  }
 }
+function dinoAwayFromOwnLand(){
+ return !!(publicLandReturn||liveMeetVisit||guestShelter||worldMeetInvite||sceneRef?.parcelView||plotReturn&&liveRoom!=='plot:mine');
+}
 function goToOwnLand(){
  if(!sceneRef||!player?.active)return;
  ++outsideNavigation;
  publicLandReturn=null;
- const rejoin=liveRoom!==WORLD_LIVE_REQUEST||!!(liveMeetVisit||worldMeetInvite||guestShelter||plotReturn);
+ const rejoin=liveRoom!==WORLD_LIVE_REQUEST||!!(worldMeetInvite||guestShelter||plotReturn||liveMeetVisit&&(!liveMeetVisit.offline||!liveRosterReady()));
  const alreadyInside=homeInside&&!rejoin;
  closeDinoDestinations(false);clearMeetNavigation();closeSocialHub();toast('');
  if(alreadyInside)return;
@@ -14389,6 +14392,7 @@ function goToOwnLand(){
  if(plotReturn){clearPrivatePlotScene(sceneRef);plotReturn=null;}
  directOutdoorPosition(HOME_DOOR_X,{rejoin});
  refreshSceneShelter(sceneRef);renderPlotVisitTools();
+ toast('🏡 Ya estás en tu Tierra, delante de tu refugio.');
 }
 function loadMapLands(scene,state){
  if(!capuOnlineAccount()||state.pending||Date.now()<(state.next??0))return;
@@ -14405,7 +14409,7 @@ function loadMapLands(scene,state){
 function renderDinoConnectedLands(){
  const box=$('#dinoMapLands');if(!box||!sceneRef)return;
  const paths=['left','right'].map(side=>roadProfiles(sceneRef,side));
- const visiting=!!(plotReturn||liveMeetVisit||guestShelter||worldMeetInvite&&!liveRosterReady());
+ const away=dinoAwayFromOwnLand(),visiting=!!(plotReturn||liveMeetVisit||guestShelter||worldMeetInvite&&!liveRosterReady());
  if(!visiting&&liveRoom===WORLD_LIVE_REQUEST&&liveRosterReady())for(const path of paths)loadStreetNeighbors(sceneRef,path);
  const state=sceneRef.landMap??={};loadMapLands(sceneRef,state);
  if(capuOnlineAccount()&&!state.savedPending&&Date.now()>=(state.savedNext??0)){
@@ -14415,15 +14419,15 @@ function renderDinoConnectedLands(){
  const directory=state.data?.ready===true&&Date.now()-(state.at??0)<=15000?state.data:null;
  const labels=paths.flatMap(path=>(directory?normalizeStreetHouses(directory,{side:path.side,homeSlot:state.homeSlot??path.homeSlot??-1}):sharedRoadLands(path)).map(p=>({...p,side:path.side})));
  const drawable=visiting?[]:paths.flatMap(path=>sharedRoadLands(path));
- const atHome=!visiting&&(homeInside||nearHomeDoor(player?.x));
+ const atHome=!away&&(homeInside||nearHomeDoor(player?.x));
  const atTheirRefuge=new Set(liveRoom===WORLD_LIVE_REQUEST&&liveRosterReady()?Object.values(livePeers)
   .filter(p=>p.inShelter===true&&p.atOwnShelter===true).map(p=>p.friendId):[]);
  const saved=(state.saved??[]).filter(p=>!labels.some(x=>x.key===p.key));
- const sig=JSON.stringify([visiting,atHome,!!directory,saved,labels.map(({key,name,x,petColor})=>[key,name,x,petColor,atTheirRefuge.has(key)]),drawable.map(p=>[p.key,p.x])]);
+ const sig=JSON.stringify([visiting,away,atHome,!!directory,saved,labels.map(({key,name,x,petColor})=>[key,name,x,petColor,atTheirRefuge.has(key)]),drawable.map(p=>[p.key,p.x])]);
  if(box.dataset.sig===sig)return;box.dataset.sig=sig;
  box.replaceChildren();
  const heading=document.createElement('h3');heading.textContent='Tierras conectadas';box.append(heading);
- const own=makeSocialButton('🏡 Mi tierra · Refugio',goToOwnLand);own.dataset.ownLand='true';if(atHome)own.setAttribute('aria-current','location');box.append(own);
+ if(!away){const own=makeSocialButton('🏡 Mi Tierra · Refugio',goToOwnLand);own.dataset.ownLand='true';if(atHome)own.setAttribute('aria-current','location');box.append(own);}
  const pin=(shade)=>{const dot=document.createElement('span');dot.className='map-land-color';dot.style.backgroundColor=shade||'#829f84';dot.setAttribute('aria-hidden','true');return dot;};
  const trail=$('#dinoDestinationTrail');trail?.querySelectorAll('[data-land-pin]').forEach(p=>p.remove());
  const placePin=(x,shade,title)=>{if(!trail)return;const d=pin(shade);d.dataset.landPin='true';d.title=title;d.style.left=mapPassagePercent(x,MAP_EXTENT_WIDTH)+'%';trail.append(d);};
@@ -14447,6 +14451,9 @@ function renderDinoConnectedLands(){
  }
 }
 function renderDinoDestinations(zone){
+ const card=$('#dinoMapReturnCard'),note=$('#dinoMapReturnNote'),visiting=dinoAwayFromOwnLand();
+ if(card)card.hidden=!visiting;
+ if(note){const text=liveMeetVisit?.offline||plotReturn?'Vuelve a tu Tierra para iniciar rutas del valle.':'Volverás directamente a la puerta de tu refugio.';if(note.textContent!==text)note.textContent=text;}
  renderDinoMapGuide();
  renderDinoConnectedLands();
  const list=$('#dinoDestinationList'),where=$('#dinoDestinationNow'),trail=$('#dinoDestinationTrail');
@@ -15522,6 +15529,8 @@ $('#fossilTiles')?.addEventListener('click',e=>{const b=e.target.closest('button
 $('#caveMemoryRepeat')?.addEventListener('click',repeatCaveMemory);
 $('#caveMemoryTiles')?.addEventListener('click',event=>{const b=event.target.closest('button[data-cave-crystal]');if(b)chooseCaveCrystal(b.dataset.caveCrystal);});
 $('#zone')?.addEventListener('click',openDinoDestinations);
+$('#dinoVisitMap')?.addEventListener('click',openDinoDestinations);
+$('#dinoMapReturnHome')?.addEventListener('click',goToOwnLand);
 $('#closeDinoDestinations')?.addEventListener('click',()=>closeDinoDestinations());
 $('#stopDinoMapTrip')?.addEventListener('click',stopDinoMapTrip);
 $('#dinoMapDestinations')?.addEventListener('click',()=>selectDinoMapView(false));
