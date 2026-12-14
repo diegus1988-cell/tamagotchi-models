@@ -3386,8 +3386,8 @@ const DINO_SHOP_PACKS={
  game_stars_pack:{name:'15 estrellas del juego',detail:'⭐ Para bromas y otras acciones del juego.',quantity:15,currency:'stars'},
 };
 const DINO_SHOP_VEHICLES={scooter:{name:'Patinete',detail:'🛴 Gratis. Puedes volver a equiparlo cuando quieras.'},
- bike:{name:'Bicicleta',detail:'🚲 Cambia tu patinete por una bici.'},
- motorbike:{name:'Moto',detail:'🏍️ Cambia tu patinete por una moto.'}};
+ bike:{name:'Bicicleta',detail:'Cuadro verde, ruedas de radios y pedales.'},
+ motorbike:{name:'Moto',detail:'Depósito cobrizo, motor a la vista y faro delantero.'}};
 let dinoShopFilter='all';
 const LUXURY_SHELTERS={palace:{name:'Palacio de Cristal',detail:'Torres de vidrio, vitrales y un salón luminoso.'},villa:{name:'Villa Termal',detail:'Terrazas de piedra y un refugio junto al agua.'}};
 const SHELTER_DECOR={
@@ -4217,14 +4217,14 @@ function paintDinoWardrobeLayer(base,pixels,id,n,{age=0,painted=false,madePoses=
  }
  return canvas;
 }
-function paintDinoWardrobePreview(c,sku,{x=76,y=0,width=168,height=151}={}){
+function paintDinoWardrobePreview(c,sku,{x=76,y=0,width=168,height=151,isolated=false}={}){
  const src=Object.assign(document.createElement('canvas'),{width:160,height:144}),ctx=src.getContext('2d',{willReadFrequently:true});
  const scene=sceneRef,base=scene?.textures?.get('dino');
  if(base?.getSourceImage)ctx.drawImage(base.getSourceImage(),0,0,160,144,0,0,160,144);
  else makeDinoTexture(null,ctx);
  const pixels=ctx.getImageData(0,0,160,144).data,age=rexAgeIds[ageInfo().stage]??0,painted=!!scene?.rexVisualKey;
  const mask=Object.assign(document.createElement('canvas'),{width:160,height:144});mask.getContext('2d').drawImage(src,0,0);
- for(const id of ['winter_coat','wool_hat'])if(id===sku||dinoWardrobeEquipped(id)){
+ for(const id of ['winter_coat','wool_hat'])if(id===sku||!isolated&&dinoWardrobeEquipped(id)){
   ctx.drawImage(paintDinoWardrobeLayer(mask,pixels,id,0,{age,painted}),0,0);
  }
  c.drawImage(src,x,y,width,height);
@@ -10892,10 +10892,15 @@ function paintNurseryCosmetics(g,ids){
  if(ids.includes('nursery_plush')){
   const x=-42;
   g.fillStyle(0x3e463f,.20);g.fillEllipse(x,9,23,5);
-  g.fillStyle(0x7aa68b,1);g.fillEllipse(x,0,20,13);g.fillEllipse(x+7,-7,14,13);
-  g.fillStyle(0xa6c49c,1);g.fillEllipse(x+1,-9,10,14);
-  g.fillStyle(0xf1dbac,1);g.fillTriangle(x+7,-10,x+12,-11,x+10,-16);g.fillTriangle(x+11,-6,x+16,-7,x+12,-9);
-  g.fillStyle(0x2d4943,1);g.fillCircle(x+9,-7,1.3);
+  g.fillStyle(0x36554d,1);g.fillEllipse(x-1,0,24,16);g.fillTriangle(x-9,-3,x-19,4,x-8,5);g.fillEllipse(x-7,5,7,9);g.fillEllipse(x+5,5,7,9);
+  g.fillStyle(0x81a68a,1);g.fillEllipse(x-1,-1,22,13);
+  g.fillStyle(0x527769,1);g.fillEllipse(x+4,-8,17,21);
+  g.fillStyle(0xa4be93,1);g.fillEllipse(x+3,-8,14,17);g.fillEllipse(x+10,-7,16,12);
+  g.fillStyle(0xd0d5aa,1);g.fillEllipse(x+13,-4,12,6);
+  g.fillStyle(0xf1dbac,1);g.fillTriangle(x+7,-11,x+11,-11,x+11,-18);
+  g.fillTriangle(x+12,-10,x+16,-9,x+16,-15);g.fillTriangle(x+16,-5,x+20,-5,x+18,-9);
+  g.fillStyle(0x2d4943,1);g.fillCircle(x+12,-8,1.4);
+  g.lineStyle(.75,0xd1d2aa,.9);for(let n=0;n<4;n++)g.lineBetween(x-8+n*3,-1,x-7+n*3,1);
  }
  if(ids.includes('nursery_mobile')){
   g.lineStyle(1.7,0xa88b5c,1);g.lineBetween(19,-35,19,-68);g.lineBetween(19,-68,-17,-66);
@@ -10915,7 +10920,7 @@ function paintNurseryCosmetics(g,ids){
   g.fillStyle(0xfff0a3,1);g.fillCircle(x-2,y+2,1.5);g.fillCircle(x+3,y+5,1.1);
  }
 }
-function createNurseryShopPreview(id){
+function createNurseryShopPreview(id,{isolated=false}={}){
  const box=document.createElement('figure');box.className='nursery-shop-preview';
  const canvas=document.createElement('canvas');canvas.width=220;canvas.height=132;canvas.setAttribute('role','img');canvas.setAttribute('aria-label','Vista previa: '+DINO_NURSERY_COSMETICS[id].name);
  const c=canvas.getContext('2d');if(!c)return box;
@@ -10929,7 +10934,7 @@ function createNurseryShopPreview(id){
  fillRoundedRect:(x,y,w,h,r)=>{c.beginPath();if(c.roundRect)c.roundRect(x,y,w,h,r);else c.rect(x,y,w,h);c.fill();}};
  const current=nurseryBabies[0];
  paintNurseryNest(g,current||{color:'#9ebd84',markings:'#f6deb3',stage:'Cría'});
- paintNurseryCosmetics(g,[...new Set([...nurseryCosmeticsActive(),id])]);
+ paintNurseryCosmetics(g,isolated?[id]:[...new Set([...nurseryCosmeticsActive(),id])]);
  const desc=document.createElement('figcaption');desc.textContent=current?'Así se verá en tu nido. No cambia tu partida.':'Ejemplo con una cría. No necesitas tener una para ver el accesorio.';
  box.append(canvas,desc);return box;
 }
@@ -14460,7 +14465,7 @@ function toggleScooter(){
  if(liveSocket?.readyState===1)sendLiveEmote('skate');
 }
 function buildDinoRide(scene,sku,rider=player,depth=DINO_FRONT_DEPTH+.1){
- const deck=scene.add.container(rider.x,rider.y+46).setDepth(depth).setName('dino-ride-'+sku);
+ const deck=scene.add.container(rider.x,rider.y+46).setDepth(sku==='scooter'?depth:depth-.16).setName('dino-ride-'+sku);
  if(sku!=='scooter')return buildDinoCycle(scene,deck,sku,rider);
  const base=scene.add.roundedRect?.(0,0,74,7,3,0x446e65)??scene.add.rectangle(0,0,74,7,0x446e65);
  base.setStrokeStyle(2,0x233d3a);
@@ -14484,55 +14489,81 @@ function paintDinoCycle(ctx,sku,{x=0,y=0,scale=1,spin=0,part='all'}={}){
  const moto=sku==='motorbike',r=DINO_RIDES[sku].radius,w=moto?45:43,c=ctx;
  c.save();c.translate(x,y);c.scale(scale,scale);
  const {curve,oval,poly,line}=shelterCanvasTools(c);
- const gr=(x,y,h,a,b)=>{const g=c.createLinearGradient(x,y,x+12,y+h);g.addColorStop(0,a);g.addColorStop(1,b);return g;};
- const ink='#293638', edge=moto?'#654741':'#39625b', shade=moto?'#8f5b50':'#548e78', gloss=moto?'#e4a77b':'#9bc7a2';
- const tube=(p,r,a=shade,b=gloss)=>{line(p,ink,r+3);line(p,a,r);line(p.map(([x,y])=>[x,y-.85]),b,Math.max(1.05,r*.30));};
+ const ink='#182d2d',chrome='#b9cbc0',lit='#e8e4ba';
+ const shade=(y,h,a,b)=>{const g=c.createLinearGradient(0,y,0,y+h);g.addColorStop(0,a);g.addColorStop(1,b);return g;};
+ const metal=shade(-36,42,'#e1e2be','#586f69'), honey=shade(-43,30,'#f3bf80','#a34a34'),fern=shade(-30,34,'#87d8b8','#438171');
+ const stroke=(p,r,col,hi)=>{line(p,ink,r+2);line(p,col,r);if(hi)line(p.map(([x,y])=>[x-.3,y-1]),hi,Math.max(.7,r*.24));};
  const ring=(x,y,r,w,col)=>{c.strokeStyle=col;c.lineWidth=w;c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.stroke();};
- function tire(){
-  oval(0,0,r+.45,r+.45,'#2b3639');oval(0,0,r-1,r-1,gr(-5,-r,r*1.75,'#667470','#2b3c40'));
-  ring(0,0,r-3,1.8,moto?'#d3a27a':'#d7cfa3');
-  oval(0,0,r-4.1,r-4.1,gr(-3,-r+4,r*1.3,'#566e68','#27393a'));
+ const arc=(x,y,r,from,to,col,width)=>{c.strokeStyle=col;c.lineWidth=width;c.beginPath();c.arc(x,y,r,from,to);c.stroke();};
+ const shell=(points,col)=>{poly(points,col);line([...points,points[0]],ink,1.35);};
+ function wheel(){
+  oval(0,0,r+.18,r+.18,'#152829');
+  ring(0,0,r-1.25,1.25,moto?'#51615b':'#657665');
   for(let n=0;n<12;n++){
-   c.save();c.rotate(n*Math.PI/6);line([[r-2,-1.7],[r-.8,.6]],'#a59c7d80',1);c.restore();
+   c.save();c.rotate(n*Math.PI/6);line([[r-1.65,-1.25],[r-.65,.4]],'#a8ae8655',.7);c.restore();
   }
-  for(let n=0;n<6;n++){
-   c.save();c.rotate(n*Math.PI/3);line([[3,0],[r-4.4,0]],moto?'#b49976':'#bbc7a8',moto?1.95:1.04);c.restore();
+  const rim=r-(moto?4.05:2.55);
+  // Open spokes let the track show through. The motorcycle uses chunky cast spokes.
+  ring(0,0,rim,moto?1.7:1.04,moto?'#b4aa83':'#e5e3b8');
+  for(let n=0;n<(moto?5:12);n++){
+   c.save();c.rotate(n*2*Math.PI/(moto?5:12));
+   if(moto)poly([[1,-1.6],[rim-.7,-.9],[rim-.8,1.35],[3.6,2.1]],metal);
+   else line([[1.1,n%2?.65:-.65],[rim-.35,n%2?1.35:-1.35]],'#bcc8b6',.72);
+   c.restore();
   }
-  oval(0,0,3.8,3.8,'#676b59');oval(-.7,-.85,2.2,2.2,'#ddc892');
+  if(moto){oval(0,0,4.7,4.7,'#71867b');ring(0,0,3.8,.85,'#d0c7a6');}
+  oval(0,0,moto?2.3:1.5,moto?2.3:1.5,lit);
+  arc(0,0,r-.85,3.42,4.8,'#dce4bb66',.8);
  }
- if(part==='wheel'){c.rotate(spin*Math.PI/180);tire();c.restore();return;}
- if(part==='all')for(const ax of [-w,w]){c.save();c.translate(ax,3);c.rotate(spin*Math.PI/180);tire();c.restore();}
+ if(part==='wheel'){c.rotate(spin*Math.PI/180);wheel();c.restore();return;}
+ if(part==='all')for(const ax of [-w,w]){c.save();c.translate(ax,3);c.rotate(spin*Math.PI/180);wheel();c.restore();}
  if(moto){
-  tube([[-44,3],[-15,-14],[11,-4],[44,3]],4,'#748e87','#b9c9ad');
-  tube([[43,3],[30,-24],[27,-32],[17,-32]],4,'#8eaa99','#dae0b8');
-  poly([[-41,-16],[-46,-11],[-53,-7],[-52,-3],[-42,-5],[-31,-8],[-27,-15]],'#4b5950');
-  tube([[32,-12],[42,-14],[51,-11],[56,-7]],4,shade,gloss);
-  poly([[-44,-17],[-31,-27],[-7,-26],[0,-19],[14,-30],[29,-28],[35,-22],[33,-15],[17,-12],[8,-3],[-13,-7],[-33,-12]],ink);
-  poly([[-42,-18],[-29,-25],[-9,-24],[-3,-20],[-14,-16],[-37,-14]],gr(-26,-25,17,gloss,edge));
-  poly([[1,-18],[9,-27],[19,-30],[29,-26],[33,-21],[29,-15],[14,-11],[5,-12]],gr(0,-29,21,gloss,edge));
-  line([[11,-24],[18,-26],[27,-23]],'#ffe0a2b8',1.8);
-  line([[8,-18],[16,-17],[29,-20]],'#e5ba926f',1.1);
-  curve(-31,-31,30,8,4,gr(-22,-31,8,'#63645a','#3b3d3c'));line([[-27,-29],[-14,-29]],'#c0ac88a8',1.3);
-  curve(-10,-13,25,17,4,gr(-13,-12,16,'#a4b6a0','#435954'));for(let i=0;i<4;i++)line([[-6,-10+i*3],[11,-9+i*3]],'#526a60',1.2);
-  curve(-21,2,28,5,2,'#d0c3a0');line([[-18,2],[4,2]],'#fbe5b6',1.1);
-  curve(24,-35,7,5,2,ink);curve(31,-29,10,7,3,'#677f70');oval(40,-25,2.5,3.0,'#ffe8b0');
-  oval(-43,-14,3,2,'#e99772');
+  // Low two-seat saddle, broad fuel tank, exposed engine and chrome exhaust.
+  stroke([[-45,3],[-15,-4],[4,-9]],5,'#768b80',chrome);
+  stroke([[45,3],[34,-25],[30,-34],[21,-36]],4.6,metal,lit);
+  stroke([[27,-34],[19,-37],[15,-37]],2.5,'#506a61',lit);
+  arc(-45,3,15.2,3.28,5.08,'#182d2d',4);
+  arc(-45,3,15.2,3.33,5.0,'#a9573e',2.2);
+  arc(45,3,15.4,3.7,5.96,ink,4.4);
+  arc(45,3,15.4,3.71,5.86,'#bf6245',2.5);
+  shell([[-46,-16],[-36,-24],[-14,-24],[-8,-17],[-14,-11],[-33,-12]],honey);
+  shell([[-15,-19],[-5,-33],[10,-37],[22,-33],[30,-25],[26,-18],[15,-13],[0,-14]],honey);
+  line([[-4,-30],[9,-33],[19,-30],[24,-27]],'#ffdd9b',2);
+  line([[-7,-23],[5,-24],[19,-23],[26,-25]],'#fbecb2',1);
+  curve(6,-38,8,2.6,1,lit);
+  curve(-38,-27,33,7.4,3.2,ink);curve(-35,-26.4,28,2.35,1,'#73746a');
+  shell([[-9,-12],[3,-14],[17,-10],[17,-4],[10,2],[-7,1],[-12,-5]],metal);
+  for(let n=0;n<4;n++)line([[-7,-10+n*2.7],[13,-10+n*2.7]],'#415a53',1.25);
+  oval(2,-5,4.8,4.1,'#748479');ring(2,-5,3.35,.75,'#bfcaac');
+  stroke([[20,-12],[22,-3],[17,3],[-7,6],[-34,5]],4,metal,lit);
+  curve(-43,2,18,6,2.4,ink);curve(-40,2.65,14,4.2,1.55,metal);
+  stroke([[5,0],[12,0]],2.8,'#b3b496',lit);
+  curve(33,-30,10.6,9,3,ink);curve(38,-29,6,7,2,'#d2ba77');
+  oval(43,-25.5,2.55,2.9,'#fff0ae');oval(42.4,-26.6,1.5,1.5,'#fff9d6');
+  curve(-47,-18,6,3.5,1.4,'#e88763');
  }else{
+  // Two clean triangles, narrow saddle, brake cable, visible chain and pedals.
   const rear=[-43,3],front=[43,3],crank=[-2,-2],seat=[-19,-26],head=[26,-26];
-  tube([rear,seat,head,crank,rear],4);tube([seat,crank],3);
-  tube([[24,-27],front],3.7,'#729787','#cad0a7');tube([[25,-27],[24,-35],[15,-35]],3,'#84a198','#d3d9b2');
-  tube([[-18,-27],[-20,-34]],2.6,'#a2ac93','#e3d2a8');
-  curve(-32,-37,24,7,3,gr(-29,-37,7,'#b49670','#635347'));line([[-27,-36],[-11,-36]],'#ead3a1a0',1.1);
-  curve(14,-38,12,5,2,'#3f514c');oval(32,-29,4.7,3.3,'#d4cda2');
-  ring(-3,-2,5.6,1.4,'#dfc99e');ring(-3,-2,3.8,1.3,'#597b6d');
-  line([[-9,-2],[-38,3]],'#b2bba1',1.2);line([[4,2],[12,2]],'#ddbd8a',2.4);
-  line([[-54,-3],[-49,-10],[-44,-11],[-37,-10]],'#627f68',2.3);oval(-53,-6,3,2,'#db9578');
-  curve(15,-24,5,4,1,'#eed298');
+  stroke([rear,seat,head,crank,rear],2.65,fern,'#b2dfb6');
+  stroke([seat,crank],3.1,fern,'#b2dfb6');
+  stroke([[24,-28],[34,-6],front],3.1,fern,'#b2dfb6');
+  stroke([[24,-27],[22,-35],[15,-35]],2.5,metal,lit);
+  stroke([[-19,-26],[-21,-34]],2.55,metal,lit);
+  shell([[-32,-36],[-27,-38],[-21,-37],[-12,-36],[-10,-34],[-26,-33]],'#644d43');
+  line([[-28,-36],[-22,-36],[-13,-34.9]],'#c4a275',.95);
+  stroke([[16,-35],[24,-35]],3.2,'#4d6658','#d0cb9e');
+  c.beginPath();c.moveTo(24,-34);c.quadraticCurveTo(32,-32,23,-23);c.strokeStyle='#354e47';c.lineWidth=.85;c.stroke();
+  ring(-43,3,2.65,1.03,'#bec9a9');ring(-2,-2,5.9,1.85,'#d4cda2');
+  line([[-41,.2],[-3,-7],[-2,3.1],[-42,5.5]],'#b2ba95',.95);
+  stroke([[-2,-2],[6,2],[11,2]],1.6,metal,lit);
+  curve(-52,-6,4,2.8,1.1,'#e39666');curve(37,-3,3.4,2.5,1,'#efc477');
+  line([[8,-11],[13,-15]],'#e5daa6',1.15);
  }
  c.restore();
 }
+
 function buildDinoCycle(scene,deck,sku,rider=player){
- const w=sku==='motorbike'?45:43,r=DINO_RIDES[sku].radius,frame='dm-bike-187-frame-'+sku,tire='dm-bike-187-wheel-'+sku;
+ const w=sku==='motorbike'?45:43,r=DINO_RIDES[sku].radius,frame='dm-cycle-190-frame-'+sku,tire='dm-cycle-190-wheel-'+sku;
  if(!scene.textures.exists(frame)){
   const tex=scene.textures.createCanvas(frame,136,68);paintDinoCycle(tex.getContext(),sku,{x:68,y:46,part:'frame'});tex.refresh();
  }
@@ -14711,7 +14742,7 @@ function shopPaintExactRide(ctx,sku){
  // Reuse the live geometry. The lightweight canvas target implements only the
  // primitives used by the ride builder and never adds objects to the game.
  if(sku!=='scooter'&&typeof paintDinoCycle==='function'){
-  paintDinoCycle(ctx,sku,{x:160,y:104,scale:2.22,spin:0});return;
+  paintDinoCycle(ctx,sku,{x:160,y:105,scale:2.16,spin:0});return;
  }
  const color=(n,alpha=1)=>'rgba('+((n>>16)&255)+','+((n>>8)&255)+','+(n&255)+','+alpha+')';
  const shape=(x,y,paint)=>{
@@ -14740,35 +14771,142 @@ function shopPaintExactRide(ctx,sku){
  };
  ctx.save();ctx.translate(160,104);ctx.scale(2.22,2.22);buildDinoRide({add},sku,{x:0,y:-46},0).deck.draw();ctx.restore();
 }
+// Display the game art in a small scene, not an emoji standing in for an item.
+function catalogLandBackdrop(c,w,h,spot='trail'){
+ const {fade,poly,oval,line}=shelterCanvasTools(c);
+ const indoor=spot==='home',night=spot==='night';
+ c.fillStyle=fade(indoor?'#715c53':night?'#263c4b':'#a7c7ba',indoor?'#ead6a9':night?'#8a9e85':'#e7ebc7',h);
+ c.fillRect(0,0,w,h);
+ if(indoor){
+  for(let i=0;i<8;i++)line([[0,h*.64+i*6],[w,h*.64+i*6]],'#57453840',1);
+  c.fillStyle='#75594388';c.fillRect(0,h*.65,w,h*.35);
+  oval(w*.5,h*.78,w*.37,h*.15,'#443b3044');return;
+ }
+ oval(w*.76,h*.21,w*.095,w*.095,night?'#f4dfaa55':'#f9efc8b3');
+ poly([[0,h*.58],[0,h*.50],[w*.16,h*.25],[w*.41,h*.55],[w*.64,h*.32],[w*.89,h*.53],[w,h*.39],[w,h*.77]],night?'#4e6467':'#86aaa0');
+ poly([[0,h*.64],[w*.17,h*.49],[w*.37,h*.60],[w*.62,h*.44],[w*.82,h*.65],[w,h*.54],[w,h],[0,h]],night?'#4d6c5e':'#8fab7c');
+ const earth=fade(night?'#807d62':'#bcab80',night?'#484f46':'#d6b98a',h);
+ oval(w*.51,h*.94,w*.52,h*.245,earth);
+ for(let i=0;i<17;i++){
+  const x=(29+i*47)%w,y=h*(.84+(i%6)*.022);
+  oval(x,y,1+i%4,.5+i%2*.36,i%2?'#55475245':'#f9dfb0a8');
+ }
+ for(const [x,y,t] of [[.06,.88,1],[.12,.93,.8],[.87,.91,.85],[.94,.83,1.3]])for(let q=-1;q<=1;q++){
+  const a=x*w+jitterShop(q)*4;
+  line([[a-2*q,y*h-10*t],[a,y*h]],night?'#bed5a490':'#536e54',1.25);
+ }
+}
+function jitterShop(n){return n*.8;}
+function paintCatalogStars(c,x,y,size){
+ const {poly,line}=shelterCanvasTools(c);
+ const outline=Array.from({length:10},(_,i)=>{const a=-Math.PI/2+i*Math.PI/5,r=size*(i%2?.46:1);return [x+Math.cos(a)*r,y+Math.sin(a)*r];});
+ const g=c.createLinearGradient(x,y-size,x,y+size);g.addColorStop(0,'#fff0b0');g.addColorStop(.4,'#edc56b');g.addColorStop(1,'#ab7941');
+ poly(outline,g);line([...outline,outline[0]],'#795734',size*.062);
+ poly([[x,y-size*.77],[x+size*.14,y-size*.19],[x,y+size*.34],[x-size*.57,y+size*.44],[x-size*.22,y]],'#fff1a48a');
+}
+function paintCatalogPack(c,product){
+ const gem=product.currency==='diamonds',tools=shelterCanvasTools(c);
+ const {oval}=tools;
+ oval(160,131,84,11,'#3b4e3a65');
+ if(gem){
+  let tex=sceneRef?.textures?.exists('gem')?sceneRef.textures.get('gem').getSourceImage():catalogGem;
+  if(!tex){tex=catalogGem=Object.assign(document.createElement('canvas'),{width:38,height:35});makeGemTexture({textures:{createCanvas:()=>({getContext:()=>tex.getContext('2d'),refresh(){}})}});}
+  c.drawImage(tex,74,72,48,44);c.drawImage(tex,191,70,53,49);c.drawImage(tex,112,30,96,87);
+ }else{
+  paintCatalogStars(c,113,89,29);paintCatalogStars(c,209,90,30);paintCatalogStars(c,161,70,47);
+ }
+ c.font='800 16px system-ui';c.textBaseline='middle';c.textAlign='center';
+ c.lineWidth=4;c.strokeStyle='#344d40';c.strokeText('×'+product.quantity,160,139);
+ c.fillStyle='#fff0c8';c.fillText('×'+product.quantity,160,139);
+}
+let catalogGem=null;
+function paintCatalogRider(ctx,sku){
+ const scene=sceneRef;
+ // Same atlas used while driving; no change to the player or the save.
+ const key=sku==='scooter'?'dino-scoot-glide':'dino-cycle-rest';
+ const frame=scene?.anims.get(key)?.frames?.[0]?.frame,atlas=scene?.textures.get('dino-body')?.getSourceImage();
+ ctx.save();ctx.translate(160,120);ctx.scale(1.2,1.2);
+ const rideY=116,baseX=-80,baseY=-rideY;
+ if(sku!=='scooter')paintDinoCycle(ctx,sku,{});
+ if(frame&&atlas){
+  ctx.drawImage(atlas,frame.cutX,frame.cutY,160,144,baseX,baseY,160,144);
+  for(const id of ['winter_coat','wool_hat'])if(dinoWardrobeEquipped(id)){
+   const layer=scene.wardrobeLayers?.[id],tex=layer?.keys?.[1]&&scene.textures.get(layer.keys[1]),f=tex?.has(frame.name)?tex.get(frame.name):null,src=tex?.getSourceImage?.();
+   if(f&&src)ctx.drawImage(src,f.cutX,f.cutY,160,144,baseX,baseY,160,144);
+  }
+ }else paintDinoWardrobePreview(ctx,null,{x:baseX,y:baseY,width:160,height:144});
+ if(sku==='scooter'){ctx.scale(1/2.22,1/2.22);ctx.translate(-160,-104);shopPaintExactRide(ctx,sku);}
+ ctx.restore();
+}
+function catalogArtwork(c,key,id,product,look,{mounted=false,small=false}={}){
+ const ctx=c.getContext('2d');if(!ctx)return;
+ if(['type','decor','sign'].includes(key)){
+  const night=key==='decor'&&['aurora_lights','firefly_garden','starlight_garland','golden_lanterns'].includes(id);
+  const next={...look,...(key==='sign'?{sign:look.sign||'La casa de '+String(petName||'Dino').slice(0,16)}:{[key]:id})};
+  // Isolate each exterior accessory on the player's actual facade.
+  if(key!=='decor'&&!small)next.decor=look.decor;
+  const src=Object.assign(document.createElement('canvas'),{width:340,height:270});
+  paintShelterOutside(src.getContext('2d'),next);
+  catalogLandBackdrop(ctx,c.width,c.height,night?'night':'trail');
+  ctx.drawImage(src,17,40,306,211,4,0,c.width-8,c.height);
+  return;
+ }
+ catalogLandBackdrop(ctx,c.width,c.height,key==='nursery'?'home':'trail');
+ if(key==='nursery'){
+  const source=createNurseryShopPreview(id,{isolated:true}).querySelector('canvas');
+  if(source)ctx.drawImage(source,20,0,180,132,27,0,266,154);
+ }else if(key==='wear'){
+  paintDinoWardrobePreview(ctx,id,{x:76,y:2,width:168,height:151,isolated:true});
+ }else if(key==='ride'){
+  if(mounted)paintCatalogRider(ctx,skuForCatalog(id));
+  else shopPaintExactRide(ctx,skuForCatalog(id));
+ }else if(key==='supplies')paintCatalogPack(ctx,product);
+}
+function skuForCatalog(sku){return normalizeDinoVehicle(sku);}
+const shopThumbs=new Map();
+function createShopThumbnail(key,id,product,look){
+ const canvas=document.createElement('canvas');canvas.width=208;canvas.height=116;canvas.className='shop-art-card';
+ canvas.setAttribute('aria-hidden','true');
+ const lookKey=['type','decor','sign'].includes(key)?look:key==='wear'?[sceneRef?.rexVisualKey,color,ageInfo().stage]:key==='nursery'?nurseryBabies[0]:null;
+ const stamp=JSON.stringify([id,lookKey,key==='sign'?petName:null]);
+ let thumb=shopThumbs.get(stamp);
+ if(!thumb){
+  const home=['type','decor','sign'].includes(key);
+  thumb=Object.assign(document.createElement('canvas'),{width:320,height:home?185:154});
+  catalogArtwork(thumb,key,id,product,look,{small:true});
+  if(shopThumbs.size>=45)shopThumbs.delete(shopThumbs.keys().next().value);
+  shopThumbs.set(stamp,thumb);
+ }
+ const c=canvas.getContext('2d');
+ if(c){
+  c.fillStyle='#b8c5a5';c.fillRect(0,0,208,116);
+  const height=Math.round(thumb.height*208/thumb.width);
+  c.drawImage(thumb,0,Math.floor((116-height)/2),208,height);
+ }
+ return canvas;
+}
 function createCatalogPreview(key,id,product,look){
- if(key==='nursery')return createNurseryShopPreview(id);
  const figure=document.createElement('figure');figure.className='dino-catalog-preview';
  const c=document.createElement('canvas'),home=['type','decor','sign'].includes(key);
- c.width=home?340:320;c.height=home?270:154;c.setAttribute('role','img');
+ c.width=320;c.height=home?223:154;c.setAttribute('role','img');
  const pet=petName||'Dino',name=product.name;
  c.setAttribute('aria-label','Vista previa: '+(key==='wear'?pet+' con '+name:name));
- const ctx=c.getContext('2d');
- if(ctx&&home)paintShelterOutside(ctx,{...look,...(key==='sign'?{sign:look.sign||'La casa de '+pet.slice(0,16)}:{[key]:id})},true);
- if(ctx&&!home){
-  const tools=shelterCanvasTools(ctx),{oval,fade}=tools;
-  ctx.fillStyle=fade('#dcecdf','#fbf3d9',154);ctx.fillRect(0,0,320,154);
-  oval(52,119,150,28,'#b8d2a580');oval(232,123,136,29,'#bfd4aa9c');oval(160,134,96,10,'#4a6c5540');
-  if(key==='wear')paintCatalogDino(ctx,id);
-  else if(key==='ride')shopPaintExactRide(ctx,id);
-  else if(key==='supplies'){
-   const gem=product.currency==='diamonds';
-   if(gem){
-    const gameGem=sceneRef?.textures?.exists('gem')?sceneRef.textures.get('gem').getSourceImage():null;
-    let gemCanvas=gameGem;
-    if(!gemCanvas){gemCanvas=document.createElement('canvas');gemCanvas.width=38;gemCanvas.height=35;makeGemTexture({textures:{createCanvas:()=>({getContext:()=>gemCanvas.getContext('2d'),refresh(){}})}});}
-    ctx.drawImage(gemCanvas,75,31,76,70);
-   }else{ctx.font='52px system-ui';ctx.textBaseline='middle';ctx.fillText('⭐',84,67);}
-   ctx.font='bold 34px system-ui';ctx.textBaseline='middle';ctx.fillStyle='#284a3c';ctx.fillText('×'+product.quantity,161,67);
-  }
+ catalogArtwork(c,key,id,product,look);
+ figure.append(c);
+ if(key==='ride'){
+  let mounted=false;
+  const toggle=makeSocialButton('Ver con Dino',()=>{
+   mounted=!mounted;catalogArtwork(c,key,id,product,look,{mounted});
+   toggle.textContent=mounted?'Ver solo el vehículo':'Ver con Dino';
+   toggle.setAttribute('aria-pressed',String(mounted));
+   c.setAttribute('aria-label','Vista previa: '+(mounted?pet+' en '+name:name));
+  });
+  toggle.setAttribute('aria-pressed','false');
+  figure.append(toggle);
  }
  const caption=document.createElement('figcaption');
  caption.textContent=key==='supplies'?name+' se añaden a tu mochila. No son saldo de Telegram.':key==='sign'?'Ejemplo del cartel en tu fachada. Puedes escribir tu propio texto cuando lo tengas.':'Solo vista previa. No cambia tu partida ni hace ningún cobro.';
- figure.append(c,caption);return figure;
+ figure.append(caption);return figure;
 }
 
 function renderShelterEditor(){
@@ -14837,7 +14975,7 @@ function renderShelterEditor(){
    else detail.append(title);
    meta.className='shelter-product-state';
    meta.textContent=item?.refund_review?'Cargo en revisión · /paysupport':equipped?'Equipado':owned?(id==='scooter'?'Siempre disponible':item?.gifted?'🎁 Regalo recibido':'En tu colección'):item?(admin?'Gratis · administrador':item.stars+' Telegram Stars'+(repeat?' · paquete':' · pago único')):repeat?'Se compra desde Telegram':'Disponible en la tienda de Telegram';
-   detail.append(meta);row.append(detail);
+   detail.append(meta);detail.className='shop-art-detail';row.append(createShopThumbnail(key,id,product,look),detail);
    const actions=document.createElement('div');actions.className='shop-card-actions';row.append(actions);
    const expanded=dinoShopPreview===id,preview=makeSocialButton(expanded?'Ocultar vista previa':'Vista previa',()=>{
     dinoShopPreview=expanded?null:id;renderShelterEditor();
