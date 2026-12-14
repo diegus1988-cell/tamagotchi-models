@@ -4675,6 +4675,100 @@ function registerDinoFrames(scene,sheet,fw,fh,cols,rows){
   scene.anims.create({key:'dino-drink',frames:scene.anims.generateFrameNumbers('dino',{start:40,end:43}),frameRate:5,repeat:-1});
   scene.anims.create({key:'dino-dance',frames:scene.anims.generateFrameNumbers('dino',{start:44,end:47}),frameRate:8,repeat:-1});
 }
+const CANA_LAKE_X=1094;
+const CANA_KEYS=[
+ {name:'Junco',icon:'◆',pitch:392},
+ {name:'Gota',icon:'●',pitch:494},
+ {name:'Estrella',icon:'★',pitch:587},
+];
+let canaSong=null,canaTimer=0,canaFlash=0;
+function canaNearby(scene){
+ return scene===sceneRef&&player?.active&&!homeInside&&!plotReturn&&!guestShelter&&!liveMeetVisit&&!neighborhood&&!isSleeping&&!scene.mapRoute&&Math.abs(player.x-CANA_LAKE_X)<104;
+}
+function canaTone(i){
+ const ctx=dinoAudioContext;
+ if(!dinoSoundEnabled||ctx?.state!=='running'||document.hidden)return;
+ try{
+  const time=ctx.currentTime,voice=ctx.createOscillator(),breath=ctx.createOscillator(),gain=ctx.createGain(),overtone=ctx.createGain();
+  voice.type='sine';breath.type='sine';voice.frequency.value=CANA_KEYS[i].pitch;breath.frequency.value=CANA_KEYS[i].pitch*2;
+  overtone.gain.value=.18;breath.connect(overtone);overtone.connect(gain);voice.connect(gain);gain.connect(dinoAudioMaster);
+  gain.gain.setValueAtTime(.0001,time);gain.gain.exponentialRampToValueAtTime(.105,time+.065);
+  gain.gain.exponentialRampToValueAtTime(.0001,time+.39);
+  voice.onended=()=>{voice.disconnect();breath.disconnect();overtone.disconnect();gain.disconnect();};
+  voice.start(time);breath.start(time);voice.stop(time+.41);breath.stop(time+.41);
+ }catch{}
+}
+function canaSongStopTimers(){
+ clearTimeout(canaTimer);clearTimeout(canaFlash);
+ for(const button of document.querySelectorAll('#canaNotes button'))button.classList.remove('lit');
+}
+function canaSongClose(){
+ if(!canaSong)return;
+ const returnTo=canaSong.opener;canaSongStopTimers();canaSong=null;$('#canaSong').close();syncTelegramBackButton();
+ if(returnTo?.getClientRects().length)returnTo.focus({preventScroll:true});
+}
+function canaHighlight(i){
+ clearTimeout(canaFlash);
+ for(const button of document.querySelectorAll('#canaNotes button'))button.classList.toggle('lit',Number(button.dataset.canaNote)===i);
+ canaTone(i);
+ canaFlash=setTimeout(()=>{for(const button of document.querySelectorAll('#canaNotes button'))button.classList.remove('lit');},410);
+}
+function canaSongShow(text,playing=false){
+ const r=canaSong;
+ $('#canaRound').textContent='Melodía '+(r.round+1)+' de 3';
+ $('#canaSongHint').textContent=text;
+ for(const button of document.querySelectorAll('#canaNotes button'))button.disabled=r.phase!=='answer';
+ const start=$('#canaSongStart');start.disabled=playing;start.textContent=r.phase==='won'?'Volver a jugar':r.phase==='retry'?'Escuchar otra vez':r.phase==='next'?'Siguiente melodía':r.phase==='answer'?'Volver a escuchar':'Escuchar melodía';
+}
+function canaSongOpen(scene){
+ if(canaSong||!canaNearby(scene))return;
+ canaSong={round:0,sequence:[],index:0,phase:'ready',opener:document.activeElement};
+ touchDirection=0;resetEdgeSteering();autoWalkDirection=0;autoWalkUntil=0;player.setVelocityX(0).setAccelerationX(0);
+ if(mobileActionsOpen())toggleMobileActions(false);
+ $('#canaSong').showModal();canaSongShow('Caña: «Pulsa Escuchar y fíjate en las figuras. Luego repítelas en el mismo orden».');
+ $('#canaSongStart').focus();syncTelegramBackButton();
+}
+function canaSongPlay(){
+ const r=canaSong;if(!r||r.phase==='listen')return;
+ void openDinoAudio();
+ if(r.phase==='won'){r.round=0;r.sequence=[];}
+ if(r.phase==='next'){r.round++;r.sequence=[];}
+ if(!r.sequence.length)for(let k=0;k<3+r.round;k++){
+  const last=r.sequence.at(-1),delta=1+Math.floor(Math.random()*2);
+  r.sequence.push(last==null?Math.floor(Math.random()*3):(last+delta)%3);
+ }
+ r.phase='listen';r.index=0;canaSongStopTimers();canaSongShow('Caña toca…',true);
+ let k=0;
+ function beat(){
+  if(canaSong!==r||r.phase!=='listen')return;
+  if(k===r.sequence.length){r.phase='answer';canaSongShow('Tu turno: repite las '+r.sequence.length+' figuras.');return;}
+  const i=r.sequence[k++];canaHighlight(i);
+  $('#canaSongHint').textContent='Caña toca: '+CANA_KEYS[i].name+' ('+k+' de '+r.sequence.length+').';
+  const n=npcs.find(n=>n.name==='Caña');
+  if(n)n.talkUntil=(sceneRef?.time?.now??0)+1000;
+  canaTimer=setTimeout(beat,750);
+ }
+ beat();
+}
+function canaSongNote(i){
+ const r=canaSong;if(!r||r.phase!=='answer')return;
+ canaHighlight(i);
+ if(r.sequence[r.index]!==i){r.phase='retry';canaSongShow('Caña: «Casi. Te toco la misma melodía otra vez».');return;}
+ r.index++;
+ if(r.index===r.sequence.length){
+  r.phase=r.round===2?'won':'next';
+  canaSongShow(r.phase==='won'?'¡Has completado las tres melodías de Caña!':'¡Exacto! ¿Probamos una más larga?');
+ }else canaSongShow(r.index+' de '+r.sequence.length+' notas correctas.');
+}
+function goToCana(){
+ if(!sceneRef||!player?.active)return;
+ if(dinoAwayFromOwnLand()){toast('Vuelve a tu Tierra antes de ir al lago.');return;}
+ if(sceneRef.parcelView||plotReturn)return;
+ closeSocialHub();
+ if(canaNearby(sceneRef)){closeDinoDestinations(false);canaSongOpen(sceneRef);return;}
+ travelToDinoSpot({key:'cana-lake',x:CANA_LAKE_X,reach:35},'la orilla de Caña. Toca la flecha para jugar');
+}
+
 const NEIGHBORS=[
  {name:'Pipo',species:'Triceratops',art:0,home:325,range:[225,1150],food:410,water:865,shade:540,social:.91,curious:.38,speed:57,color:'#dca15e',accent:'#fff0c7',first:'¿Vamos al lago? Yo voy despacito, que disfruto el paseo.',play:'¡Carrera hasta el próximo árbol! Pero sin empujones, ¿eh?'},
  {name:'Luna',species:'Estegosaurio',art:1,home:2800,range:[2310,3590],food:2520,shade:3090,social:.38,curious:.56,speed:47,color:'#809bc0',accent:'#f2cfa0',first:'¿Te has fijado en cómo cambia la luz entre estas colinas?',play:'¡A ver quién encuentra una hoja tan grande como mis placas!'},
@@ -4685,7 +4779,8 @@ const NEIGHBORS=[
  {name:'Menta',species:'Paquicefalosaurio',art:5,home:500,range:[285,1060],food:600,water:870,shade:460,social:.67,curious:.94,speed:79,color:'#80b9a2',accent:'#f0e2b9',first:'¿Tú también estás explorando? Yo acabo de descubrir el lago.',play:'¡Estupendo! Pipo dice que nunca me estoy quieta.'},
  {name:'Tiza',art:8,species:'Protoceratops',shape:'frill',home:3730,range:[3400,3850],food:3780,water:3475,shade:3810,social:.82,curious:.49,speed:45,color:'#c590a0',accent:'#f2d8ab',first:'¿Ves los dibujos en las piedras de la plaza? Siempre encuentro uno nuevo.',play:'¡Pásamela bajita! Con esta gola no veo por encima de mí.',rain:'Me quedo a cubierto. Con suelo mojado los dibujos en la piedra se ven mejor.'},
  {name:'Junco',art:7,species:'Espinosaurio',shape:'sail',home:5530,range:[4360,5840],food:5250,water:4395,shade:5675,social:.60,curious:.72,speed:61,color:'#739993',accent:'#e5b263',first:'En el riachuelo reconozco a los peces por cómo se mueve el agua.',play:'¡A ver si puedes imitar mis pasos sin hacer ruido!',rain:'Con estas gotas no hay quien distinga un pez de un charco.'},
- {name:'Chispa',art:9,species:'Carnotauro',shape:'horns',home:11150,range:[10470,11810],food:10660,shade:11350,social:.75,curious:.85,speed:88,color:'#b66a52',accent:'#f3bf80',first:'Las piedras del volcán aguantan el calor hasta que se esconden las últimas luces.',play:'Dame dos pasos de ventaja. ¡Es broma, mejor te los doy yo!',rain:'Hoy las piedras resbalan; mejor guardo la carrera para luego.'}
+ {name:'Chispa',art:9,species:'Carnotauro',shape:'horns',home:11150,range:[10470,11810],food:10660,shade:11350,social:.75,curious:.85,speed:88,color:'#b66a52',accent:'#f3bf80',first:'Las piedras del volcán aguantan el calor hasta que se esconden las últimas luces.',play:'Dame dos pasos de ventaja. ¡Es broma, mejor te los doy yo!',rain:'Hoy las piedras resbalan; mejor guardo la carrera para luego.'},
+ {name:'Caña',species:'Parasaurolofo',art:11,home:CANA_LAKE_X,range:[1030,1155],food:1125,water:1060,shade:1150,social:.44,curious:.68,speed:45,color:'#628d76',accent:'#e9bf88',first:'¿Oyes el lago entre los juncos? Yo le contesto con mi cresta.',play:'¡Te enseño tres melodías! Toca la flecha cuando quieras probar.'}
 ];
 const NPC_ART_URL='https://raw.githubusercontent.com/diegus1988-cell/tamagotchi-models/319d609ffb518804e13c0311fd38a51bba71235e/art/neighbors/valley-neighbors.webp';
 const npcAtlases=[
@@ -4738,6 +4833,30 @@ function installNpcArt(scene){
    for(const [name,ids] of Object.entries(npcGroups))if(!scene.anims.exists(key+'-'+name))
     scene.anims.create({key:key+'-'+name,frames:ids.map(frame=>({key,frame})),frameRate:name==='walk'?9:name==='sleep'?2:name==='graze'?6:4,repeat:-1});
   }
+ }
+ // Caña keeps the illustrated hadrosaur's authored walk and idle frames.
+ // Transform only its private atlas; Tito and the other neighbors are unchanged.
+ if(scene.textures.exists('neighbor-art-2')&&!scene.textures.exists('neighbor-art-11')){
+  const key='neighbor-art-11',source=scene.textures.get('neighbor-art-2').getSourceImage();
+  const tex=scene.textures.createCanvas(key,w*4,h*4),ctx=tex.getContext();
+  ctx.drawImage(source,0,0);
+  const art=ctx.getImageData(0,0,w*4,h*4),px=art.data;
+  for(let i=0;i<px.length;i+=4){
+   if(px[i+3]===0)continue;
+   const r=px[i],g=px[i+1],b=px[i+2];
+   // Keep the copper crest and tan highlights; shift the body to reed green.
+   const y=(i/4/w/4|0)%h;
+   const t=Math.max(0,Math.min(1,(y-25)/12))*Math.max(0,Math.min(1,(r-g-5)/48));
+   const lum=(r*.30+g*.58+b*.12);
+   px[i]=r*(1-t)+(lum*.57+10)*t;
+   px[i+1]=g*(1-t)+(lum*.94+15)*t;
+   px[i+2]=b*(1-t)+(lum*.80+13)*t;
+  }
+  ctx.putImageData(art,0,0);
+  for(let f=0;f<16;f++)tex.add(f,0,(f%4)*w,Math.floor(f/4)*h,w,h);
+  tex.refresh();
+  for(const [name,ids] of Object.entries(npcGroups))
+   scene.anims.create({key:key+'-'+name,frames:ids.map(frame=>({key,frame})),frameRate:name==='walk'?9:name==='sleep'?2:name==='graze'?6:4,repeat:-1});
  }
  scene.npcArtWaiting=false;
  for(const n of npcs)applyNpcArt(scene,n);
@@ -6697,6 +6816,8 @@ function nearbyInteractionTarget(scene){
  if(canWatchDinoAurora(scene))return {key:'aurora',x:DINO_AURORA_X,y:GROUND_Y-141};
  if(Math.abs(x-GAME_LANE_X)<=71)return {key:'games_lane',x:GAME_LANE_X,y:GROUND_Y-117};
  const stone=lakeStoneNearbyTarget(scene);
+ if(canaNearby(scene)&&!scene.lakeStone&&!scene.lakeHerdWatch&&(!stone||Math.abs(x-CANA_LAKE_X)<Math.abs(x-stone.x)))
+  return {key:'cana',x:CANA_LAKE_X,y:GROUND_Y-133};
  // On the east bank choose the nearer activity, not whichever was added first.
  if(stone&&(stone.i===0||Math.abs(x-stone.x)<=Math.abs(x-LAKE_HERD_WATCH_X)))return stone;
  if(onSharedPlaza(x)&&Math.abs(x-SHARED_PLAZA_MID)<245&&!scene.bowlSip&&scene.dinoPlanMotion?.kind!=='fountain')
@@ -6723,7 +6844,7 @@ function nearbyInteractionTarget(scene){
  return x>=5850&&x<=8120?fireflyNearbyTarget(scene):null;
 }
 const DINO_TAP_LABELS=Object.freeze({
- aurora:'Mirar la aurora',games_lane:'Entrar en Zona de Juegos',
+ cana:'Jugar con Caña',aurora:'Mirar la aurora',games_lane:'Entrar en Zona de Juegos',
  plant:'Plantar el árbol',tree:'Acercarte a tu árbol',shade:'Descansar a la sombra del árbol',
  seat:'Sentarte con Dino',herd:'Observar la manada',stones:'Cruzar por las piedras',
  fountain:'Beber en la fuente',fossils:'Buscar fósiles',crystals:'Jugar con los cristales',
@@ -6878,6 +6999,7 @@ function activateWorldTap(scene,t){
  if(t.spot){useStreetLandmark(t.spot);return;}
  if(t.key==='plant'||t.key==='tree'||t.key==='shade')useHomeTree(scene);
  else if(t.key==='seat')joinGardenNook(scene);
+ else if(t.key==='cana')canaSongOpen(scene);
  else if(t.key==='herd')startLakeHerdWatch(scene);
  else if(t.key==='stones')startLakeStone(scene);
  else if(t.key==='fountain')performAction('drink');
@@ -6922,7 +7044,7 @@ function syncWorldTapButton(scene,hint,t){
  const caption=button.querySelector('.dino-door-caption');
  if(caption){
   const challenge=t.spot?.kind==='gym'||t.spot?.kind==='butterfly'||t.spot?.kind==='water';
-  const shown=t.door?'Tocar puerta':t.land?(t.land.canEnter?'Entrar':'Tocar puerta'):challenge?(t.spot.kind==='gym'?'Jugar a los saltos':t.spot.kind==='water'?'Beber o jugar':'Jugar a las mariposas'):'';
+  const shown=t.key==='cana'?'Jugar con Caña':t.door?'Tocar puerta':t.land?(t.land.canEnter?'Entrar':'Tocar puerta'):challenge?(t.spot.kind==='gym'?'Jugar a los saltos':t.spot.kind==='water'?'Beber o jugar':'Jugar a las mariposas'):'';
   caption.hidden=!shown;if(caption.textContent!==shown)caption.textContent=shown;
  }
 }
@@ -16308,6 +16430,12 @@ $('#skate').addEventListener('click',()=>socialTrick('skate'));
 $('#joke').addEventListener('click',()=>{closeSocialHub();socialTrick('joke');});
 $('#prank').addEventListener('click',()=>{closeSocialHub();socialTrick('prank');});
 document.querySelectorAll('[data-sling-ranking]').forEach(b=>b.addEventListener('click',()=>slingshotUi.open(false,true)));
+for(const button of document.querySelectorAll('[data-cana-route]'))button.addEventListener('click',goToCana);
+$('#canaSongClose').addEventListener('click',canaSongClose);
+$('#canaSong').addEventListener('cancel',e=>{e.preventDefault();canaSongClose();});
+$('#canaSongStart').addEventListener('click',canaSongPlay);
+for(const button of document.querySelectorAll('[data-cana-note]'))button.addEventListener('click',()=>canaSongNote(Number(button.dataset.canaNote)));
+document.addEventListener('visibilitychange',()=>{if(document.hidden)canaSongClose();});
 document.querySelectorAll('[data-fish-lane]').forEach(b=>b.addEventListener('click',()=>capuFishingUi.open()));
 document.querySelectorAll('[data-fish-rank]').forEach(b=>b.addEventListener('click',()=>capuFishingUi.open(true)));
 document.querySelectorAll('[data-game-lane]').forEach(b=>b.addEventListener('click',()=>slingshotUi.open()));
@@ -16908,7 +17036,7 @@ $('#actionToolbar')?.addEventListener('click',event=>{
  if(event.target.closest('[data-primary-action]')&&mobileActionsOpen())toggleMobileActions(false);
 });
 $('#scene')?.addEventListener('pointerdown',e=>{if(!e.target.closest?.('#moveLeft,#moveRight')&&mobileActionsOpen())toggleMobileActions(false);},{passive:true});
-function hasDinoDetailPanel(){return $('#capuSettings')?.hidden===false||$('#dinoRoadChallenge')?.hidden===false||$('#streetMailbox')?.hidden===false||$('#dinoConnectionPanel')?.hidden===false||isCoopFossilOpen()||isTttBoardOpen()||isRpsPanel()||isCoopStepsPanel()||$('#plotVisitConfirm')?.hidden===false||$('#fossilPartners')?.hidden===false||$('#fossilPanel')?.hidden===false||$('#caveMemoryPanel')?.hidden===false||$('#dinoDestinations')?.hidden===false||$('#dinoPlanPanel')?.hidden===false||$('#needsPanel')?.hidden===false||$('#dinoMissionsPanel')?.hidden===false||$('#festivalPanel')?.hidden===false||$('#plotGuestPanel')?.hidden===false;}
+function hasDinoDetailPanel(){return !!canaSong||$('#capuSettings')?.hidden===false||$('#dinoRoadChallenge')?.hidden===false||$('#streetMailbox')?.hidden===false||$('#dinoConnectionPanel')?.hidden===false||isCoopFossilOpen()||isTttBoardOpen()||isRpsPanel()||isCoopStepsPanel()||$('#plotVisitConfirm')?.hidden===false||$('#fossilPartners')?.hidden===false||$('#fossilPanel')?.hidden===false||$('#caveMemoryPanel')?.hidden===false||$('#dinoDestinations')?.hidden===false||$('#dinoPlanPanel')?.hidden===false||$('#needsPanel')?.hidden===false||$('#dinoMissionsPanel')?.hidden===false||$('#festivalPanel')?.hidden===false||$('#plotGuestPanel')?.hidden===false;}
 function hasDinoBackLayer(){
  return !!(capuPenaltyUi.active()||capuFishingUi.active()||slingshotUi.active()||rexRallyUi.active()||decorMode()||sceneRef?.hillRace||hasDinoDetailPanel()||plazaOpen||
   $('#privateChatOverlay')?.hidden===false||$('#socialHub')?.hidden===false||
@@ -16971,6 +17099,7 @@ function closePlazaChat(){
 }
 function closeSocialHub(){if($('#socialHub')?.hidden===false){++outsideNavigation;exteriorVisitFeedback('social','');}resetPlotSeen();requestedPublicEntry=false;const hub=$('#socialHub');if(hub)hub.hidden=true;dockSocialGameBar();syncTelegramBackButton();}
 function handleAppBack(){
+ if(canaSong){canaSongClose();return;}
  if($('#capuSettings')?.hidden===false){closeCapuSettings();return;}
  if(roadChallenge){closeRoadChallenge();return;}
  if(capuPenaltyUi.active()){capuPenaltyUi.close();return;}
