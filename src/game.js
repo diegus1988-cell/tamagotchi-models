@@ -11474,9 +11474,9 @@ class ValleyScene extends Phaser.Scene {
 
   const zone=plotReturn?(liveRoom==='plot:mine'?'🏡 Mi Tierra':'🏡 Tierra de '+livePlotLabel.split(' · ')[0]):homeInside?dinoShelterCaption():activeMapZone(player.x),zoneChip=$('#zone');
   if(zoneChip.textContent!==zone)zoneChip.textContent=zone;
-  if(zoneChip.disabled!==!!plotReturn)zoneChip.disabled=!!plotReturn;
-  if(zoneChip.dataset.mapZone!==zone){zoneChip.dataset.mapZone=zone;zoneChip.setAttribute('aria-label',plotReturn?zone:'Abrir mapa · '+zone);}
-  if($('#dinoDestinations')?.hidden===false){if(plotReturn)closeDinoDestinations(false);else renderDinoDestinations(zone);}
+  if(zoneChip.disabled)zoneChip.disabled=false;
+  if(zoneChip.dataset.mapZone!==zone){zoneChip.dataset.mapZone=zone;zoneChip.setAttribute('aria-label','Abrir mapa · '+zone);}
+  if($('#dinoDestinations')?.hidden===false)renderDinoDestinations(zone);
   syncWhisperTargets();if(choosingFossilPartner)renderFossilPartners();
   if(time>=(this.nextMapPosition??0)){this.nextMapPosition=time+180;syncLiveMeetGuide();updateShelterButton(player.x);zoneChip.dataset.position=String(Math.round(player.x));
    if(!plotReturn&&!homeInside&&!neighborhood)discoverShelterMaterial(player.x);
@@ -12467,27 +12467,52 @@ function renderDinoMapPresence(list){
   mapDestinationLabel(button);
  }
 }
+function goToOwnLand(){
+ if(!sceneRef||!player?.active)return;
+ closeDinoDestinations(false);
+ if(plotReturn){returnFromPlot();connectLive(WORLD_LIVE_REQUEST,true);}
+ else if(liveMeetVisit||worldMeetInvite||guestShelter)returnFromLiveMeet();
+ if(homeInside)leaveHome();
+ travelToDinoSpot({key:'my-land',x:HOME_DOOR_X,reach:1},'tu refugio');
+ if(sceneRef.destinationRoute?.key==='my-land')arriveDirectlyOnRoute();
+}
+function loadMapLands(scene,state){
+ if(!capuOnlineAccount()||state.pending||Date.now()<(state.next??0))return;
+ state.next=Date.now()+5500;
+ const invite=streetInviteQuery().replace('?','&');
+ state.pending=socialApi('/api/world/neighborhood?layout=directory'+invite).then(data=>{
+  if(scene!==sceneRef||invite!==streetInviteQuery().replace('?','&'))return;
+  if(data?.ready===true){state.data=data;state.at=Date.now();}
+ }).catch(()=>{}).finally(()=>{state.pending=null;});
+}
 function renderDinoConnectedLands(){
  const box=$('#dinoMapLands');if(!box||!sceneRef)return;
- const paths=['left','right'].map(side=>roadProfiles(sceneRef,side));
- if(liveRoom===WORLD_LIVE_REQUEST&&liveRosterReady()&&!liveMeetVisit)for(const path of paths)loadStreetNeighbors(sceneRef,path);
- const roster=sceneRef.roadRoster;
- const side=player?.x>WORLD_W/2?'right':'left',path=paths.find(p=>p.side===side);
- const lands=sharedRoadLands(path);
- const sig=JSON.stringify([side,roster?.data?.ready,lands.map(({key,name,x})=>[key,name,x])]);
+ const side=(plotReturn?.x??liveMeetOrigin?.x??player?.x)>WORLD_W/2?'right':'left',path=roadProfiles(sceneRef,side);
+ const visiting=!!(plotReturn||liveMeetVisit||guestShelter||worldMeetInvite&&!liveRosterReady());
+ if(!visiting&&liveRoom===WORLD_LIVE_REQUEST&&liveRosterReady())loadStreetNeighbors(sceneRef,path);
+ const state=sceneRef.landMap??={};loadMapLands(sceneRef,state);
+ const directory=state.data?.ready===true&&Date.now()-(state.at??0)<=15000?state.data:null;
+ const labels=(directory?normalizeStreetHouses(directory,path):sharedRoadLands(path)).filter(p=>!p.self);
+ const drawable=visiting?[]:sharedRoadLands(path);
+ const atHome=!visiting&&(homeInside||nearHomeDoor(player?.x));
+ const sig=JSON.stringify([side,visiting,atHome,!!directory,labels.map(({key,name,x})=>[key,name,x]),drawable.map(p=>[p.key,p.x])]);
  if(box.dataset.sig===sig)return;box.dataset.sig=sig;
  box.replaceChildren();
  const heading=document.createElement('h3');heading.textContent='Tierras conectadas';box.append(heading);
- if(!lands.length){
-  const note=document.createElement('small');note.textContent=roster?.data?.ready===true?'No hay tierras abiertas en tu mundo ahora.':'Buscando tierras de tu mundo…';box.append(note);
+ const own=makeSocialButton('🏡 Mi tierra · Refugio',goToOwnLand);own.dataset.ownLand='true';if(atHome)own.setAttribute('aria-current','location');box.append(own);
+ if(!labels.length||visiting){
+  const note=document.createElement('small');
+  note.textContent=!labels.length?(directory?'No hay otras tierras abiertas ahora.':capuOnlineAccount()?'Actualizando las tierras del mundo…':'Conecta tu cuenta para ver las tierras online.'):'Puedes ver las tierras durante la visita. Para seguir el camino, vuelve a tu tierra.';
+  box.append(note);
  }
- for(const land of lands){
-  const row=makeSocialButton((land.self?'🏡 Mi tierra':'🏡 Tierra de '+land.name)+' · '+(side==='left'?'Oeste':'Este'),()=>{
+ for(const land of labels){
+  const row=makeSocialButton('🏡 Tierra de '+land.name+' · '+(side==='left'?'Oeste':'Este'),()=>{
    const fresh=sharedRoadLands(path).find(p=>p.key===land.key);
-   if(!fresh){toast('Esta tierra ya no está conectada.');return;}
+   if(!fresh){toast('Todavía no pude confirmar esta tierra.');return;}
    if(neighborhood===path&&Math.abs(player.x-fresh.x)<28){toast('📍 Ya estás en la Tierra de '+fresh.name+'.');return;}
-   travelToDinoSpot({key:'land-'+land.key,x:fresh.x,reach:21,landSide:side,landKey:land.key},land.self?'mi tierra':'la Tierra de '+fresh.name);
+   travelToDinoSpot({key:'land-'+land.key,x:fresh.x,reach:21,landSide:side,landKey:land.key},'la Tierra de '+fresh.name);
   });
+  row.disabled=visiting||!drawable.some(p=>p.key===land.key);
   box.append(row);
  }
 }
@@ -12495,6 +12520,7 @@ function renderDinoDestinations(zone){
  renderDinoMapGuide();
  renderDinoConnectedLands();
  const list=$('#dinoDestinationList'),where=$('#dinoDestinationNow'),trail=$('#dinoDestinationTrail');
+ if(list&&list.hidden!==!!plotReturn)list.hidden=!!plotReturn;
  renderDinoMapTrip(trail);
  if(!list)return;
  const visits=readDinoPlaceVisits(careMemory.albumPlaces,careCalendarDay()),count=Object.keys(visits).length;
@@ -12526,14 +12552,14 @@ function renderDinoDestinations(zone){
  renderDinoMapPresence(list);
 }
 function openDinoDestinations(){
- if(!sceneRef||!player?.active||plotReturn)return;
+ if(!sceneRef||!player?.active)return;
  const panel=$('#dinoDestinations');if(!panel)return;
  if(!panel.hidden){closeDinoDestinations();return;}
  closeNeedsPanel();closeFestivalPanel();closeDinoPlanPanel();
  if(mobileActionsOpen())toggleMobileActions(false);
  touchDirection=0;resetEdgeSteering();
  const guide=$('#dinoMapGuide');if(guide)delete guide.dataset.sorted;
- renderDinoDestinations(activeMapZone(player.x,homeInside,shelterAppearance.type));
+ renderDinoDestinations($('#zone')?.textContent||activeMapZone(player.x,homeInside,shelterAppearance.type));
  panel.hidden=false;panel.querySelector('.dino-detail-card')?.scrollTo(0,0);$('#zone')?.setAttribute('aria-expanded','true');$('#closeDinoDestinations')?.focus();
  syncTelegramBackButton();
 }
