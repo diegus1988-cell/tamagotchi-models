@@ -1,4 +1,4 @@
-<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="theme-color" content="#d7e4c9"><meta name="color-scheme" content="light"><meta name="apple-mobile-web-app-title" content="CapuRex"><meta property="og:title" content="CapuRex"><meta property="og:image" content="https://capurex.lalibertadmovil.workers.dev/art/brand/capurex-logo.jpg?v=109"><title>CapuRex</title><link rel="icon" type="image/png" href="/art/brand/capurex-192.png?v=109"><link rel="apple-touch-icon" href="/art/brand/capurex-192.png?v=109"><link rel="stylesheet" href="styles.css?v=20261214-capurex-200"><style>
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="theme-color" content="#d7e4c9"><meta name="color-scheme" content="light"><meta name="apple-mobile-web-app-title" content="CapuRex"><meta property="og:title" content="CapuRex"><meta property="og:image" content="https://capurex.lalibertadmovil.workers.dev/art/brand/capurex-logo.jpg?v=109"><title>CapuRex</title><link rel="icon" type="image/png" href="/art/brand/capurex-192.png?v=109"><link rel="apple-touch-icon" href="/art/brand/capurex-192.png?v=109"><link rel="stylesheet" href="styles.css?v=20261214-capurex-201"><style>
 /* A matched pair: fixed hit boxes, mirrored art and an equal distance from each edge. */
 #game .world .edge-move{width:44px;height:44px;min-width:44px;min-height:44px;top:68%;padding:0}
 #game .world #moveLeft{left:max(0px,calc(env(safe-area-inset-left,0px) - 6px));justify-items:start}
@@ -38,6 +38,10 @@
 #capuFeedbackForm label{font-weight:750}
 #capuFeedbackForm :is(select,textarea){font:inherit;font-size:16px;width:100%;padding:8px;min-height:44px;border:1px solid #aeb995;border-radius:8px;color:#294939;background:#fffbea}
 #capuFeedbackText{resize:vertical;min-height:105px;max-height:270px}
+#capuFeedbackGameInfo:not([hidden]){display:grid;gap:.2rem;padding:.45rem 0}
+#capuFeedbackForm #capuFeedbackGameInfo label{display:flex;align-items:center;gap:.5rem;min-height:44px}
+#capuFeedbackForm #capuFeedbackGameInfo input{width:auto;min-width:1.15rem;min-height:1.15rem}
+#capuFeedbackGameInfo small{overflow-wrap:anywhere}
 #capuFeedbackCount{text-align:right;font-size:.78rem}
 #game #capuFeedbackSend:not(:disabled){background:#295e45;color:#fff4d8}
 #capuSettings #dinoAppearancePanel{margin:0 0 9px;padding:8px;background:#edf0d7;border:1px solid #becaa2;border-radius:10px}
@@ -130,7 +134,7 @@
 #dinoGuideFilters{display:flex;flex-wrap:wrap;gap:.3rem;margin:.5rem 0}
 #dinoGuideFilters button{min-height:44px;padding:.3rem .6rem;font-size:.81rem}
 #dinoGuideFilters button[aria-pressed=true]{color:#102d22;background:#d7e9a1;border-color:#b9da7f}
-#dinoMapGuideEntries button[hidden],#dinoWorldTap .dino-door-caption[hidden]{display:none}
+#dinoMapGuideEntries button[hidden],#dinoMapGuideExtraEntries button[hidden],#dinoMapGuideExtras[hidden],#dinoWorldTap .dino-door-caption[hidden]{display:none}
 #dinoWorldTap .dino-door-caption{pointer-events:none}
 </style><style>
 #dinoWaterBoard{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px;max-width:210px;margin:auto;background:#346b65;padding:3px;border-radius:9px}
@@ -373,6 +377,10 @@
 <button type="button" data-guide-filter="new" aria-pressed="false">Por descubrir</button>
 </div><p id="dinoGuideNearby" class="dino-guide-nearby"></p>
    <div id="dinoMapGuideEntries" class="dino-map-guide-entries" role="group" aria-label="Aventuras"></div>
+   <section id="dinoMapGuideExtras" hidden aria-labelledby="dinoMapGuideExtrasTitle">
+    <h3 id="dinoMapGuideExtrasTitle">Extras de temporada</h3>
+    <div id="dinoMapGuideExtraEntries" class="dino-map-guide-entries"></div>
+   </section>
   </div>
  </div>
 </section>
@@ -405,7 +413,8 @@
   <label for="capuFeedbackKind">Tipo de mensaje</label>
   <select id="capuFeedbackKind"><option value="idea">Sugerir una mejora</option><option value="bug">Avisar de un fallo</option></select>
   <label for="capuFeedbackText">¿Qué nos quieres contar?</label>
-  <textarea id="capuFeedbackText" spellcheck="true" rows="4" minlength="8" maxlength="1000" required aria-describedby="capuFeedbackCount" placeholder="Si es un fallo, cuéntanos qué tocaste y qué pasó."></textarea>
+  <textarea id="capuFeedbackText" spellcheck="true" rows="4" minlength="8" maxlength="1000" required aria-describedby="capuFeedbackCount" placeholder="Cuéntanos qué podemos mejorar."></textarea>
+  <div id="capuFeedbackGameInfo" hidden><label><input id="capuFeedbackIncludeInfo" type="checkbox" aria-describedby="capuFeedbackPreview"> Adjuntar datos del juego</label><small id="capuFeedbackPreview"></small></div>
   <small id="capuFeedbackCount">0 / 1.000</small>
   <button id="capuFeedbackSend" type="submit" disabled>Enviar al administrador</button>
   <p id="capuFeedbackStatus" role="status" aria-live="polite"></p>
@@ -628,7 +637,7 @@
 </section><form class="live-chat-panel" id="privateChatForm"><input id="privateChatText" aria-label="Mensaje privado" aria-describedby="privateDraftHint" maxlength="180" autocomplete="off" placeholder="Mensaje privado…"><button type="submit" id="privateChatSend">Enviar</button></form></div><div class="plaza-chat-overlay" role="dialog" aria-modal="true" aria-label="Chat general" id="plazaChatOverlay" hidden><div class="plaza-chat-head"><b>💬 Chat general · <span id="plazaWorld">Plaza online</span></b><button id="plazaClose" aria-label="Cerrar chat">✕</button></div><nav class="chat-mode-switch" aria-label="Tipo de chat"><strong>General</strong><button type="button" id="openPrivateChat">🔒 Ir al chat privado <b id="chatPrivateBadge" class="chat-unread-badge" aria-hidden="true" hidden></b></button></nav><p class="chat-notices-link">El chat general es de tu mundo. <button id="chatOpenPreferences" type="button">Ajustar avisos</button></p><div class="chat-log visible" id="chatLog" aria-live="polite"></div><small id="countryChatTyping" class="dino-chat-typing" hidden></small><small id="countryChatStatus" class="country-chat-status" role="status" aria-live="polite"></small><div class="live-chat-panel" id="liveChatPanel"><input id="liveText" aria-label="Mensaje al chat general" maxlength="180" placeholder="Habla con los jugadores…"><button id="liveSend" type="button" disabled>Enviar</button></div></div></div><script>
 (()=>{
  const start=document.getElementById('start'),status=document.getElementById('bootStatus'),retry=document.getElementById('bootRetry');
- const moduleURL='./src/game.js?v=20261214-capurex-200';
+ const moduleURL='./src/game.js?v=20261214-capurex-201';
  const tgURL='https://telegram.org/js/telegram-web-app.js?62';
  const cdn='https://cdn.jsdelivr.net/npm/phaser@3.90.0/dist/phaser.min.js';
  const integrity='sha384-AvQiDMZAVLda3VtAoU5MCfBz8pzXhteb2CiUJeKBmPlWzpXj1uJ96Km11+YuFNu/';

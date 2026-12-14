@@ -163,10 +163,13 @@ function capuPublishLocalNotice(save){
   sick:!!(l?.sick&&!l.treated),sleep:!!save.isSleeping,inside:!!save.homeInside,litter:save.poopCount,first:save.firstLitterAt,next:save.nextPottyAt
  });
 }
+function capuPlacementKind(save){
+ return (save.homeInside?'inside':'outside')+':'+!!save.isSleeping+':'+(save.campaignRoadResume?.side??'');
+}
 function capuSyncChanged(raw){
  if(!capuSyncReady||capuSyncError)return;
  capuSyncPending=raw;
- const snap=JSON.parse(raw),placement=(snap.homeInside?'inside':'outside')+':'+!!snap.isSleeping;
+ const snap=JSON.parse(raw),placement=capuPlacementKind(snap);
  if(capuSyncLastPlacement!==placement){
   capuSyncLastPlacement=placement;
   capuSyncFlush();return;
@@ -235,7 +238,7 @@ async function capuSyncRestore(){
    const synced=await fetch('/api/capurex/single-save-ready',{method:'POST',headers:{'x-telegram-init-data':window.Telegram.WebApp.initData},cache:'no-store',signal:AbortSignal.timeout(6000)});
    if(!synced.ok)throw Error('La copia se ha guardado, pero Android aún no está listo. Vuelve a abrir CapuRex.');
   }
-  capuSyncLastPlacement=(projected.homeInside?'inside':'outside')+':'+!!projected.isSleeping;
+  capuSyncLastPlacement=capuPlacementKind(projected);
   localSave=projected;localProgressLoaded=true;capuSyncReady=true;capuPublishLocalNotice({...base,poopCount,firstLitterAt,nextPottyAt});
   if(capuSyncMode==='telegram'&&new URLSearchParams(location.search).get('androidReturn')==='1'){
    capurexTransferInfo('Partida preparada. Ya puedes volver a la app CapuRex.');
@@ -586,32 +589,52 @@ function openNeedsPanel(){
  dinoNeedElements($('#dinoNeedDetails'),getDinoNeeds());renderDinoBond();renderDinoAlbum();syncDinoAudioSetting();syncDinoEffectsSetting();
  panel.hidden=false;const body=panel.querySelector('.dino-status-scroll');if(body)body.scrollTop=0;$('#closeDinoNeeds')?.focus({preventScroll:true});syncTelegramBackButton();
 }
-let capuFeedbackToken=null,capuFeedbackBusy=false;
+let capuFeedbackToken=null,capuFeedbackBusy=false,capuFeedbackContext='';
+function capuFeedbackGameContext(){
+ const app=window.Telegram?.WebApp;
+ const client=app?.initData?'Telegram':capuAndroidOnline()?'APK':'Navegador';
+ const build=new URL(import.meta.url).searchParams.get('v')?.match(/^\d{8}-capurex-(\d+)$/)?.[1];
+ const x=logicalRoadX();
+ // Do not include names, positions, specific refuges, or another player's land.
+ const privateZone=homeInside||guestShelter||plotReturn||liveMeetVisit||(Number.isFinite(x)&&roadSide(x)&&connectedRoadLotAt(x));
+ const safePublicZones=['Valle Verde','Lago de los Juncos','Plaza del Valle','Riachuelo','Grutas Cristalinas','Cueva de Lava','Mirador del Volcán','Cañón Rojo','Bosque Antiguo','Colinas Doradas'];
+ const zone=homeInside?'Refugio':!privateZone&&Number.isFinite(x)?(roadSide(x)?'Camino Vecinal':safePublicZones.find(z=>activeMapZone(x).endsWith(' '+z))):null;
+ return 'Datos del juego: '+[client,build&&'versión en pantalla '+build,zone].filter(Boolean).join(' · ');
+}
+function capuFeedbackMessage(){
+ const raw=$('#capuFeedbackText').value.trim(),kind=$('#capuFeedbackKind').value;
+ const extra=kind==='bug'&&$('#capuFeedbackIncludeInfo').checked&&capuFeedbackContext;
+ return {raw,message:extra?raw+'\n\n'+extra:raw};
+}
 function refreshCapuFeedback(){
  const form=$('#capuFeedbackForm');if(!form)return;
  const text=$('#capuFeedbackText'),status=$('#capuFeedbackStatus');
- $('#capuFeedbackCount').textContent=text.value.length+' / 1.000';
- $('#capuFeedbackSend').disabled=capuFeedbackBusy||!capuOnlineAccount()||text.value.trim().length<8;
+ const bug=$('#capuFeedbackKind').value==='bug',box=$('#capuFeedbackGameInfo');
+ box.hidden=!bug;$('#capuFeedbackPreview').textContent=capuFeedbackContext;
+ text.placeholder=bug?'¿Qué tocaste, qué esperabas y qué pasó?':'Cuéntanos qué podemos mejorar.';
+ const {raw,message}=capuFeedbackMessage();
+ $('#capuFeedbackCount').textContent=message.length+' / 1.000'+(message.length>1000?' · Acorta el texto o quita los datos.':'');
+ $('#capuFeedbackSend').disabled=capuFeedbackBusy||!capuOnlineAccount()||raw.length<8||message.length>1000;
  if(!capuOnlineAccount())status.textContent='Conecta tu cuenta de CapuRex para enviar el mensaje.';
  else if(status.textContent==='Conecta tu cuenta de CapuRex para enviar el mensaje.')status.textContent='';
 }
 async function sendCapuFeedback(event){
  event.preventDefault();
- const kind=$('#capuFeedbackKind'),text=$('#capuFeedbackText'),status=$('#capuFeedbackStatus'),message=text.value.trim();
- if(capuFeedbackBusy||!capuOnlineAccount()||message.length<8||message.length>1000)return;
+ const kind=$('#capuFeedbackKind'),text=$('#capuFeedbackText'),status=$('#capuFeedbackStatus'),info=$('#capuFeedbackIncludeInfo'),{raw,message}=capuFeedbackMessage();
+ if(capuFeedbackBusy||!capuOnlineAccount()||raw.length<8||message.length>1000)return;
  const value=kind.value,fingerprint=value+'\n'+message;
  if(capuFeedbackToken?.fingerprint!==fingerprint)capuFeedbackToken={fingerprint,nonce:crypto.randomUUID()};
- capuFeedbackBusy=true;refreshCapuFeedback();kind.disabled=true;text.readOnly=true;
+ capuFeedbackBusy=true;refreshCapuFeedback();kind.disabled=true;text.readOnly=true;info.disabled=true;
  status.textContent='Enviando…';
  try{
   const res=await fetch('/api/game/feedback',{method:'POST',headers:apiHeaders(),body:JSON.stringify({kind:value,message,nonce:capuFeedbackToken.nonce}),signal:globalThis.AbortSignal?.timeout?.(8500)});
   const data=await res.json();
   if(!res.ok||!data?.ok||!/^\w{12}$/.test(data.ref||''))throw Error(data?.error||'No se pudo enviar.');
-  text.value='';capuFeedbackToken=null;status.textContent='Mensaje recibido. Gracias por ayudar a mejorar CapuRex. Ref. '+data.ref;
+  text.value='';info.checked=false;capuFeedbackToken=null;status.textContent='Mensaje recibido. Gracias por ayudar a mejorar CapuRex. Ref. '+data.ref;
  }catch(err){
   status.textContent=(err?.name==='TimeoutError'||err?.name==='TypeError'?'No hay conexión con el buzón.':err.message||'No se pudo enviar.')+' Tu texto sigue aquí.';
  }finally{
-  capuFeedbackBusy=false;kind.disabled=false;text.readOnly=false;refreshCapuFeedback();
+  capuFeedbackBusy=false;kind.disabled=false;text.readOnly=false;info.disabled=false;refreshCapuFeedback();
  }
 }
 
@@ -627,7 +650,7 @@ function showCapuSettingsTab(tab){
  $('#capuSettings .capu-settings-body').scrollTop=0;
  if(tab==='online'){loadSocialSettings();loadChatAlerts();}
  else if(tab==='game'){syncDinoAudioSetting();syncDinoEffectsSetting();}
- else if(tab==='feedback')refreshCapuFeedback();
+ else if(tab==='feedback'){if(!capuFeedbackContext||!$('#capuFeedbackText').value.trim())capuFeedbackContext=capuFeedbackGameContext();refreshCapuFeedback();}
 }
 function openCapuSettings(tab='game',trigger=null){
  const panel=$('#capuSettings');if(!panel)return;
@@ -3669,7 +3692,7 @@ function mergeRecentPlacement(remote,local){
  const ts=Number(local.placeChangedAt);
  if(!Number.isFinite(ts)||ts<=Math.max(Number(remote.placeChangedAt)||0,saveTime(remote)))return remote;
  return {...remote,placeChangedAt:ts,homeInside:!!local.homeInside,isSleeping:!!local.isSleeping,
-  insideWorldX:local.insideWorldX,homeReturnX:local.homeReturnX,worldX:local.worldX};
+  insideWorldX:local.insideWorldX,homeReturnX:local.homeReturnX,worldX:local.worldX,campaignRoadResume:local.campaignRoadResume};
 }
 function markDinoPlacement(){placeChangedAt=Math.max(placeChangedAt+1,Date.now());}
 const DINO_CRYSTAL_X=[1450,3440,6150,8350,10800,13200];
@@ -3678,6 +3701,26 @@ function readSoloCrystalPickups(raw){
  return new Set(Array.isArray(raw)?raw.filter(x=>DINO_CRYSTAL_X.includes(x)):[]);
 }
 let legacyMedals=0;
+// Save campaign coordinates relative to the permanent trail, never a plot, a
+// live invitation, or a changing raw world position beyond the valley.
+const DINO_SOLO_ROAD_MAX=2140;
+let bootCampaignRoad=null;
+function readCampaignRoadResume(raw){
+ const side=raw?.side,d=raw?.distance;
+ return (side==='left'||side==='right')&&Number.isSafeInteger(d)&&d>0&&d<=DINO_SOLO_ROAD_MAX?{side,distance:d}:null;
+}
+function campaignRoadGate(side){return roadX(side,-NEIGHBOR_SAFE_EDGE);}
+function campaignRoadOnScene(scene=sceneRef){
+ if(!player?.active||!scene||homeInside||!neighborhood||scene.parcelView||liveMeetVisit||plotReturn||guestShelter||publicLandReturn||worldMeetInvite)return null;
+ const side=neighborhood.side,x=logicalRoadX(player.x,scene);
+ if(!Number.isFinite(x)||roadSide(x)!==side||connectedRoadLotAt(x,scene))return null;
+ return readCampaignRoadResume({side,distance:Math.round(roadDistance(side,x)-(neighborhood.lotFrontage??0))});
+}
+function campaignRoadResume(){
+ // startGame saves before Phaser exists. Keep the validated anchor until the
+ // scene has a player; otherwise that boot write would erase the position.
+ return !sceneRef&&!homeInside?bootCampaignRoad:campaignRoadOnScene();
+}
 function restoreSavedState(s){
  if(!s||typeof s!=='object'||!s.meters||!Number.isFinite(Number(s.bornAt)))return false;
  score=Math.max(0,Number(s.score)||0);legacyMedals=Math.max(0,Math.min(10000,Math.floor((Number(s.version)>=18?Number(s.legacyMedals):score)||0)));inventory=Math.max(0,Number(s.inventory)||0);
@@ -3688,7 +3731,14 @@ function restoreSavedState(s){
  poopCount=Math.max(0,Math.min(5,Math.floor(Number(s.poopCount)||0)));firstLitterAt=poopCount?(Number(s.firstLitterAt)||Number(s.savedAt)||Date.now()):0;nextPottyAt=Number(s.nextPottyAt)>0?Number(s.nextPottyAt):Date.now()+POTTY_INTERVAL;
  lastActivity=String(s.lastActivity||(isSleeping?'sleep':'idle'));
  homeReturnX=Math.max(110,Math.min(WORLD_W-120,Number(s.homeReturnX)||1600));
- savedWorldX=Math.max(110,Math.min(WORLD_W-120,Number(s.worldX)||110));gems=Math.max(0,Number(s.gems)||0);soloCrystalPickups=readSoloCrystalPickups(s.soloCrystalPickups);
+ savedWorldX=Math.max(110,Math.min(WORLD_W-120,Number(s.worldX)||110));
+ bootCampaignRoad=null;
+ const road=!homeInside?readCampaignRoadResume(s.campaignRoadResume):null;
+ if(road&&s.worldX===campaignRoadGate(road.side)){
+  bootCampaignRoad=road;
+  savedWorldX=roadX(road.side,road.distance);
+ }
+ gems=Math.max(0,Number(s.gems)||0);soloCrystalPickups=readSoloCrystalPickups(s.soloCrystalPickups);
  if(s.name)petName=String(s.name).slice(0,16);if(s.sex==='hembra'||s.sex==='macho')sex=s.sex;
  if(/^#[0-9a-f]{6}$/i.test(s.color||''))color=s.color;
  dinoVehicle=normalizeDinoVehicle(s.dinoVehicle);syncDinoRideButton();
@@ -3717,8 +3767,10 @@ function dinoPlacementSnapshot(){
 }
 function saveProgress(){
  if(cloudRestorePending||hiddenAt||capuSyncMode==='hold'||capuSyncActive&&!capuSyncReady)return;
- const placement=(liveMeetVisit?.offline?liveMeetOrigin?.placement:null)??neighborhood?.placement??plotReturn?.placement??((guestShelter||canEnterGuestShelter())?liveMeetOrigin?.placement:null)??dinoPlacementSnapshot();
- const data={version:18,legacyMedals,life:petLife,firstWalk:readFirstWalk(firstWalk),firstLitterAt,dinoVehicle,festiveSelection,careMemory:readCareMemory(careMemory),nm:dinoNeighborMemory,dinoPlanHistory:readDinoPlanHistory(dinoPlanHistory),valleyGuide,petThermal,seenSocialEffects,appliedGameMeals,...placement,poopCount,nextPottyAt,name:petName,sex,color,score,inventory,bornAt,meters,lastActivity,gems,soloCrystalPickups:[...soloCrystalPickups],wardrobe:readDinoWardrobe(dinoWardrobe),shelter:{...shelterAppearance,discovered:shelterDiscovery},savedAt:Date.now()};
+ const savedPlacement=(liveMeetVisit?.offline?liveMeetOrigin?.placement:null)??neighborhood?.placement??plotReturn?.placement??((guestShelter||canEnterGuestShelter())?liveMeetOrigin?.placement:null)??dinoPlacementSnapshot();
+ const resume=campaignRoadResume();
+ const placement=resume?{...savedPlacement,worldX:campaignRoadGate(resume.side)}:savedPlacement;
+ const data={version:18,...(resume?{campaignRoadResume:resume}:{}),legacyMedals,life:petLife,firstWalk:readFirstWalk(firstWalk),firstLitterAt,dinoVehicle,festiveSelection,careMemory:readCareMemory(careMemory),nm:dinoNeighborMemory,dinoPlanHistory:readDinoPlanHistory(dinoPlanHistory),valleyGuide,petThermal,seenSocialEffects,appliedGameMeals,...placement,poopCount,nextPottyAt,name:petName,sex,color,score,inventory,bornAt,meters,lastActivity,gems,soloCrystalPickups:[...soloCrystalPickups],wardrobe:readDinoWardrobe(dinoWardrobe),shelter:{...shelterAppearance,discovered:shelterDiscovery},savedAt:Date.now()};
  const raw=JSON.stringify(data);if(capuSyncActive){capuSyncChanged(raw);return;}cacheProgress(cloudSaveUnverified?JSON.stringify({...data,cloudUnverified:true}):raw);queueCloudSave(raw);
 }
 function saveCreation(){
@@ -9477,8 +9529,16 @@ function applyStreetRoster(scene,path,data){
   const own=data.houses?.find(p=>p.self===true)?.slot;if(Number.isSafeInteger(own))path.homeSlot=own;
   const remote=normalizeStreetHouses(data,path);
   const prevFront=path.lotFrontage??0;
+  const resume=scene.trackRestoredCampaignRoad&&!scene.mapRoute?campaignRoadOnScene(scene):null;
   path.lotFrontage=remote.length?Math.max(...remote.map(p=>p.distance))+ROAD_LAND_FIRST:0;
-  if(prevFront!==path.lotFrontage)scene.roadRosterChanged=path.side;
+  if(prevFront!==path.lotFrontage){
+   scene.roadRosterChanged=path.side;
+   if(resume?.side===path.side){
+    const x=roadX(path.side,path.lotFrontage+resume.distance);
+    placeParcelViewX(scene,x);
+    scene.quietLandingX=x;
+   }
+  }
   const trip=scene.destinationRoute;
   if(trip?.landSide===path.side){
    const next=remote.find(land=>land.key===trip.landKey);
@@ -9713,6 +9773,7 @@ function syncWalkingRoad(scene){
 function leaveNeighborhood(){
  closeRoadChallenge(false);
  const path=neighborhood,scene=sceneRef;if(!path||!scene)return;
+ scene.trackRestoredCampaignRoad=false;
  stopStreetBall(path);notifyStreetPresence(false);neighborhood=null;closeStreetMailbox();
  updateNearbyInteractionHint(scene,scene.time.now);
  $('#game').classList.remove('on-neighbor-street');$('#neighborStreetActions').hidden=true;
@@ -13255,6 +13316,11 @@ class ValleyScene extends Phaser.Scene {
   player.body.setSize(55,58).setOffset(52,74);
   this.rexGroundShadow=this.add.ellipse(player.x,GROUND_Y,54,10,0x243b35,.24).setDepth(1.38);this.wasGrounded=true;this.lastFootstep=0;this.lastOnGround=-Infinity;this.landingAt=-Infinity;this.jumpBufferedUntil=-Infinity;
   this.valleyFloorCollider=this.physics.add.collider(player,ground);
+  if(!homeInside&&roadSide(player.x)){
+   this.trackRestoredCampaignRoad=!!bootCampaignRoad;
+   mountStreetScenery(this,player.x,true);
+  }
+  bootCampaignRoad=null;
   if(homeInside){fitShelterCamera(this);placeDinoAtRoomCenter(this);}else followDinoOutdoors(this);updateShelterButton(player.x);
   apples=this.physics.add.staticGroup();
   for(let i=0;i<100;i++){const x=260+i*128+(i%3)*17;if(x>3900&&x<4320)continue;const a=apples.create(x,GROUND_Y-13,'apple').setDepth(1.74);enableRoadPetRendering(a,sprite=>homeInside||plotReturn?0:worldPetLane(sprite.x));a.refreshBody();}
@@ -14529,7 +14595,7 @@ const DINO_DESTINATIONS=[
 ];
 // Routes to activities target dry, playable spots, not the general map markers.
 const DINO_MAP_GUIDE=[
- {key:'aurora',icon:'🌌',memory:'albumAurora',x:DINO_AURORA_X,reach:20,area:'Orilla este del Lago de los Juncos',title:'Mirar la aurora',hint:'En noches frías y despejadas',near:nearDinoAurora,min:[0,0,0],ready:canWatchDinoAurora,start:startDinoAuroraWatch},
+ {key:'aurora',seasonal:true,icon:'🌌',memory:'albumAurora',x:DINO_AURORA_X,reach:20,area:'Orilla este del Lago de los Juncos',title:'Mirar la aurora',hint:'En noches frías y despejadas',near:nearDinoAurora,min:[0,0,0],ready:canWatchDinoAurora,start:startDinoAuroraWatch},
  {key:'herd',icon:'🦕',memory:'albumHerd',x:LAKE_HERD_WATCH_X,reach:20,area:'Lago de los Juncos',title:'Mirar la manada',hint:'Acércate a la orilla este cuando no llueva',near:nearLakeHerdWatch,min:[20,20,20],ready:s=>!s.lakeHerdWatch&&s.time.now>=(s.nextLakeHerdWatch??0)&&canWatchLakeHerd(s),start:startLakeHerdWatch},
  {key:'stones',memory:'albumLakeStone',x:465,reach:12,area:'Orilla del Lago de los Juncos',title:'Piedras saltarinas',hint:'De día y sin lluvia ni viento fuerte',near:x=>!!lakeStoneDirection(x),min:[32,30,32],ready:s=>canSkipLakeStone(s),start:s=>startLakeStone(s)},
  {key:'hillrace',memory:'albumLunaRace',x:2800,reach:22,area:'Colinas Doradas',title:'Carrera con Luna',hint:'Acércate a Luna de día, sin lluvia',near:x=>x>=2580&&x<=3080,min:[38,32,34],ready:s=>hillRaceNeighbor(s),start:s=>startHillRace(s)},
@@ -14585,7 +14651,7 @@ function mapAdventureDone(guide,memory){
  if(guide.roadChallenge)return !!((memory?.roadDiscoveries??0)&roadDiscoveryBit(guide.roadChallenge))||readRoadChallengeAlbum(memory?.roadChallengeAlbum).some(r=>r[1]===guide.roadChallenge);
  const day=memory?.[guide.memory];return Number.isSafeInteger(day)&&day>0;
 }
-function mapAdventureCount(memory){return mapGuideEntries().filter(g=>mapAdventureDone(g,memory)).length;}
+function mapAdventureCount(memory){return mapGuideEntries().filter(g=>!g.seasonal&&mapAdventureDone(g,memory)).length;}
 function mapGuideState(guide,scene){
  if(guide.roadChallenge)return mapRoadGuideState(guide,scene);
  if(!scene||!player?.active||homeInside||plotReturn)return {key:'wait',label:'No disponible',hint:guide.hint};
@@ -14617,10 +14683,11 @@ function mapGuidePriority(guide,state,distance,done){
  return readyRoute?3:4;
 }
 function renderDinoMapGuide(){
- const panel=$('#dinoMapGuide'),list=$('#dinoMapGuideEntries');if(!list||panel?.hidden!==false)return;
- const entries=mapGuideEntries(),count=mapAdventureCount(careMemory),total=entries.length,counter=$('#dinoGuideCount'),bar=$('#dinoGuideProgress');
- if(counter&&bar&&counter.dataset.count!==String(count)){
-  counter.dataset.count=count;counter.textContent=count===total?'¡'+total+' de '+total+' aventuras completas!':count+' de '+total+' aventuras completadas';
+ const panel=$('#dinoMapGuide'),list=$('#dinoMapGuideEntries'),extras=$('#dinoMapGuideExtras'),extraList=$('#dinoMapGuideExtraEntries');
+ if(!list||!extraList||panel?.hidden!==false)return;
+ const entries=mapGuideEntries(),count=mapAdventureCount(careMemory),total=entries.filter(g=>!g.seasonal).length,counter=$('#dinoGuideCount'),bar=$('#dinoGuideProgress');
+ if(counter&&bar&&counter.dataset.count!==count+'/'+total){
+  counter.dataset.count=count+'/'+total;counter.textContent=count===total?'¡'+total+' de '+total+' aventuras completas!':count+' de '+total+' aventuras completadas';
   bar.max=total;bar.value=count;
  }
  const x=logicalRoadX()??0,items=entries.map((guide,i)=>{
@@ -14633,17 +14700,18 @@ function renderDinoMapGuide(){
   const text=document.createElement('span'),title=document.createElement('b'),detail=document.createElement('small'),action=document.createElement('span');
   title.className='map-guide-title';title.textContent=guide.title;action.className='map-guide-action';
   const tick=document.createElement('span');tick.className='map-guide-tick';tick.hidden=true;tick.textContent='✓';tick.setAttribute('aria-hidden','true');title.append(tick);
-  text.append(title,detail);button.append(icon,text,action);list.append(button);
+  text.append(title,detail);button.append(icon,text,action);(guide.seasonal?extraList:list).append(button);
  }
- const buttons=new Map([...list.children].map(button=>[button.dataset.mapGuide,button]));
+ const buttons=new Map([...list.children,...extraList.children].map(button=>[button.dataset.mapGuide,button]));
  // Pick the order on entry, then keep touch targets stable while the map is open.
  if(panel.dataset.sorted!=='yes'){
   const ordered=[...items].sort((a,b)=>a.rank-b.rank||a.distance-b.distance||Number(a.done)-Number(b.done)||a.i-b.i);
-  for(const item of ordered)list.append(buttons.get(item.guide.key));
+  for(const item of ordered)(item.guide.seasonal?extraList:list).append(buttons.get(item.guide.key));
   panel.dataset.sorted='yes';
  }
  const note=$('#dinoGuideNearby');
- const shown=items.filter(i=>showMapGuideItem(dinoGuideFilter,i));
+ const shown=items.filter(i=>!i.guide.seasonal&&showMapGuideItem(dinoGuideFilter,i));
+ extras.hidden=!items.some(i=>i.guide.seasonal&&showMapGuideItem(dinoGuideFilter,i));
  const line=!shown.length?(dinoGuideFilter==='new'?'✓ Has completado todas las aventuras. Puedes repetirlas en Todas.':'No hay actividades cerca. Abre Todas para ver otros destinos.'):
   shown.some(i=>i.state.key==='play')?'📍 Puedes empezar aquí':
   homeInside?'🏠 Elige una actividad para salir hacia allí.':
@@ -14658,7 +14726,7 @@ function renderDinoMapGuide(){
   if(button.dataset.state===state.key&&button.dataset.guideDetail===detail&&button.dataset.completed===String(done))continue;
   button.dataset.state=state.key;button.dataset.guideDetail=detail;button.dataset.completed=String(done);
   button.setAttribute('aria-disabled',String(state.key==='wait'));
-  button.setAttribute('aria-label',[guide.title,done?'Ya completada':'Por descubrir',detail,label].join('. '));
+  button.setAttribute('aria-label',[guide.title,guide.seasonal?(done?'Extra guardado':'Extra de temporada'):(done?'Ya completada':'Por descubrir'),detail,label].join('. '));
   button.querySelector('.map-guide-tick').hidden=!done;
   button.querySelector('small').textContent=detail;button.lastElementChild.textContent=label;
  }
@@ -15988,6 +16056,8 @@ $('#chatOpenPreferences')?.addEventListener('click',e=>openCapuSettings('online'
 $('#capuGuideFirstWalk')?.addEventListener('click',openCapuFirstWalk);
 $('#capuFeedbackForm')?.addEventListener('submit',sendCapuFeedback);
 $('#capuFeedbackText')?.addEventListener('input',refreshCapuFeedback);
+$('#capuFeedbackKind')?.addEventListener('change',refreshCapuFeedback);
+$('#capuFeedbackIncludeInfo')?.addEventListener('change',refreshCapuFeedback);
 $('#closeCapuSettings')?.addEventListener('click',()=>closeCapuSettings());
 $('#capuSettings')?.addEventListener('click',e=>{
  if(e.target===e.currentTarget){closeCapuSettings();return;}
