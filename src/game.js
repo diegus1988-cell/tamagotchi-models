@@ -586,6 +586,50 @@ function openNeedsPanel(){
  dinoNeedElements($('#dinoNeedDetails'),getDinoNeeds());renderDinoBond();renderDinoAlbum();syncDinoAudioSetting();syncDinoEffectsSetting();
  panel.hidden=false;const body=panel.querySelector('.dino-status-scroll');if(body)body.scrollTop=0;$('#closeDinoNeeds')?.focus({preventScroll:true});syncTelegramBackButton();
 }
+let capuSettingsOpener=null;
+function showCapuSettingsTab(tab){
+ if(!['game','online','guide'].includes(tab))return;
+ for(const button of document.querySelectorAll('[data-capu-settings]')){
+  const shown=button.dataset.capuSettings===tab;
+  button.setAttribute('aria-pressed',String(shown));
+  document.getElementById(button.getAttribute('aria-controls')).hidden=!shown;
+ }
+ $('#capuSettingsTitle').textContent=tab==='guide'?'📘 Cómo jugar':'⚙️ Ajustes';
+ $('#capuSettings .capu-settings-body').scrollTop=0;
+ if(tab==='online'){loadSocialSettings();loadChatAlerts();}
+ else if(tab==='game'){syncDinoAudioSetting();syncDinoEffectsSetting();}
+}
+function openCapuSettings(tab='game',trigger=null){
+ const panel=$('#capuSettings');if(!panel)return;
+ const resume=panel.hidden;
+ if(resume){
+  capuSettingsOpener=trigger??document.activeElement;
+  closeNeedsPanel();closeFestivalPanel();closeDailyMissions();closeDinoDestinations(false);
+  closeDinoPlanPanel();closePrivateChat();closePlazaChat();if(!$('#socialHub')?.hidden)closeSocialHub();
+  touchDirection=0;resetEdgeSteering();
+  panel.hidden=false;
+ }
+ showCapuSettingsTab(tab);
+ if(resume)$('#closeCapuSettings')?.focus({preventScroll:true});
+ syncTelegramBackButton();
+}
+function closeCapuSettings(restore=true){
+ const panel=$('#capuSettings');if(!panel||panel.hidden)return;
+ panel.hidden=true;
+ if(restore){
+  const opener=capuSettingsOpener;
+  if(opener?.getClientRects().length)opener.focus({preventScroll:true});
+  else $('#openCapuSettings')?.focus({preventScroll:true});
+ }
+ capuSettingsOpener=null;syncTelegramBackButton();
+}
+function openCapuFirstWalk(){
+ closeCapuSettings(false);
+ if(!firstWalk)firstWalk={steps:0,hidden:false,dismissed:false};
+ else{firstWalk.hidden=false;firstWalk.dismissed=false;}
+ saveProgress();openDinoPlanPanel();renderFirstWalk();
+ requestAnimationFrame(()=>$('#dinoFirstWalk')?.scrollIntoView?.({block:'nearest'}));
+}
 function closeNeedsPanel(){
  const panel=$('#needsPanel');if(panel)panel.hidden=true;syncTelegramBackButton();
 }
@@ -7617,7 +7661,7 @@ function addPetChatMessage(role,content){const log=$('#petChatLog');if(!log)retu
 async function loadPetChat(){const log=$('#petChatLog');if(!log||log.dataset.loaded==='1')return;log.innerHTML='<div class="pet-chat-empty">💚 Recuperando vuestra conversación…</div>';try{const r=await fetch('/api/chat/history',{headers:apiHeaders()});if(!r.ok)throw Error('No se pudo recuperar el historial.');const d=await r.json();log.innerHTML='';(d.messages||[]).forEach(m=>addPetChatMessage(m.role,m.content));if(!log.children.length){const empty=document.createElement('div');empty.className='pet-chat-empty';empty.textContent='💚 Aquí empieza vuestra conversación.';log.append(empty);}log.dataset.loaded='1';}catch(e){log.innerHTML='<div class="pet-chat-empty">No se pudo cargar el chat. Ábrelo desde Telegram y vuelve a intentarlo.</div>';}}
 async function sendPetChat(){const input=$('#petChatText'),send=$('#petChatSend'),message=input?.value.trim();if(!message||send?.disabled)return;if(!capuOnlineAccount()){toast('Conecta tu cuenta de CapuRex para hablar con tu mascota.');return;}input.value='';send.disabled=true;addPetChatMessage('user',message);const log=$('#petChatLog'),typing=document.createElement('div');typing.className='pet-chat-typing';typing.textContent='🦖 '+petName+' está pensando…';log.append(typing);log.scrollTop=log.scrollHeight;try{const r=await fetch('/api/chat',{method:'POST',headers:apiHeaders(),body:JSON.stringify({message,memory:dinoConversationMemory()})});const d=await r.json();if(!r.ok)throw Error(d.error||'No se pudo enviar el mensaje.');typing.remove();addPetChatMessage('assistant',d.reply||'¡Estoy aquí contigo! 💚');meters.happiness=Math.min(100,meters.happiness+2);refreshMood();saveProgress();}catch(e){typing.remove();addPetChatMessage('assistant','Uy, he perdido un momento la conexión. ¿Me lo repites? 💚');}finally{send.disabled=false;input.focus();}}
 function openSocialHub(tab='players',focusTo=''){closePrivateChat();const hub=$('#socialHub');if(!hub)return;closePlazaChat();hub.hidden=false;switchSocialTab(tab);syncTelegramBackButton();if(focusTo)requestAnimationFrame(()=>$('#'+focusTo)?.scrollIntoView?.({block:'start'}));if(tab==='pet'){ $('#petChatName').textContent=petName;loadPetChat();$('#petChatText').focus();}}
-function switchSocialTab(tab){document.querySelectorAll('[data-social-tab]').forEach(b=>b.classList.toggle('active',b.dataset.socialTab===tab));$('#socialInboxPanel').hidden=tab!=='inbox';if(tab==='inbox'){loadFriendInbox(true);loadOnlineMeetInbox(true);loadPlotInbox(true);watchVisiblePlotRows();}else resetPlotSeen();$('#petSocialPanel').hidden=tab!=='pet';$('#playersSocialPanel').hidden=tab!=='players';$('#inviteSocialPanel').hidden=tab!=='invite';$('#privacySocialPanel').hidden=tab!=='privacy';$('#landSocialPanel').hidden=tab!=='land';if(tab==='privacy'){loadSocialSettings();loadChatAlerts();}if(tab==='land')loadMyPlotNotes();if(tab==='players'){renderPublicWorldEntry();loadFriends();loadOnlinePlayers();loadOnlineMeetInbox(true);$('#returnOwnPublicWorld').hidden=!worldMeetInvite;}if(tab==='invite')prepareDinoInvite();dockSocialGameBar();}
+function switchSocialTab(tab){document.querySelectorAll('[data-social-tab]').forEach(b=>b.classList.toggle('active',b.dataset.socialTab===tab));$('#socialInboxPanel').hidden=tab!=='inbox';if(tab==='inbox'){loadFriendInbox(true);loadOnlineMeetInbox(true);loadPlotInbox(true);watchVisiblePlotRows();}else resetPlotSeen();$('#petSocialPanel').hidden=tab!=='pet';$('#playersSocialPanel').hidden=tab!=='players';$('#inviteSocialPanel').hidden=tab!=='invite';$('#landSocialPanel').hidden=tab!=='land';if(tab==='land')loadMyPlotNotes();if(tab==='players'){renderPublicWorldEntry();loadFriends();loadOnlinePlayers();loadOnlineMeetInbox(true);$('#returnOwnPublicWorld').hidden=!worldMeetInvite;}if(tab==='invite')prepareDinoInvite();dockSocialGameBar();}
 
 let walletBalance={apples:0,diamonds:0,stars:0},walletFresh=false,seenCareRequests=new Set(),careRequestsInitialized=false;
 function pickupStorageKey(){
@@ -10835,6 +10879,7 @@ function displaySocialSettings(value){
 }
 function loadSocialSettings(){
  const feedback=$('#privacyFeedback');if(!feedback||privacyWriting)return;
+ if(!capuOnlineAccount()){privacyReady=false;setPrivacyEditable(false);feedback.textContent='Conecta tu cuenta de CapuRex para cambiar los ajustes online.';return;}
  if(privacyRead)return privacyRead;
  privacyReady=false;setPrivacyEditable(false);feedback.textContent='Cargando ajustes…';
  const retry=$('#retryPrivacy');if(retry)retry.hidden=true;
@@ -14353,7 +14398,6 @@ $('#joke').addEventListener('click',()=>{closeSocialHub();socialTrick('joke');})
 $('#prank').addEventListener('click',()=>{closeSocialHub();socialTrick('prank');});
 $('#soloTtt')?.addEventListener('click',()=>startSoloTtt());
 $('#openRexRally')?.addEventListener('click',rexRallyUi.open);
-$('#socialOptions')?.addEventListener('click',()=>openSocialHub('privacy'));
 $('#socialBall')?.addEventListener('click',()=>startSocialOrNeighborGame('ball'));
 $('#socialPlay')?.addEventListener('click',()=>startSocialOrNeighborGame('jumps'));
 $('#socialPrank')?.addEventListener('click',()=>startSocialOrNeighborGame('prank'));
@@ -14770,7 +14814,7 @@ $('#actionToolbar')?.addEventListener('click',event=>{
  if(event.target.closest('[data-primary-action]')&&mobileActionsOpen())toggleMobileActions(false);
 });
 $('#scene')?.addEventListener('pointerdown',e=>{if(!e.target.closest?.('#moveLeft,#moveRight')&&mobileActionsOpen())toggleMobileActions(false);},{passive:true});
-function hasDinoDetailPanel(){return $('#dinoRoadChallenge')?.hidden===false||$('#streetMailbox')?.hidden===false||$('#dinoConnectionPanel')?.hidden===false||isCoopFossilOpen()||isTttBoardOpen()||isRpsPanel()||isCoopStepsPanel()||$('#plotVisitConfirm')?.hidden===false||$('#fossilPartners')?.hidden===false||$('#fossilPanel')?.hidden===false||$('#caveMemoryPanel')?.hidden===false||$('#dinoDestinations')?.hidden===false||$('#dinoPlanPanel')?.hidden===false||$('#needsPanel')?.hidden===false||$('#dinoMissionsPanel')?.hidden===false||$('#festivalPanel')?.hidden===false||$('#plotGuestPanel')?.hidden===false;}
+function hasDinoDetailPanel(){return $('#capuSettings')?.hidden===false||$('#dinoRoadChallenge')?.hidden===false||$('#streetMailbox')?.hidden===false||$('#dinoConnectionPanel')?.hidden===false||isCoopFossilOpen()||isTttBoardOpen()||isRpsPanel()||isCoopStepsPanel()||$('#plotVisitConfirm')?.hidden===false||$('#fossilPartners')?.hidden===false||$('#fossilPanel')?.hidden===false||$('#caveMemoryPanel')?.hidden===false||$('#dinoDestinations')?.hidden===false||$('#dinoPlanPanel')?.hidden===false||$('#needsPanel')?.hidden===false||$('#dinoMissionsPanel')?.hidden===false||$('#festivalPanel')?.hidden===false||$('#plotGuestPanel')?.hidden===false;}
 function hasDinoBackLayer(){
  return !!(rexRallyUi.active()||decorMode()||sceneRef?.hillRace||hasDinoDetailPanel()||plazaOpen||
   $('#privateChatOverlay')?.hidden===false||$('#socialHub')?.hidden===false||
@@ -14789,7 +14833,7 @@ function syncTelegramBackButton(){
  if(!backButtonBound){back.onClick(handleTelegramBack);backButtonBound=true;}
 }
 let chatNoticeOp=null,chatNoticeValue=null;
-const chatNoticeControls={chatBotAlerts:'enabled',generalChatNotices:'enabled',privateChatNotices:'private_enabled'};
+const chatNoticeControls={generalChatNotices:'enabled',privateChatNotices:'private_enabled'};
 function setChatAlertUI(value,status){
  if(value)chatNoticeValue=value;
  const options=$('#chatNoticesOptionsStatus'),note=$('#chatBotAlertStatus');
@@ -14833,6 +14877,7 @@ function closePlazaChat(){
 }
 function closeSocialHub(){resetPlotSeen();requestedPublicEntry=false;const hub=$('#socialHub');if(hub)hub.hidden=true;dockSocialGameBar();syncTelegramBackButton();}
 function handleAppBack(){
+ if($('#capuSettings')?.hidden===false){closeCapuSettings();return;}
  if(roadChallenge){closeRoadChallenge();return;}
  if(rexRallyUi.active()){rexRallyUi.dismiss();return;}
  if($('#streetMailbox')?.hidden===false){closeStreetMailbox();return;}
@@ -14940,6 +14985,15 @@ $('#dinoPostcardShortcut')?.addEventListener('click',e=>{const b=e.currentTarget
 $('#dinoMorePlanList')?.addEventListener('click',e=>{const b=e.target.closest('button[data-more-plan]');if(b&&!b.disabled)useMoreDinoPlan(b.dataset.morePlan);});
 $('#valleyPlanSkip')?.addEventListener('click',()=>{const p=valleyRenderedPlan;if(!p)return;valleyGuide.choice={key:p.key,day:careCalendarDay()};finishValleyChoice(p.key,'skip');renderValleyPlan();});$('#closeDinoPlan')?.addEventListener('click',closeDinoPlanPanel);
 $('#acceptDinoPlan')?.addEventListener('click',startDinoPlan);$('#skipDinoPlan')?.addEventListener('click',skipDinoPlan);
+$('#openCapuSettings')?.addEventListener('click',e=>openCapuSettings('game',e.currentTarget));
+$('#openCapuGuideFromPlan')?.addEventListener('click',e=>openCapuSettings('guide',e.currentTarget));
+$('#chatOpenPreferences')?.addEventListener('click',e=>openCapuSettings('online',e.currentTarget));
+$('#capuGuideFirstWalk')?.addEventListener('click',openCapuFirstWalk);
+$('#closeCapuSettings')?.addEventListener('click',()=>closeCapuSettings());
+$('#capuSettings')?.addEventListener('click',e=>{
+ if(e.target===e.currentTarget){closeCapuSettings();return;}
+ const tab=e.target.closest('[data-capu-settings]');if(tab)showCapuSettingsTab(tab.dataset.capuSettings);
+});
 $('#dinoAlbum')?.addEventListener('toggle',renderDinoAlbum);$('#openDinoNeeds')?.addEventListener('click',openNeedsPanel);$('#closeDinoNeeds')?.addEventListener('click',closeNeedsPanel);
 $('#dinoSoundToggle')?.addEventListener('change',event=>{
  dinoSoundEnabled=event.target.checked;
