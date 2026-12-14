@@ -586,18 +586,48 @@ function openNeedsPanel(){
  dinoNeedElements($('#dinoNeedDetails'),getDinoNeeds());renderDinoBond();renderDinoAlbum();syncDinoAudioSetting();syncDinoEffectsSetting();
  panel.hidden=false;const body=panel.querySelector('.dino-status-scroll');if(body)body.scrollTop=0;$('#closeDinoNeeds')?.focus({preventScroll:true});syncTelegramBackButton();
 }
+let capuFeedbackToken=null,capuFeedbackBusy=false;
+function refreshCapuFeedback(){
+ const form=$('#capuFeedbackForm');if(!form)return;
+ const text=$('#capuFeedbackText'),status=$('#capuFeedbackStatus');
+ $('#capuFeedbackCount').textContent=text.value.length+' / 1.000';
+ $('#capuFeedbackSend').disabled=capuFeedbackBusy||!capuOnlineAccount()||text.value.trim().length<8;
+ if(!capuOnlineAccount())status.textContent='Conecta tu cuenta de CapuRex para enviar el mensaje.';
+ else if(status.textContent==='Conecta tu cuenta de CapuRex para enviar el mensaje.')status.textContent='';
+}
+async function sendCapuFeedback(event){
+ event.preventDefault();
+ const kind=$('#capuFeedbackKind'),text=$('#capuFeedbackText'),status=$('#capuFeedbackStatus'),message=text.value.trim();
+ if(capuFeedbackBusy||!capuOnlineAccount()||message.length<8||message.length>1000)return;
+ const value=kind.value,fingerprint=value+'\n'+message;
+ if(capuFeedbackToken?.fingerprint!==fingerprint)capuFeedbackToken={fingerprint,nonce:crypto.randomUUID()};
+ capuFeedbackBusy=true;refreshCapuFeedback();kind.disabled=true;text.readOnly=true;
+ status.textContent='Enviando…';
+ try{
+  const res=await fetch('/api/game/feedback',{method:'POST',headers:apiHeaders(),body:JSON.stringify({kind:value,message,nonce:capuFeedbackToken.nonce}),signal:globalThis.AbortSignal?.timeout?.(8500)});
+  const data=await res.json();
+  if(!res.ok||!data?.ok||!/^\w{12}$/.test(data.ref||''))throw Error(data?.error||'No se pudo enviar.');
+  text.value='';capuFeedbackToken=null;status.textContent='Mensaje recibido. Gracias por ayudar a mejorar CapuRex. Ref. '+data.ref;
+ }catch(err){
+  status.textContent=(err?.name==='TimeoutError'||err?.name==='TypeError'?'No hay conexión con el buzón.':err.message||'No se pudo enviar.')+' Tu texto sigue aquí.';
+ }finally{
+  capuFeedbackBusy=false;kind.disabled=false;text.readOnly=false;refreshCapuFeedback();
+ }
+}
+
 let capuSettingsOpener=null;
 function showCapuSettingsTab(tab){
- if(!['game','online','guide'].includes(tab))return;
+ if(!['game','online','guide','feedback'].includes(tab))return;
  for(const button of document.querySelectorAll('[data-capu-settings]')){
   const shown=button.dataset.capuSettings===tab;
   button.setAttribute('aria-pressed',String(shown));
   document.getElementById(button.getAttribute('aria-controls')).hidden=!shown;
  }
- $('#capuSettingsTitle').textContent=tab==='guide'?'📘 Cómo jugar':'⚙️ Ajustes';
+ $('#capuSettingsTitle').textContent=tab==='guide'?'📘 Cómo jugar':tab==='feedback'?'📬 Sugerencias y fallos':'⚙️ Ajustes';
  $('#capuSettings .capu-settings-body').scrollTop=0;
  if(tab==='online'){loadSocialSettings();loadChatAlerts();}
  else if(tab==='game'){syncDinoAudioSetting();syncDinoEffectsSetting();}
+ else if(tab==='feedback')refreshCapuFeedback();
 }
 function openCapuSettings(tab='game',trigger=null){
  const panel=$('#capuSettings');if(!panel)return;
@@ -15520,6 +15550,8 @@ $('#openCapuSettings')?.addEventListener('click',e=>openCapuSettings('game',e.cu
 $('#openCapuGuideFromPlan')?.addEventListener('click',e=>openCapuSettings('guide',e.currentTarget));
 $('#chatOpenPreferences')?.addEventListener('click',e=>openCapuSettings('online',e.currentTarget));
 $('#capuGuideFirstWalk')?.addEventListener('click',openCapuFirstWalk);
+$('#capuFeedbackForm')?.addEventListener('submit',sendCapuFeedback);
+$('#capuFeedbackText')?.addEventListener('input',refreshCapuFeedback);
 $('#closeCapuSettings')?.addEventListener('click',()=>closeCapuSettings());
 $('#capuSettings')?.addEventListener('click',e=>{
  if(e.target===e.currentTarget){closeCapuSettings();return;}
