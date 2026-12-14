@@ -8996,7 +8996,7 @@ async function loadPrivateHistory(thread,older=false){
 function comparePrivateHistory(a,b){return a.at-b.at||(a.id<b.id?-1:a.id>b.id?1:0);}
 const CAPU_VOICE_LIMIT=30000,CAPU_VOICE_MAX=260000,CAPU_VOICE_MIMES=['audio/webm;codecs=opus','audio/ogg;codecs=opus','audio/mp4'];
 let voiceNotesAllowed=false,voicePeerUid=null,voicePilotAdmin=false,voicePilotPending=false,voiceTake=null,voiceDraft=null,voiceOpening=0,voiceSending=false,voiceEpoch=0;
-let voicePlaybackUrl=null,voicePlaybackSeq=0;
+let voicePlayback=null;
 function currentVoiceFriend(scoped=true){
  const other=dinoWhisperTargets().find(p=>p.uid===whisperPartner&&!p.readOnly);
  return other&&(!scoped||other.uid===voicePeerUid)&&/^[a-f0-9]{20}$/.test(other.friendId??'')&&(other.friend||friendState.get(other.friendId)?.friend==='friends')&&!privateBlockedPeers.has(other.uid)?other:null;
@@ -9046,11 +9046,19 @@ function stopVoiceTake(cancel=false){
  if(t.rec.state!=='inactive'){try{t.rec.stop();}catch(_){}}
  t.stream.getTracks().forEach(track=>track.stop());
 }
+function syncVoicePlaybackButtons(){
+ for(const button of $('#privateChatLog')?.querySelectorAll('[data-voice-note]')??[]){
+  const phase=voicePlayback?.id===button.dataset.voiceNote?voicePlayback.phase:'';
+  const label=phase==='loading'?'Cancelar carga':phase==='playing'||phase==='starting'?'Parar nota':'Escuchar nota';
+  if(button.textContent!==label)button.textContent=label;
+ }
+}
 function resetVoicePlayback(){
  const audio=$('#dinoVoicePlayback');if(!audio)return;
- ++voicePlaybackSeq;audio.pause();audio.removeAttribute('src');audio.load();
- if(voicePlaybackUrl)URL.revokeObjectURL(voicePlaybackUrl);
- voicePlaybackUrl=null;$('#dinoVoicePlaybackBox').hidden=true;
+ const note=voicePlayback;voicePlayback=null;
+ note?.abort?.abort();audio.pause();audio.removeAttribute('src');audio.load();
+ if(note?.url)URL.revokeObjectURL(note.url);
+ syncVoicePlaybackButtons();
 }
 function discardVoiceDraft(){
  const audio=$('#dinoVoicePreview');if(!audio)return;
@@ -9132,28 +9140,46 @@ async function sendVoiceNote(){
  }catch(e){if(voiceDraft===draft)voiceNotice((e.message||'No se pudo enviar.')+' La nota sigue aquí.');}
  finally{voiceSending=false;syncVoiceNoteControls();}
 }
-async function openVoiceNote(id){
- if(!voiceNotesAllowed||voiceOpening||voiceTake||!/^[a-f0-9-]{36}$/.test(id))return;
- resetVoicePlayback();
- const seq=voicePlaybackSeq,peer=whisperPartner,audio=$('#dinoVoicePlayback');
- const current=()=>seq===voicePlaybackSeq&&voiceNotesAllowed&&whisperPartner===peer&&!document.hidden&&!$('#privateChatOverlay').hidden;
- $('#dinoVoicePreview')?.pause();
- voiceNotice('Cargando nota de voz…');
+async function playLoadedVoiceNote(note){
+ const audio=$('#dinoVoicePlayback');
+ const current=()=>voicePlayback===note&&voiceNotesAllowed&&whisperPartner===note.peer&&!document.hidden&&!$('#privateChatOverlay').hidden;
+ if(!current())return;
+ note.phase='starting';syncVoicePlaybackButtons();
  try{
-  const res=await fetch('/api/social/private-inbox?audio='+encodeURIComponent(id),{headers:apiHeaders(),cache:'no-store',signal:globalThis.AbortSignal?.timeout?.(8500)});
+  await audio.play();
+  if(current()){note.phase='playing';syncVoicePlaybackButtons();voiceNotice('');}
+ }catch(error){
+  if(!current())return;
+  if(error?.name==='NotAllowedError'){
+   note.phase='retry';syncVoicePlaybackButtons();
+   voiceNotice('Toca Escuchar nota para empezar el audio.');
+  }else{resetVoicePlayback();voiceNotice('No se pudo reproducir la nota.');}
+ }
+}
+async function toggleVoiceNote(id){
+ if(!voiceNotesAllowed||voiceOpening||voiceTake||!/^[a-f0-9-]{36}$/.test(id))return;
+ if(voicePlayback?.id===id){
+  if(voicePlayback.phase==='retry'){void playLoadedVoiceNote(voicePlayback);return;}
+  resetVoicePlayback();voiceNotice('');return;
+ }
+ resetVoicePlayback();$('#dinoVoicePreview')?.pause();
+ const note={id,peer:whisperPartner,phase:'loading',url:null,abort:new AbortController()};
+ voicePlayback=note;syncVoicePlaybackButtons();voiceNotice('Cargando nota de voz…');
+ const current=()=>voicePlayback===note&&voiceNotesAllowed&&whisperPartner===note.peer&&!document.hidden&&!$('#privateChatOverlay').hidden;
+ const timeout=setTimeout(()=>note.abort?.abort(),8500);
+ try{
+  const res=await fetch('/api/social/private-inbox?audio='+encodeURIComponent(id),{headers:apiHeaders(),cache:'no-store',signal:note.abort.signal});
   if(!res.ok)throw Error('Nota no disponible.');
   const blob=await res.blob();
   if(!current())return;
   if(!/^audio\/(ogg|webm|mp4)$/.test(blob.type)||!blob.size||blob.size>CAPU_VOICE_MAX)throw Error('Audio no compatible.');
-  voicePlaybackUrl=URL.createObjectURL(blob);audio.src=voicePlaybackUrl;$('#dinoVoicePlaybackBox').hidden=false;
-  // Playback only follows a tap on this note, never receiving a message or opening the chat.
-  try{
-   await audio.play();
-   if(current())voiceNotice('');
-  }catch(error){
-   if(current())voiceNotice(error?.name==='NotAllowedError'?'Pulsa ▶ en el reproductor para escuchar la nota.':'No se pudo reproducir la nota.');
+  note.url=URL.createObjectURL(blob);$('#dinoVoicePlayback').src=note.url;
+  void playLoadedVoiceNote(note);
+ }catch(error){
+  if(current()){
+   resetVoicePlayback();voiceNotice(error?.name==='AbortError'?'La nota tardó en cargar. Vuelve a tocarla.':error.message||'No pude abrir el audio.');
   }
- }catch(e){if(current())voiceNotice(e.message||'No pude abrir el audio.');}
+ }finally{clearTimeout(timeout);note.abort=null;}
 }
 
 function renderWhisperChat(scroll='keep'){
@@ -9169,12 +9195,13 @@ function renderWhisperChat(scroll='keep'){
   line.className='chat-line';name.textContent=socialPetLabel(event.from);body.textContent=': '+event.text;
   line.append(name,body);
   if(voiceNotesAllowed&&event.audio===event.id&&/^[a-f0-9-]{36}$/.test(event.id)){
-   const play=makeSocialButton('Escuchar nota',()=>openVoiceNote(event.id));play.className='dino-voice-open';line.append(play);
+   const play=document.createElement('button');play.type='button';play.className='dino-voice-open';play.dataset.voiceNote=event.id;play.textContent='Escuchar nota';
+   play.addEventListener('click',()=>void toggleVoiceNote(event.id));line.append(play);
   }
   log.append(line);
  }
  log.scrollTop=scroll==='prepend'?top+log.scrollHeight-height:scroll==='bottom'||atBottom?log.scrollHeight:top;
- renderPrivateHistoryControls();markOpenPrivateThread();
+ syncVoicePlaybackButtons();renderPrivateHistoryControls();markOpenPrivateThread();
 }
 function syncWhisperTargets(force=false){
  const panel=$('#privateChatOverlay'),picker=$('#privateChatTarget');
@@ -15639,7 +15666,7 @@ $('#dinoVoiceRecord')?.addEventListener('click',startVoiceNote);
 $('#dinoVoiceStop')?.addEventListener('click',()=>stopVoiceTake());
 $('#dinoVoiceSend')?.addEventListener('click',sendVoiceNote);
 $('#dinoVoiceDiscard')?.addEventListener('click',()=>{discardVoiceDraft();voiceNotice('Nota descartada.');});
-$('#dinoVoicePlaybackClose')?.addEventListener('click',()=>{resetVoicePlayback();if(!voiceOpening&&!voiceTake&&!voiceDraft&&!voiceSending)voiceNotice('');});
+$('#dinoVoicePlayback')?.addEventListener('ended',()=>{if($('#dinoVoicePlayback')?.ended&&voicePlayback)resetVoicePlayback();});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){++voiceEpoch;voiceOpening=0;stopVoiceTake(true);voiceTake=null;resetVoicePlayback();syncVoiceNoteControls();}});
 window.addEventListener('pagehide',resetVoiceNoteTools);
 async function openOnlineShortcut(mode){
