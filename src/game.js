@@ -871,7 +871,7 @@ function writeDinoPlaceVisit(memory,key,today){
 const ROAD_CHALLENGES=Object.freeze({
  gym:{place:'road-right-gym',icon:'🪵',name:'Salto de troncos',detail:'Salta cuando el marcador entre en la franja verde. Acierta 3 de 4.'},
  butterfly:{place:'road-left-butterfly',icon:'🦋',name:'Escondite de mariposas',detail:'Mira en qué flores se posan las mariposas y tócalas en el mismo orden.'},
- water:{place:'road-right-water',icon:'💧',name:'Canales de agua',detail:'Toca los canales para girarlos y lleva el agua desde la fuente hasta la charca. Tres tableros, sin cronómetro.'}
+ water:{place:'road-right-water',icon:'💧',name:'Canales de agua',detail:'Gira los canales para unir la fuente de arriba a la izquierda con la charca de abajo a la derecha. Hay 3 circuitos, sin cronómetro.'}
 });
 const WATER_BOARD_SOLUTIONS=Object.freeze([
  Object.freeze([10,12,5,6,3,12,9,10,3]),
@@ -884,7 +884,9 @@ function rotateWaterPipe(mask,turns=1){
  return mask;
 }
 function waterPipeFlow(board){
- if(!Array.isArray(board)||board.length!==9||!(board[0]&8))return {wet:[],solved:false};
+ if(!Array.isArray(board)||board.length!==9)return {wet:[],solved:false,inlet:false,outlet:false};
+ const inlet=!!(board[0]&9),outlet=!!(board[8]&6);
+ if(!inlet)return {wet:[],solved:false,inlet,outlet};
  const wet=new Set([0]),queue=[0];
  for(let i=0;i<queue.length;i++){
   const pos=queue[i],mask=board[pos],col=pos%3,row=Math.floor(pos/3);
@@ -893,13 +895,19 @@ function waterPipeFlow(board){
    wet.add(other);queue.push(other);
   }
  }
- return {wet:[...wet],solved:wet.has(8)&&!!(board[8]&2)};
+ return {wet:[...wet],solved:wet.has(8)&&outlet,inlet,outlet};
 }
 function newWaterBoard(round,rng=Math.random){
  const source=WATER_BOARD_SOLUTIONS[round]??WATER_BOARD_SOLUTIONS[0];
  const board=source.map(p=>rotateWaterPipe(p,Math.min(3,Math.max(0,Math.floor(rng()*4)))));
  // Always begin unsolved, even if a shuffle happened to preserve a valid route.
- if(waterPipeFlow(board).solved){while(board[0]&8)board[0]=rotateWaterPipe(board[0]);}
+ if(waterPipeFlow(board).solved){
+  for(let i=0;i<board.length;i++){
+   const before=board[i];for(let turn=1;turn<4;turn++){
+    board[i]=rotateWaterPipe(before,turn);if(!waterPipeFlow(board).solved)return board;
+   }board[i]=before;
+  }
+ }
  return board;
 }
 function pipeSvg(ns='http://www.w3.org/2000/svg'){
@@ -961,7 +969,7 @@ function readDinoAlbum(raw,today,habits=[]){
  const planted=raw?.homeTreeAt,homeTreeAt=Number.isSafeInteger(planted)&&planted>=946684800000&&careCalendarDay(planted)<=today?planted:null;
  const stage=raw?.albumAge,marks=raw?.albumMilestones;
  const albumMilestones=Array.from({length:3},(_,i)=>validDay(marks?.[i])?marks[i]:null);
- return {albumDays,albumMilestones,...(Object.keys(postcardCollection).length?{postcardCollection}:{}),...(roadDiscoveries?{roadDiscoveries}:{}),...(roadChallengeAlbum.length?{roadChallengeAlbum}:{}),...(postcardAlbum.length?{postcardAlbum}:{}),...(albumNeighbors.length?{albumNeighbors}:{}),...(albumPlaces&&Object.keys(albumPlaces).length?{albumPlaces}:{}),...(albumFirefly?{albumFirefly}:{}),...(albumLakeStone?{albumLakeStone}:{}),...(albumCrystal?{albumCrystal}:{}),...(albumLunaRace?{albumLunaRace}:{}),...(albumFossils?{albumFossils}:{}),...(albumCoopFossils?{albumCoopFossils}:{}),...(albumObsidian?{albumObsidian}:{}),...(albumHerd?{albumHerd,...(raw.albumHerdLook===true?{albumHerdLook:true}:{})}:{}),...(albumPteroTrail?{albumPteroTrail}:{}),...(homeTreeAt?{homeTreeAt}:{}),...(albumMudTrail?{albumMudTrail}:{}),...(albumGardenNook?{albumGardenNook}:{}),albumAge:Number.isInteger(stage)&&stage>=0&&stage<=3?stage:null};
+ return {albumDays,albumMilestones,...(readWaterCheckpoint(raw?.roadWaterCheckpoint)?{roadWaterCheckpoint:readWaterCheckpoint(raw.roadWaterCheckpoint)}:{}),...(Object.keys(postcardCollection).length?{postcardCollection}:{}),...(roadDiscoveries?{roadDiscoveries}:{}),...(roadChallengeAlbum.length?{roadChallengeAlbum}:{}),...(postcardAlbum.length?{postcardAlbum}:{}),...(albumNeighbors.length?{albumNeighbors}:{}),...(albumPlaces&&Object.keys(albumPlaces).length?{albumPlaces}:{}),...(albumFirefly?{albumFirefly}:{}),...(albumLakeStone?{albumLakeStone}:{}),...(albumCrystal?{albumCrystal}:{}),...(albumLunaRace?{albumLunaRace}:{}),...(albumFossils?{albumFossils}:{}),...(albumCoopFossils?{albumCoopFossils}:{}),...(albumObsidian?{albumObsidian}:{}),...(albumHerd?{albumHerd,...(raw.albumHerdLook===true?{albumHerdLook:true}:{})}:{}),...(albumPteroTrail?{albumPteroTrail}:{}),...(homeTreeAt?{homeTreeAt}:{}),...(albumMudTrail?{albumMudTrail}:{}),...(albumGardenNook?{albumGardenNook}:{}),albumAge:Number.isInteger(stage)&&stage>=0&&stage<=3?stage:null};
 }
 function writeDinoAlbumMoment(memory,kind,today){
  if(!Object.hasOwn(DINO_ALBUM,kind))return memory;
@@ -9141,12 +9149,13 @@ function openRoadChallenge(kind){
  $('#dinoRoadTitle').textContent=def.icon+' '+def.name;$('#dinoRoadHow').textContent=def.detail;
  $('#dinoRoadGym').hidden=kind!=='gym';$('#dinoRoadGarden').hidden=kind!=='butterfly';$('#dinoRoadWater').hidden=kind!=='water';
  $('#dinoRoadPractice').checked=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches===true;
+ if(kind==='water'){run.round=readWaterCheckpoint(careMemory.roadWaterCheckpoint);run.score=run.round;}
  paintRoadChallenge(run);
  syncTelegramBackButton();$('#dinoRoadStart').focus({preventScroll:true});
 }
 function paintRoadChallenge(run){
  const intro=run.state==='intro',result=run.state==='result',isGym=run.kind==='gym',isWater=run.kind==='water';
- const start=$('#dinoRoadStart');start.hidden=!intro&&!result;start.textContent=result?'Volver a jugar':'Empezar';
+ const start=$('#dinoRoadStart');start.hidden=!intro&&!result;start.textContent=result?'Volver a jugar':intro&&run.kind==='water'&&run.round?'Continuar desde el circuito '+(run.round+1):'Empezar';
  $('#dinoRoadPracticeRow').hidden=!isGym||!intro&&!result;
  $('#dinoRoadJump').hidden=!isGym||intro||result;
  $('#dinoRoadBar').hidden=!isGym||intro||result||run.practice;
@@ -9181,7 +9190,9 @@ function beginRoadChallenge(){
   }
   if(!run.practice)run.raf=requestAnimationFrame(draw);
   paintRoadChallenge(run);$('#dinoRoadJump').focus({preventScroll:true});
- }else if(run.kind==='water')beginWaterBoard(run);else newRoadFlowerRound(run);
+ }else if(run.kind==='water'){
+  run.round=readWaterCheckpoint(careMemory.roadWaterCheckpoint);run.score=run.round;beginWaterBoard(run);
+ }else newRoadFlowerRound(run);
 }
 function roadGymJump(){
  const run=roadChallenge,now=performance.now();
@@ -9255,6 +9266,23 @@ function bindRoadChallenges(){
  board?.addEventListener('click',e=>{const b=e.target.closest('button[data-street-flower]');if(b&&!b.disabled)chooseRoadFlower(Number(b.dataset.streetFlower));});
 }
 
+function readWaterCheckpoint(value){return Number.isInteger(value)&&value>=1&&value<=2?value:0;}
+function waterPipeFeedback(board){
+ const flow=waterPipeFlow(board);
+ if(!flow.inlet)return 'Gira la primera pieza hasta conectarla a la fuente.';
+ if(!flow.wet.includes(8))return 'Sigue uniendo los canales hasta que el agua llegue a la última pieza.';
+ if(!flow.outlet)return 'El agua ya llegó al final. Gira la última pieza para conectarla con la charca.';
+ return '✓ Agua en la charca.';
+}
+function updateWaterPipeIndicators(run,flow){
+ const wrap=$('#dinoWaterPuzzle');
+ wrap.dataset.source=String(!!flow.inlet);
+ wrap.dataset.exit=String(!!flow.outlet);
+ wrap.dataset.full=String(!!flow.solved);
+ const status=$('#dinoWaterProgressHelp');
+ if(status)status.textContent=run.state==='result'?'✓ Tres charcas llenas.':run.state==='pipe-win'?'✓ Circuito '+run.round+' de 3 completado.':waterPipeFeedback(run.waterBoard);
+}
+
 function beginWaterBoard(run){
  if(!roadChallengeValid(run))return;
  run.waterStart=newWaterBoard(run.round);run.waterBoard=[...run.waterStart];run.state='pipes';
@@ -9262,12 +9290,13 @@ function beginWaterBoard(run){
  paintRoadChallenge(run);$('#dinoWaterBoard button')?.focus({preventScroll:true});
 }
 function paintWaterBoard(run){
- const play=run.state==='pipes',linked=run.state==='pipe-win',open=play||linked;
+ const play=run.state==='pipes',linked=run.state==='pipe-win',open=play||linked||run.state==='result'&&waterPipeFlow(run.waterBoard).solved;
  $("#dinoRoadWaterDrink").hidden=run.state!=="intro"&&run.state!=="result";
  $('#dinoWaterPuzzle').hidden=!open;$('#dinoWaterNext').hidden=!linked;
  $('#dinoWaterReset').hidden=!play;
  let water={wet:[],solved:false};
  if(run.waterBoard)water=waterPipeFlow(run.waterBoard);
+ updateWaterPipeIndicators(run,water);
  for(const btn of $('#dinoWaterBoard').querySelectorAll('button')){
   const i=+btn.dataset.waterTile,mask=run.waterBoard?.[i]??0,wet=water.wet.includes(i);
   btn.dataset.wet=String(wet);btn.disabled=!play;
@@ -9286,8 +9315,9 @@ function turnWaterTile(index){
  run.waterBoard[index]=rotateWaterPipe(run.waterBoard[index]);notePetInteraction();
  if(waterPipeFlow(run.waterBoard).solved){
   run.round++;run.score=run.round;showPetThought('💦');
+  careMemory={...careMemory,roadWaterCheckpoint:readWaterCheckpoint(run.round)};
   if(run.round===3){finishRoadChallenge(run,true);return;}
-  run.state='pipe-win';run.message='¡El agua ha llegado a la charca!';
+  saveProgress();run.state='pipe-win';run.message='¡El agua ha llegado a la charca!';
   paintRoadChallenge(run);$('#dinoWaterNext').focus({preventScroll:true});return;
  }
  paintWaterBoard(run);
@@ -9875,7 +9905,7 @@ function updateFriendInboxBell(){
  const label=$('#gameInboxLabel'),bell=$('#gameInboxBell');if(label&&label.textContent!=='Avisos')label.textContent='Avisos';
  if(bell){bell.dataset.pending=String(count>0);bell.setAttribute('aria-label',count?'Avisos: '+unread+' sin leer y '+pending+' por responder':'Avisos');}
 }
-function openFriendInbox(){openSocialHub('inbox');renderPrivateInboxBadges();refreshPrivateInbox(true);watchVisiblePlotRows();requestAnimationFrame(()=>$('#inboxQuickSummary')?.scrollIntoView?.({block:'start'}));}
+function openFriendInbox(){openSocialHub('inbox');renderPrivateInboxBadges();refreshPrivateInbox(true);watchVisiblePlotRows();const panel=$('#socialInboxPanel');if(panel)panel.scrollTop=0;}
 async function resolveFriendInbox(entry,accept){
  if(friendInboxWrite)return;friendInboxWrite=true;friendInboxRevision++;
  const status=$('#friendInboxStatus');
@@ -10159,7 +10189,7 @@ function watchVisiblePlotRows(){
    }else plotVisibleSince.delete(id);
   }
   schedulePlotSeen();
- },{root:null,threshold:[.65]});
+ },{root,threshold:[.65]});
  for(const row of box.querySelectorAll('li[data-unread=true][data-plot-notice-id]'))plotRowObserver.observe(row);
 }
 async function markPlotInboxRead(ids=null,explicit=true){
@@ -10197,26 +10227,46 @@ function renderPlotInbox(events){
  if(box&&renderPlotList(box,events,true))watchVisiblePlotRows();
 }
 function renderPlotList(list,events,showDoor=true){
- const signature=JSON.stringify(events);if(list.dataset.events===signature)return false;list.dataset.events=signature;list.replaceChildren();
- const clock=new Intl.DateTimeFormat('es',{dateStyle:'short',timeStyle:'short'});
+ const content=JSON.stringify(events.map(({read,...item})=>item)),complete=JSON.stringify(events);
+ if(list.dataset.events===complete)return false;
+ list.dataset.events=complete;
+ const unread=new Set(events.filter(e=>e.read===false).map(e=>e.id));
+ if(list.dataset.plotContent===content&&list.children.length){
+  // Read receipts must not remove the nodes underneath an ongoing swipe.
+  for(const row of list.children)if(row.dataset.plotNoticeId)
+   row.dataset.unread=String(unread.has(row.dataset.plotNoticeId));
+  return true;
+ }
+ const scroll=list.closest('#socialInboxPanel'),scrollTop=scroll?.scrollTop??0,top=scroll?.getBoundingClientRect().top??0;
+ const anchor=scrollTop>8?[...list.children].find(r=>r.dataset.plotNoticeId&&r.getBoundingClientRect().bottom>top):null;
+ const anchorId=anchor?.dataset.plotNoticeId,anchorY=anchor?.getBoundingClientRect().top;
+ const priorFocus=list.contains(document.activeElement)?document.activeElement.closest('li')?.dataset.plotNoticeId:null;
+ list.dataset.plotContent=content;
+ const bodyList=document.createDocumentFragment(),clock=new Intl.DateTimeFormat('es',{dateStyle:'short',timeStyle:'short'});
  for(const item of events){
   const li=document.createElement('li'),from=document.createElement('b'),body=document.createElement('span');
   from.textContent=(item.kind==='gift'?'💐 ':item.kind==='apple'?'🍎 ':item.kind==='note'?'✉️ ':'')+item.from+' ';
   body.textContent=(plotLogVerbs[item.kind]||'dejó un detalle')+(['note','compliment','affection'].includes(item.kind)&&item.text?' · '+item.text:'');
   li.append(from,body);if(Number.isFinite(item.at)){const ts=document.createElement('small');ts.textContent=' · '+clock.format(item.at);li.append(ts);}
-  if(item.read===false)li.dataset.unread='true';
-  if(item.id)li.dataset.plotNoticeId=item.id;
+  if(item.id){li.dataset.plotNoticeId=item.id;li.dataset.unread=String(unread.has(item.id));}
   if(showDoor&&item.door)li.append(makeSocialButton('Hablar en privado',async()=>{
    await refreshPrivateInbox(true);
    const peer=inboxFriends.find(p=>p.friendId===item.door);
-   if(item.id&&!item.read)void markPlotInboxRead([item.id]);
+   if(item.id)void markPlotInboxRead([item.id]);
    if(peer)openPrivateChat(peer.uid);else toast('Esta conversación ya no está disponible.');
   }));
-  list.append(li);
+  bodyList.append(li);
  }
- if(!list.children.length){const li=document.createElement('li');li.textContent='No hay visitas ni detalles en los últimos 7 días.';list.append(li);}
+ if(!bodyList.children.length){const li=document.createElement('li');li.textContent='No hay visitas ni detalles en los últimos 7 días.';bodyList.append(li);}
+ list.replaceChildren(bodyList);
+ if(scroll&&scrollTop>8){
+  const replacement=anchorId?[...list.children].find(r=>r.dataset.plotNoticeId===anchorId):null;
+  scroll.scrollTop=replacement&&Number.isFinite(anchorY)?scroll.scrollTop+replacement.getBoundingClientRect().top-anchorY:scrollTop;
+ }
+ if(priorFocus)[...list.children].find(r=>r.dataset.plotNoticeId===priorFocus)?.querySelector('button')?.focus({preventScroll:true});
  return true;
 }
+
 function loadPlotInbox(force=false){
  if(hiddenAt||document.hidden||!capuOnlineAccount()||!force&&!onlineRegistered)return Promise.resolve(false);
  if(plotInboxWrite)return plotInboxWrite;
@@ -10233,6 +10283,11 @@ async function loadMyPlotNotes(){
  else list.textContent='No se pudo cargar la actividad de tu Tierra.';
 }
 $('#plotInboxRead')?.addEventListener('click',()=>void markPlotInboxRead());
+$('#jumpToPlotInbox')?.addEventListener('click',()=>{
+ const panel=$('#socialInboxPanel'),target=$('#plotInboxTitle');if(!panel||!target)return;
+ panel.scrollTop+=target.getBoundingClientRect().top-panel.getBoundingClientRect().top-6;
+ target.focus({preventScroll:true});
+});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)resetPlotSeen();else if(friendInboxOpen())watchVisiblePlotRows();});
 function drawShelterGift(scene){
  const gift=(guestShelter?guestShelter.giftAt:plotInboxEvents.find(e=>e.kind==='gift')?.at)||0;
