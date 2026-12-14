@@ -2958,8 +2958,8 @@ function renderPostcardGallery(){
    body.append(name,subtitle,stamp);
    if(!date||ready){
     const btn=document.createElement('button');btn.type='button';btn.dataset.galleryCard=key;
-    btn.textContent=ready?'📸 Guardar':'Ir →';btn.disabled=!active;
-    btn.setAttribute('aria-label',(ready?'Guardar postal en ':'Ir a ')+place);body.append(btn);
+    btn.textContent=ready?'Ver en el juego':'Ir →';btn.disabled=!active;
+    btn.setAttribute('aria-label',(ready?'Volver al juego para guardar la postal en ':'Ir a ')+place);body.append(btn);
    }
    item.append(art,body);list.append(item);
   }
@@ -2981,7 +2981,7 @@ function goToAlbumPostcard(key){
  const daily=currentPostcardStops().some(s=>s.key===key&&!s.done&&s.here);
  if(careMemory.postcardCollection?.[key]&&!daily)return;
  closeNeedsPanel();
- if(captureAlbumPostcard(key))return;
+ if(canTakePostcard(key)){syncPostcardShortcut();return;}
  const place=postcardTarget(key);
  if(place)travelToDinoSpot({...place,postcardKey:key},place.title);
 }
@@ -3044,9 +3044,9 @@ function usePostcardStop(id,key){
  if(!item||item.done||!item.place)return;
  if(isSleeping){toast('🌙 Despierta a Dino antes de salir.');return;}
  closeDailyMissions();
- if(item.here){capturePostcard(id,key);return;}
+ if(item.here){syncPostcardShortcut();return;}
  // The public fountain can be visited in solo mode too; do not require a live login.
- travelToDinoSpot(item.place,item.place.title);
+ travelToDinoSpot({...item.place,postcardKey:key},item.place.title);
 }
 function renderPostcardMissions(){
  const host=$('#dinoPostcardRoutes');
@@ -3062,8 +3062,8 @@ function renderPostcardMissions(){
    const li=document.createElement('li'),labels=document.createElement('div'),name=document.createElement('b'),detail=document.createElement('small'),btn=document.createElement('button');
    name.textContent=item.place.title;detail.textContent=DINO_POSTCARD_NOTES[item.key];labels.append(name,detail);li.append(labels);
    btn.type='button';btn.dataset.postcardRoute=id;btn.dataset.postcardPlace=item.key;
-   btn.disabled=disabled||item.done;btn.textContent=item.done?'✓ Guardada':item.here?'📸 Guardar':'Ir →';
-   btn.setAttribute('aria-label',(item.done?'Postal guardada en ':item.here?'Guardar postal en ':'Ir a ')+item.place.title);
+   btn.disabled=disabled||item.done;btn.textContent=item.done?'✓ Guardada':item.here?'Ver en el juego':'Ir →';
+   btn.setAttribute('aria-label',(item.done?'Postal guardada en ':item.here?'Volver al juego para guardar la postal en ':'Ir a ')+item.place.title);
    li.append(btn);list.append(li);
   }
   if(n===3){const p=document.createElement('p');p.className='dino-festival-context';p.textContent='✓ Sello de esta ruta guardado en Recuerdos.';box.append(p);}
@@ -7332,7 +7332,7 @@ function addPetChatMessage(role,content){const log=$('#petChatLog');if(!log)retu
 async function loadPetChat(){const log=$('#petChatLog');if(!log||log.dataset.loaded==='1')return;log.innerHTML='<div class="pet-chat-empty">💚 Recuperando vuestra conversación…</div>';try{const r=await fetch('/api/chat/history',{headers:apiHeaders()});if(!r.ok)throw Error('No se pudo recuperar el historial.');const d=await r.json();log.innerHTML='';(d.messages||[]).forEach(m=>addPetChatMessage(m.role,m.content));if(!log.children.length){const empty=document.createElement('div');empty.className='pet-chat-empty';empty.textContent='💚 Aquí empieza vuestra conversación.';log.append(empty);}log.dataset.loaded='1';}catch(e){log.innerHTML='<div class="pet-chat-empty">No se pudo cargar el chat. Ábrelo desde Telegram y vuelve a intentarlo.</div>';}}
 async function sendPetChat(){const input=$('#petChatText'),send=$('#petChatSend'),message=input?.value.trim();if(!message||send?.disabled)return;if(!capuOnlineAccount()){toast('Conecta tu cuenta de CapuRex para hablar con tu mascota.');return;}input.value='';send.disabled=true;addPetChatMessage('user',message);const log=$('#petChatLog'),typing=document.createElement('div');typing.className='pet-chat-typing';typing.textContent='🦖 '+petName+' está pensando…';log.append(typing);log.scrollTop=log.scrollHeight;try{const r=await fetch('/api/chat',{method:'POST',headers:apiHeaders(),body:JSON.stringify({message,memory:dinoConversationMemory()})});const d=await r.json();if(!r.ok)throw Error(d.error||'No se pudo enviar el mensaje.');typing.remove();addPetChatMessage('assistant',d.reply||'¡Estoy aquí contigo! 💚');meters.happiness=Math.min(100,meters.happiness+2);refreshMood();saveProgress();}catch(e){typing.remove();addPetChatMessage('assistant','Uy, he perdido un momento la conexión. ¿Me lo repites? 💚');}finally{send.disabled=false;input.focus();}}
 function openSocialHub(tab='players',focusTo=''){closePrivateChat();const hub=$('#socialHub');if(!hub)return;closePlazaChat();hub.hidden=false;switchSocialTab(tab);syncTelegramBackButton();if(focusTo)requestAnimationFrame(()=>$('#'+focusTo)?.scrollIntoView?.({block:'start'}));if(tab==='pet'){ $('#petChatName').textContent=petName;loadPetChat();$('#petChatText').focus();}}
-function switchSocialTab(tab){document.querySelectorAll('[data-social-tab]').forEach(b=>b.classList.toggle('active',b.dataset.socialTab===tab));$('#socialInboxPanel').hidden=tab!=='inbox';if(tab==='inbox'){loadFriendInbox(true);loadOnlineMeetInbox(true);loadPlotInbox(true);}$('#petSocialPanel').hidden=tab!=='pet';$('#playersSocialPanel').hidden=tab!=='players';$('#inviteSocialPanel').hidden=tab!=='invite';$('#privacySocialPanel').hidden=tab!=='privacy';$('#landSocialPanel').hidden=tab!=='land';if(tab==='privacy'){loadSocialSettings();loadChatAlerts();}if(tab==='land')loadMyPlotNotes();if(tab==='players'){renderPublicWorldEntry();loadFriends();loadOnlinePlayers();loadOnlineMeetInbox(true);$('#returnOwnPublicWorld').hidden=!worldMeetInvite;}if(tab==='invite')prepareDinoInvite();dockSocialGameBar();}
+function switchSocialTab(tab){document.querySelectorAll('[data-social-tab]').forEach(b=>b.classList.toggle('active',b.dataset.socialTab===tab));$('#socialInboxPanel').hidden=tab!=='inbox';if(tab==='inbox'){loadFriendInbox(true);loadOnlineMeetInbox(true);loadPlotInbox(true);watchVisiblePlotRows();}else resetPlotSeen();$('#petSocialPanel').hidden=tab!=='pet';$('#playersSocialPanel').hidden=tab!=='players';$('#inviteSocialPanel').hidden=tab!=='invite';$('#privacySocialPanel').hidden=tab!=='privacy';$('#landSocialPanel').hidden=tab!=='land';if(tab==='privacy'){loadSocialSettings();loadChatAlerts();}if(tab==='land')loadMyPlotNotes();if(tab==='players'){renderPublicWorldEntry();loadFriends();loadOnlinePlayers();loadOnlineMeetInbox(true);$('#returnOwnPublicWorld').hidden=!worldMeetInvite;}if(tab==='invite')prepareDinoInvite();dockSocialGameBar();}
 
 let walletBalance={apples:0,diamonds:0,stars:0},walletFresh=false,seenCareRequests=new Set(),careRequestsInitialized=false;
 function pickupStorageKey(){
@@ -7562,7 +7562,6 @@ function refreshPrivateInbox(force=false){
   if(typeof data.self==='string')inboxPublicSelf=data.self;
   if(Array.isArray(data.peers)){
    inboxFriends=[...new Map(data.peers.map(p=>[p.uid,p])).values()];
-   renderDoorInbox(data.knocks);
   }
   let changed=false,latest=null,arrived=null;
   for(const event of Array.isArray(data.events)?data.events:[]){
@@ -9817,32 +9816,15 @@ const bootToPublicPlaza=new URLSearchParams(location.search).get('plaza')==='1';
 let friendInboxPending=null,friendInboxSig='',friendInboxCount=0,friendInboxSeen=null,friendInboxResponse=null,friendInboxWrite=false,friendInboxRevision=0;
 function friendInboxOpen(){return !$('#socialHub')?.hidden&&!$('#socialInboxPanel')?.hidden;}
 function updateFriendInboxBell(){
- const count=friendInboxCount+onlineMeetBadge+privateUnread.size+doorInboxUnread+plotInboxUnread;
+ const {unread,pending,total:count}=inboxBadgeState({messages:privateUnread.size,news:plotInboxUnread,friends:friendInboxCount,invites:onlineMeetBadge});
+ syncInboxSummary(unread,pending);
  for(const id of ['gameInboxCount','tabInboxCount']){
   const badge=$('#'+id);if(!badge)continue;badge.hidden=!count;badge.textContent=count>99?'99+':String(count);
  }
- const label=$('#gameInboxLabel'),bell=$('#gameInboxBell');if(label)label.textContent=count===1&&friendInboxCount===1?'Amistad':'Avisos';
- if(bell){bell.dataset.pending=String(count>0);bell.setAttribute('aria-label',count?'Avisos: '+count+' pendientes':'Avisos');}
+ const label=$('#gameInboxLabel'),bell=$('#gameInboxBell');if(label&&label.textContent!=='Avisos')label.textContent='Avisos';
+ if(bell){bell.dataset.pending=String(count>0);bell.setAttribute('aria-label',count?'Avisos: '+unread+' sin leer y '+pending+' por responder':'Avisos');}
 }
-let doorInboxUnread=0,doorInboxSig='';
-const doorRead=new Set();
-function renderDoorInbox(rows){
- const box=$('#doorInboxList');if(!box||!Array.isArray(rows))return;
- const signature=JSON.stringify(rows);
- doorInboxUnread=rows.filter(row=>!doorRead.has(row.friendId+':'+row.at)).length;updateFriendInboxBell();
- if(signature===doorInboxSig)return;doorInboxSig=signature;box.replaceChildren();
- for(const row of rows){
-  const card=document.createElement('p'),label=document.createElement('span');
-  label.textContent='🔔 '+row.name+' ha tocado a tu puerta. ';
-  const button=makeSocialButton('Hablar en privado',()=>{
-   const peer=inboxFriends.find(p=>p.friendId===row.friendId);
-   if(!peer){toast('Esta conversación ya no está disponible.');return;}
-   if(doorRead.size>120)doorRead.clear();doorRead.add(row.friendId+':'+row.at);renderDoorInbox(rows);openPrivateChat(peer.uid);
-  });
-  card.append(label,button);box.append(card);
- }
-}
-function openFriendInbox(){openSocialHub('inbox');renderPrivateInboxBadges();refreshPrivateInbox(true);}
+function openFriendInbox(){openSocialHub('inbox');renderPrivateInboxBadges();refreshPrivateInbox(true);watchVisiblePlotRows();requestAnimationFrame(()=>$('#inboxQuickSummary')?.scrollIntoView?.({block:'start'}));}
 async function resolveFriendInbox(entry,accept){
  if(friendInboxWrite)return;friendInboxWrite=true;friendInboxRevision++;
  const status=$('#friendInboxStatus');
@@ -9875,14 +9857,14 @@ function loadFriendInbox(force=false){
   const data=await r.json();if(!r.ok||!Array.isArray(data.requests)||!Number.isSafeInteger(data.count))throw Error(data.error||'No se pudieron cargar los avisos.');
   if(friendInboxWrite||revision!==friendInboxRevision)return;
   const prev=friendInboxSeen;
-  friendInboxResponse=data;friendInboxCount=data.count;friendInboxSeen=new Set(data.requests.map(x=>x.target));
+  inboxRequestCheckFailed=false;friendInboxResponse=data;friendInboxCount=data.count;friendInboxSeen=new Set(data.requests.map(x=>x.target));
   updateFriendInboxBell();
   if(!prev||force||friendInboxSig!==JSON.stringify(data)){
    renderFriendInbox(data);
    status.textContent=data.count?'🤝 '+data.count+(data.count===1?' solicitud de amistad':' solicitudes de amistad'):onlineMeetBadge?'Aquí están tus invitaciones pendientes.':'No tienes solicitudes de amistad pendientes.';
   }
   if(prev&&[...friendInboxSeen].some(id=>!prev.has(id))&&!friendInboxOpen())toast('🔔 Nueva solicitud de amistad. Toca la campana para verla.');
- }).catch(()=>{if(friendInboxOpen()&&!friendInboxResponse)status.textContent='No se pudieron cargar tus avisos. Pulsa Actualizar para reintentar.';}).finally(()=>{friendInboxPending=null;});
+ }).catch(()=>{if(!friendInboxResponse){inboxRequestCheckFailed=true;updateFriendInboxBell();if(friendInboxOpen())status.textContent='No se pudieron cargar tus avisos. Pulsa Actualizar para reintentar.';}}).finally(()=>{friendInboxPending=null;});
  return friendInboxPending;
 }
 $('#gameInboxBell')?.addEventListener('click',openFriendInbox);
@@ -10078,36 +10060,115 @@ async function sendGuestNote(kind){
 }
 const plotLogVerbs={greet:'te saludó desde el camino vecinal',knock:'ha tocado a tu puerta',gift:'te dejó un ramo de flores',apple:'te regaló una manzana',entry:'visitó tu Tierra',mess:'dejó una caca',scare:'gastó una broma',note:'dejó una nota',compliment:'dejó un piropo',affection:'te mandó cariño'};
 let plotInboxUnread=0,plotInboxPending=null,plotInboxEvents=[],plotInboxReady=false,plotInboxSeen=new Set();
+let inboxRequestCheckFailed=false,plotInboxWrite=null,plotSeenTimer=null,plotRowObserver=null;
+const plotVisibleSince=new Map();
+function inboxBadgeState({messages=0,news=0,friends=0,invites=0}={}){
+ const unread=messages+news,pending=friends+invites;
+ return {unread,pending,total:unread+pending};
+}
+function syncInboxSummary(unread,pending){
+ const summary=$('#inboxQuickSummary'),requests=$('#inboxPendingSection');
+ if(summary){
+  const summaryText=[unread?unread+' sin leer':'',pending?pending+' por responder':''].filter(Boolean).join(' · ');
+  const line=summaryText||(!capuOnlineAccount()?'Conecta tu cuenta para ver los avisos.':inboxRequestCheckFailed?'No se pudieron comprobar las solicitudes.':plotInboxReady&&inboxPrimed&&friendInboxResponse?'Estás al día.':'Cargando avisos…');
+  if(summary.textContent!==line)summary.textContent=line;
+ }
+ if(requests)requests.hidden=!pending;
+ const mark=$('#plotInboxRead');if(mark)mark.hidden=!plotInboxUnread;
+}
+function resetPlotSeen(){
+ clearTimeout(plotSeenTimer);plotSeenTimer=null;
+ plotVisibleSince.clear();
+ plotRowObserver?.disconnect();plotRowObserver=null;
+}
+function schedulePlotSeen(){
+ if(plotSeenTimer||!plotVisibleSince.size||!friendInboxOpen()||document.hidden||hiddenAt)return;
+ const earliest=Math.min(...plotVisibleSince.values());
+ plotSeenTimer=setTimeout(()=>{
+  plotSeenTimer=null;
+  if(!friendInboxOpen()||document.hidden||hiddenAt){resetPlotSeen();return;}
+  const now=performance.now(),ids=[];
+  for(const [id,since] of plotVisibleSince)if(now-since>=850){ids.push(id);plotVisibleSince.delete(id);}
+  if(ids.length)void markPlotInboxRead(ids,false);
+  schedulePlotSeen();
+ },Math.max(40,850+earliest-performance.now()));
+}
+function watchVisiblePlotRows(){
+ resetPlotSeen();
+ if(!friendInboxOpen()||document.hidden||hiddenAt||!plotInboxUnread||typeof IntersectionObserver!=='function')return;
+ const root=$('#socialInboxPanel'),box=$('#plotInboxEvents');
+ if(!root||!box)return;
+ plotRowObserver=new IntersectionObserver((entries,observer)=>{
+  if(observer!==plotRowObserver||!friendInboxOpen()||document.hidden||hiddenAt)return;
+  for(const entry of entries){
+   const id=entry.target.dataset.plotNoticeId;
+   if(!id)continue;
+   if(entry.isIntersecting&&entry.intersectionRatio>=.65){
+    if(!plotVisibleSince.has(id))plotVisibleSince.set(id,performance.now());
+   }else plotVisibleSince.delete(id);
+  }
+  schedulePlotSeen();
+ },{root:null,threshold:[.65]});
+ for(const row of box.querySelectorAll('li[data-unread=true][data-plot-notice-id]'))plotRowObserver.observe(row);
+}
+async function markPlotInboxRead(ids=null,explicit=true){
+ const button=$('#plotInboxRead');
+ if(!capuOnlineAccount()||hiddenAt||document.hidden)return false;
+ const already=plotInboxWrite;
+ if(already)await already;
+ if(plotInboxPending)await plotInboxPending;
+ // Recheck the lock after each await; an observer and a manual tap can wake together.
+ if(plotInboxWrite)return markPlotInboxRead(ids,explicit);
+ const wanted=ids?new Set(ids):null;
+ const read=plotInboxEvents.filter(v=>v.read===false&&(!wanted||wanted.has(v.id))).map(v=>v.id).filter(Boolean).slice(0,40);
+ if(!read.length)return true;
+ if(button)button.disabled=true;
+ const job=plotInboxWrite=socialApi('/api/plot/activity',{read}).then(r=>{
+  if(!Array.isArray(r.events))throw Error('No se pudieron marcar los avisos.');
+  renderPlotInbox(r.events);return true;
+ }).catch(()=>{
+  if(explicit&&$('#plotInboxSummary'))$('#plotInboxSummary').textContent='No pude marcar los avisos. Prueba otra vez.';
+  return false;
+ }).finally(()=>{
+  if(plotInboxWrite===job)plotInboxWrite=null;
+  if(button)button.disabled=false;
+ });
+ return job;
+}
+
 function renderPlotInbox(events){
- const fresh=events.filter(e=>e.kind!=='knock'),unread=fresh.filter(e=>!e.read);
+ const unread=events.filter(e=>e.read===false);
  if(plotInboxReady&&unread.some(e=>!plotInboxSeen.has(e.id)&&e.kind==='apple'))void loadWallet();
  plotInboxSeen=new Set(unread.map(e=>e.id));plotInboxReady=true;plotInboxEvents=events;
  plotInboxUnread=unread.length;updateFriendInboxBell();
- const summary=$('#plotInboxSummary'),mark=$('#plotInboxRead'),box=$('#plotInboxEvents');
+ const summary=$('#plotInboxSummary'),box=$('#plotInboxEvents');
  if(summary)summary.textContent=unread.length?unread.length+(unread.length===1?' aviso sin leer':' avisos sin leer'):'Sin avisos de tu Tierra por leer.';
- if(mark)mark.hidden=!unread.length;
- if(box)renderPlotList(box,fresh,false);
+ if(box&&renderPlotList(box,events,true))watchVisiblePlotRows();
 }
 function renderPlotList(list,events,showDoor=true){
- const signature=JSON.stringify(events);if(list.dataset.events===signature)return;list.dataset.events=signature;list.replaceChildren();
+ const signature=JSON.stringify(events);if(list.dataset.events===signature)return false;list.dataset.events=signature;list.replaceChildren();
  const clock=new Intl.DateTimeFormat('es',{dateStyle:'short',timeStyle:'short'});
  for(const item of events){
   const li=document.createElement('li'),from=document.createElement('b'),body=document.createElement('span');
   from.textContent=(item.kind==='gift'?'💐 ':item.kind==='apple'?'🍎 ':item.kind==='note'?'✉️ ':'')+item.from+' ';
   body.textContent=(plotLogVerbs[item.kind]||'dejó un detalle')+(['note','compliment','affection'].includes(item.kind)&&item.text?' · '+item.text:'');
   li.append(from,body);if(Number.isFinite(item.at)){const ts=document.createElement('small');ts.textContent=' · '+clock.format(item.at);li.append(ts);}
-  if(item.read===false&&item.kind!=='knock')li.dataset.unread='true';
+  if(item.read===false)li.dataset.unread='true';
+  if(item.id)li.dataset.plotNoticeId=item.id;
   if(showDoor&&item.door)li.append(makeSocialButton('Hablar en privado',async()=>{
    await refreshPrivateInbox(true);
    const peer=inboxFriends.find(p=>p.friendId===item.door);
+   if(item.id&&!item.read)void markPlotInboxRead([item.id]);
    if(peer)openPrivateChat(peer.uid);else toast('Esta conversación ya no está disponible.');
   }));
   list.append(li);
  }
  if(!list.children.length){const li=document.createElement('li');li.textContent='No hay visitas ni detalles en los últimos 7 días.';list.append(li);}
+ return true;
 }
 function loadPlotInbox(force=false){
  if(hiddenAt||document.hidden||!capuOnlineAccount()||!force&&!onlineRegistered)return Promise.resolve(false);
+ if(plotInboxWrite)return plotInboxWrite;
  if(plotInboxPending)return plotInboxPending;
  plotInboxPending=socialApi('/api/plot/activity').then(data=>{
   if(!Array.isArray(data.events))return false;
@@ -10120,15 +10181,8 @@ async function loadMyPlotNotes(){
  if(await loadPlotInbox(true))renderPlotList(list,plotInboxEvents);
  else list.textContent='No se pudo cargar la actividad de tu Tierra.';
 }
-$('#plotInboxRead')?.addEventListener('click',async e=>{
- const button=e.currentTarget;if(button.disabled)return;button.disabled=true;
- try{
-  if(plotInboxPending)await plotInboxPending;
-  const read=plotInboxEvents.filter(v=>!v.read&&v.kind!=='knock').map(v=>v.id).filter(Boolean);
-  if(!read.length)return;
-  const r=await socialApi('/api/plot/activity',{read});renderPlotInbox(r.events);
- }catch(error){$('#plotInboxSummary').textContent=error.message;}finally{button.disabled=false;}
-});
+$('#plotInboxRead')?.addEventListener('click',()=>void markPlotInboxRead());
+document.addEventListener('visibilitychange',()=>{if(document.hidden)resetPlotSeen();else if(friendInboxOpen())watchVisiblePlotRows();});
 function drawShelterGift(scene){
  const gift=(guestShelter?guestShelter.giftAt:plotInboxEvents.find(e=>e.kind==='gift')?.at)||0;
  const show=homeInside&&gift>0&&!decorMode();
@@ -13202,7 +13256,7 @@ function setDinoGuideFilter(filter){
  renderDinoMapGuide();
 }
 function mapActivityArrival(destination,title,direct=false){
- if(destination?.postcardKey){toast('📍 '+title+' · Toca 📸 para guardar la postal.');return;}
+ if(destination?.postcardKey){toast('📍 '+title+' · Toca «Guardar postal» en el juego.');return;}
  const key=destination?.activityKey??destination?.key;
  const road=DINO_MAP_ROAD_GUIDES.find(g=>g.key===key||ROAD_CHALLENGES[g.roadChallenge].place===key);
  const activity=road??DINO_MAP_GUIDE.find(g=>g.key===key);
@@ -14188,7 +14242,7 @@ setInterval(()=>{if(plazaOpen&&liveRosterReady())requestCountryChatHistory();},1
 function closePlazaChat(){
  const overlay=$('#plazaChatOverlay');hideDinoChat(overlay);plazaOpen=false;syncTelegramBackButton();
 }
-function closeSocialHub(){requestedPublicEntry=false;const hub=$('#socialHub');if(hub)hub.hidden=true;dockSocialGameBar();syncTelegramBackButton();}
+function closeSocialHub(){resetPlotSeen();requestedPublicEntry=false;const hub=$('#socialHub');if(hub)hub.hidden=true;dockSocialGameBar();syncTelegramBackButton();}
 function handleAppBack(){
  if(roadChallenge){closeRoadChallenge();return;}
  if(rexRallyUi.active()){rexRallyUi.dismiss();return;}
