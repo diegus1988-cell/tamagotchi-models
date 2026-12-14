@@ -13031,15 +13031,32 @@ const rexRallyUi=(()=>{
  return {open,dismiss,receive,active:()=>!!panel?.open};
 })();
 
-/* CapuRex: one identical flight path and scoring clock on client and server. */
-const slingshotDuration=45000,slingshotInterval=1170,slingshotFlight=4000;
+/* CapuRex: identical flight paths and scoring clocks in both game modes. */
+const slingshotLevelMs=45000,slingshotStride=64,slingshotLevels=[
+ {name:'Planeadores',interval:1170,flight:4200,scale:1.04},
+ {name:'Corrientes del valle',interval:1020,flight:3710,scale:.98},
+ {name:'Viento del volcán',interval:850,flight:3200,scale:.94}
+],slingshotDuration=slingshotLevels.length*slingshotLevelMs;
 function slingshotBird(seed,i,elapsed){
- const t=(elapsed-i*slingshotInterval)/slingshotFlight;
- if(i<0||i>=Math.ceil(slingshotDuration/slingshotInterval)||t<0||t>=1)return null;
+ if(!Number.isInteger(i)||i<0||elapsed<0||elapsed>=slingshotDuration)return null;
+ const nLevel=Math.floor(elapsed/slingshotLevelMs);
+ if(Math.floor(i/slingshotStride)!==nLevel)return null;
+ const {interval,flight,scale}=slingshotLevels[nLevel],at=elapsed%slingshotLevelMs;
+ const t=(at-(i%slingshotStride)*interval)/flight;
+ if(t<0||t>=1)return null;
  let n=Math.imul(seed^Math.imul(i+1,0x9e3779b1),0x85ebca6b);n^=n>>>16;
  const left=(n&1)===1, wave=.5+((n>>>9)&7)*.07;
- return {i,left,x:left?-.19+t*1.38:1.19-t*1.38,y:.19+((n>>>1)&7)*.061+Math.sin((t*1.8+wave)*Math.PI*2)*.037,
-  scale:.86+((n>>>6)&7)*.035,phase:Math.floor((elapsed+i*181)/85)%6};
+ return {i,left,x:left?-.19+t*1.38:1.19-t*1.38,y:.19+((n>>>1)&7)*.061+Math.sin((t*(1.55+nLevel*.33)+wave)*Math.PI*2)*.037,
+  scale:(.86+((n>>>6)&7)*.035)*scale,phase:Math.floor((elapsed+i*181)/85)%6};
+}
+function slingshotVisible(seed,elapsed){
+ if(elapsed<0||elapsed>=slingshotDuration)return [];
+ const level=Math.floor(elapsed/slingshotLevelMs),base=level*slingshotStride,at=elapsed%slingshotLevelMs;
+ const {interval,flight}=slingshotLevels[level],out=[];
+ for(let i=Math.max(0,Math.floor((at-flight)/interval));i<=Math.floor(at/interval);i++){
+  const b=slingshotBird(seed,base+i,elapsed);if(b)out.push(b);
+ }
+ return out;
 }
 function slingshotPodium(players){
  return [...players].sort((a,b)=>b.points-a.points||a.lastHit-b.lastHit||a.order-b.order);
@@ -13047,13 +13064,50 @@ function slingshotPodium(players){
 const GAME_LANE_X=3768;
 const slingshotUi=(()=>{
  let panel,canvas,c,backdrop,frame,opener,notice,list,badge,timer,point,practice,join,leave,
-  mode='',game=null,hits=new Set(),pending=new Map(),arcs=[],nextPoll=0,nextSend=0,aim=1,aimAt=0;
+  mode='',game=null,rankView=false,rankRequest=0,rankDeadline=0,rankOffset=0,rankRows=[],rankRetry=0,hits=new Set(),pending=new Map(),arcs=[],nextPoll=0,nextSend=0,aim=1,aimAt=0;
  const W=420,H=418,launchX=103,launchY=338,duration=slingshotDuration;
  const active=()=>panel?.open===true;
+ const network=()=>mode==='online'||mode==='solo';
+ const localKey=()=> 'capurex-tiro-record-v2:'+Math.floor(Number(bornAt)||0);
+ const localBest=()=>{try{const n=Number(localStorage.getItem(localKey()));return Number.isSafeInteger(n)&&n>0?n:0;}catch(_){return 0;}};
+ function rememberBest(n){if(n>localBest())try{localStorage.setItem(localKey(),String(n));}catch(_){}}
+ function sendBoard(offset=rankOffset){
+  if(!socketOK())return false;
+  rankDeadline=performance.now()+4000;rankRetry=performance.now()+1800;
+  try{liveSocket.send(JSON.stringify({type:'sling_board',request:++rankRequest,offset}));return true;}catch(_){return false;}
+ }
+ function rankMessage(label){
+  const n=localBest();return label+(n?' · Récord en este móvil: '+n:'');
+ }
+ function drawBoard(rows,offset=0){
+  list.replaceChildren();if(!rows.length)return;
+  for(const [j,p] of rows.entries()){
+   const i=j+offset,row=document.createElement('li'),rank=document.createElement('b'),name=document.createElement('span'),score=document.createElement('strong');
+   row.dataset.rank=String(i+1);rank.textContent=['🥇','🥈','🥉'][i]??(i+1)+'.';rank.setAttribute('aria-label',(i+1)+'º');
+   name.textContent=p.name+(p.mine?' (tú)':'');score.textContent=p.score+' '+(p.score===1?'punto':'puntos');
+   row.append(rank,name,score);list.append(row);
+  }
+ }
+ function showBoard(){
+  if(!active()||network()||mode==='practice')return;
+  rankView=true;rankOffset=0;rankRows=[];rankDeadline=0;rankRetry=performance.now()+1800;
+  panel.querySelector('#slingTitle').textContent='Ranking de Tiro al vuelo';
+  panel.querySelector('.sling-field').hidden=true;
+  panel.querySelector('.sling-more').hidden=true;
+  list.setAttribute('aria-label','Ranking de Tiro al vuelo');list.replaceChildren();updateButtons();
+  notice.textContent=rankMessage(socketOK()?'Cargando las mejores marcas…':'Conéctate al mundo online para ver las mejores marcas.');
+  if(socketOK())sendBoard();
+ }
+ function leaveBoard(){
+  rankView=false;rankRequest++;rankDeadline=0;rankRows=[];rankOffset=0;mode='';game=null;hits.clear();pending.clear();arcs=[];
+  panel.querySelector('#slingTitle').textContent='Tiro al vuelo';panel.querySelector('.sling-field').hidden=false;panel.querySelector('.sling-more').hidden=true;
+  list.setAttribute('aria-label','Clasificación completa de la ronda');list.replaceChildren();updateButtons();
+  notice.textContent='Tres niveles de 45 s. Toca los voladores: un punto por acierto.';
+ }
  const socketOK=()=>liveRoom===WORLD_LIVE_REQUEST&&!!hasPublicWorld&&liveRosterReady();
  const send=(type,props={})=>{
   if(!socketOK())return false;
-  try{liveSocket.send(JSON.stringify({type,id:game?.id,...props}));return true;}catch(_){return false;}
+  try{liveSocket.send(JSON.stringify({type,id:game?.id,series:2,solo:mode==='solo',...props}));return true;}catch(_){return false;}
  };
  function ell(g,x,y,w,h,fill){
   g.fillStyle=fill;g.beginPath();g.ellipse(x,y,w,h,0,0,Math.PI*2);g.fill();
@@ -13130,36 +13184,43 @@ const slingshotUi=(()=>{
   }
  }
  function updateButtons(){
-  const running=mode==='online'||mode==='practice';
-  practice.hidden=join.hidden=running;leave.hidden=!running;
+  const running=network()||mode==='practice';
+  practice.hidden=join.hidden=rankView||running;leave.hidden=rankView||!running;
+  panel.querySelector('.sling-ranking').hidden=rankView||running;
+  panel.querySelector('.sling-back').hidden=!rankView;
   join.disabled=!socketOK();
  }
  function stop(local=false){
-  if(mode==='online'&&(!game?.start||local))send('sling_leave');
+  if(network()&&(!game?.start||local))send('sling_leave');
   mode='';game=null;hits.clear();pending.clear();arcs=[];nextSend=0;updateButtons();
  }
  function close(){
   if(!active())return;
-  stop();cancelAnimationFrame(frame);panel.close();if(opener?.isConnected&&!opener.closest('[hidden]'))opener.focus({preventScroll:true});else $('#zone')?.focus();syncTelegramBackButton();
+  stop();rankView=false;rankRequest++;cancelAnimationFrame(frame);panel.close();if(opener?.isConnected&&!opener.closest('[hidden]'))opener.focus({preventScroll:true});else $('#zone')?.focus();syncTelegramBackButton();
  }
  function render(now){
   if(!active())return;
-  c.drawImage(backdrop,0,0);drawRex(now);
-  if(mode==='online'&&now>=nextPoll){
-   const ok=send(game?.id?'sling_poll':'sling_join');nextPoll=now+1200;
-   if(!ok||game&&now-game.received>3600){notice.textContent=ok?'Recuperando tu ronda…':'Sin conexión. Si vuelve a tiempo, seguirás en la misma ronda.';}
-  }else if(mode!=='online'&&mode!=='practice')join.disabled=!socketOK();
-  const elapsed=game?.start?now-game.start:0;
-  if(mode==='practice'&&elapsed>=duration){mode='result';notice.textContent='Entrenamiento terminado · '+hits.size+' aciertos';updateButtons();}
-  const playing=!!game?.start&&elapsed>=0&&elapsed<duration&&(mode==='practice'||mode==='online');
-  canvas.dataset.active=playing?'1':'0';
-  if(playing){
-   const first=Math.max(0,Math.floor((elapsed-slingshotFlight)/slingshotInterval));
-   for(let i=first;i<=Math.floor(elapsed/slingshotInterval);i++){
-    if(hits.has(i)||pending.has(i))continue;
-    const b=slingshotBird(game.seed,i,elapsed);if(b)birdArt(c,b);
-   }
+  if(rankView){
+   if(!socketOK()&&rankDeadline){rankDeadline=0;notice.textContent=rankMessage('Sin conexión con el ranking.');}
+   else if(socketOK()&&(!rankDeadline&&!rankRows.length&&now>=rankRetry||rankDeadline>0&&now>=rankDeadline))sendBoard();
+   frame=requestAnimationFrame(render);return;
   }
+  c.drawImage(backdrop,0,0);drawRex(now);
+  if(network()&&now>=nextPoll){
+   const ok=send(game?.id?'sling_poll':mode==='solo'?'sling_solo':'sling_join');nextPoll=now+1200;
+   if(!ok||game&&now-game.received>3600){notice.textContent=ok?'Recuperando tu ronda…':'Sin conexión. Si vuelve a tiempo, seguirás en la misma ronda.';}
+  }else if(!network()&&mode!=='practice')join.disabled=!socketOK();
+  const elapsed=game?.start?now-game.start:0;
+  if(mode==='practice'&&elapsed>=duration){
+   const best=hits.size>localBest();rememberBest(hits.size);mode='result';
+   notice.textContent=(best?'¡Nuevo récord en este móvil! ':'Partida terminada. ')+hits.size+' puntos · Sin conexión, marca local.';updateButtons();
+  }
+  const playing=!!game?.start&&elapsed>=0&&elapsed<duration&&(mode==='practice'||network());
+  const level=Math.min(slingshotLevels.length-1,Math.floor(Math.max(0,elapsed)/slingshotLevelMs));
+  const levelText='Nivel '+(level+1)+'/'+slingshotLevels.length+' · '+slingshotLevels[level].name;
+  if(badge.textContent!==levelText)badge.textContent=levelText;
+  canvas.dataset.active=playing?'1':'0';canvas.dataset.level=String(level+1);
+  if(playing)for(const b of slingshotVisible(game.seed,elapsed))if(!hits.has(b.i)&&!pending.has(b.i))birdArt(c,b);
   for(const [i,deadline] of pending)if(now>deadline)pending.delete(i);
   for(const a of arcs){
    const t=Math.max(0,Math.min(1,(now-a.at)/150));
@@ -13173,8 +13234,9 @@ const slingshotUi=(()=>{
    }
   }
   arcs=arcs.filter(a=>now-a.at<615);
-  point.textContent=String(hits.size);
-  timer.textContent=playing?String(Math.ceil((duration-elapsed)/1000))+' s':mode==='online'&&!game?.start&&game?.waiting?String(Math.max(0,Math.ceil((game.waiting-now)/1000)))+' s':mode==='online'&&game?.start&&elapsed>=duration||mode==='result'?'0 s':'45 s';
+  if(point.textContent!==String(hits.size))point.textContent=String(hits.size);
+  const remaining=playing?String(Math.ceil((slingshotLevelMs-elapsed%slingshotLevelMs)/1000))+' s':network()&&!game?.start&&game?.waiting?String(Math.max(0,Math.ceil((game.waiting-now)/1000)))+' s':network()&&game?.start&&elapsed>=duration||mode==='result'?'0 s':'45 s';
+  if(timer.textContent!==remaining)timer.textContent=remaining;
   if(game?.start&&elapsed<0&&mode!=='result'){
    ell(c,W/2,H*.35,36,36,'#182e31e3');c.fillStyle='#ffecbf';c.font='900 43px system-ui';c.textAlign='center';c.fillText(String(Math.max(1,Math.ceil(-elapsed/1000))),W/2,H*.35+15);c.textAlign='left';
   }
@@ -13183,13 +13245,13 @@ const slingshotUi=(()=>{
  function shoot(e){
   const now=performance.now(),elapsed=now-(game?.start??now);
   if(e.isPrimary===false||canvas.dataset.active!=='1'||!game||elapsed>=duration||elapsed<0||now-nextSend<120)return;
-  if(mode==='online'&&!socketOK())return;
+  if(network()&&!socketOK())return;
   const rect=canvas.getBoundingClientRect(),x=(e.clientX-rect.left)/rect.width,y=(e.clientY-rect.top)/rect.height;
   if(x<0||x>1||y<0||y>.78)return;
-  const from=Math.max(0,Math.floor((elapsed-slingshotFlight)/slingshotInterval)),targets=[];
-  for(let i=from;i<=Math.floor(elapsed/slingshotInterval);i++){
-   const b=slingshotBird(game.seed,i,elapsed);if(!b||hits.has(i)||pending.has(i)||b.x<-.01||b.x>1.01)continue;
-   const d=((b.x-x)/(.106*b.scale))**2+((b.y-y)/(.074*b.scale))**2;if(d<=1)targets.push({i,d});
+  const targets=[];
+  for(const b of slingshotVisible(game.seed,elapsed)){
+   if(hits.has(b.i)||pending.has(b.i)||b.x<-.01||b.x>1.01)continue;
+   const d=((b.x-x)/(.106*b.scale))**2+((b.y-y)/(.074*b.scale))**2;if(d<=1)targets.push({i:b.i,d});
   }
   const target=targets.sort((a,b)=>a.d-b.d)[0];nextSend=now;aim=1;aimAt=now;
   arcs.push({x:x*W,y:y*H,at:now,hit:!!target,id:target?.i});
@@ -13199,16 +13261,30 @@ const slingshotUi=(()=>{
   else if(send('sling_hit',{bird:target.i,x,y}))pending.set(target.i,now+1800);
  }
  function receive(m){
-  if(!active()||mode!=='online')return;
+  if(!active())return;
+  if(m.type==='sling_board'){
+   if(!rankView||m.request!==rankRequest||!Array.isArray(m.rows))return;
+   rankDeadline=0;rankOffset=m.offset;
+   rankRows=m.offset===0?m.rows:[...rankRows,...m.rows];drawBoard(rankRows);
+   panel.querySelector('.sling-more').hidden=!m.more;
+   notice.textContent=rankMessage(rankRows.length?'Mejor marca de cada mascota · Solo y Online'+(m.best!=null?' · Tu mejor marca: '+m.best:''):'Aún no hay marcas en este mundo. ¡Juega la primera!');
+   if(!rankRows.length)rankRetry=performance.now()+15000;
+   return;
+  }
+  if(!network()||rankView)return;
   if(m.type==='sling_closed'){stop();notice.textContent=m.notice||'La ronda se cerró.';return;}
-  if(game?.id&&game.id!==m.id)return;
+  if(game?.id&&game.id!==m.id||!game&&m.done||m.solo!==(mode==='solo'))return;
   if(!Array.isArray(m.hits)||!Array.isArray(m.players))return;
   const now=performance.now(),start=m.start?now+m.start-m.now:0;
   game={id:m.id,seed:m.seed,start:game?.start||start,waiting:now+m.waiting-m.now,received:now};
   if(m.hits.length>hits.size&&pending.size)playDinoSound('ballTap','trail',.49);
   hits=new Set(m.hits);for(const h of hits)pending.delete(h);
-  if(m.done){mode='result';notice.textContent='¡Así queda la ronda!';showRank(m.players,true,m.self);updateButtons();list.focus({preventScroll:true});return;}
-  const desc=m.start?'Toca los voladores para acertar.':'Esperando rivales · '+m.players.length+' en la ronda';
+  if(m.done){
+   const versus=mode==='online';mode='result';
+   notice.textContent=(versus?'¡Así queda la ronda! ':'Partida en solitario terminada. ')+hits.size+' puntos'+(hits.size?' · Consulta tu marca en Ranking.':'.');
+   showRank(m.players,versus,m.self);updateButtons();if(versus)list.focus({preventScroll:true});return;
+  }
+  const desc=m.start?'Toca los voladores: un punto por acierto.':'Esperando rivales · '+m.players.length+' en la ronda';
   if(notice.textContent!==desc)notice.textContent=desc;
  }
  function begin(ranked){
@@ -13221,26 +13297,32 @@ const slingshotUi=(()=>{
    }
    mode='online';nextPoll=performance.now()+1200;
    send('sling_join');notice.textContent='Buscando rivales de tu mundo…';
-  }else{mode='practice';game={start:performance.now()+3000,seed:crypto.getRandomValues(new Uint32Array(1))[0]};notice.textContent='Toca los voladores. En práctica no se guarda clasificación.';}
+  }else if(socketOK()){
+   mode='solo';nextPoll=performance.now()+1200;send('sling_solo');notice.textContent='Preparando partida en solitario…';
+  }else{
+   mode='practice';game={start:performance.now()+3000,seed:crypto.getRandomValues(new Uint32Array(1))[0]};
+   notice.textContent='Sin conexión al mundo: tu mejor marca se guarda en este móvil.';
+  }
   updateButtons();
  }
  function make(){
   panel=document.createElement('dialog');panel.className='sling-panel';panel.setAttribute('aria-labelledby','slingTitle');
-  panel.innerHTML='<header><div><small>ZONA DE JUEGOS</small><h2 id="slingTitle">Tiro al vuelo</h2></div><button type="button" class="sling-close" aria-label="Volver al juego">×</button></header><div class="sling-field"><canvas width="420" height="418" aria-label="Campo de tiro: toca al volador para lanzar"></canvas><div class="sling-hud"><span>⏱ <b data-clock>45 s</b></span><span>🎯 <b data-points>0</b> aciertos</span></div></div><p role="status">Toca un volador y Dino lanza. Cada acierto suma un punto.</p><div class="sling-menu"><button type="button">Practicar</button><button type="button">Competir online</button><button type="button" hidden>Salir de la ronda</button></div><ol aria-label="Clasificación completa" tabindex="-1"></ol>';
-  document.body.append(panel);canvas=panel.querySelector('canvas');c=canvas.getContext('2d');notice=panel.querySelector('p');list=panel.querySelector('ol');timer=panel.querySelector('[data-clock]');point=panel.querySelector('[data-points]');
+  panel.innerHTML='<header><div><small>ZONA DE JUEGOS</small><h2 id="slingTitle">Tiro al vuelo</h2></div><button type="button" class="sling-close" aria-label="Volver al juego">×</button></header><div class="sling-field"><canvas width="420" height="418" aria-label="Campo de tiro: toca al volador para lanzar"></canvas><div class="sling-level" aria-live="polite"></div><div class="sling-hud"><span>⏱ <b data-clock>45 s</b></span><span>🎯 <b data-points>0</b> aciertos</span></div></div><p role="status">Toca un volador y Dino lanza. Cada acierto suma un punto.</p><div class="sling-menu"><button type="button">Jugar solo</button><button type="button">Competir online</button><button type="button" hidden>Salir de la ronda</button><button type="button" class="sling-ranking">🏆 Ranking</button><button type="button" class="sling-back" hidden>Volver a Tiro al vuelo</button></div><ol aria-label="Clasificación completa de la ronda" tabindex="-1"></ol><button type="button" class="sling-more" hidden>Ver más jugadores</button>';
+  document.body.append(panel);canvas=panel.querySelector('canvas');c=canvas.getContext('2d');notice=panel.querySelector('p');list=panel.querySelector('ol');timer=panel.querySelector('[data-clock]');point=panel.querySelector('[data-points]');badge=panel.querySelector('.sling-level');
   [practice,join,leave]=panel.querySelectorAll('.sling-menu button');practice.onclick=()=>begin(false);join.onclick=()=>begin(true);leave.onclick=()=>{stop(true);notice.textContent='Has salido de la ronda.';};
+  panel.querySelector('.sling-ranking').onclick=showBoard;panel.querySelector('.sling-back').onclick=leaveBoard;panel.querySelector('.sling-more').onclick=()=>sendBoard(rankOffset+24);
   panel.querySelector('.sling-close').onclick=close;panel.addEventListener('cancel',e=>{e.preventDefault();close();});
   canvas.addEventListener('pointerdown',shoot);window.addEventListener('keydown',e=>{if(active()&&['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key)&&e.target!==document.activeElement?.closest('button'))e.stopImmediatePropagation();},true);
  }
- function open(interact=false){
+ function open(interact=false,ranking=false){
   if(!player?.active||!sceneRef)return;
   if(!panel)make();if(active())return;
   opener=document.activeElement;closeDinoDestinations(false);closeSocialHub();
-  if(!interact&&!dinoAwayFromOwnLand())directOutdoorPosition(GAME_LANE_X);
+  if(!interact&&!ranking&&!dinoAwayFromOwnLand())directOutdoorPosition(GAME_LANE_X);
   touchDirection=0;resetEdgeSteering();autoWalkDirection=0;autoWalkUntil=0;setMapRoute(null);
   player.setVelocityX(0);player.setAccelerationX(0);
-  backdrop=makeBackdrop();requestFlyingArt();stop();list.replaceChildren();notice.textContent='Toca un volador y Dino lanza. Cada acierto suma un punto.';
-  panel.showModal();syncTelegramBackButton();frame=requestAnimationFrame(render);
+  backdrop=makeBackdrop();requestFlyingArt();stop();leaveBoard();
+  panel.showModal();if(ranking)showBoard();syncTelegramBackButton();frame=requestAnimationFrame(render);
  }
  return {open,close,active,receive};
 })();
@@ -13256,7 +13338,7 @@ function mountGameLaneSign(scene){
  scene.add.text(x+7,y-94,'Zona de juegos',{fontFamily:'system-ui',fontSize:'10px',color:'#ffe9b9',fontStyle:'bold'}).setOrigin(.5).setDepth(1.39);
 }
 
-function handleLiveMessage(m){if(!m)return;if(m.type==='sling_state'||m.type==='sling_closed'){slingshotUi.receive(m);return;}if(m.type==='chat_typing'){dinoSetTalkMarker(m);return;}if(m.type==='chat'&&m.uid!==liveSelf)dinoSetTalkMarker({uid:m.uid,channel:'general',active:true,speaking:true});if(m.type==='rex_rally_state'||m.type==='rex_rally_closed'){rexRallyUi.receive(m);return;}if(m.type==='country_chat_receipt'){finishCountryChat(m);return;}if(typeof m.type==='string'&&m.type.startsWith('shelter_')){handleShelterMessage(m);return;}if(m.type==='country_plaza_arrival'){handlePublicPlazaArrival(m);return;}if(m.type==='pet_daily_state'){applyOnlineDaily(m,true);return;}if(m.type==='pet_daily_unavailable'){loadOnlineDaily();return;}if(m.type==='pet_whisper'||m.type==='pet_whisper_notice'||m.type==='pet_whisper_directory'){handleWhisperMessage(m);return;}if(typeof m.type==='string'&&m.type.startsWith('pet_game_')){handlePlazaGameMessage(m);return;}if(m.type==='replaced'){liveFeed('⚠️ Esta sesión se ha cerrado porque has abierto el juego en otra ventana.');return;}if(m.type==='welcome'){liveSelf=m.self||null;if(liveSelf&&liveRoom===WORLD_LIVE_REQUEST)countryChatLastSelf=liveSelf;updateChatBadges();Object.keys(peerSprites).forEach(removeRemotePeer);liveMapSeen.clear();livePeers={};(m.peers||[]).forEach(addRemotePeer);onlineCount();loadDinoOnlineCount(true);if(!$('#playersSocialPanel')?.hidden)renderPlazaGames();liveFeed(liveRoom===WORLD_LIVE_REQUEST?'🌐 Mundo '+activePublicWorldName()+': conectado.':'🏡 Parcela privada: conectado.');return;}if(m.type==='joined'){addRemotePeer(m.peer);if(!$('#playersSocialPanel')?.hidden)renderPlazaGames();liveFeed('🦕 '+m.peer.name+' ha entrado al mundo.');return;}if(m.type==='left'){if(isWaitingFossilInvite()&&liveGame.otherUid===m.uid){setLiveGame(null);toast('🐚 Tu compañero se ha desconectado.');}removeRemotePeer(m.uid);if(!$('#playersSocialPanel')?.hidden)renderPlazaGames();liveFeed('👋 '+(m.name||'Un jugador')+' se ha marchado.');return;}if(m.type==='move'){if(livePeers[m.uid]){livePeers[m.uid].x=Number(m.x);livePeers[m.uid].canWhisper=m.canWhisper===true;livePeers[m.uid].inShelter=m.inShelter===true;livePeers[m.uid].atOwnShelter=m.inShelter===true&&m.atOwnShelter===true;livePeers[m.uid].road=Number.isFinite(m.road)?m.road:null;livePeers[m.uid].ride=m.ride??null;livePeers[m.uid].ridePose=m.ridePose??null;noteLiveMapPeer(m.uid,m.canWhisper||Number.isFinite(m.road));}const p=peerSprites[String(m.uid)];if(p){p.targetX=livePeerSceneX(m);p.targetY=Number.isFinite(Number(m.y))?Number(m.y):GROUND_Y-42;p.facing=!!m.facing;p.state=String(m.state||'idle');p.crouching=!!m.crouching;p.sprite.setFlipX(p.facing);if(m.routeArrival===true)p.sprite.setPosition(p.targetX,p.targetY);}return;}if(m.type==='emote'){const p=peerSprites[String(m.uid)];if(p&&sceneRef){const icon={wave:'👋',dance:'💃',jump:'✨',heart:'💚',ball:'⚽',skate:'🛹',joke:'😜',prank:'🤪',challenge:'🤝',accept:'🎮',goal:'🥅'}[m.action]||'👋';p.bubble?.destroy();p.bubble=sceneRef.add.text(p.sprite.x,p.sprite.y-104,icon,{fontSize:'25px'}).setOrigin(.5).setDepth(15);sceneRef.time.delayedCall(1500,()=>{p.bubble?.destroy();p.bubble=null;});}if(m.action==='challenge'){pendingChallenge={uid:String(m.uid||''),id:String(m.challengeId||'')};$('#acceptChallenge').hidden=false;toast('🤝 '+(m.from||'Una mascota')+' te reta a jugar. ¡Acepta desde el botón!');}
+function handleLiveMessage(m){if(!m)return;if(m.type==='sling_state'||m.type==='sling_closed'||m.type==='sling_board'){slingshotUi.receive(m);return;}if(m.type==='chat_typing'){dinoSetTalkMarker(m);return;}if(m.type==='chat'&&m.uid!==liveSelf)dinoSetTalkMarker({uid:m.uid,channel:'general',active:true,speaking:true});if(m.type==='rex_rally_state'||m.type==='rex_rally_closed'){rexRallyUi.receive(m);return;}if(m.type==='country_chat_receipt'){finishCountryChat(m);return;}if(typeof m.type==='string'&&m.type.startsWith('shelter_')){handleShelterMessage(m);return;}if(m.type==='country_plaza_arrival'){handlePublicPlazaArrival(m);return;}if(m.type==='pet_daily_state'){applyOnlineDaily(m,true);return;}if(m.type==='pet_daily_unavailable'){loadOnlineDaily();return;}if(m.type==='pet_whisper'||m.type==='pet_whisper_notice'||m.type==='pet_whisper_directory'){handleWhisperMessage(m);return;}if(typeof m.type==='string'&&m.type.startsWith('pet_game_')){handlePlazaGameMessage(m);return;}if(m.type==='replaced'){liveFeed('⚠️ Esta sesión se ha cerrado porque has abierto el juego en otra ventana.');return;}if(m.type==='welcome'){liveSelf=m.self||null;if(liveSelf&&liveRoom===WORLD_LIVE_REQUEST)countryChatLastSelf=liveSelf;updateChatBadges();Object.keys(peerSprites).forEach(removeRemotePeer);liveMapSeen.clear();livePeers={};(m.peers||[]).forEach(addRemotePeer);onlineCount();loadDinoOnlineCount(true);if(!$('#playersSocialPanel')?.hidden)renderPlazaGames();liveFeed(liveRoom===WORLD_LIVE_REQUEST?'🌐 Mundo '+activePublicWorldName()+': conectado.':'🏡 Parcela privada: conectado.');return;}if(m.type==='joined'){addRemotePeer(m.peer);if(!$('#playersSocialPanel')?.hidden)renderPlazaGames();liveFeed('🦕 '+m.peer.name+' ha entrado al mundo.');return;}if(m.type==='left'){if(isWaitingFossilInvite()&&liveGame.otherUid===m.uid){setLiveGame(null);toast('🐚 Tu compañero se ha desconectado.');}removeRemotePeer(m.uid);if(!$('#playersSocialPanel')?.hidden)renderPlazaGames();liveFeed('👋 '+(m.name||'Un jugador')+' se ha marchado.');return;}if(m.type==='move'){if(livePeers[m.uid]){livePeers[m.uid].x=Number(m.x);livePeers[m.uid].canWhisper=m.canWhisper===true;livePeers[m.uid].inShelter=m.inShelter===true;livePeers[m.uid].atOwnShelter=m.inShelter===true&&m.atOwnShelter===true;livePeers[m.uid].road=Number.isFinite(m.road)?m.road:null;livePeers[m.uid].ride=m.ride??null;livePeers[m.uid].ridePose=m.ridePose??null;noteLiveMapPeer(m.uid,m.canWhisper||Number.isFinite(m.road));}const p=peerSprites[String(m.uid)];if(p){p.targetX=livePeerSceneX(m);p.targetY=Number.isFinite(Number(m.y))?Number(m.y):GROUND_Y-42;p.facing=!!m.facing;p.state=String(m.state||'idle');p.crouching=!!m.crouching;p.sprite.setFlipX(p.facing);if(m.routeArrival===true)p.sprite.setPosition(p.targetX,p.targetY);}return;}if(m.type==='emote'){const p=peerSprites[String(m.uid)];if(p&&sceneRef){const icon={wave:'👋',dance:'💃',jump:'✨',heart:'💚',ball:'⚽',skate:'🛹',joke:'😜',prank:'🤪',challenge:'🤝',accept:'🎮',goal:'🥅'}[m.action]||'👋';p.bubble?.destroy();p.bubble=sceneRef.add.text(p.sprite.x,p.sprite.y-104,icon,{fontSize:'25px'}).setOrigin(.5).setDepth(15);sceneRef.time.delayedCall(1500,()=>{p.bubble?.destroy();p.bubble=null;});}if(m.action==='challenge'){pendingChallenge={uid:String(m.uid||''),id:String(m.challengeId||'')};$('#acceptChallenge').hidden=false;toast('🤝 '+(m.from||'Una mascota')+' te reta a jugar. ¡Acepta desde el botón!');}
  if(m.action==='accept'&&outgoingChallenge&&String(m.challengeId||'')===outgoingChallenge){outgoingChallenge=null;startCoopPlay(m.from||'Tu rival');}
  if(m.action==='goal'){showPetThought('🥅');toast('⚽ ¡Gol en el partido de mascotas!');}
  liveFeed((({ball:'⚽',skate:'🛹',joke:'😜',prank:'🤪',challenge:'🤝',accept:'🎮',goal:'🥅',dance:'💃',jump:'✨',heart:'💚',wave:'👋'})[m.action]||'🎉')+' '+(m.from||'Un jugador')+' está haciendo una actividad.');return;}if(m.type==='country_chat_recent'){mergeRecentCountryChat(m.messages,m.sample_at);return;}if(m.type==='chat'){addLiveCountryChatMessage(m);if(countryChatPending&&m.uid===liveSelf&&m.text===countryChatPending.text)finishCountryChat({request:countryChatPending.id,entry:m});}}
@@ -15572,6 +15654,7 @@ $('#npcTease')?.addEventListener('click',()=>startSocialOrNeighborGame('tease'))
 $('#skate').addEventListener('click',()=>socialTrick('skate'));
 $('#joke').addEventListener('click',()=>{closeSocialHub();socialTrick('joke');});
 $('#prank').addEventListener('click',()=>{closeSocialHub();socialTrick('prank');});
+document.querySelectorAll('[data-sling-ranking]').forEach(b=>b.addEventListener('click',()=>slingshotUi.open(false,true)));
 document.querySelectorAll('[data-game-lane]').forEach(b=>b.addEventListener('click',()=>slingshotUi.open()));
 $('#soloTtt')?.addEventListener('click',()=>startSoloTtt());
 $('#openRexRally')?.addEventListener('click',rexRallyUi.open);
