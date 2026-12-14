@@ -9077,6 +9077,7 @@ async function startVoiceNote(){
  if(!voiceNotesAllowed||!other||voiceTake||voiceOpening||voiceDraft||voiceSending)return;
  const supported=typeof MediaRecorder==='function'&&CAPU_VOICE_MIMES.find(t=>MediaRecorder.isTypeSupported(t));
  if(!navigator.mediaDevices?.getUserMedia||!supported){voiceNotice('Aquí no se puede grabar audio. Puedes escribir un mensaje.');return;}
+ resetVoicePlayback();
  const epoch=++voiceEpoch;voiceOpening=epoch;let stream=null;
  if(document.activeElement===$('#privateChatText'))document.activeElement.blur();
  const stillWanted=()=>epoch===voiceEpoch&&!document.hidden&&!$('#privateChatOverlay').hidden&&currentVoiceFriend()?.uid===other.uid;
@@ -9132,17 +9133,27 @@ async function sendVoiceNote(){
  finally{voiceSending=false;syncVoiceNoteControls();}
 }
 async function openVoiceNote(id){
- if(!voiceNotesAllowed||!/^[a-f0-9-]{36}$/.test(id))return;
- resetVoicePlayback();const seq=voicePlaybackSeq;
+ if(!voiceNotesAllowed||voiceOpening||voiceTake||!/^[a-f0-9-]{36}$/.test(id))return;
+ resetVoicePlayback();
+ const seq=voicePlaybackSeq,peer=whisperPartner,audio=$('#dinoVoicePlayback');
+ const current=()=>seq===voicePlaybackSeq&&voiceNotesAllowed&&whisperPartner===peer&&!document.hidden&&!$('#privateChatOverlay').hidden;
+ $('#dinoVoicePreview')?.pause();
+ voiceNotice('Cargando nota de voz…');
  try{
   const res=await fetch('/api/social/private-inbox?audio='+encodeURIComponent(id),{headers:apiHeaders(),cache:'no-store',signal:globalThis.AbortSignal?.timeout?.(8500)});
   if(!res.ok)throw Error('Nota no disponible.');
   const blob=await res.blob();
-  if(seq!==voicePlaybackSeq||$('#privateChatOverlay').hidden)return;
+  if(!current())return;
   if(!/^audio\/(ogg|webm|mp4)$/.test(blob.type)||!blob.size||blob.size>CAPU_VOICE_MAX)throw Error('Audio no compatible.');
-  voicePlaybackUrl=URL.createObjectURL(blob);$('#dinoVoicePlayback').src=voicePlaybackUrl;$('#dinoVoicePlaybackBox').hidden=false;
-  voiceNotice('Pulsa reproducir para escuchar la nota.');
- }catch(e){if(seq===voicePlaybackSeq)voiceNotice(e.message||'No pude abrir el audio.');}
+  voicePlaybackUrl=URL.createObjectURL(blob);audio.src=voicePlaybackUrl;$('#dinoVoicePlaybackBox').hidden=false;
+  // Playback only follows a tap on this note, never receiving a message or opening the chat.
+  try{
+   await audio.play();
+   if(current())voiceNotice('');
+  }catch(error){
+   if(current())voiceNotice(error?.name==='NotAllowedError'?'Pulsa ▶ en el reproductor para escuchar la nota.':'No se pudo reproducir la nota.');
+  }
+ }catch(e){if(current())voiceNotice(e.message||'No pude abrir el audio.');}
 }
 
 function renderWhisperChat(scroll='keep'){
@@ -9158,7 +9169,7 @@ function renderWhisperChat(scroll='keep'){
   line.className='chat-line';name.textContent=socialPetLabel(event.from);body.textContent=': '+event.text;
   line.append(name,body);
   if(voiceNotesAllowed&&event.audio===event.id&&/^[a-f0-9-]{36}$/.test(event.id)){
-   const play=makeSocialButton('Abrir nota',()=>openVoiceNote(event.id));play.className='dino-voice-open';line.append(play);
+   const play=makeSocialButton('Escuchar nota',()=>openVoiceNote(event.id));play.className='dino-voice-open';line.append(play);
   }
   log.append(line);
  }
@@ -15628,7 +15639,7 @@ $('#dinoVoiceRecord')?.addEventListener('click',startVoiceNote);
 $('#dinoVoiceStop')?.addEventListener('click',()=>stopVoiceTake());
 $('#dinoVoiceSend')?.addEventListener('click',sendVoiceNote);
 $('#dinoVoiceDiscard')?.addEventListener('click',()=>{discardVoiceDraft();voiceNotice('Nota descartada.');});
-$('#dinoVoicePlaybackClose')?.addEventListener('click',resetVoicePlayback);
+$('#dinoVoicePlaybackClose')?.addEventListener('click',()=>{resetVoicePlayback();if(!voiceOpening&&!voiceTake&&!voiceDraft&&!voiceSending)voiceNotice('');});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){++voiceEpoch;voiceOpening=0;stopVoiceTake(true);voiceTake=null;resetVoicePlayback();syncVoiceNoteControls();}});
 window.addEventListener('pagehide',resetVoiceNoteTools);
 async function openOnlineShortcut(mode){
