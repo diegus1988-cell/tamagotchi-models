@@ -905,6 +905,7 @@ function readDinoAlbum(raw,today,habits=[]){
  }
  const albumDays=[...found].sort((a,b)=>a[0]-b[0]).slice(-DINO_ALBUM_KEEP);
  const postcardAlbum=readPostcardAlbum(raw?.postcardAlbum),roadChallengeAlbum=readRoadChallengeAlbum(raw?.roadChallengeAlbum);
+ const roadDiscoveries=(Number.isInteger(raw?.roadDiscoveries)?raw.roadDiscoveries&3:0)|roadChallengeAlbum.reduce((bits,row)=>bits|(row[1]==='gym'?1:2),0);
  const guests=new Map();
  for(const entry of (Array.isArray(raw?.albumNeighbors)?raw.albumNeighbors:[]).slice(0,48)){
   if(!Array.isArray(entry)||!validDay(entry[0])||!Number.isInteger(entry[1])||entry[1]<1||entry[1]>=(1<<(DINO_NEIGHBOR_NAMES.length*2)))continue;
@@ -919,7 +920,7 @@ function readDinoAlbum(raw,today,habits=[]){
  const planted=raw?.homeTreeAt,homeTreeAt=Number.isSafeInteger(planted)&&planted>=946684800000&&careCalendarDay(planted)<=today?planted:null;
  const stage=raw?.albumAge,marks=raw?.albumMilestones;
  const albumMilestones=Array.from({length:3},(_,i)=>validDay(marks?.[i])?marks[i]:null);
- return {albumDays,albumMilestones,...(roadChallengeAlbum.length?{roadChallengeAlbum}:{}),...(postcardAlbum.length?{postcardAlbum}:{}),...(albumNeighbors.length?{albumNeighbors}:{}),...(albumPlaces&&Object.keys(albumPlaces).length?{albumPlaces}:{}),...(albumFirefly?{albumFirefly}:{}),...(albumLakeStone?{albumLakeStone}:{}),...(albumCrystal?{albumCrystal}:{}),...(albumLunaRace?{albumLunaRace}:{}),...(albumFossils?{albumFossils}:{}),...(albumCoopFossils?{albumCoopFossils}:{}),...(albumObsidian?{albumObsidian}:{}),...(albumHerd?{albumHerd,...(raw.albumHerdLook===true?{albumHerdLook:true}:{})}:{}),...(albumPteroTrail?{albumPteroTrail}:{}),...(homeTreeAt?{homeTreeAt}:{}),...(albumMudTrail?{albumMudTrail}:{}),...(albumGardenNook?{albumGardenNook}:{}),albumAge:Number.isInteger(stage)&&stage>=0&&stage<=3?stage:null};
+ return {albumDays,albumMilestones,...(roadDiscoveries?{roadDiscoveries}:{}),...(roadChallengeAlbum.length?{roadChallengeAlbum}:{}),...(postcardAlbum.length?{postcardAlbum}:{}),...(albumNeighbors.length?{albumNeighbors}:{}),...(albumPlaces&&Object.keys(albumPlaces).length?{albumPlaces}:{}),...(albumFirefly?{albumFirefly}:{}),...(albumLakeStone?{albumLakeStone}:{}),...(albumCrystal?{albumCrystal}:{}),...(albumLunaRace?{albumLunaRace}:{}),...(albumFossils?{albumFossils}:{}),...(albumCoopFossils?{albumCoopFossils}:{}),...(albumObsidian?{albumObsidian}:{}),...(albumHerd?{albumHerd,...(raw.albumHerdLook===true?{albumHerdLook:true}:{})}:{}),...(albumPteroTrail?{albumPteroTrail}:{}),...(homeTreeAt?{homeTreeAt}:{}),...(albumMudTrail?{albumMudTrail}:{}),...(albumGardenNook?{albumGardenNook}:{}),albumAge:Number.isInteger(stage)&&stage>=0&&stage<=3?stage:null};
 }
 function writeDinoAlbumMoment(memory,kind,today){
  if(!Object.hasOwn(DINO_ALBUM,kind))return memory;
@@ -5982,7 +5983,11 @@ function syncWorldTapButton(scene,hint,t){
  if(hint.top!==top){hint.top=top;button.style.top=top;}
  if(hint.label!==label){hint.label=label;button.setAttribute('aria-label',label);button.title=label;}
  const caption=button.querySelector('.dino-door-caption');
- if(caption){caption.hidden=!t.land;const shown=t.land?(t.land.canEnter?'Entrar':'Tocar puerta'):'';if(caption.textContent!==shown)caption.textContent=shown;}
+ if(caption){
+  const challenge=t.spot?.kind==='gym'||t.spot?.kind==='butterfly';
+  const shown=t.land?(t.land.canEnter?'Entrar':'Tocar puerta'):challenge?(t.spot.kind==='gym'?'Jugar a los saltos':'Jugar a las mariposas'):'';
+  caption.hidden=!shown;if(caption.textContent!==shown)caption.textContent=shown;
+ }
 }
 function updateNearbyInteractionHint(scene,time){
  const hint=scene.nearbyInteraction;if(!hint)return;
@@ -9020,7 +9025,7 @@ function finishRoadChallenge(run,success){
  run.state='result';run.message=success?'¡Reto completado! Se guarda en Recuerdos.':'Necesitas acertar 3 saltos. Puedes volver a intentarlo.';
  if(success){
   const day=postcardDay(),prior=readRoadChallengeAlbum(careMemory.roadChallengeAlbum,day);
-  careMemory={...careMemory,roadChallengeAlbum:readRoadChallengeAlbum([...prior,[day,run.kind,run.score]],day)};
+  careMemory={...careMemory,roadDiscoveries:(careMemory.roadDiscoveries??0)|(run.kind==='gym'?1:2)|prior.reduce((bits,r)=>bits|(r[1]==='gym'?1:2),0),roadChallengeAlbum:readRoadChallengeAlbum([...prior,[day,run.kind,run.score]],day)};
   if(!prior.some(r=>r[0]===day&&r[1]===run.kind))showPetThought('🏅');
   saveProgress();renderDinoAlbum();
  }
@@ -11940,7 +11945,7 @@ class ValleyScene extends Phaser.Scene {
   if(route.finish||route.cancel){
    const kind=this.dinoPlanMotion?.kind,destination=this.destinationRoute;
    setMapRoute(null,route.finish&&!kind&&!destination);autoWalkDirection=0;autoWalkUntil=0;
-   if(route.finish){player.setVelocityX(0);if(kind)finishDinoPlan(kind);else if(destination?.key==='home-tree'&&!careMemory.homeTreeAt)toast('🌱 Toca la tierra junto al refugio para plantar el árbol.');else if(destination)toast('🏁 Has llegado a '+destination.title+'.');}
+   if(route.finish){player.setVelocityX(0);if(kind)finishDinoPlan(kind);else if(destination?.key==='home-tree'&&!careMemory.homeTreeAt)toast('🌱 Toca la tierra junto al refugio para plantar el árbol.');else if(destination)mapActivityArrival(destination,destination.title);}
   }
   if(manual){notePetInteraction();stopDinoReunion(this);this.petTouch=null;this.petComfortAt=null;if(this.accompaniedBedWalk)cancelDinoBedWalk(this);}
   if(manual||route.direction){this.lastPlayerContact=time;this.greetingUntil=0;this.greetingPending=false;autoWalkDirection=0;autoWalkUntil=0;nextAutoBehavior=time+20000;if(specialAnim)specialAnim='';}
@@ -12953,12 +12958,53 @@ const DINO_MAP_GUIDE=[
  {key:'pterosaur',memory:'albumPteroTrail',x:PTERO_PERCH_X,reach:23,area:'Mirador del Volcán',title:'Seguir al pterosaurio',hint:'Busca al pterosaurio posado en la roca',near:x=>pteroNearLookout(x),min:[28,28,30],ready:canStartPteroTrail,start:startPteroTrail},
  {key:'crystals',memory:'albumCrystal',x:CAVE_MEMORY_X-58,reach:24,area:'Grutas Cristalinas',title:'Memoria de cristales',hint:'Repite el orden de las luces',near:x=>Math.abs(x-CAVE_MEMORY_X)<=114,min:[30,30,30],ready:s=>canPlayCaveMemory(s),start:s=>openCaveMemory(s,true)}
 ];
+const DINO_MAP_ROAD_GUIDES=Object.freeze(Object.entries(ROAD_CHALLENGES).map(([id,g])=>({
+ key:'challenge-'+id,roadChallenge:id,title:g.name,icon:g.icon,
+ area:DINO_TRAVEL_BOOK[g.place][1],hint:g.detail
+})));
+let dinoGuideFilter='all';
+function mapGuideEntries(){return [...DINO_MAP_GUIDE,...DINO_MAP_ROAD_GUIDES];}
+function mapGuidePosition(g,scene=sceneRef){
+ return g.roadChallenge?postcardTarget(ROAD_CHALLENGES[g.roadChallenge].place,scene)?.x:g.x;
+}
+function mapRoadGuideState(g,scene){
+ if(!scene||!player?.active||plotReturn||guestShelter||liveMeetVisit)
+  return {key:'wait',label:'No disponible',hint:'Vuelve a tu Tierra para jugar'};
+ if(isSleeping)return {key:'wait',label:'En pausa',hint:'Despierta a Dino para jugar'};
+ const spot=nearestRoadChallenge(g.roadChallenge);
+ if(!spot)return {key:'route',label:'Ir →',hint:g.roadChallenge==='gym'?'Camino del este · acierta 3 de 4 saltos':'Camino del oeste · recuerda el orden de las flores'};
+ if(g.roadChallenge==='gym'&&(petLife.sick||meters.energy<22||meters.thirst<22))
+  return {key:'wait',label:'En pausa',hint:'Dino necesita cuidados antes de saltar'};
+ return {key:'play',label:'Jugar',hint:g.hint};
+}
+function showMapGuideItem(filter,{distance,done,state}){
+ return filter==='near'?state.key==='play'||distance<=1100:filter==='new'?!done:true;
+}
+function setDinoGuideFilter(filter){
+ if(!['all','near','new'].includes(filter))return;
+ dinoGuideFilter=filter;
+ const panel=$('#dinoMapGuide');
+ if(panel)delete panel.dataset.sorted;
+ for(const b of $('#dinoGuideFilters')?.querySelectorAll('button[data-guide-filter]')??[])
+  b.setAttribute('aria-pressed',String(b.dataset.guideFilter===filter));
+ renderDinoMapGuide();
+}
+function mapActivityArrival(destination,title,direct=false){
+ const key=destination?.activityKey??destination?.key;
+ const road=DINO_MAP_ROAD_GUIDES.find(g=>g.key===key||ROAD_CHALLENGES[g.roadChallenge].place===key);
+ const activity=road??DINO_MAP_GUIDE.find(g=>g.key===key);
+ if(activity){toast('📍 '+title+' · Toca 🔽 cerca del punto para '+(road?'jugar':'empezar')+'.');return;}
+ toast((direct?'📍 Has llegado a ':'🏁 Has llegado a ')+title+'.');
+}
+
 function dinoDestination(key){return DINO_DESTINATIONS.find(point=>point.key===key)??null;}
 function mapAdventureDone(guide,memory){
+ if(guide.roadChallenge)return !!((memory?.roadDiscoveries??0)&(guide.roadChallenge==='gym'?1:2))||readRoadChallengeAlbum(memory?.roadChallengeAlbum).some(r=>r[1]===guide.roadChallenge);
  const day=memory?.[guide.memory];return Number.isSafeInteger(day)&&day>0;
 }
-function mapAdventureCount(memory){return DINO_MAP_GUIDE.filter(g=>mapAdventureDone(g,memory)).length;}
+function mapAdventureCount(memory){return mapGuideEntries().filter(g=>mapAdventureDone(g,memory)).length;}
 function mapGuideState(guide,scene){
+ if(guide.roadChallenge)return mapRoadGuideState(guide,scene);
  if(!scene||!player?.active||homeInside||plotReturn)return {key:'wait',label:'No disponible',hint:guide.hint};
  if(guide.key==='obsidian'&&careMemory.albumObsidian)return {key:'wait',label:'Guardada',hint:'Ya está en vuestro álbum'};
  const sky=activitySkyBlock(guide.key,worldSceneLight?.isDay,localWeather);
@@ -12989,16 +13035,16 @@ function mapGuidePriority(guide,state,distance,done){
 }
 function renderDinoMapGuide(){
  const panel=$('#dinoMapGuide'),list=$('#dinoMapGuideEntries');if(!list||panel?.hidden!==false)return;
- const count=mapAdventureCount(careMemory),total=DINO_MAP_GUIDE.length,counter=$('#dinoGuideCount'),bar=$('#dinoGuideProgress');
+ const entries=mapGuideEntries(),count=mapAdventureCount(careMemory),total=entries.length,counter=$('#dinoGuideCount'),bar=$('#dinoGuideProgress');
  if(counter&&bar&&counter.dataset.count!==String(count)){
   counter.dataset.count=count;counter.textContent=count===total?'¡'+total+' de '+total+' aventuras completas!':count+' de '+total+' aventuras completadas';
   bar.max=total;bar.value=count;
  }
- const x=player?.x??0,items=DINO_MAP_GUIDE.map((guide,i)=>{
-  const state=mapGuideState(guide,sceneRef),distance=Math.abs(guide.x-x),done=mapAdventureDone(guide,careMemory);
+ const x=logicalRoadX()??0,items=entries.map((guide,i)=>{
+  const state=mapGuideState(guide,sceneRef),distance=Math.abs(mapGuidePosition(guide)-x),done=mapAdventureDone(guide,careMemory);
   return {guide,state,distance,done,i,rank:mapGuidePriority(guide,state,distance,done)};
  });
- if(!list.children.length)for(const guide of DINO_MAP_GUIDE){
+ if(!list.children.length)for(const guide of entries){
   const button=document.createElement('button');button.type='button';button.dataset.mapGuide=guide.key;
   const icon=document.createElement('span');icon.className='map-guide-icon';icon.setAttribute('aria-hidden','true');icon.textContent=guide.icon??DINO_PLAN_LABELS[guide.key].icon;
   const text=document.createElement('span'),title=document.createElement('b'),detail=document.createElement('small'),action=document.createElement('span');
@@ -13014,13 +13060,17 @@ function renderDinoMapGuide(){
   panel.dataset.sorted='yes';
  }
  const note=$('#dinoGuideNearby');
- const line=items.some(i=>i.state.key==='play')?'📍 Puedes empezar aquí':
-  homeInside?'🏠 Sal del refugio para empezar una aventura.':
-  items.some(i=>i.rank===1)?'📍 Primero, las actividades cerca de ti':
-  '🧭 No hay una actividad lista aquí. Elige un destino.';
+ const shown=items.filter(i=>showMapGuideItem(dinoGuideFilter,i));
+ const line=!shown.length?(dinoGuideFilter==='new'?'✓ Has completado todas las aventuras. Puedes repetirlas en Todas.':'No hay actividades cerca. Abre Todas para ver otros destinos.'):
+  shown.some(i=>i.state.key==='play')?'📍 Puedes empezar aquí':
+  homeInside?'🏠 Elige una actividad para salir hacia allí.':
+  shown.some(i=>i.rank===1)?'📍 Primero, las actividades cerca de ti':
+  '🧭 Elige una actividad para ir.';
  if(note&&note.textContent!==line)note.textContent=line;
- for(const {guide,state,done} of items){
-  const button=buttons.get(guide.key),detail=guide.area+(state.key==='play'?'':' · '+state.hint);
+ for(const item of items){
+  const {guide,state,done}=item,button=buttons.get(guide.key),detail=guide.area+(state.key==='play'&&!guide.roadChallenge?'':' · '+state.hint);
+  const hide=!showMapGuideItem(dinoGuideFilter,item);
+  if(button.hidden!==hide)button.hidden=hide;
   const label=done&&state.key==='play'?'Repetir':state.label;
   if(button.dataset.state===state.key&&button.dataset.guideDetail===detail&&button.dataset.completed===String(done))continue;
   button.dataset.state=state.key;button.dataset.guideDetail=detail;button.dataset.completed=String(done);
@@ -13039,9 +13089,10 @@ function selectDinoMapView(guide=false){
  renderDinoMapGuide();
 }
 function useDinoMapGuide(key){
- const guide=DINO_MAP_GUIDE.find(entry=>entry.key===key);if(!guide)return;
+ const guide=mapGuideEntries().find(entry=>entry.key===key);if(!guide)return;
  const state=mapGuideState(guide,sceneRef);
- if(state.key==='route'){travelToDinoSpot(guide,guide.area);return;}
+ if(guide.roadChallenge){if(state.key==='route'||state.key==='play'){closeDinoDestinations(false);goToRoadChallenge(guide.roadChallenge);}return;}
+ if(state.key==='route'){travelToDinoSpot({...guide,activityKey:guide.key},guide.area);return;}
  if(state.key!=='play')return;
  closeDinoDestinations(false);
  if(dinoOffer?.kind===guide.key)clearDinoOffer();
@@ -13275,7 +13326,7 @@ function travelToDinoSpot(place,title){
  sceneRef.careBeatUntil=0;sceneRef.petTouch=null;
  setMapRoute(null);
  if(Math.abs(logicalRoadX()-place.x)<(place.reach??32)){toast('📍 Ya estás en '+title+'.');return;}
- setMapRoute(place.x);sceneRef.destinationRoute={key:place.key,x:place.x,reach:place.reach,landSide:place.landSide,landKey:place.landKey,title};
+ setMapRoute(place.x);sceneRef.destinationRoute={key:place.key,x:place.x,reach:place.reach,landSide:place.landSide,landKey:place.landKey,title,activityKey:place.activityKey};
  toast('🗺️ Rumbo a '+title+'.');
 }
 function routeDecision(x,target,manual=false,reach=32){
@@ -13310,7 +13361,7 @@ function arriveDirectlyOnRoute(){
   toast('No pude confirmar esa tierra. Abre el mapa para volver a buscarla.');return;
  }
  if(side&&!land&&!DINO_ROAD_DESTINATIONS.some(place=>place.x===target||place.side===side&&place.x+roadSign(side)*(scene.streetSides?.[side]?.lotFrontage??0)===target))return;
- const title=activeDinoMapTrip(scene)?.title??activeMapZone(target);
+ const title=activeDinoMapTrip(scene)?.title??activeMapZone(target),destination=scene.destinationRoute;
  const meetPeer=scene.destinationRoute?.key==='meet'?dinoMeetFocus?.uid:null;
  // Map targets on the banks are valid; arbitrary meeting points in deep water are not spawn points.
  const x=target>3920&&target<4310?outdoorSpawnX(target):target;
@@ -13326,7 +13377,7 @@ function arriveDirectlyOnRoute(){
  if(liveRoom===WORLD_LIVE_REQUEST&&liveSocket?.readyState===1&&liveSelf){
   sendPlazaGame({type:'country_route_arrive',x,peer:meetPeer??undefined,facing:faceLeft});
  }
- toast('📍 Has llegado a '+title+'.');
+ mapActivityArrival(destination,title,true);
 }
 function toggleMapRoute(){
  if(!sceneRef||!player)return;
@@ -13996,6 +14047,7 @@ $('#zone')?.addEventListener('click',openDinoDestinations);
 $('#closeDinoDestinations')?.addEventListener('click',()=>closeDinoDestinations());
 $('#stopDinoMapTrip')?.addEventListener('click',stopDinoMapTrip);
 $('#dinoMapDestinations')?.addEventListener('click',()=>selectDinoMapView(false));
+$('#dinoGuideFilters')?.addEventListener('click',e=>{const b=e.target.closest('button[data-guide-filter]');if(b)setDinoGuideFilter(b.dataset.guideFilter);});
 $('#dinoMapActivities')?.addEventListener('click',()=>selectDinoMapView(true));
 $('#openGuideAlbum')?.addEventListener('click',()=>{
  const album=$('#dinoAlbum');if(!album)return;
