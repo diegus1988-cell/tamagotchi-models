@@ -8659,7 +8659,13 @@ async function startVoiceNote(){
   };
   rec.start(300);t.timer=setTimeout(()=>stopVoiceTake(),CAPU_VOICE_LIMIT);
   voiceNotice('Grabando · máximo 30 segundos.');
- }catch(_){stream?.getTracks().forEach(t=>t.stop());if(epoch===voiceEpoch){voiceTake=null;voiceNotice('No pude abrir el micrófono. Revisa el permiso o escribe un mensaje.');}}
+ }catch(error){
+  stream?.getTracks().forEach(t=>t.stop());
+  if(epoch===voiceEpoch){
+   voiceTake=null;
+   voiceNotice(error?.name==='NotAllowedError'?'No tengo acceso al micrófono. Revisa el permiso de CapuRex y el acceso al micrófono en Android.':error?.name==='NotReadableError'?'El micrófono no está disponible. Si lo está usando otra app, ciérrala y vuelve a probar.':'No se pudo iniciar la grabación. Puedes seguir por escrito.');
+  }
+ }
  finally{if(voiceOpening===epoch)voiceOpening=0;syncVoiceNoteControls();}
 }
 async function sendVoiceNote(){
@@ -14993,14 +14999,25 @@ window.addEventListener('online',()=>{if(!gameStarted||hiddenAt)return;if(online
 async function registerOnlinePet(){if(capuAndroidOnline())return true;const tg=window.Telegram?.WebApp;if(!tg?.initData)return false;const response=await fetch('/api/setup',{method:'POST',headers:{'content-type':'application/json','x-telegram-init-data':tg.initData},signal:globalThis.AbortSignal?.timeout?.(8500),body:JSON.stringify({name:petName,species:'Dinosaurio',sex:sex==='macho'?'male':'female',color})});if(!response.ok){let detail='No se pudo registrar la mascota online.';try{const data=await response.json();detail=data.error||detail;}catch(_){}throw Object.assign(new Error(detail),{status:response.status});}return true;}
 let dinoViewportBound=false,dinoViewportHeight=0,dinoLegacyViewport=null;
 function validDinoHeight(value){return Number.isFinite(value)&&value>100?value:null;}
+let capuChatFullHeight=0,capuChatFullWidth=0;
 function layoutDinoChat(){
- const vv=window.visualViewport,tg=window.Telegram?.WebApp;
+ const vv=window.visualViewport,tg=window.Telegram?.WebApp,screen=$('#dinoChatScreen');
+ if(!screen)return;
  const width=Math.max(1,Math.floor(vv?.width||window.innerWidth));
- const height=Math.max(1,Math.floor(Math.min(validDinoHeight(vv?.height)??window.innerHeight,validDinoHeight(tg?.viewportHeight)??Infinity)));
- const screen=$('#dinoChatScreen');if(!screen)return;
- screen.style.cssText='--chat-vw:'+width+'px;--chat-vh:'+height+'px;--chat-vleft:'+Math.max(0,Math.floor(vv?.offsetLeft||0))+'px;--chat-vtop:'+Math.max(0,Math.floor(vv?.offsetTop||0))+'px;';
+ const offsetTop=Math.max(0,Math.floor(vv?.offsetTop||0));
+ const inner=validDinoHeight(window.innerHeight)??Infinity;
+ const keys=navigator.virtualKeyboard?.boundingRect;
+ const keyboardEdge=keys?.height>0&&keys.y>offsetTop?keys.y-offsetTop:Infinity;
+ const height=Math.max(1,Math.floor(Math.min(validDinoHeight(vv?.height)??inner,inner,validDinoHeight(tg?.viewportHeight)??Infinity,keyboardEdge)));
+ const writing=!!document.activeElement?.matches('#liveText,#privateChatText');
+ if(!writing||Math.abs(width-capuChatFullWidth)>60){capuChatFullHeight=height;capuChatFullWidth=width;}
+ const resized=height<capuChatFullHeight-60||keyboardEdge!==Infinity;
+ screen.style.cssText='--chat-vw:'+width+'px;--chat-vh:'+height+'px;--chat-vleft:'+Math.max(0,Math.floor(vv?.offsetLeft||0))+'px;--chat-vtop:'+offsetTop+'px;';
  screen.classList.toggle('chat-compact',height<435);
  screen.classList.toggle('chat-very-short',height<250);
+ // Fullscreen WebViews can overlay the keyboard without resizing the page.
+ screen.classList.toggle('chat-writing-no-resize',writing&&!resized&&
+  (navigator.maxTouchPoints>0||window.matchMedia('(pointer:coarse)').matches));
 }
 function showDinoChat(panel){
  const screen=$('#dinoChatScreen');layoutDinoChat();screen.hidden=false;panel.hidden=false;
@@ -15043,6 +15060,7 @@ function bindDinoViewport(){
  if(typeof ResizeObserver==='function'){const observer=new ResizeObserver(observe);observer.observe($('#scene'));}
  window.visualViewport?.addEventListener('resize',observe);
  window.visualViewport?.addEventListener('scroll',observe);
+ navigator.virtualKeyboard?.addEventListener('geometrychange',observe);
  window.addEventListener('resize',observe);
  document.addEventListener('focusin',observe);
  document.addEventListener('focusout',()=>queueMicrotask(observe));
@@ -16988,10 +17006,19 @@ window.addEventListener('keydown',e=>{
   e.preventDefault();handleAppBack();
  }
 });
+// Preserve the exact URL that the APK checks before allowing the microphone.
+const nativeLinkedGameAddress=location.origin==='https://capurex.lalibertadmovil.workers.dev'&&location.pathname==='/play'&&location.search==='?apkDemo=1&singleSave=android';
+function pushDinoHistory(){
+ if(nativeLinkedGameAddress){
+  const canonical=location.pathname+location.search;
+  if(location.hash==='#capurex')history.replaceState(history.state,'',canonical);
+  history.pushState({dinomundo:true},'',canonical);
+ }else history.pushState({dinomundo:true},'','#capurex');
+}
 window.addEventListener('popstate',()=>{
- if(hasDinoBackLayer()){handleAppBack();history.pushState({dinomundo:true},'','#capurex');}
+ if(hasDinoBackLayer()){handleAppBack();pushDinoHistory();}
 });
-history.pushState({dinomundo:true},'','#capurex');
+pushDinoHistory();
 
 bindShelterEditor();
 $('#petChat').addEventListener('click',()=>openSocialHub('pet'));
