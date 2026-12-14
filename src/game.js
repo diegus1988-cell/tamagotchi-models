@@ -945,6 +945,7 @@ function readDinoAlbum(raw,today,habits=[]){
  }
  const albumDays=[...found].sort((a,b)=>a[0]-b[0]).slice(-DINO_ALBUM_KEEP);
  const postcardAlbum=readPostcardAlbum(raw?.postcardAlbum),roadChallengeAlbum=readRoadChallengeAlbum(raw?.roadChallengeAlbum);
+ const postcardCollection=readPostcardCollection(raw?.postcardCollection,postcardAlbum);
  const roadDiscoveries=(Number.isInteger(raw?.roadDiscoveries)?raw.roadDiscoveries&7:0)|roadChallengeAlbum.reduce((bits,row)=>bits|roadDiscoveryBit(row[1]),0);
  const guests=new Map();
  for(const entry of (Array.isArray(raw?.albumNeighbors)?raw.albumNeighbors:[]).slice(0,48)){
@@ -960,7 +961,7 @@ function readDinoAlbum(raw,today,habits=[]){
  const planted=raw?.homeTreeAt,homeTreeAt=Number.isSafeInteger(planted)&&planted>=946684800000&&careCalendarDay(planted)<=today?planted:null;
  const stage=raw?.albumAge,marks=raw?.albumMilestones;
  const albumMilestones=Array.from({length:3},(_,i)=>validDay(marks?.[i])?marks[i]:null);
- return {albumDays,albumMilestones,...(roadDiscoveries?{roadDiscoveries}:{}),...(roadChallengeAlbum.length?{roadChallengeAlbum}:{}),...(postcardAlbum.length?{postcardAlbum}:{}),...(albumNeighbors.length?{albumNeighbors}:{}),...(albumPlaces&&Object.keys(albumPlaces).length?{albumPlaces}:{}),...(albumFirefly?{albumFirefly}:{}),...(albumLakeStone?{albumLakeStone}:{}),...(albumCrystal?{albumCrystal}:{}),...(albumLunaRace?{albumLunaRace}:{}),...(albumFossils?{albumFossils}:{}),...(albumCoopFossils?{albumCoopFossils}:{}),...(albumObsidian?{albumObsidian}:{}),...(albumHerd?{albumHerd,...(raw.albumHerdLook===true?{albumHerdLook:true}:{})}:{}),...(albumPteroTrail?{albumPteroTrail}:{}),...(homeTreeAt?{homeTreeAt}:{}),...(albumMudTrail?{albumMudTrail}:{}),...(albumGardenNook?{albumGardenNook}:{}),albumAge:Number.isInteger(stage)&&stage>=0&&stage<=3?stage:null};
+ return {albumDays,albumMilestones,...(Object.keys(postcardCollection).length?{postcardCollection}:{}),...(roadDiscoveries?{roadDiscoveries}:{}),...(roadChallengeAlbum.length?{roadChallengeAlbum}:{}),...(postcardAlbum.length?{postcardAlbum}:{}),...(albumNeighbors.length?{albumNeighbors}:{}),...(albumPlaces&&Object.keys(albumPlaces).length?{albumPlaces}:{}),...(albumFirefly?{albumFirefly}:{}),...(albumLakeStone?{albumLakeStone}:{}),...(albumCrystal?{albumCrystal}:{}),...(albumLunaRace?{albumLunaRace}:{}),...(albumFossils?{albumFossils}:{}),...(albumCoopFossils?{albumCoopFossils}:{}),...(albumObsidian?{albumObsidian}:{}),...(albumHerd?{albumHerd,...(raw.albumHerdLook===true?{albumHerdLook:true}:{})}:{}),...(albumPteroTrail?{albumPteroTrail}:{}),...(homeTreeAt?{homeTreeAt}:{}),...(albumMudTrail?{albumMudTrail}:{}),...(albumGardenNook?{albumGardenNook}:{}),albumAge:Number.isInteger(stage)&&stage>=0&&stage<=3?stage:null};
 }
 function writeDinoAlbumMoment(memory,kind,today){
  if(!Object.hasOwn(DINO_ALBUM,kind))return memory;
@@ -1065,6 +1066,7 @@ function dinoAlbumRows(memory,today,{neighborDetail=true,showPlaces=true}={}){
 }
 function renderDinoAlbum(){
  const details=$('#dinoAlbum'),container=$('#dinoAlbumEntries');if(!details?.open||!container)return;
+ renderPostcardGallery();
  const rows=dinoAlbumRows(careMemory,careCalendarDay());
  const sig=JSON.stringify(rows);if(container.dataset.signature===sig)return;container.dataset.signature=sig;
  container.replaceChildren();
@@ -2877,6 +2879,119 @@ function postcardRoutes(day){
  const ix=n=>((day%n)+n)%n;
  return [['aguas','altura','antiguo','fuego'][ix(4)],['oeste','este'][ix(2)]];
 }
+function readPostcardCollection(raw,history,today=postcardDay()){
+ const result={};
+ function save(key,at){
+  if(typeof key!=='string'||!Object.hasOwn(DINO_POSTCARD_NOTES,key)||!Number.isSafeInteger(at)||at<10957||at>today)return;
+  result[key]=Math.min(result[key]??at,at);
+ }
+ for(const key of Object.keys(DINO_POSTCARD_NOTES))if(Object.hasOwn(raw??{},key))save(key,raw[key]);
+ for(const [day,id,mask] of readPostcardAlbum(history,today))
+  DINO_POSTCARD_ROUTES[id].stops.forEach((key,i)=>{if(mask&(1<<i))save(key,day);});
+ return result;
+}
+const DINO_CARD_GROUPS=Object.freeze({
+ valley:'El valle',west:'Camino del oeste',east:'Camino del este'
+});
+let dinoCardFilter='all';
+function postcardCardArea(key){return key.startsWith('road-left-')?'west':key.startsWith('road-right-')?'east':'valley';}
+function canTakePostcard(key){return Object.hasOwn(DINO_POSTCARD_NOTES,key)&&postcardHere(postcardTarget(key));}
+function availableAlbumPostcard(){
+ if(!sceneRef||!player?.active||homeInside||isSleeping||hiddenAt||plotReturn||liveMeetVisit||guestShelter||sceneRef.parcelView)return null;
+ const x=logicalRoadX(player.x,sceneRef);
+ return Object.keys(DINO_POSTCARD_NOTES).map(key=>({key,place:postcardTarget(key)}))
+  .filter(c=>!careMemory.postcardCollection?.[c.key]&&postcardHere(c.place))
+  .sort((a,b)=>Math.abs(a.place.x-x)-Math.abs(b.place.x-x))[0]??null;
+}
+function captureAlbumPostcard(key){
+ if(!canTakePostcard(key))return false;
+ const daily=currentPostcardStops().find(item=>item.key===key&&item.here&&!item.done);
+ if(daily)return capturePostcard(daily.id,key);
+ if(careMemory.postcardCollection?.[key])return false;
+ const today=postcardDay();
+ careMemory={...careMemory,postcardCollection:{...readPostcardCollection(careMemory.postcardCollection,careMemory.postcardAlbum,today),[key]:today}};
+ notePetInteraction();showPetThought('📸');saveProgress();renderPostcardGallery();syncPostcardShortcut();
+ toast('📸 Postal guardada: '+DINO_POSTCARD_NOTES[key]+'.');return true;
+}
+function postcardArtType(key){
+ if(['lake','river','shared-plaza','road-right-water'].includes(key))return 'water';
+ if(['lookout','lava','canyon'].includes(key))return 'lava';
+ if(key==='caves')return 'crystal';
+ if(key.startsWith('road-right-'))return 'east';
+ if(key.startsWith('road-left-'))return 'west';
+ return 'forest';
+}
+function updateDinoCardFilter(filter){
+ if(filter!=='all'&&filter!=='missing')return;
+ dinoCardFilter=filter;
+ for(const btn of $('#dinoCardFilters')?.querySelectorAll('button[data-postcard-filter]')??[])
+  btn.setAttribute('aria-pressed',String(btn.dataset.postcardFilter===filter));
+ renderPostcardGallery();
+}
+function renderPostcardGallery(){
+ const panel=$('#dinoPostcardGallery'),host=$('#dinoPostcardGrid'),counter=$('#dinoPostcardCounter');
+ if(!panel?.open||!host||$('#needsPanel')?.hidden!==false)return;
+ const cards=readPostcardCollection(careMemory.postcardCollection,careMemory.postcardAlbum);
+ const keys=Object.keys(DINO_POSTCARD_NOTES),n=Object.keys(cards).length;
+ const text=n+'/'+keys.length+' postales';
+ if(counter.textContent!==text)counter.textContent=text;
+ const active=!isSleeping&&!plotReturn&&!guestShelter&&!liveMeetVisit&&!!player?.active;
+ const daily=new Set(currentPostcardStops().filter(s=>!s.done).map(s=>s.key));
+ const near=keys.filter(k=>active&&(!cards[k]||daily.has(k))&&canTakePostcard(k));
+ const sig=JSON.stringify([cards,dinoCardFilter,active,near,daily.size]);
+ if(host.dataset.signature===sig)return;host.dataset.signature=sig;
+ const focus=host.contains(document.activeElement)?document.activeElement.dataset.galleryCard:null;
+ const content=document.createDocumentFragment(),when=new Intl.DateTimeFormat('es',{dateStyle:'medium',timeZone:'UTC'});
+ const visible=keys.filter(key=>dinoCardFilter==='all'||!cards[key]);
+ for(const [area,name] of Object.entries(DINO_CARD_GROUPS)){
+  const here=visible.filter(k=>postcardCardArea(k)===area);if(!here.length)continue;
+  const section=document.createElement('section'),title=document.createElement('h3'),list=document.createElement('ul');
+  title.textContent=name;section.append(title,list);
+  for(const key of here){
+   const [icon,place]=DINO_TRAVEL_BOOK[key],date=cards[key],ready=near.includes(key);
+   const item=document.createElement('li'),art=document.createElement('div'),image=document.createElement('span'),
+    body=document.createElement('div'),name=document.createElement('b'),subtitle=document.createElement('small'),stamp=document.createElement('small');
+   item.dataset.cardSeen=String(!!date);art.className='dino-card-art';art.dataset.scene=postcardArtType(key);
+   art.setAttribute('aria-hidden','true');image.textContent=icon;art.append(image);
+   body.className='dino-card-copy';name.textContent=DINO_POSTCARD_NOTES[key];subtitle.textContent=place;
+   stamp.className='dino-card-stamp';stamp.textContent=date?'✓ '+when.format(new Date(date*CARE_DAY_MS)):'Por descubrir';
+   body.append(name,subtitle,stamp);
+   if(!date||ready){
+    const btn=document.createElement('button');btn.type='button';btn.dataset.galleryCard=key;
+    btn.textContent=ready?'📸 Guardar':'Ir →';btn.disabled=!active;
+    btn.setAttribute('aria-label',(ready?'Guardar postal en ':'Ir a ')+place);body.append(btn);
+   }
+   item.append(art,body);list.append(item);
+  }
+  content.append(section);
+ }
+ if(!visible.length){const p=document.createElement('p');p.className='dino-festival-context';p.textContent='✓ Ya tienes las '+keys.length+' postales.';content.append(p);}
+ host.replaceChildren(content);
+ if(focus)Array.from(host.querySelectorAll('button[data-gallery-card]')).find(b=>b.dataset.galleryCard===focus&&!b.disabled)?.focus({preventScroll:true});
+}
+function openPostcardGallery(){
+ closeDinoDestinations(false);openNeedsPanel();
+ const details=$('#dinoAlbum'),gallery=$('#dinoPostcardGallery');
+ if(details)details.open=true;
+ if(gallery)gallery.open=true;
+ renderDinoAlbum();renderPostcardGallery();gallery?.querySelector('summary')?.focus({preventScroll:false});
+}
+function goToAlbumPostcard(key){
+ if(!sceneRef||!player?.active||plotReturn||liveMeetVisit||guestShelter||isSleeping||!Object.hasOwn(DINO_POSTCARD_NOTES,key))return;
+ const daily=currentPostcardStops().some(s=>s.key===key&&!s.done&&s.here);
+ if(careMemory.postcardCollection?.[key]&&!daily)return;
+ closeNeedsPanel();
+ if(captureAlbumPostcard(key))return;
+ const place=postcardTarget(key);
+ if(place)travelToDinoSpot({...place,postcardKey:key},place.title);
+}
+function bindPostcardGallery(){
+ $('#openPostcardGallery')?.addEventListener('click',openPostcardGallery);
+ $('#dinoPostcardGallery')?.addEventListener('toggle',renderPostcardGallery);
+ $('#dinoCardFilters')?.addEventListener('click',e=>{const b=e.target.closest('button[data-postcard-filter]');if(b)updateDinoCardFilter(b.dataset.postcardFilter);});
+ $('#dinoPostcardGrid')?.addEventListener('click',e=>{const b=e.target.closest('button[data-gallery-card]');if(b&&!b.disabled)goToAlbumPostcard(b.dataset.galleryCard);});
+}
+
 function readPostcardAlbum(raw,today=postcardDay()){
  const records=new Map();
  for(const row of (Array.isArray(raw)?raw:[]).slice(-80)){
@@ -2910,7 +3025,8 @@ function capturePostcard(id,key){
  const rows=readPostcardAlbum(careMemory.postcardAlbum,day),old=postcardMask(rows,day,id),bit=1<<index;
  if(old&bit)return false;
  const after=old|bit;
- careMemory={...careMemory,postcardAlbum:readPostcardAlbum([...rows,[day,id,after]],day)};
+ const collection=readPostcardCollection(careMemory.postcardCollection,rows,day);
+ careMemory={...careMemory,postcardCollection:{...collection,[key]:collection[key]??day},postcardAlbum:readPostcardAlbum([...rows,[day,id,after]],day)};
  notePetInteraction();showPetThought('📸');saveProgress();renderDinoAlbum();
  toast(after===7?'📮 Álbum: ruta «'+route.name+'» completada.':'📸 Postal guardada: '+DINO_POSTCARD_NOTES[key]+'.');
  renderPostcardMissions();syncPostcardShortcut();return true;
@@ -2957,9 +3073,10 @@ function renderPostcardMissions(){
 }
 function syncPostcardShortcut(){
  const btn=$('#dinoPostcardShortcut');if(!btn)return;
- const found=currentPostcardStops().find(s=>s.here&&!s.done);
+ const daily=currentPostcardStops().find(s=>s.here&&!s.done);
+ const found=daily??availableAlbumPostcard();
  if(btn.hidden===!!found)btn.hidden=!found;
- if(found&&btn.dataset.postcardPlace!==found.key){btn.dataset.postcardRoute=found.id;btn.dataset.postcardPlace=found.key;btn.title='Guardar postal en '+found.place.title;btn.setAttribute('aria-label',btn.title);}
+ if(found&&(btn.dataset.postcardPlace!==found.key||btn.dataset.postcardRoute!==(found.id??''))){btn.dataset.postcardRoute=found.id??'';btn.dataset.postcardPlace=found.key;btn.title='Guardar postal en '+found.place.title;btn.setAttribute('aria-label',btn.title);}
 }
 function renderMoreDinoPlans(){
  const panel=$('#dinoMorePlans');if(!panel)return;
@@ -12257,7 +12374,7 @@ class ValleyScene extends Phaser.Scene {
  if(time>=(this.nextMapPosition??0)){this.nextMapPosition=time+180;syncLiveMeetGuide();updateShelterButton(player.x);zoneChip.dataset.position=String(Math.round(player.x));
    if(!plotReturn&&!homeInside&&!neighborhood)discoverShelterMaterial(player.x);
    observeDinoPlace(this,zone,time,!plotReturn&&!homeInside);
-   syncPostcardShortcut();renderPostcardMissions();renderRoadChallengeMissions();
+   syncPostcardShortcut();renderPostcardMissions();renderRoadChallengeMissions();renderPostcardGallery();
   }
   updateExplorerQuest(zone);
   this.nearNpc=near;
@@ -13085,6 +13202,7 @@ function setDinoGuideFilter(filter){
  renderDinoMapGuide();
 }
 function mapActivityArrival(destination,title,direct=false){
+ if(destination?.postcardKey){toast('📍 '+title+' · Toca 📸 para guardar la postal.');return;}
  const key=destination?.activityKey??destination?.key;
  const road=DINO_MAP_ROAD_GUIDES.find(g=>g.key===key||ROAD_CHALLENGES[g.roadChallenge].place===key);
  const activity=road??DINO_MAP_GUIDE.find(g=>g.key===key);
@@ -13421,7 +13539,7 @@ function travelToDinoSpot(place,title){
  sceneRef.careBeatUntil=0;sceneRef.petTouch=null;
  setMapRoute(null);
  if(Math.abs(logicalRoadX()-place.x)<(place.reach??32)){toast('📍 Ya estás en '+title+'.');return;}
- setMapRoute(place.x);sceneRef.destinationRoute={key:place.key,x:place.x,reach:place.reach,landSide:place.landSide,landKey:place.landKey,title,activityKey:place.activityKey};
+ setMapRoute(place.x);sceneRef.destinationRoute={key:place.key,x:place.x,reach:place.reach,landSide:place.landSide,landKey:place.landKey,title,activityKey:place.activityKey,postcardKey:place.postcardKey};
  toast('🗺️ Rumbo a '+title+'.');
 }
 function routeDecision(x,target,manual=false,reach=32){
@@ -14171,9 +14289,9 @@ $('#valleyTogetherPet')?.addEventListener('change',renderValleyTogether);
 $('#valleyTogetherGames')?.addEventListener('click',event=>{
  const button=event.target.closest('button[data-valley-game]');if(button)chooseValleyTogetherGame(button.dataset.valleyGame);
 });
-bindRoadChallenges();
+bindRoadChallenges();bindPostcardGallery();
 $('#dinoPostcardRoutes')?.addEventListener('click',e=>{const b=e.target.closest('button[data-postcard-route]');if(b&&!b.disabled)usePostcardStop(b.dataset.postcardRoute,b.dataset.postcardPlace);});
-$('#dinoPostcardShortcut')?.addEventListener('click',e=>{const b=e.currentTarget;capturePostcard(b.dataset.postcardRoute,b.dataset.postcardPlace);});
+$('#dinoPostcardShortcut')?.addEventListener('click',e=>{const b=e.currentTarget;captureAlbumPostcard(b.dataset.postcardPlace);});
 $('#dinoMorePlanList')?.addEventListener('click',e=>{const b=e.target.closest('button[data-more-plan]');if(b&&!b.disabled)useMoreDinoPlan(b.dataset.morePlan);});
 $('#valleyPlanSkip')?.addEventListener('click',()=>{const p=valleyRenderedPlan;if(!p)return;valleyGuide.choice={key:p.key,day:careCalendarDay()};finishValleyChoice(p.key,'skip');renderValleyPlan();});$('#closeDinoPlan')?.addEventListener('click',closeDinoPlanPanel);
 $('#acceptDinoPlan')?.addEventListener('click',startDinoPlan);$('#skipDinoPlan')?.addEventListener('click',skipDinoPlan);
