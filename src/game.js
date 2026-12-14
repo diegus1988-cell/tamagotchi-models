@@ -3063,11 +3063,13 @@ function advanceDinoThermal(body,weather,seconds,{indoors=false,covered=false,wa
 }
 let petThermal=normalizeThermal(null),lastThermalStatus='unknown',lastThermalSentAt=0,lastThermalSig='',thermalSending=false,careSnapshotQueued=false,careQuietUntil=Date.now()+14000;
 let seenSocialEffects=[],appliedGameMeals=[];
+const DINO_CHAT_ADVENTURES=new Set(['lake-aurora','fireflies','lake-stone','cave-crystals','race-luna','canyon-fossils','volcano-obsidian','lake-brachiosaurs','pterosaur-hidden-pool','shelter-first-tree','forest-mud-trail','shelter-garden-nook']);
+const DINO_CHAT_ALBUM=new Set([...DINO_CHAT_ADVENTURES,'ball','play','pet','butterfly','rain','shelter','age-1','age-2','age-3']);
 function dinoConversationMemory(now=Date.now()){
  const today=careCalendarDay(now),memory=readCareMemory(careMemory,today,now);
  return {offset:-new Date(now).getTimezoneOffset(),favorite:memory.habitChoice,
   latest:memory.moment?{kind:memory.moment.kind,day:careCalendarDay(memory.moment.at)}:null,
-  rows:dinoAlbumRows(memory,today,{neighborDetail:false,showPlaces:false}).filter(([date])=>date>=today-6).slice(0,3).map(([date,event])=>[date,event.slice(0,6).map(x=>x.id)])};
+  rows:dinoAlbumRows(memory,today,{neighborDetail:false,showPlaces:true}).map(([date,event])=>[date,event.map(x=>x.id).filter(k=>DINO_CHAT_ALBUM.has(k)).sort((a,b)=>Number(DINO_CHAT_ADVENTURES.has(b))-Number(DINO_CHAT_ADVENTURES.has(a))).slice(0,6)]).filter(([date,items])=>date>=today-6&&items.length).slice(0,3)};
 }
 function buildDinoChatSnapshot(now=Date.now(),feeling=lastThermalStatus,conditions=getDinoNeeds(now),memory=dinoConversationMemory(now)){
  return {observedAt:now,notifyAfter:careQuietUntil,feeling,conditions,memory,indoors:homeInside,wet:petThermal.wet>=.32,sleeping:isSleeping,sleepSince:isSleeping?dinoSleepSince:0,sick:petLife.sick,treated:petLife.treated,meter:Object.fromEntries(Object.entries(meters).map(([k,v])=>[k,Math.round(v)]))};
