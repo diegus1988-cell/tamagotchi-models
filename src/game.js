@@ -8128,19 +8128,41 @@ function refreshCapuNews(markRead=false){
  $('[data-social-tab="news"]').setAttribute('aria-label',unread?'Novedades, sin leer':'Novedades');
  $('[data-online-shortcut="games"]').setAttribute('aria-label',unread?'Juegos, hay novedades sin leer':'Juegos');
 }
-function renderCapuNewsFirstWalk(){
- const steps=firstWalk?.steps??0;
+function capuNewsWalkState(){
+ const steps=firstWalk?.steps??0,away=dinoAwayFromOwnLand();
+ const visitLabel=away?'🏡 Volver a mi Tierra':homeInside?'🏡 Ver mi refugio':nearHomeDoor(player?.x)?'🚪 Entrar en mi refugio':'🏡 Ir a mi refugio';
  const tasks=[
-  [FIRST_WALK_MOVED,'Ahora: da un paseo.','Mantén pulsada una flecha del borde para caminar.'],
-  [FIRST_WALK_PET,'Ahora: acaricia a Dino.','Abre Cuidado y toca «Acariciar».'],
-  [FIRST_WALK_HOME,'Ahora: visita tu refugio.','Toca «Mi casa» y al llegar pulsa «Entrar».']
+  [FIRST_WALK_MOVED,'Ahora: da un paseo.','Mantén pulsada una flecha del borde para caminar.',homeInside?'🐾 Salir a pasear':'🐾 Pasear'],
+  [FIRST_WALK_PET,'Ahora: acaricia a Dino.','En Cuidado, toca «Acariciar».','💚 Abrir Cuidado'],
+  [FIRST_WALK_HOME,'Ahora: visita tu refugio.',homeInside&&!away?'Ya estás dentro de tu refugio.':'En tu Tierra, toca «Entrar» cuando llegues a la puerta.',visitLabel]
  ];
- const remaining=tasks.filter(([bit])=>!(steps&bit)),next=remaining[0];
- $('#capuNewsWalkCount').textContent=(tasks.length-remaining.length)+' de '+tasks.length+' pasos';
+ const remaining=tasks.filter(([bit])=>!(steps&bit));
+ return {next:remaining[0],done:tasks.length-remaining.length,total:tasks.length,away};
+}
+function renderCapuNewsFirstWalk(){
+ const {next,done,total}=capuNewsWalkState(),cta=$('#capuNewsFirstWalk');
+ $('#capuNewsWalkCount').textContent=done+' de '+total+' pasos';
  $('#capuNewsWalkTask').textContent=next?.[1]??'¡Primer paseo completado!';
  $('#capuNewsWalkHint').textContent=next?.[2]??'Si te apetece seguir jugando, prueba a pescar en los Juncos.';
- $('#capuNewsFirstWalk').hidden=!next;
+ cta.hidden=!next;
+ if(next)cta.textContent=next[3];
  $('#capuNewsFirstGame').hidden=!!next;
+}
+function continueCapuNewsWalk(){
+ const {next,away}=capuNewsWalkState();
+ if(!next){renderCapuNewsFirstWalk();return;}
+ closeSocialHub();
+ if(next[0]===FIRST_WALK_PET){
+  toggleMobileActions('care');
+  $('#petStroke')?.focus({preventScroll:true});
+ }else if(next[0]===FIRST_WALK_HOME){
+  if(away){goToOwnLand();$('#home')?.focus({preventScroll:true});}
+  else if(homeInside){noteFirstWalk(FIRST_WALK_HOME);toast('🏡 Ya estás en tu refugio.');}
+  else{useHomeButton();$('#home')?.focus({preventScroll:true});}
+ }else{
+  if(homeInside)leaveHome();
+  toast('🐾 Mantén pulsada una flecha del borde para pasear.');
+ }
 }
 function switchSocialTab(tab){$('#newsSocialPanel').hidden=tab!=='news';refreshCapuNews(tab==='news');if(tab==='news'){renderCapuNewsFirstWalk();$('#newsSocialPanel').scrollTop=0;}if(tab!=='players'&&$('#playersSocialPanel')?.hidden===false){++outsideNavigation;exteriorVisitFeedback('social','');}document.querySelectorAll('[data-social-tab]').forEach(b=>b.classList.toggle('active',b.dataset.socialTab===tab));$('#socialInboxPanel').hidden=tab!=='inbox';if(tab==='inbox'){loadFriendInbox(true);loadOnlineMeetInbox(true);loadPlotInbox(true);watchVisiblePlotRows();}else resetPlotSeen();$('#petSocialPanel').hidden=tab!=='pet';$('#playersSocialPanel').hidden=tab!=='players';$('#inviteSocialPanel').hidden=tab!=='invite';$('#landSocialPanel').hidden=tab!=='land';if(tab==='land')loadMyPlotNotes();if(tab==='players'){renderPublicWorldEntry();loadFriends();loadOnlinePlayers();loadOnlineMeetInbox(true);$('#returnOwnPublicWorld').hidden=!worldMeetInvite;}if(tab==='invite')prepareDinoInvite();dockSocialGameBar();}
 
@@ -16976,7 +16998,7 @@ $('#petChat').addEventListener('click',()=>openSocialHub('pet'));
 $('#socialClose').addEventListener('click',closeSocialHub);$('#socialExteriorVisitBack')?.addEventListener('click',closeSocialHub);$('#mapExteriorVisitBack')?.addEventListener('click',()=>closeDinoDestinations());$('#plazaClose').addEventListener('click',closePlazaChat);$('#useRoomSofa')?.addEventListener('click',useRoomSofa);$('#useRoomLamp')?.addEventListener('click',toggleRoomLamp);$('#homeDecorToggle').addEventListener('click',openRoomDecor);$('#homeDecorClose').addEventListener('click',closeRoomDecor);$('#roomDecorUndo').addEventListener('click',()=>decorateRoom('undo'));for(const button of document.querySelectorAll('[data-room-decor-tab]'))button.addEventListener('click',()=>{roomDecorTab=button.dataset.roomDecorTab;roomColorPicker=false;roomSlotReplace=-1;roomSlotStatus='';if(roomDecorTab==='designs')loadRoomSlots();$('#roomDecorChoices').scrollLeft=0;renderRoomDecorTools();});
 refreshCapuNews();
 window.addEventListener('storage',e=>{if(e.key===capuNewsSeenKey||e.key===null)refreshCapuNews();});
-$('#capuNewsFirstWalk').addEventListener('click',()=>{closeSocialHub();openCapuFirstWalk();});
+$('#capuNewsFirstWalk').addEventListener('click',continueCapuNewsWalk);
 $('#capuNewsFirstGame').addEventListener('click',()=>capuFishingUi.open(false,true));
 $('#capuNewsGuide').addEventListener('click',()=>openCapuSettings('guide'));
 $('#capuNewsGames').addEventListener('click',()=>openSocialHub('players','socialGamesArea'));
