@@ -7061,7 +7061,7 @@ const plazaMoves={pass:'⚽ Pasar',jump:'⬆️ Saltar',paw:'🐾 Pata',turn:'�
 async function socialApi(path,body){
  const res=await fetch(path,{headers:apiHeaders(),signal:globalThis.AbortSignal?.timeout?.(8500),...(body?{method:'POST',body:JSON.stringify(body)}:{})});
  const data=await res.json().catch(()=>({}));
- if(!res.ok)throw Error(data.error||'No se pudo completar.');
+ if(!res.ok){const error=Error(data.error||'No se pudo completar.');error.status=res.status;throw error;}
  return data;
 }
 function makeSocialButton(label,run){
@@ -7160,14 +7160,15 @@ function trackPrivateUnread(m){
 
 let inboxFriends=[],inboxPublicSelf=null,inboxLoading=null,nextPrivateInboxAt=0,inboxPrimed=false;
 function refreshPrivateInbox(force=false){
- if(!capuOnlineAccount()||document.hidden||inboxLoading||!force&&Date.now()<nextPrivateInboxAt)return;
+ if(!capuOnlineAccount()||document.hidden||!force&&Date.now()<nextPrivateInboxAt)return;
+ if(inboxLoading)return inboxLoading;
  nextPrivateInboxAt=Date.now()+4500;
  const cutoff=Date.now()-86400000;
  for(const [id,at] of privateReadSeen)if(at<=cutoff){privateReadSeen.delete(id);privateReadQueue.delete(id);}
  for(const [id,row] of privateUnread)if(row.at<=cutoff)privateUnread.delete(id);
  schedulePrivateRead();
  const blockVersion=privateBlockRevision;
- inboxLoading=socialApi('/api/social/private-inbox').then(data=>{
+ return inboxLoading=socialApi('/api/social/private-inbox').then(data=>{
   if(!privateBlockPending&&blockVersion===privateBlockRevision&&Array.isArray(data.blocked))privateBlockedPeers=new Map(data.blocked.map(peer=>[peer.uid,peer]));
   if(typeof data.self==='string')inboxPublicSelf=data.self;
   if(Array.isArray(data.peers)){
@@ -7182,6 +7183,7 @@ function refreshPrivateInbox(force=false){
    changed=added||changed;
   }
   if(!whisperPartner&&latest)lastWhisperFrom=latest;
+  if(!whisperPartner&&arrived&&!$('#privateChatOverlay')?.hidden)chooseWhisperPartner(arrived.uid,arrived);
   if(inboxPrimed&&arrived&&$('#privateChatOverlay')?.hidden){lastWhisperFrom=arrived.uid;toast('🔒 Mensaje privado de '+socialPetLabel(arrived)+'.');}
   inboxPrimed=true;
   renderPrivateInboxBadges();syncWhisperTargets(changed);
@@ -7246,20 +7248,33 @@ function sendPrivateText(){
  if(!peer)return;
  const draft=privateThread(peer.uid,peer),text=privateDraftText(draft.raw);
  if(!text||draft.pending)return;
+ if(navigator.onLine===false){
+  draft.status='Sin internet. El borrador sigue aquí; pulsa Enviar al reconectar.';privateStatus(draft.status);return;
+ }
  const id=draft.retry?.text===text?draft.retry.id:privateMessageId();
  draft.retry={text,id,rev:draft.rev};
- const direct=!!(peer.friend||peer.door)&&!!peer.friendId;
- const pending={id,direct,timer:setTimeout(()=>fail('No se confirmó. Puedes reenviar el borrador.'),10000)};
+ const asFriend=!!(peer.friend||peer.door||friendState.get(peer.friendId)?.friend==='friends');
+ const canSave=/^[a-f0-9]{20}$/.test(peer.friendId??'');
+ const pending={id,direct:canSave,timer:setTimeout(()=>fail('No se confirmó. Puedes reenviar el borrador.'),11000)};
  function fail(notice){if(draft.pending===pending)privateReceipt({request:id,notice});}
+ const sendNear=()=>{
+  if(draft.pending!==pending)return;
+  pending.direct=false;
+  if(!sendPlazaGame({type:'pet_whisper_send',target:peer.uid,text,request:id}))fail('La otra mascota no está disponible en directo. Tu borrador sigue aquí.');
+ };
  draft.pending=pending;
  draft.status='Enviando…';privateStatus(draft.status);syncWhisperTargets(true);
- if(direct){
-  socialApi('/api/social/private-inbox',{target:peer.friendId,text,request:id}).then(data=>{
-   if(data.self)inboxPublicSelf=data.self;
-   if(data.event)handleWhisperMessage(data.event);
-   else fail('No llegó la confirmación. Puedes reenviar el borrador.');
-  }).catch(e=>fail(e.message||'No se pudo enviar. Tu borrador sigue aquí.'));
- }else if(!sendPlazaGame({type:'pet_whisper_send',target:peer.uid,text,request:id}))fail('Sin conexión. Tu borrador sigue aquí.');
+ if(!canSave){sendNear();return;}
+ // Use the acknowledged persistent inbox first, even if online presence
+ // arrived before the friends list. Only nearby non-friends use the socket.
+ socialApi('/api/social/private-inbox',{target:peer.friendId,text,request:id}).then(data=>{
+  if(data.self)inboxPublicSelf=data.self;
+  if(data.event?.request===id)handleWhisperMessage(data.event);
+  else fail('No se confirmó. Tu borrador sigue aquí.');
+ }).catch(e=>{
+  if(!asFriend&&e.status===403&&e.message.startsWith('Solo puedes escribir a amistades')){sendNear();return;}
+  fail(navigator.onLine===false?'Sin internet. El borrador sigue aquí; pulsa Enviar al reconectar.':e.status?e.message+' Tu borrador sigue aquí.':'No se confirmó el envío. El borrador sigue aquí.');
+ });
 }
 function dinoWhisperTargets(){
  const byId=new Map(),inPlot=!!plotReturn&&liveRoom.startsWith('plot:');
@@ -13773,7 +13788,7 @@ function renewPublicWorldPresence(){
  try{old.close(1000,'Volver al mundo');}catch(_){}
 }
 function resumeProgress(){
- if(hiddenAt){const since=hiddenAt;hiddenAt=0;if(gameStarted){notePetInteraction();fetchSharedWeather();syncFestivalBadge();loadFestivalCalendar();if(onlineRegistered){renewPublicWorldPresence();connectLive(liveRoom);syncFriendEffects();loadFriendInbox();if(!chatNoticeValue)loadChatAlerts();loadOnlineDaily();flushPickupQueue();}else ensureOnlineRegistration(true);}applyOfflineProgress(since);if(gameStarted)queueDinoReunion(sceneRef,Math.max(0,Date.now()-since));resumeClock=true;refreshMood();updateHud();if(gameStarted||localProgressLoaded)saveProgress();}
+ if(hiddenAt){const since=hiddenAt;hiddenAt=0;if(gameStarted){notePetInteraction();fetchSharedWeather();syncFestivalBadge();loadFestivalCalendar();if(onlineRegistered){renewPublicWorldPresence();connectLive(liveRoom);syncFriendEffects();loadFriendInbox();if(!chatNoticeValue)loadChatAlerts();void refreshPrivateInbox(true);loadOnlineDaily();flushPickupQueue();}else ensureOnlineRegistration(true);}applyOfflineProgress(since);if(gameStarted)queueDinoReunion(sceneRef,Math.max(0,Date.now()-since));resumeClock=true;refreshMood();updateHud();if(gameStarted||localProgressLoaded)saveProgress();}
 }
 window.addEventListener('pagehide',()=>{suspendProgress();try{liveSocket?.close();}catch(_){}});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)suspendProgress();else resumeProgress();});
