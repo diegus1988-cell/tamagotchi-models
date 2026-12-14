@@ -2807,6 +2807,8 @@ function followDinoOutdoors(scene=sceneRef){
 function syncShelterControls(inside){
  const quick=$('#actionQuick'),refuge=$('#refugeActions'),skate=$('#skate'),map=$('#map'),home=$('#home');
  if(!quick||!refuge||!skate||!map||!home)return;
+ // A saved exterior has no playable Valley road. Keep its separate Volver action.
+ map.hidden=!!liveMeetVisit?.offline;
  const target=inside?refuge:quick;
  if(skate.parentElement!==target||map.parentElement!==target){
   if(inside)refuge.append(skate,map);
@@ -14336,6 +14338,7 @@ function activeMapZone(x,inside=false,type='house'){
 }
 function setMapRoute(target=null,announce=false){
  if(!sceneRef)return;
+ if(target!=null&&liveMeetVisit?.offline)return;
  if(target!=null){stopHillRace(sceneRef);stopDinoWash(sceneRef);}
  sceneRef.mapRoute=target;if(target==null){sceneRef.dinoPlanMotion=null;sceneRef.destinationRoute=null;}
  const button=$('#map');if(button){
@@ -14346,6 +14349,7 @@ function setMapRoute(target=null,announce=false){
  if(announce)toast(target==null?'🏁 Has llegado.':target===MAP_ROUTE_RIGHT?'🗺️ Rumbo a las Grutas Cristalinas.':'🗺️ De vuelta al Valle Verde.');
 }
 function arriveDirectlyOnRoute(){
+ if(liveMeetVisit?.offline)return;
  const scene=sceneRef,target=scene?.mapRoute;
  if(!Number.isFinite(target)||scene.dinoPlanMotion||!player?.active||homeInside||plotReturn||liveMeetVisit?.pending)return;
  const side=roadSide(target),land=scene.destinationRoute?.landKey;
@@ -14373,6 +14377,7 @@ function arriveDirectlyOnRoute(){
 }
 function toggleMapRoute(){
  if(!sceneRef||!player)return;
+ if(liveMeetVisit?.offline){setMapRoute(null);return;}
  if(plotReturn){toast('🗺️ Vuelve a tu plaza para hacer la ruta del mapa.');return;}
  if(Number.isFinite(sceneRef.mapRoute)&&!sceneRef.dinoPlanMotion){arriveDirectlyOnRoute();return;}
  if(neighborhood)stopStreetBall(neighborhood);
@@ -14875,6 +14880,30 @@ function setShelterTab(mode){
  if(mode==='shop')loadShelterShop();
 }
 const dinoAdminGrantKeys=new Map();
+function dinoShowAcquiredItem(item,{gratis=false,session=shelterSession}={}){
+ const completed=gratis?'Recogido gratis.':'Compra confirmada.';
+ if(!shelterDraft||shelterSession!==session||shelterMode!=='shop'){
+  toast(item.repeatable?'🎒 '+completed+' El paquete ya está en tu mochila.':'⭐ '+completed+' Ya está en tu colección.');return;
+ }
+ if(item.repeatable){setShelterStatus(completed+' El paquete ya está en tu mochila.');return;}
+ const key=owns(LUXURY_SHELTERS,item.id)?'type':owns(SHELTER_DECOR,item.id)?'decor':null;
+ if(key&&ownsShelterProduct(item.id)&&!showDinoOrders){
+  shelterDraft[key]=item.id;
+  if(key==='type'&&!ownsShelterDecor(shelterDraft.decor))shelterDraft.decor='none';
+  if(key==='decor'&&!ownsShelterType(shelterDraft.type))shelterDraft.type=effectiveShelter().type;
+  shelterDraftShopPreview='house';
+  if(canApplyShelter(shelterDraft)){
+   setShelterStatus(completed+' Pulsa «Guardar en mi refugio» para usarlo, o cierra para conservarlo en tu colección.');
+   requestAnimationFrame(()=>{
+    if(!shelterDraft||shelterSession!==session||shelterMode!=='shop'||showDinoOrders)return;
+    const apply=$('#applyShelter');
+    if(apply&&!apply.hidden&&!apply.disabled)apply.focus({preventScroll:true});
+   });
+   return;
+  }
+ }
+ setShelterStatus(completed+' Ya está en tu colección.');
+}
 async function purchaseShelterItem(item,giftTo=null){
  const tg=window.Telegram?.WebApp,terms=shelterShop?.terms_version?{version:shelterShop.terms_version}:null,session=shelterSession;
  const admin=shelterShop?.admin_free===true;
@@ -14889,7 +14918,9 @@ async function purchaseShelterItem(item,giftTo=null){
   const req=await fetch('/api/shelter-shop/invoice',{method:'POST',headers:shelterApi(),signal:globalThis.AbortSignal?.timeout?.(8500),body:JSON.stringify({id:item.id,terms_version:terms?.version,request_id:key,...(giftTo?{gift_to:giftTo}:{})})});
   const data=await req.json();
   if(admin&&req.ok&&data.ok&&data.granted&&data.admin_free){
-   dinoAdminGrantKeys.delete(nonceKey);await Promise.all([loadShelterShop(),loadWallet()]);setShelterStatus(giftTo?'Regalo enviado gratis.':'Recogido gratis. Ya está en tu mochila.');finish();return;
+   dinoAdminGrantKeys.delete(nonceKey);await Promise.all([loadShelterShop(),loadWallet()]);
+   if(giftTo)setShelterStatus('Regalo enviado gratis.');else dinoShowAcquiredItem(item,{gratis:true,session});
+   finish();return;
   }
   if(!req.ok||!data.ok||!data.invoice_url||admin){const wait=Number(data.retry_after_seconds);throw Error((data.error||'No se pudo abrir la compra.')+(Number.isFinite(wait)&&wait>0?' Si no hubo ningún cargo, puedes reintentar en '+Math.ceil(wait/60)+' min.':''));}
   tg.openInvoice(data.invoice_url,async status=>{
@@ -14912,15 +14943,7 @@ async function purchaseShelterItem(item,giftTo=null){
    if(confirmation==='fulfilled'){
     await Promise.all([loadShelterShop(),loadWallet()]);
     if(giftTo){dinoAdminGrantKeys.delete(nonceKey);setShelterStatus('Regalo enviado. Ya está en la colección de tu amigo.');finish();return;}
-    if(sameEditor&&shelterDraft&&shelterSession===session){
-     const key=owns(LUXURY_SHELTERS,item.id)?'type':owns(SHELTER_DECOR,item.id)?'decor':null;
-     if(key){
-      shelterDraft[key]=item.id;
-      if(key==='type'&&!ownsShelterDecor(shelterDraft.decor))shelterDraft.decor='none';
-      if(key==='decor'&&!ownsShelterType(shelterDraft.type))shelterDraft.type=effectiveShelter().type;
-      setShelterStatus('Ya está en tu colección. Pulsa Aplicar para guardarlo.');
-     }else setShelterStatus(item.repeatable?'Paquete confirmado. Ya está en tu mochila.':'Ya está en tu colección. Puedes equiparlo ahora.');
-    }else toast(item.repeatable?'🎒 Paquete confirmado en tu mochila.':'⭐ Compra confirmada en tu colección.');
+    dinoShowAcquiredItem(item,{session});
    }else if(sameEditor)setShelterStatus(confirmation==='refunded'?'El pago se ha devuelto.':'Confirmación pendiente. Si ves un cargo, no pagues otra vez: consulta /paysupport.');
    finish();if(showDinoOrders&&shelterDraft)void loadDinoOrderHistory();
   });
