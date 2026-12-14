@@ -3673,7 +3673,112 @@ function readShelter(raw){
   discovered:Array.isArray(s.discovered)?[...new Set(s.discovered.filter(k=>k==='forest'||k==='cave'))]:[]
  };
 }
-function ownsShelterProduct(id){return !!shelterShop?.items?.some(item=>item.id===id&&item.owned===true);}
+let shelterCollection=null,shelterCollectionLoading=null,shelterCollectionEpoch=0,shelterCollectionFailed=false;
+function capuCatalogItems(){return shelterCollection?.items??shelterShop?.items??[];}
+function capuCollectionProduct(id){return capuCatalogItems().find(item=>item.id===id)??null;}
+function capuRememberCollection(data,{strict=false}={}){
+ if(!data?.ok||!Array.isArray(data.items))return false;
+ if(!strict&&shelterCollection)return false;
+ const seen=new Set(),items=[];
+ for(const item of data.items){
+  if(typeof item?.id!=='string'||!/^\w{1,48}$/.test(item.id)||seen.has(item.id))continue;
+  seen.add(item.id);items.push(item);
+ }
+ shelterCollection={items,wallet:data.wallet??null,adminFree:data.admin_free===true};
+ shelterCollectionFailed=false;
+ return true;
+}
+async function loadOwnedCollection(force=false){
+ if(!capuOnlineAccount())return null;
+ if(!force&&shelterCollectionLoading)return shelterCollectionLoading;
+ const generation=++shelterCollectionEpoch,readWalletRevision=walletRevision;
+ const task=Promise.resolve().then(async()=>{
+  try{
+   const r=await fetch('/api/shelter-shop?collection=1',{headers:shelterApi(),cache:'no-store',signal:globalThis.AbortSignal?.timeout?.(8500)});
+   if(!r.ok)throw Error('Colección no disponible');
+   const d=await r.json();if(generation!==shelterCollectionEpoch)return shelterCollection;
+   if(!capuRememberCollection(d,{strict:true}))throw Error('Colección no disponible');
+   if(walletRevision===readWalletRevision&&d.wallet&&['apples','diamonds','stars'].every(k=>Number.isFinite(d.wallet[k]))){walletRevision++;walletBalance=d.wallet;walletFresh=true;if(gameStarted)updateHud();updateWalletSummary();}
+   refreshSceneShelter();syncDinoRideButton();if(sceneRef?.textures)drawDinoNursery(sceneRef);
+  }catch(_){if(generation===shelterCollectionEpoch)shelterCollectionFailed=true;}
+  finally{
+   if(generation===shelterCollectionEpoch){
+    shelterCollectionLoading=null;if(shelterDraft)renderShelterEditor();
+   }
+  }
+  return shelterCollection;
+ });
+ shelterCollectionLoading=task;return task;
+}
+function capuBagBalance(){
+ if(!capuOnlineAccount())return {apples:inventory,diamonds:gems,stars:0};
+ return walletFresh?walletBalance:!walletRevision?(shelterCollection?.wallet??shelterShop?.wallet??null):null;
+}
+function renderRefugeOwned(root,look){
+ const list=root.querySelector('#refugeOwnedItems'),summary=root.querySelector('#refugeOwnedStatus');
+ if(!list||!summary)return;
+ const cached=new Map(capuCatalogItems().map(x=>[x.id,x]));
+ const groups=[
+  ['Refugios',Object.entries(LUXURY_SHELTERS).filter(([id])=>ownsShelterProduct(id)),'type'],
+  ['Adornos del exterior',Object.entries(SHELTER_DECOR).filter(([id,item])=>item.paid&&ownsShelterProduct(id)),'decor'],
+  ['Accesorios del nido',Object.entries(DINO_NURSERY_COSMETICS).filter(([id])=>ownsShelterProduct(id)),'nursery']
+ ];
+ const focus=document.activeElement?.dataset.refugeOwnFocus;
+ list.replaceChildren();let count=ownsShelterProduct('house_sign')?1:0;
+ for(const [title,entries,key] of groups){
+  if(!entries.length)continue;
+  count+=entries.length;
+  const section=document.createElement('section'),h=document.createElement('h4'),grid=document.createElement('div');
+  h.textContent=title;grid.className='refuge-owned-grid';section.append(h,grid);list.append(section);
+  for(const [id,item] of entries){
+   const active=key==='nursery'?readNurseryCosmetics(look.nursery).includes(id):look[key]===id;
+   const source=cached.get(id),label=active?'Seleccionado':source?.gifted?'Regalo recibido':'Disponible';
+   const b=makeSocialButton(item.name,()=>{
+    if(!shelterDraft||!ownsShelterProduct(id))return;
+    if(key==='nursery'){
+     const selected=new Set(readNurseryCosmetics(shelterDraft.nursery));
+     if(selected.has(id))selected.delete(id);else selected.add(id);
+     shelterDraft.nursery=[...selected];
+     setShelterStatus('Pulsa Guardar diseño para aplicar el cambio del nido.');
+    }else{
+     shelterDraft[key]=id;
+     setShelterStatus('Pulsa Guardar diseño para aplicar el cambio.');
+    }
+    renderShelterEditor();
+   });
+   const small=document.createElement('small');small.textContent=label;b.append(small);
+   b.dataset.refugeOwnFocus=id;b.dataset.refugeSku=id;b.setAttribute('aria-pressed',String(active));grid.append(b);
+  }
+ }
+ if(ownsShelterProduct('house_sign')){
+  const sign=makeSocialButton('Editar mi cartel de fachada',()=>$('#shelterSignText')?.focus());
+  sign.dataset.refugeOwnFocus='house_sign';list.append(sign);
+ }
+ if(focus)[...list.querySelectorAll('button[data-refuge-own-focus]')].find(x=>x.dataset.refugeOwnFocus===focus)?.focus({preventScroll:true});
+ summary.textContent=shelterCollectionLoading?'Actualizando lo que tienes…':shelterCollectionFailed?'No se pudo actualizar. Lo que ya se había cargado sigue visible.':count?'Tus compras y regalos de casa, listos para colocar.':'Los refugios, adornos y accesorios comprados o regalados aparecerán aquí.';
+ const refresh=root.querySelector('#refreshRefugeOwned');if(refresh){refresh.hidden=!capuOnlineAccount();refresh.disabled=!!shelterCollectionLoading;}
+ const inside=root.querySelector('#openRefugeInterior');if(inside)inside.hidden=!homeInside||!!guestShelter;
+}
+function renderBagBasics(list){
+ const details=document.createElement('details'),summary=document.createElement('summary'),inside=document.createElement('div');
+ details.className='capu-bag-basics';summary.textContent='Objetos básicos y desbloqueados';
+ inside.className='capu-bag-basic-list';details.append(summary,inside);
+ const add=(heading,items)=>{
+  if(!items.length)return;
+  const line=document.createElement('p'),strong=document.createElement('strong');
+  strong.textContent=heading+': ';line.append(strong,document.createTextNode(items.join(', ')));inside.append(line);
+ };
+ add('Refugios gratis',Object.entries(SHELTER_TYPES).filter(([key])=>!owns(LUXURY_SHELTERS,key)).map(([,label])=>label));
+ add('Adornos',Object.entries(SHELTER_DECOR).filter(([key,x])=>key!=='none'&&!x.paid&&ownsShelterDecor(key)).map(([,v])=>v.name).concat('Bandera de España'));
+ add('Muebles',Object.values(ROOM_CATALOG).map(v=>v[0]));
+ const links=document.createElement('div');
+ links.className='shop-card-actions';
+ if(!guestShelter)links.append(makeSocialButton('Abrir Refugio',()=>setShelterTab('edit')));
+ if(homeInside&&!guestShelter)links.append(makeSocialButton('Decorar interior',()=>{closeShelterEditor();openRoomDecor();}));
+ inside.append(links);list.append(details);
+}
+
+function ownsShelterProduct(id){return capuCollectionProduct(id)?.owned===true;}
 const DINO_RIDES=Object.freeze({
  scooter:Object.freeze({icon:'🛴',label:'Patinete',radius:7}),
  bike:Object.freeze({icon:'🚲',label:'Bicicleta',radius:13}),
@@ -10812,11 +10917,14 @@ let bootToPrivateChat=new URLSearchParams(location.search).get('private')==='1';
 const bootToPublicPlaza=new URLSearchParams(location.search).get('plaza')==='1';
 let friendInboxPending=null,friendInboxSig='',friendInboxCount=0,friendInboxSeen=null,friendInboxResponse=null,friendInboxWrite=false,friendInboxRevision=0;
 let nurseryPendingCount=0,nurseryNewsCount=0,nurseryRequest=null,nurseryLastFetch=0,nurseryBabies=[],nurserySignature='';
-let shopGiftUnread=0,shopGiftSignature='',shopGiftWriting=null;
+let shopGiftUnread=0,shopGiftSignature='',shopGiftWriting=null,shopGiftCollectionSignature='';
 function renderShopGiftInbox(data){
  if(!Array.isArray(data.gifts)||!Number.isSafeInteger(data.gift_unread))return;
  const view=$('#shopGiftInbox'),list=$('#shopGiftInboxList'),status=$('#shopGiftInboxStatus');
  shopGiftUnread=data.gift_unread;
+ const ownedGifts=data.gifts.map(x=>x.id).sort().join('|');
+ if(ownedGifts&&ownedGifts!==shopGiftCollectionSignature)void loadOwnedCollection(true);
+ shopGiftCollectionSignature=ownedGifts;
  const sig=JSON.stringify(data.gifts);if(sig===shopGiftSignature)return;
  shopGiftSignature=sig;if(!view||!list)return;
  view.hidden=!data.gifts.length;list.replaceChildren();
@@ -16157,7 +16265,7 @@ async function loadShelterShop(){
    const r=await fetch('/api/shelter-shop',{headers:shelterApi(),cache:'no-store',signal:globalThis.AbortSignal?.timeout?.(8500)});
    if(!r.ok)throw Error('No disponible');
    const d=await r.json();if(!d.ok||!Array.isArray(d.items))throw Error('No disponible');
-   shelterShop=d;shelterShopSyncFailed=false;refreshSceneShelter();syncDinoRideButton();
+   shelterShop=d;capuRememberCollection(d);shelterShopSyncFailed=false;refreshSceneShelter();syncDinoRideButton();
   }catch(_){shelterShopSyncFailed=true;shelterShop={...shelterShop,enabled:false,items:shelterShop?.items||[]};}
   finally{shelterShopLoading=null;if(shelterDraft&&shelterMode==='shop')renderShelterEditor();}
   return shelterShop;
@@ -16456,18 +16564,23 @@ function renderShelterEditor(){
   name.setAttribute('aria-invalid',String(!!look.sign&&!dinoHouseSign(look.sign)));
  }
  if(notice)notice.textContent=ownsShelterProduct('house_sign')?'Hasta 26 caracteres. Déjalo vacío si no quieres mostrarlo.':'Desbloquéalo en Tienda Stars para escribir tu propio cartel.';
- const shop=shelterMode==='shop';
+ const bag=shelterMode==='bag',shop=shelterMode!=='edit';
+ for(const tab of root.querySelectorAll('[data-collection-mode]')){
+  tab.hidden=tab.dataset.collectionMode==='edit'&&!!guestShelter;
+  tab.setAttribute('aria-pressed',String(tab.dataset.collectionMode===shelterMode));
+ }
  root.dataset.mode=shelterMode;
- $('#shelterTitle').textContent=shop?'🛍️ Tienda':'Diseño del exterior';
- $('#closeShelter').setAttribute('aria-label',shop?'Cerrar tienda':'Cerrar diseño del exterior');
- $('#shelterEdit').hidden=shop;$('#shelterStore').hidden=!shop;
+ $('#shelterTitle').textContent=bag?'🎒 Mochila':shop?'🛍️ Tienda':'🏡 Mi refugio';
+ $('#closeShelter').setAttribute('aria-label',bag?'Cerrar mochila':shop?'Cerrar tienda':'Cerrar refugio');
+ $('#shelterEdit').hidden=shop;$('#shelterStore').hidden=!shop;$('#shelterStore').setAttribute('aria-label',bag?'Inventario de Mochila':'Catálogo de Tienda');
  const housePreview=shop&&!showDinoOrders&&Boolean(shelterDraftShopPreview);
  root.querySelector('.shelter-stage')?.classList.toggle('shop-house-preview',housePreview);
  if(ctx&&housePreview&&shelterDraftShopPreview==='sign')paintShelterOutside(ctx,{...look,sign:'La casa de Dino'},true);
  const apply=$('#applyShelter');apply.hidden=shop&&(!housePreview||shelterDraftShopPreview!=='house');
  apply.textContent=shop?'Guardar en mi refugio':'Guardar diseño';
  apply.disabled=!canApplyShelter(look);
- if(!shop)return;
+ if(!shop){renderRefugeOwned(root,look);return;}
+ $('#shelterShowOrders').hidden=bag;
  $('#shelterOrders').hidden=!showDinoOrders;
  $('#shelterShowOrders').setAttribute('aria-expanded',String(showDinoOrders));
  $('#shelterShowOrders').textContent=showDinoOrders?'Volver a la tienda':'🧾 Mis compras';
@@ -16475,13 +16588,14 @@ function renderShelterEditor(){
  if(showDinoOrders)return;
  const list=$('#shelterShopItems'),previous=document.activeElement?.dataset.shopFocus;list.replaceChildren();
  const admin=shelterShop?.admin_free===true,enabled=admin||shelterShop?.enabled===true&&typeof window.Telegram?.WebApp?.openInvoice==='function';
- const tabs=$('#shelterShopFilters');for(const b of tabs.querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.shopFilter===dinoShopFilter));
+ const tabs=$('#shelterShopFilters');tabs.hidden=bag;for(const b of tabs.querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.shopFilter===dinoShopFilter));
  const balance=$('#shelterShopBalance');
- const bag=dinoShopFilter==='owned',account=capuOnlineAccount(),refresh=$('#shelterRefreshBag');
- const wallet=account?(walletFresh?walletBalance:!walletRevision?shelterShop?.wallet:null):{apples:inventory,diamonds:gems};
+ const account=capuOnlineAccount(),refresh=$('#shelterRefreshBag');
+ const wallet=capuBagBalance();
  if(balance)balance.textContent=wallet?'🍎 '+(wallet.apples??'—')+' manzanas · 💎 '+(wallet.diamonds??'—')+' diamantes · ⭐ '+(wallet.stars??'—')+' estrellas del juego':bag?'Saldo sin sincronizar.':'';
- if(refresh){refresh.hidden=!bag||!account;refresh.disabled=!!shelterShopLoading;}
+ if(refresh){refresh.hidden=!bag||!account;refresh.disabled=!!shelterCollectionLoading;}
  let permanent=0;
+ if(bag)renderBagBasics(list);
  const groups=[
   {id:'supplies',label:'🎒 Paquetes para la mochila',key:'supplies',entries:Object.entries(DINO_SHOP_PACKS)},
   {id:'wear',label:'🧣 Ropa de Dino',key:'wear',entries:Object.entries(DINO_WARDROBE)},
@@ -16498,15 +16612,17 @@ function renderShelterEditor(){
   const group=document.createElement('section'),heading=document.createElement('h3');
   group.className='shelter-shop-group';heading.textContent=label;group.append(heading);list.append(group);
   for(const [id,product] of visible){
-   const item=account?shelterShop?.items?.find(i=>i.id===id):null,owned=item?.owned===true||id==='scooter';
+   const storeItem=account?shelterShop?.items?.find(i=>i.id===id):null,collectionItem=account?capuCollectionProduct(id):null;
+   const item=bag?collectionItem:storeItem,owned=id==='scooter'||!!collectionItem?.owned;
+
    if(bag&&owned&&id!=='scooter')permanent++;
-   const repeat=key==='supplies',equipped=key==='wear'?dinoWardrobeEquipped(id):key==='nursery'?nurseryCosmeticsActive().includes(id):key==='ride'&&dinoVehicle===id;
+   const repeat=key==='supplies',equipped=key==='wear'?dinoWardrobeEquipped(id):key==='nursery'?nurseryCosmeticsActive().includes(id):key==='ride'?activeDinoRideSku()===id:key==='type'||key==='decor'?shelterAppearance[key]===id:key==='sign'&&!!shelterAppearance.sign;
    const row=document.createElement('div'),detail=document.createElement('div'),title=document.createElement('strong'),meta=document.createElement('small');
    row.className='shelter-shop-item';row.dataset.shelterSku=id;title.textContent=product.name;
    if(product.detail){const description=document.createElement('small');description.textContent=product.detail;detail.append(title,description);}
    else detail.append(title);
    meta.className='shelter-product-state';
-   meta.textContent=item?.refund_review?'Cargo en revisión · /paysupport':equipped?'Equipado':owned?(id==='scooter'?'Siempre disponible':item?.gifted?'🎁 Regalo recibido':'En tu colección'):item?(admin?'Gratis · administrador':item.stars+' Telegram Stars'+(repeat?' · paquete':' · pago único')):repeat?'Se compra desde Telegram':'Disponible en la tienda de Telegram';
+   meta.textContent=item?.refund_review?'Cargo en revisión · /paysupport':equipped?'Equipado':owned?(id==='scooter'?'Siempre disponible':collectionItem?.gifted?'🎁 Regalo recibido':collectionItem?.admin_grant?'Disponible como administrador':'En tu colección'):item?(admin?'Gratis · administrador':item.stars+' Telegram Stars'+(repeat?' · paquete':' · pago único')):repeat?'Se compra desde Telegram':'Disponible en la tienda de Telegram';
    detail.append(meta);detail.className='shop-art-detail';row.append(createShopThumbnail(key,id,product,look),detail);
    const actions=document.createElement('div');actions.className='shop-card-actions';row.append(actions);
    const expanded=dinoShopPreview===id,preview=makeSocialButton(expanded?'Ocultar vista previa':'Vista previa',()=>{
@@ -16530,10 +16646,10 @@ function renderShelterEditor(){
    }
    if(owned&&(key==='type'||key==='decor')){
     const equip=makeSocialButton('Usar en mi refugio',()=>{
-     shelterDraftShopPreview='house';shelterDraft[key]=id;
+     setShelterTab('edit');shelterDraft[key]=id;
      if(key==='type'&&!ownsShelterDecor(shelterDraft.decor))shelterDraft.decor='none';
      if(key==='decor'&&!ownsShelterType(shelterDraft.type))shelterDraft.type=effectiveShelter().type;
-     renderShelterEditor();setShelterStatus('Pulsa Guardar en mi refugio para aplicar el cambio.');
+     renderShelterEditor();setShelterStatus('Pulsa Guardar diseño para aplicar el cambio.');
      canvas?.scrollIntoView?.({block:'nearest'});
     });equip.dataset.shopFocus='equip-'+id;actions.append(equip);
    }else if(owned&&(key==='ride'||key==='wear')){
@@ -16573,19 +16689,19 @@ function renderShelterEditor(){
  const needsTelegram=!admin&&typeof window.Telegram?.WebApp?.openInvoice!=='function';
  $('#shelterOpenInTelegram').hidden=bag||!needsTelegram;
  if(bag){
-  $('#shelterShopHint').textContent=!account?'Conecta tu cuenta para ver las compras y los regalos.':shelterShopLoading?'Sincronizando tu mochila…':shelterShopSyncFailed?'No pude actualizar tu mochila. Pulsa Actualizar mochila para volver a intentar.':admin?'Tus artículos disponibles como administrador. Los paquetes se suman al saldo.':permanent?'Tus compras y regalos. Los paquetes se suman al saldo.':'Aún no tienes compras ni regalos permanentes. Los paquetes se suman al saldo.';
+  $('#shelterShopHint').textContent=!account?'Aquí están los objetos básicos. Conecta tu cuenta para ver compras y regalos.':shelterCollectionLoading?'Sincronizando tu mochila…':shelterCollectionFailed?'No pude actualizar la colección. Puedes volver a intentarlo sin perder lo que ya se había cargado.':permanent?'Tus objetos, compras y regalos. Los paquetes se suman al saldo.':'Todavía no tienes compras ni regalos permanentes. Tus objetos básicos están aquí.';
   return;
  }
  $('#shelterShopHint').textContent=admin?'Acceso de administrador: todo el catálogo es gratis.':enabled?'Los precios se muestran en Telegram Stars. Las estrellas de tu mochila son del juego.':needsTelegram?'Puedes explorar la tienda aquí. Para pagar con Telegram Stars, abre el juego desde el bot.':shelterShopLoading||!shelterShop?'Cargando precios…':'No se pudieron cargar las compras. Cierra la tienda y vuelve a abrirla.';
 }
 function openShelterEditor(mode='edit'){
- if(guestShelter&&mode!=='shop'){toast('Puedes diseñar tu exterior al salir del refugio de otra mascota.');return;}
+ if(guestShelter&&mode==='edit'){toast('Puedes diseñar tu exterior al salir del refugio de otra mascota.');return;}
  const box=$('#shelterHub');if(!box)return;
  closePrivateChat();closePlazaChat();if(!$('#socialHub')?.hidden)closeSocialHub();
  if(!$('#dinoDestinations')?.hidden)closeDinoDestinations();
- shelterSession++;shelterFocus=document.activeElement;shelterDraftShopPreview=false;shelterDraft={...shelterAppearance};shelterMode=mode==='shop'?'shop':'edit';dinoShopFilter='all';dinoShopPreview=null;showDinoOrders=false;dinoOrdersRequest++;box.hidden=false;
+ shelterSession++;shelterFocus=document.activeElement;shelterDraftShopPreview=false;shelterDraft={...shelterAppearance};shelterMode=['shop','bag'].includes(mode)?mode:'edit';dinoShopFilter='all';dinoShopPreview=null;showDinoOrders=false;dinoOrdersRequest++;box.hidden=false;
  setMapRoute(null);touchDirection=0;resetEdgeSteering();autoWalkDirection=0;setShelterStatus('');
- renderShelterEditor();if(capuOnlineAccount())loadShelterShop().then(()=>{if(shelterDraft)renderShelterEditor();});syncTelegramBackButton();
+ if(capuOnlineAccount()){void loadOwnedCollection();if(shelterMode==='shop')void loadShelterShop();}renderShelterEditor();syncTelegramBackButton();
  $('#closeShelter')?.focus?.();
 }
 function closeShelterEditor(){
@@ -16599,33 +16715,17 @@ function applyShelterEdit(){
 }
 function setShelterTab(mode){
  if(!shelterDraft)return;
- shelterMode=mode;shelterDraftShopPreview=false;showDinoOrders=false;dinoOrdersRequest++;setShelterStatus('');renderShelterEditor();
- if(mode==='shop')loadShelterShop();
+ if(!['edit','bag','shop'].includes(mode)||mode==='edit'&&guestShelter)return;
+ shelterMode=mode;shelterDraftShopPreview=false;dinoShopPreview=null;showDinoOrders=false;dinoOrdersRequest++;setShelterStatus('');renderShelterEditor();
+ if(mode==='shop')void loadShelterShop();else if(capuOnlineAccount())void loadOwnedCollection();
 }
 const dinoAdminGrantKeys=new Map();
 function dinoShowAcquiredItem(item,{gratis=false,session=shelterSession}={}){
  const completed=gratis?'Recogido gratis.':'Compra confirmada.';
- if(!shelterDraft||shelterSession!==session||shelterMode!=='shop'){
-  toast(item.repeatable?'🎒 '+completed+' El paquete ya está en tu mochila.':'⭐ '+completed+' Ya está en tu colección.');return;
- }
- if(item.repeatable){setShelterStatus(completed+' El paquete ya está en tu mochila.');return;}
- const key=owns(LUXURY_SHELTERS,item.id)?'type':owns(SHELTER_DECOR,item.id)?'decor':null;
- if(key&&ownsShelterProduct(item.id)&&!showDinoOrders){
-  shelterDraft[key]=item.id;
-  if(key==='type'&&!ownsShelterDecor(shelterDraft.decor))shelterDraft.decor='none';
-  if(key==='decor'&&!ownsShelterType(shelterDraft.type))shelterDraft.type=effectiveShelter().type;
-  shelterDraftShopPreview='house';
-  if(canApplyShelter(shelterDraft)){
-   setShelterStatus(completed+' Pulsa «Guardar en mi refugio» para usarlo, o cierra para conservarlo en tu colección.');
-   requestAnimationFrame(()=>{
-    if(!shelterDraft||shelterSession!==session||shelterMode!=='shop'||showDinoOrders)return;
-    const apply=$('#applyShelter');
-    if(apply&&!apply.hidden&&!apply.disabled)apply.focus({preventScroll:true});
-   });
-   return;
-  }
- }
- setShelterStatus(completed+' Ya está en tu colección.');
+ const forHouse=owns(LUXURY_SHELTERS,item.id)||owns(SHELTER_DECOR,item.id)||owns(DINO_HOUSE_SIGN,item.id)||owns(DINO_NURSERY_COSMETICS,item.id);
+ const location=item.repeatable?' Sumado al saldo de Mochila.':!ownsShelterProduct(item.id)?' La colección aún está sincronizando.':forHouse?' Ya puedes elegirlo en Refugio y verlo en Mochila.':' Ya está en Mochila para equiparlo.';
+ if(!shelterDraft||shelterSession!==session){toast('⭐ '+completed+location);return;}
+ setShelterStatus(completed+location);
 }
 async function purchaseShelterItem(item,giftTo=null){
  const tg=window.Telegram?.WebApp,terms=shelterShop?.terms_version?{version:shelterShop.terms_version}:null,session=shelterSession;
@@ -16641,7 +16741,7 @@ async function purchaseShelterItem(item,giftTo=null){
   const req=await fetch('/api/shelter-shop/invoice',{method:'POST',headers:shelterApi(),signal:globalThis.AbortSignal?.timeout?.(8500),body:JSON.stringify({id:item.id,terms_version:terms?.version,request_id:key,...(giftTo?{gift_to:giftTo}:{})})});
   const data=await req.json();
   if(admin&&req.ok&&data.ok&&data.granted&&data.admin_free){
-   dinoAdminGrantKeys.delete(nonceKey);await Promise.all([loadShelterShop(),loadWallet()]);
+   dinoAdminGrantKeys.delete(nonceKey);await Promise.all([loadOwnedCollection(true),loadShelterShop()]);
    if(giftTo)setShelterStatus('Regalo enviado gratis.');else dinoShowAcquiredItem(item,{gratis:true,session});
    finish();return;
   }
@@ -16657,14 +16757,14 @@ async function purchaseShelterItem(item,giftTo=null){
       if(answer.order?.id===data.order_id&&answer.order?.sku===item.id)confirmation=answer.order.status;
      }catch(_){}
     }else if(!item.repeatable){
-     await loadShelterShop();if(ownsShelterProduct(item.id))confirmation='fulfilled';
+     await loadOwnedCollection(true);if(ownsShelterProduct(item.id))confirmation='fulfilled';
     }
     if(confirmation==='fulfilled'||confirmation==='refunded')break;
     if(i<5)await new Promise(r=>setTimeout(r,1400));
    }
    const sameEditor=!!shelterDraft&&shelterSession===session;
    if(confirmation==='fulfilled'){
-    await Promise.all([loadShelterShop(),loadWallet()]);
+    await Promise.all([loadOwnedCollection(true),loadShelterShop()]);
     if(giftTo){dinoAdminGrantKeys.delete(nonceKey);setShelterStatus('Regalo enviado. Ya está en la colección de tu amigo.');finish();return;}
     dinoShowAcquiredItem(item,{session});
    }else if(sameEditor)setShelterStatus(confirmation==='refunded'?'El pago se ha devuelto.':'Confirmación pendiente. Si ves un cargo, no pagues otra vez: consulta /paysupport.');
@@ -16675,16 +16775,17 @@ async function purchaseShelterItem(item,giftTo=null){
 function bindShelterEditor(){
  $('#chooseShelter')?.addEventListener('click',()=>openShelterEditor());
  $('#gameShopShortcut')?.addEventListener('click',()=>openShelterEditor('shop'));
- const refreshBag=()=>{
-  const pending=Promise.all([loadShelterShop(),loadWallet()]);
-  if(shelterDraft&&shelterMode==='shop'&&dinoShopFilter==='owned')renderShelterEditor();
-  void pending.then(()=>{if(shelterDraft&&shelterMode==='shop'&&dinoShopFilter==='owned')renderShelterEditor();});
- };
+ const refreshBag=()=>{void loadOwnedCollection(true);if(shelterDraft)renderShelterEditor();};
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&shelterDraft)void loadOwnedCollection(true);});
+ setInterval(()=>{if(shelterDraft&&!hiddenAt&&!document.hidden&&shelterMode!=='shop')void loadOwnedCollection();},25000);
  $('#shelterRefreshBag')?.addEventListener('click',refreshBag);
+ $('#refreshRefugeOwned')?.addEventListener('click',refreshBag);
+ for(const id of ['gameAppleCount','openWalletMochila'])$('#'+id)?.addEventListener('click',()=>openShelterEditor('bag'));
+ document.querySelectorAll('[data-collection-mode]').forEach(b=>b.addEventListener('click',()=>setShelterTab(b.dataset.collectionMode)));
+ $('#openRefugeInterior')?.addEventListener('click',()=>{closeShelterEditor();openRoomDecor();});
  $('#shelterShopFilters')?.addEventListener('click',e=>{
-  const f=e.target.closest('button[data-shop-filter]');if(!f||!shelterDraft)return;
-  dinoShopFilter=f.dataset.shopFilter;dinoShopPreview=null;shelterDraftShopPreview=false;
-  if(dinoShopFilter==='owned'&&capuOnlineAccount())refreshBag();else renderShelterEditor();
+  const f=e.target.closest('button[data-shop-filter]');if(!f||!shelterDraft||shelterMode!=='shop')return;
+  dinoShopFilter=f.dataset.shopFilter;dinoShopPreview=null;shelterDraftShopPreview=false;renderShelterEditor();
  });
  $('#homeTreeAction')?.addEventListener('click',()=>useHomeTree());
  $('#gardenNookAction')?.addEventListener('pointerdown',()=>{if(sceneRef?.gardenNook?.run?.phase==='rest')joinGardenNook();});
