@@ -2646,7 +2646,7 @@ function advanceDinoThermal(body,weather,seconds,{indoors=false,covered=false,wa
  body.feeling=label;
  return {feeling:label,wet:body.wet};
 }
-let petThermal=normalizeThermal(null),lastThermalStatus='unknown',lastThermalSentAt=0,lastThermalSig='',thermalSending=false;
+let petThermal=normalizeThermal(null),lastThermalStatus='unknown',lastThermalSentAt=0,lastThermalSig='',thermalSending=false,careSnapshotQueued=false,careQuietUntil=Date.now()+14000;
 let seenSocialEffects=[],appliedGameMeals=[];
 function dinoConversationMemory(now=Date.now()){
  const today=careCalendarDay(now),memory=readCareMemory(careMemory,today,now);
@@ -2655,13 +2655,14 @@ function dinoConversationMemory(now=Date.now()){
   rows:dinoAlbumRows(memory,today,{neighborDetail:false,showPlaces:false}).filter(([date])=>date>=today-6).slice(0,3).map(([date,event])=>[date,event.slice(0,6).map(x=>x.id)])};
 }
 function reportPetSnapshot(force=false){
- if(!onlineRegistered||!capuOnlineAccount()||thermalSending)return;
+ if(!onlineRegistered||!capuOnlineAccount())return;
+ if(thermalSending){if(force)careSnapshotQueued=true;return;}
  const now=Date.now(),feeling=lastThermalStatus,conditions=getDinoNeeds(now),memory=dinoConversationMemory(now),sig=[feeling,homeInside,petThermal.wet>=.32,isSleeping,petLife.sick,petLife.treated,conditions.join(','),JSON.stringify(memory)].join(':');
- if(!force&&now-lastThermalSentAt<(sig===lastThermalSig?120000:8000))return;
- const payload={feeling,conditions,memory,indoors:homeInside,wet:petThermal.wet>=.32,sleeping:isSleeping,sick:petLife.sick,treated:petLife.treated,meter:Object.fromEntries(Object.entries(meters).map(([k,v])=>[k,Math.round(v)]))};
+ if(!force&&now-lastThermalSentAt<(sig===lastThermalSig?120000:0))return;
+ const payload={observedAt:now,notifyAfter:careQuietUntil,feeling,conditions,memory,indoors:homeInside,wet:petThermal.wet>=.32,sleeping:isSleeping,sick:petLife.sick,treated:petLife.treated,meter:Object.fromEntries(Object.entries(meters).map(([k,v])=>[k,Math.round(v)]))};
  thermalSending=true;lastThermalSentAt=now;lastThermalSig=sig;
- fetch('/api/pet/snapshot',{method:'POST',headers:apiHeaders(),body:JSON.stringify(payload)})
-  .catch(()=>{}).finally(()=>{thermalSending=false;});
+ fetch('/api/pet/snapshot',{method:'POST',headers:apiHeaders(),body:JSON.stringify(payload),keepalive:true})
+  .then(r=>{if(!r.ok)lastThermalSentAt=Date.now()-105000;}).catch(()=>{lastThermalSentAt=Date.now()-105000;}).finally(()=>{thermalSending=false;if(careSnapshotQueued){careSnapshotQueued=false;reportPetSnapshot(true);}});
 }
 function updateThermalStatus(seconds,water,forceReport=false){
  const covered=!homeInside&&!plotReturn&&Math.abs((player?.x??-1)-GARDEN_COVER_X)<=29;
@@ -3281,7 +3282,7 @@ function updateLitterCleaning(scene,time){
 function addLitterWaste(now=Date.now()){
  if(poopCount>=5){nextPottyAt=now+POTTY_INTERVAL;return;}
  if(!poopCount)firstLitterAt=now;poopCount++;nextPottyAt=now+POTTY_INTERVAL;
- updateHomeCareUI();toast('💩 '+petName+' ha usado su caja de arena.');saveProgress();
+ updateHomeCareUI();toast('💩 '+petName+' ha usado su caja de arena.');saveProgress();reportPetSnapshot(true);
 }
 function beginLitterVisit(scene){
  if(scene.litterVisit||scene.litterClean||!homeInside||!player?.active||isSleeping)return;
@@ -7177,7 +7178,7 @@ function stopDinoBowl(scene=sceneRef,complete=false){
   meters.energy=Math.min(100,meters.energy+4);rememberPetCare('drink');
   toast(sip.source==='fountain'?'💧 '+petName+' ha bebido en la fuente.':'💧 '+petName+' termina de beber.');
  }
- refreshMood();updateHud();saveProgress();
+ refreshMood();updateHud();saveProgress();reportPetSnapshot(true);
 }
 function updateDinoBowl(scene,time,move){
  const r=scene.bowlSip;if(!r)return;
@@ -14885,7 +14886,7 @@ function suspendProgress(){
  stopGardenNook();stopMudTrail();stopPteroTrail();stopLakeHerdWatch();stopDinoThermalProp();
  stopHillRace();if(isWaitingFossilInvite())closeCoopFossilGame();closeFossilPartners();closeCaveMemory(false);closeFossilDig(false);closeDinoDestinations(false);stopLakeStone();stopFireflyWatch();stopDinoMealVisual();stopDinoBowl();stopLitterCleaning();stopDinoWash();cancelNeighborGame();stopDinoReunion();stopRainTogether();if(sceneRef?.dinoPlanMotion)setMapRoute(null);clearDinoOffer();closeDinoPlanPanel();
  if(hiddenAt)return;
- saveProgress();if(capuSyncActive)capuSyncFlush();hiddenAt=Date.now();clearRegistrationRetry();
+ saveProgress();reportPetSnapshot(true);if(capuSyncActive)capuSyncFlush();hiddenAt=Date.now();clearRegistrationRetry();
  if(canResumeLiveGame(liveGame)&&liveSocket?.readyState===1){
   try{liveSocket.close(1000,'Pausa de partida');}catch(_){}
  }
@@ -14900,7 +14901,7 @@ function renewPublicWorldPresence(){
  try{old.close(1000,'Volver al mundo');}catch(_){}
 }
 function resumeProgress(){
- if(hiddenAt){const since=hiddenAt;hiddenAt=0;if(gameStarted){notePetInteraction();fetchSharedWeather();syncFestivalBadge();loadFestivalCalendar();if(onlineRegistered){renewPublicWorldPresence();connectLive(liveRoom);syncFriendEffects();loadFriendInbox();if(!chatNoticeValue)loadChatAlerts();void refreshPrivateInbox(true);loadPlotInbox(true);loadOnlineDaily();flushPickupQueue();}else ensureOnlineRegistration(true);}applyOfflineProgress(since);if(gameStarted)queueDinoReunion(sceneRef,Math.max(0,Date.now()-since));resumeClock=true;refreshMood();updateHud();if(gameStarted||localProgressLoaded)saveProgress();}
+ if(hiddenAt){const since=hiddenAt;hiddenAt=0;careQuietUntil=Date.now()+14000;applyOfflineProgress(since);reportPetSnapshot(true);if(gameStarted){notePetInteraction();fetchSharedWeather();syncFestivalBadge();loadFestivalCalendar();if(onlineRegistered){renewPublicWorldPresence();connectLive(liveRoom);syncFriendEffects();loadFriendInbox();if(!chatNoticeValue)loadChatAlerts();void refreshPrivateInbox(true);loadPlotInbox(true);loadOnlineDaily();flushPickupQueue();}else ensureOnlineRegistration(true);}if(gameStarted)queueDinoReunion(sceneRef,Math.max(0,Date.now()-since));resumeClock=true;refreshMood();updateHud();if(gameStarted||localProgressLoaded)saveProgress();}
 }
 window.addEventListener('pagehide',()=>{suspendProgress();try{liveSocket?.close();}catch(_){}});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)suspendProgress();else resumeProgress();});
