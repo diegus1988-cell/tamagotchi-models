@@ -26,7 +26,7 @@ canvas{display:block;width:100%;height:auto;max-height:58dvh;object-fit:fill;cur
 .dots{gap:clamp(3px,1vw,6px)}.dots span{width:clamp(7px,2vw,10px);height:clamp(7px,2vw,10px)}.dots span:nth-child(3n){margin-right:4px}.dots span:last-child{margin-right:0}
 
 body{min-height:100%;padding:0 6px 8px;background:#1a3029} .brand,.intro,.footnote{display:none}.game{border:0;border-radius:0;padding:0;box-shadow:none;background:none}main{max-width:570px}canvas{max-height:58dvh}.bottom{padding-top:7px}.record{margin-top:7px}.scene{border-radius:11px}
-</style></head>
+.rank-bar{display:flex;gap:6px;margin-top:8px}.rank-bar button{flex:1;min-height:44px;background:#284d41;color:#f3e7c7;border-radius:9px;border:1px solid #8da78f;font:750 .86rem system-ui;cursor:pointer}.rank-bar button:disabled{opacity:.52}#rankStatus{font-size:.84rem;margin:5px 0;color:#e5ddbe}#rankStatus:empty{display:none}</style></head>
 <body><main>
 <header class="brand"><div><svg aria-hidden="true" viewBox="0 0 32 32"><path d="M7 25c7-4 9-11 12-17l6-3-1 7 3 3-8 3-2 8-7 2z"/></svg> CapuRex</div><span class="badge">ZONA DE JUEGOS</span></header>
 <section class="game" aria-labelledby="title">
@@ -40,7 +40,7 @@ body{min-height:100%;padding:0 6px 8px;background:#1a3029} .brand,.intro,.footno
 <p class="hint" id="hint" role="status">Tres tiros por nivel. Busca un hueco entre los postes.</p>
 <div id="controls" class="controls" aria-label="Chutar con los botones"><button type="button" data-aim="-1">Izquierda</button><button type="button" data-aim="0">Centro</button><button type="button" data-aim="1">Derecha</button></div>
 <button type="button" id="next" class="primary" hidden>Nueva partida</button>
-<p class="record">Mejor marca en este móvil: <strong id="best">0</strong></p>
+<div class="rank-bar"><button id="joinRank" type="button">Jugar con ranking</button><button id="openRank" type="button">🏆 Ver ranking</button></div><p id="rankStatus" role="status"></p><p class="record">Mejor marca en este móvil: <strong id="best">0</strong></p>
 </div></section>
 <p class="footnote">CapuRex · Zona de Juegos.</p>
 </main><script type="module">const LEVELS=5, SHOTS_PER_LEVEL=3, SHOTS=LEVELS*SHOTS_PER_LEVEL, RESET_MS=880;
@@ -138,6 +138,43 @@ const $=q=>document.querySelector(q),canvas=$('#pitch'),c=canvas.getContext('2d'
 const hint=$('#hint'),ctrl=$('#controls'),next=$('#next'),dots=$('#shots');
 const assets=new Map();let back,keeperMask,attempt=0,points=0,records=[],state='ready',current=null,patrolAt=performance.now(),nextAt=Infinity,aim=null,pointer=null,audio;
 const frame=FRAME,ballPos=BALL,reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+let rankRound=null,rankTag=0,rankPaused=null;
+const joinRank=$('#joinRank'),openRank=$('#openRank'),rankHint=$('#rankStatus');
+function tellRank(type,params={}){if(parent!==window)parent.postMessage({type,...params},location.origin);}
+function resetRankPlay(now){
+ attempt=points=0;records=[];patrolAt=now;current=aim=null;state='ready';nextAt=Infinity;
+ hint.dataset.won='0';hint.textContent='Tres tiros por nivel. Busca un hueco entre los postes.';ui();
+}
+function fireRank(data,now){
+ current={...data.result,at:now,finish:now+(data.result.contact?.at??data.result.windup+data.result.flight),rankNext:data.nextPhase};
+ patrolAt=now-data.elapsed;rankPaused=null;
+ state='flying';hint.dataset.won='0';hint.textContent='¡Balón en vuelo!';playTone('hit');ui();
+}
+function tryRank(){
+ if(!back||state==='flying'||state==='between'||state==='waitRank'||!joinRank)return;
+ rankRound=null;state='waitRank';rankPaused=performance.now();ui();
+ rankHint.textContent='Conectando para jugar con ranking…';
+ tellRank('capu-penalty-start',{tag:++rankTag,reduce});
+}
+joinRank.onclick=tryRank;
+openRank.onclick=()=>tellRank('capu-penalty-rank');
+if(parent===window){joinRank.hidden=true;openRank.hidden=true;}
+window.addEventListener('message',e=>{
+ if(e.origin!==location.origin||e.source!==parent||e.data?.type!=='capu-penalty-server'||e.data.tag!==rankTag)return;
+ const m=e.data.reply,now=performance.now();
+ if(m.type==='penalty_start'){
+  resetRankPlay(now);state='countRank';patrolAt=now+Math.max(0,m.ready-m.now);
+  rankRound={id:m.id};rankPaused=null;rankHint.textContent='Ronda con ranking · 15 tiros';ui();
+ }else if(m.type==='penalty_hit'&&rankRound?.id===m.id&&m.attempt===attempt){
+  fireRank(m,now);
+ }else if(m.type==='penalty_wait'&&rankRound){
+  state='countRank';patrolAt=now+Math.min(800,Math.max(0,m.delay));rankPaused=null;ui();
+ }else if(m.type==='penalty_error'){
+  rankRound=null;rankPaused=null;resetRankPlay(now);rankHint.textContent=m.notice||'Esta ronda no pudo clasificarse.';
+ }
+});
+
 const bestKey='capurex-tiro-raptor-15-v2';
 function best(){try{return Math.max(0,+localStorage.getItem(bestKey)||0);}catch(_){return 0;}}
 function record(n){try{if(n>best())localStorage.setItem(bestKey,String(n));}catch(_){}}
@@ -277,7 +314,7 @@ function playTone(kind){
 function int(el,n){if(el.textContent!==String(n))el.textContent=String(n);}
 function ui(){
  int($('#level'),(stage(attempt)+1)+' / '+LEVELS);int($('#goals'),points);int($('#best'),best());
- next.hidden=state!=='done';ctrl.hidden=state==='done';
+ next.hidden=state!=='done';ctrl.hidden=state==='done';joinRank.disabled=['flying','between','waitRank','countRank'].includes(state)||!!rankRound&&state!=='done';
  ctrl.querySelectorAll('button').forEach(b=>b.disabled=state!=='ready');
  const names={gol:'Gol',parada:'Parada',fallo:'Fallo',now:'Tiro actual'};
  dots.replaceChildren(...Array.from({length:SHOTS},(_,i)=>{const el=document.createElement('span');el.setAttribute('aria-hidden','true');el.dataset.outcome=records[i]||(i===attempt&&state!=='done'?'now':'');el.title=names[el.dataset.outcome]||'Pendiente';return el;}));
@@ -285,6 +322,11 @@ function ui(){
 }
 function kick(x,y,power=.74){
  if(state!=='ready'||!back)return false;
+ if(rankRound){
+  rankPaused=performance.now();state='waitRank';ui();
+  tellRank('capu-penalty-shot',{tag:++rankTag,id:rankRound.id,attempt,x:clamp(x,-1.47,1.47),y:clamp(y,-.16,1.4),power:clamp(power,.55,1)});
+  return true;
+ }
  const now=performance.now(),s=shot(attempt,now-patrolAt,clamp(x,-1.47,1.47),clamp(y,-.16,1.40),power,keeperMask,reduce);
  current={...s,at:now,finish:now+(s.contact?.at??s.windup+s.flight)};
  state='flying';hint.dataset.won='0';hint.textContent='¡Balón en vuelo!';playTone('hit');ui();return true;
@@ -292,7 +334,7 @@ function kick(x,y,power=.74){
 function result(){
  const s=current,ok=s.points>0;points+=s.points;
  records.push(ok?'gol':s.result==='parada'?'parada':'fallo');
- if(records.length===SHOTS){state='done';record(points);}
+ if(records.length===SHOTS){state='done';record(points);if(rankRound)rankHint.textContent='Ronda guardada en el ranking de tu mundo.';}
  else{state='between';nextAt=Math.max(s.finish+RESET_MS,patrolAt+s.jump.at+s.jump.takeoff+s.jump.air+lostPatrolTime(s.jump)-s.jump.air-46);}
  hint.dataset.won=ok?'1':'0';
  hint.textContent={gol:'¡Gol!',parada:'¡Lo paró el velociraptor!',palo:'¡Al palo!',fuera:'Se fue fuera.'}[s.result]+
@@ -301,11 +343,11 @@ function result(){
 }
 function advance(now){
  if(state==='done'){
-  attempt=points=0;records=[];patrolAt=now;
+  rankRound=null;rankHint.textContent='';attempt=points=0;records=[];patrolAt=now;
   hint.textContent='Tres tiros por nivel. Busca un hueco entre los postes.';hint.dataset.won='0';
  }else if(state==='between'){
   const prior=attempt++;
-  patrolAt=now-carryPatrol(now-patrolAt-lostPatrolTime(current?.jump),prior,attempt);
+  patrolAt=now-(rankRound?current.rankNext:carryPatrol(now-patrolAt-lostPatrolTime(current?.jump),prior,attempt));
   if(attempt%SHOTS_PER_LEVEL===0){
    const lines=['','Nivel 2: el portero reacciona antes.','Nivel 3: acelera y se lanza a por los tiros laterales.',
       'Nivel 4: llega a las esquinas con una estirada más larga.','Nivel 5: cambia de lado más rápido. Busca el hueco antes de chutar.'];
@@ -316,7 +358,7 @@ function advance(now){
  current=null;aim=null;state='ready';nextAt=Infinity;ui();
 }
 function render(now){
- if(!back)return;if(state==='between'&&now>=nextAt)advance(now);const t=now/1000;c.drawImage(back,0,0);
+ if(!back)return;if(state==='countRank'&&now>=patrolAt){state='ready';ui();}if(rankPaused!=null)now=rankPaused;if(state==='between'&&now>=nextAt)advance(now);const t=now/1000;c.drawImage(back,0,0);
  const s=current,age=s?now-s.at:0,d=s?clamp((age-s.windup)/s.flight,0,1):0,thump=!!s&&s.points>0&&d>.94&&age<1100;
  net(c,t,thump);posts(c);
  drawKeeper(c,keeper(now-patrolAt,attempt,s?.jump));

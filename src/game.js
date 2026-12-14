@@ -13654,44 +13654,109 @@ function draw(now){
 })();
 
 const capuPenaltyUi=(()=>{
- let panel,frame,status,retry,timer;
+ let panel,frame,status,retry,timer,pending,boardBox,boardText,loadMore,list,rankId=0,shotId=0;
+ const attemptLink=new Map();
  const active=()=>panel?.open===true;
+ const online=()=>liveRoom===WORLD_LIVE_REQUEST&&!!hasPublicWorld&&liveRosterReady();
+ const tell=(type,payload={})=>{frame?.contentWindow?.postMessage({type,...payload},location.origin);};
+ const send=(type,data)=>{if(!online())return false;try{liveSocket.send(JSON.stringify({type,...data}));return true;}catch(_){return false;}};
+ function connected(){
+  if(online())return Promise.resolve(true);
+  if(!capuOnlineAccount()||!hasPublicWorld)return Promise.resolve(false);
+  if(liveRoom!==WORLD_LIVE_REQUEST||liveSocket?.readyState!==1)void connectLive(WORLD_LIVE_REQUEST);
+  return new Promise(resolve=>{let rounds=0;const t=setInterval(()=>{if(online()||++rounds>=22||!active()){clearInterval(t);resolve(active()&&online());}},220);});
+ }
  function close(){
   if(!active())return;
-  clearTimeout(timer);frame.remove();frame=null;panel.close();syncTelegramBackButton();
+  clearTimeout(timer);clearTimeout(pending);attemptLink.clear();frame?.remove();frame=null;panel.close();syncTelegramBackButton();
  }
  function load(){
   if(frame)frame.remove();
   frame=document.createElement('iframe');frame.title='Campo de Tiro al gol';frame.referrerPolicy='no-referrer';
-  frame.src='/jugar?minijuego=penaltis';
-  // The CapuRex gateway exposes /play; the original game engine exposes /jugar.
-  if(location.pathname==='/play')frame.src='/play?minijuego=penaltis';
+  frame.src=(location.pathname==='/play'?'/play':'/jugar')+'?minijuego=penaltis';
   panel.append(frame);clearTimeout(timer);retry.hidden=true;status.hidden=false;status.textContent='Abriendo el campo…';
   timer=setTimeout(()=>{if(active()){status.textContent='El campo tarda en abrirse.';retry.hidden=false;}},9500);
  }
- function open(){
-  if(!sceneRef||!player?.active||active())return;
+ async function viewRank(offset=0){
+  if(!active())return;
+  if(frame)frame.hidden=true;
+  status.hidden=true;retry.hidden=true;boardBox.hidden=false;loadMore.hidden=true;
+  if(!offset)list.replaceChildren();
+  boardText.textContent='Cargando la clasificación…';
+  const id=++rankId,ok=await connected();
+  if(!active()||id!==rankId||boardBox.hidden)return;
+  if(!ok||!send('penalty_board',{request:id,offset})){boardText.textContent='Conéctate a CapuRex para ver la clasificación de tu mundo.';return;}
+  clearTimeout(pending);
+  pending=setTimeout(()=>{if(active()&&id===rankId&&!boardBox.hidden)boardText.textContent='El ranking tarda en responder. Prueba de nuevo.';},6500);
+ }
+ function goGame(){
+  ++rankId;clearTimeout(pending);boardBox.hidden=true;
+  if(!frame)load();else frame.hidden=false;
+ }
+ function receive(m){
+  if(!active())return;
+  if(m.type==='penalty_board'){
+   if(boardBox.hidden||m.request!==rankId)return;
+   clearTimeout(pending);
+   if(m.offset===0)list.replaceChildren();
+   const rows=Array.isArray(m.rows)?m.rows.slice(0,20):[];
+   rows.forEach((v,i)=>{
+    const place=m.offset+i+1,li=document.createElement('li'),playerName=document.createElement('b'),score=document.createElement('span');
+    const badge=document.createElement('span');badge.className='penalty-place';
+    badge.textContent=['🥇','🥈','🥉'][place-1]??place+'.';playerName.textContent=String(v.name||'Mascota')+(v.mine?' (tú)':'');score.textContent=String(v.score)+' / 15';
+    li.append(badge,playerName,score);list.append(li);
+   });
+   boardText.textContent=m.own?'Tu puesto: '+m.own.position+' · '+m.own.score+' de 15 goles.':list.children.length?'Completa una ronda con ranking para aparecer aquí.':'Todavía no hay rondas clasificadas en tu mundo.';
+   loadMore.hidden=m.more!==true;loadMore.onclick=()=>viewRank(m.offset+20);
+   return;
+  }
+  if(!attemptLink.has(m.request))return;
+  const link=attemptLink.get(m.request);attemptLink.delete(m.request);clearTimeout(link.timer);
+  tell('capu-penalty-server',{reply:m,tag:link.tag});
+ }
+ function requestGame(type,data,tag){
+  const request=++shotId;
+  if(!send(type,{...data,request})){tell('capu-penalty-server',{reply:{type:'penalty_error',notice:'No hay conexión para clasificar. Puedes jugar sin ranking.'},tag});return;}
+  attemptLink.set(request,{tag,timer:setTimeout(()=>{
+   attemptLink.delete(request);
+   tell('capu-penalty-server',{reply:{type:'penalty_error',notice:'No llegó la respuesta. Puedes volver a iniciar una ronda.'},tag});
+  },6000)});
+ }
+ function open(ranking=false){
+  if(!sceneRef||!player?.active)return;
+  if(active()){if(ranking)viewRank();return;}
   if(!panel){
    panel=document.createElement('dialog');panel.className='capu-penalty';panel.setAttribute('aria-labelledby','capuPenaltyTitle');
-   panel.innerHTML='<header><div><h2 id="capuPenaltyTitle">⚽ Tiro al gol</h2><small>Toca la portería o desliza desde el balón.</small></div><button type="button" aria-label="Volver al juego">×</button></header><p data-penalty-status role="status">Abriendo el campo…</p><button data-penalty-retry type="button" hidden>Volver a intentar</button>';
+   panel.innerHTML='<header><div><h2 id="capuPenaltyTitle">⚽ Tiro al gol</h2><small>Toca la portería o desliza desde el balón.</small></div><button type="button" aria-label="Volver al juego">×</button></header><p data-penalty-status role="status">Abriendo el campo…</p><button data-penalty-retry type="button" hidden>Volver a intentar</button><section class="penalty-rank-view" hidden><h3>Ranking de Tiro al gol</h3><button data-penalty-back type="button">Volver a Tiro al gol</button><p role="status"></p><ol aria-label="Clasificación de penaltis"></ol><button data-penalty-more type="button" hidden>Ver más jugadores</button><button data-penalty-refresh type="button">Actualizar ranking</button></section>';
    document.body.append(panel);status=panel.querySelector('[data-penalty-status]');retry=panel.querySelector('[data-penalty-retry]');
+   boardBox=panel.querySelector('.penalty-rank-view');boardText=boardBox.querySelector('[role=status]');list=boardBox.querySelector('ol');loadMore=boardBox.querySelector('[data-penalty-more]');
+   boardBox.querySelector('[data-penalty-back]').onclick=goGame;boardBox.querySelector('[data-penalty-refresh]').onclick=()=>viewRank();
    panel.querySelector('header button').onclick=close;retry.onclick=load;
    panel.addEventListener('cancel',e=>{e.preventDefault();close();});
   }
   closeDinoDestinations(false);closeSocialHub();
   touchDirection=0;resetEdgeSteering();autoWalkDirection=0;autoWalkUntil=0;setMapRoute(null);player.setVelocityX(0);player.setAccelerationX(0);
-  panel.showModal();load();syncTelegramBackButton();
+  panel.showModal();if(ranking)viewRank();else goGame();syncTelegramBackButton();
  }
- window.addEventListener('message',e=>{
+ window.addEventListener('message',async e=>{
   if(!active()||e.origin!==location.origin||e.source!==frame?.contentWindow)return;
-  if(e.data?.type==='capu-penalty-ready'){clearTimeout(timer);status.hidden=true;retry.hidden=true;}
-  if(e.data?.type==='capu-penalty-close')close();
+  const data=e.data??{};
+  if(data.type==='capu-penalty-ready'){clearTimeout(timer);status.hidden=true;retry.hidden=true;}
+  if(data.type==='capu-penalty-close')close();
+  if(data.type==='capu-penalty-rank')viewRank();
+  if(data.type==='capu-penalty-start'&&Number.isInteger(data.tag)){
+   const current=frame,ok=await connected();if(active()&&frame===current)requestGame('penalty_start',{reduce:data.reduce===true},data.tag);
+  }
+  if(data.type==='capu-penalty-shot'&&Number.isInteger(data.tag)&&typeof data.id==='string'&&data.id.length===36&&Number.isInteger(data.attempt)&&[data.x,data.y,data.power].every(Number.isFinite)){
+   requestGame('penalty_shot',{id:data.id,attempt:data.attempt,x:data.x,y:data.y,power:data.power},data.tag);
+  }
  });
- return {open,close,active};
+ return {open,close,active,receive};
 })();
-document.querySelectorAll('[data-penalty-lane]').forEach(b=>b.addEventListener('click',capuPenaltyUi.open));
+document.querySelectorAll('[data-penalty-lane]').forEach(b=>b.addEventListener('click',()=>capuPenaltyUi.open()));
+document.querySelectorAll('[data-penalty-rank]').forEach(b=>b.addEventListener('click',()=>capuPenaltyUi.open(true)));
 
-function handleLiveMessage(m){if(!m)return;if(['fish_state','fish_closed','fish_board'].includes(m.type)){capuFishingUi.receive(m);return;}if(m.type==='sling_state'||m.type==='sling_closed'||m.type==='sling_board'){slingshotUi.receive(m);return;}if(m.type==='chat_typing'){dinoSetTalkMarker(m);return;}if(m.type==='chat'&&m.uid!==liveSelf)dinoSetTalkMarker({uid:m.uid,channel:'general',active:true,speaking:true});if(m.type==='rex_rally_state'||m.type==='rex_rally_closed'){rexRallyUi.receive(m);return;}if(m.type==='country_chat_receipt'){finishCountryChat(m);return;}if(typeof m.type==='string'&&m.type.startsWith('shelter_')){handleShelterMessage(m);return;}if(m.type==='country_plaza_arrival'){handlePublicPlazaArrival(m);return;}if(m.type==='pet_daily_state'){applyOnlineDaily(m,true);return;}if(m.type==='pet_daily_unavailable'){loadOnlineDaily();return;}if(m.type==='pet_whisper'||m.type==='pet_whisper_notice'||m.type==='pet_whisper_directory'){handleWhisperMessage(m);return;}if(typeof m.type==='string'&&m.type.startsWith('pet_game_')){handlePlazaGameMessage(m);return;}if(m.type==='replaced'){liveFeed('⚠️ Esta sesión se ha cerrado porque has abierto el juego en otra ventana.');return;}if(m.type==='welcome'){liveSelf=m.self||null;if(liveSelf&&liveRoom===WORLD_LIVE_REQUEST)countryChatLastSelf=liveSelf;updateChatBadges();Object.keys(peerSprites).forEach(removeRemotePeer);liveMapSeen.clear();livePeers={};(m.peers||[]).forEach(addRemotePeer);onlineCount();loadDinoOnlineCount(true);if(!$('#playersSocialPanel')?.hidden)renderPlazaGames();liveFeed(liveRoom===WORLD_LIVE_REQUEST?'🌐 Mundo '+activePublicWorldName()+': conectado.':'🏡 Parcela privada: conectado.');return;}if(m.type==='joined'){addRemotePeer(m.peer);if(!$('#playersSocialPanel')?.hidden)renderPlazaGames();liveFeed('🦕 '+m.peer.name+' ha entrado al mundo.');return;}if(m.type==='left'){if(isWaitingFossilInvite()&&liveGame.otherUid===m.uid){setLiveGame(null);toast('🐚 Tu compañero se ha desconectado.');}removeRemotePeer(m.uid);if(!$('#playersSocialPanel')?.hidden)renderPlazaGames();liveFeed('👋 '+(m.name||'Un jugador')+' se ha marchado.');return;}if(m.type==='move'){if(livePeers[m.uid]){livePeers[m.uid].x=Number(m.x);livePeers[m.uid].canWhisper=m.canWhisper===true;livePeers[m.uid].inShelter=m.inShelter===true;livePeers[m.uid].atOwnShelter=m.inShelter===true&&m.atOwnShelter===true;livePeers[m.uid].road=Number.isFinite(m.road)?m.road:null;livePeers[m.uid].ride=m.ride??null;livePeers[m.uid].ridePose=m.ridePose??null;noteLiveMapPeer(m.uid,m.canWhisper||Number.isFinite(m.road));}const p=peerSprites[String(m.uid)];if(p){p.targetX=livePeerSceneX(m);p.targetY=Number.isFinite(Number(m.y))?Number(m.y):GROUND_Y-42;p.facing=!!m.facing;p.state=String(m.state||'idle');p.crouching=!!m.crouching;p.sprite.setFlipX(p.facing);if(m.routeArrival===true)p.sprite.setPosition(p.targetX,p.targetY);}return;}if(m.type==='emote'){const p=peerSprites[String(m.uid)];if(p&&sceneRef){const icon={wave:'👋',dance:'💃',jump:'✨',heart:'💚',ball:'⚽',skate:'🛹',joke:'😜',prank:'🤪',challenge:'🤝',accept:'🎮',goal:'🥅'}[m.action]||'👋';p.bubble?.destroy();p.bubble=sceneRef.add.text(p.sprite.x,p.sprite.y-104,icon,{fontSize:'25px'}).setOrigin(.5).setDepth(15);sceneRef.time.delayedCall(1500,()=>{p.bubble?.destroy();p.bubble=null;});}if(m.action==='challenge'){pendingChallenge={uid:String(m.uid||''),id:String(m.challengeId||'')};$('#acceptChallenge').hidden=false;toast('🤝 '+(m.from||'Una mascota')+' te reta a jugar. ¡Acepta desde el botón!');}
+function handleLiveMessage(m){if(!m)return;if(['penalty_board','penalty_start','penalty_hit','penalty_wait','penalty_error'].includes(m.type)){capuPenaltyUi.receive(m);return;}if(['fish_state','fish_closed','fish_board'].includes(m.type)){capuFishingUi.receive(m);return;}if(m.type==='sling_state'||m.type==='sling_closed'||m.type==='sling_board'){slingshotUi.receive(m);return;}if(m.type==='chat_typing'){dinoSetTalkMarker(m);return;}if(m.type==='chat'&&m.uid!==liveSelf)dinoSetTalkMarker({uid:m.uid,channel:'general',active:true,speaking:true});if(m.type==='rex_rally_state'||m.type==='rex_rally_closed'){rexRallyUi.receive(m);return;}if(m.type==='country_chat_receipt'){finishCountryChat(m);return;}if(typeof m.type==='string'&&m.type.startsWith('shelter_')){handleShelterMessage(m);return;}if(m.type==='country_plaza_arrival'){handlePublicPlazaArrival(m);return;}if(m.type==='pet_daily_state'){applyOnlineDaily(m,true);return;}if(m.type==='pet_daily_unavailable'){loadOnlineDaily();return;}if(m.type==='pet_whisper'||m.type==='pet_whisper_notice'||m.type==='pet_whisper_directory'){handleWhisperMessage(m);return;}if(typeof m.type==='string'&&m.type.startsWith('pet_game_')){handlePlazaGameMessage(m);return;}if(m.type==='replaced'){liveFeed('⚠️ Esta sesión se ha cerrado porque has abierto el juego en otra ventana.');return;}if(m.type==='welcome'){liveSelf=m.self||null;if(liveSelf&&liveRoom===WORLD_LIVE_REQUEST)countryChatLastSelf=liveSelf;updateChatBadges();Object.keys(peerSprites).forEach(removeRemotePeer);liveMapSeen.clear();livePeers={};(m.peers||[]).forEach(addRemotePeer);onlineCount();loadDinoOnlineCount(true);if(!$('#playersSocialPanel')?.hidden)renderPlazaGames();liveFeed(liveRoom===WORLD_LIVE_REQUEST?'🌐 Mundo '+activePublicWorldName()+': conectado.':'🏡 Parcela privada: conectado.');return;}if(m.type==='joined'){addRemotePeer(m.peer);if(!$('#playersSocialPanel')?.hidden)renderPlazaGames();liveFeed('🦕 '+m.peer.name+' ha entrado al mundo.');return;}if(m.type==='left'){if(isWaitingFossilInvite()&&liveGame.otherUid===m.uid){setLiveGame(null);toast('🐚 Tu compañero se ha desconectado.');}removeRemotePeer(m.uid);if(!$('#playersSocialPanel')?.hidden)renderPlazaGames();liveFeed('👋 '+(m.name||'Un jugador')+' se ha marchado.');return;}if(m.type==='move'){if(livePeers[m.uid]){livePeers[m.uid].x=Number(m.x);livePeers[m.uid].canWhisper=m.canWhisper===true;livePeers[m.uid].inShelter=m.inShelter===true;livePeers[m.uid].atOwnShelter=m.inShelter===true&&m.atOwnShelter===true;livePeers[m.uid].road=Number.isFinite(m.road)?m.road:null;livePeers[m.uid].ride=m.ride??null;livePeers[m.uid].ridePose=m.ridePose??null;noteLiveMapPeer(m.uid,m.canWhisper||Number.isFinite(m.road));}const p=peerSprites[String(m.uid)];if(p){p.targetX=livePeerSceneX(m);p.targetY=Number.isFinite(Number(m.y))?Number(m.y):GROUND_Y-42;p.facing=!!m.facing;p.state=String(m.state||'idle');p.crouching=!!m.crouching;p.sprite.setFlipX(p.facing);if(m.routeArrival===true)p.sprite.setPosition(p.targetX,p.targetY);}return;}if(m.type==='emote'){const p=peerSprites[String(m.uid)];if(p&&sceneRef){const icon={wave:'👋',dance:'💃',jump:'✨',heart:'💚',ball:'⚽',skate:'🛹',joke:'😜',prank:'🤪',challenge:'🤝',accept:'🎮',goal:'🥅'}[m.action]||'👋';p.bubble?.destroy();p.bubble=sceneRef.add.text(p.sprite.x,p.sprite.y-104,icon,{fontSize:'25px'}).setOrigin(.5).setDepth(15);sceneRef.time.delayedCall(1500,()=>{p.bubble?.destroy();p.bubble=null;});}if(m.action==='challenge'){pendingChallenge={uid:String(m.uid||''),id:String(m.challengeId||'')};$('#acceptChallenge').hidden=false;toast('🤝 '+(m.from||'Una mascota')+' te reta a jugar. ¡Acepta desde el botón!');}
  if(m.action==='accept'&&outgoingChallenge&&String(m.challengeId||'')===outgoingChallenge){outgoingChallenge=null;startCoopPlay(m.from||'Tu rival');}
  if(m.action==='goal'){showPetThought('🥅');toast('⚽ ¡Gol en el partido de mascotas!');}
  liveFeed((({ball:'⚽',skate:'🛹',joke:'😜',prank:'🤪',challenge:'🤝',accept:'🎮',goal:'🥅',dance:'💃',jump:'✨',heart:'💚',wave:'👋'})[m.action]||'🎉')+' '+(m.from||'Un jugador')+' está haciendo una actividad.');return;}if(m.type==='country_chat_recent'){mergeRecentCountryChat(m.messages,m.sample_at);return;}if(m.type==='chat'){addLiveCountryChatMessage(m);if(countryChatPending&&m.uid===liveSelf&&m.text===countryChatPending.text)finishCountryChat({request:countryChatPending.id,entry:m});}}
