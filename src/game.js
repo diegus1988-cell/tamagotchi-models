@@ -236,7 +236,7 @@ async function capuSyncRestore(){
    if(!synced.ok)throw Error('La copia se ha guardado, pero Android aún no está listo. Vuelve a abrir CapuRex.');
   }
   capuSyncLastPlacement=(projected.homeInside?'inside':'outside')+':'+!!projected.isSleeping;
-  localSave=projected;localProgressLoaded=true;capuSyncReady=true;capuPublishLocalNotice(base);
+  localSave=projected;localProgressLoaded=true;capuSyncReady=true;capuPublishLocalNotice({...base,poopCount,firstLitterAt,nextPottyAt});
   if(capuSyncMode==='telegram'&&new URLSearchParams(location.search).get('androidReturn')==='1'){
    capurexTransferInfo('Partida preparada. Ya puedes volver a la app CapuRex.');
    setTimeout(()=>{try{window.Telegram.WebApp.close?.();}catch(_){}},650);
@@ -3301,11 +3301,25 @@ function advanceDinoPassiveNeeds(m,seconds,{inside=false,walking=false,sleeping=
  m.happiness=Math.max(0,m.happiness-fun*elapsed);
  if(!sleeping)m.energy=Math.max(0,m.energy-(walking?.038:.009)*elapsed);
 }
+const DINO_SLEEP_POTTY_GRACE=45*60000,DINO_POTTY_MIN_AWAY=60000;
+function dinoOfflineLitter({inside=false,sleeping=false,from=0,now=0,due=0,count=0,first=0}={}){
+ const unchanged={count,next:due,first};
+ if(!inside||!Number.isFinite(from)||!Number.isFinite(now)||!Number.isFinite(due)||from<=0||due<=0||now-from<DINO_POTTY_MIN_AWAY)return unchanged;
+ // A long absence can include a brief trip out of bed. Keep the saved rest pose on return.
+ const firstTrip=Math.max(due+(sleeping?DINO_SLEEP_POTTY_GRACE:0),from+DINO_POTTY_MIN_AWAY);
+ if(now<firstTrip)return unchanged;
+ const elapsedTrips=1+Math.floor((now-firstTrip)/POTTY_INTERVAL);
+ const added=Math.max(0,Math.min(5-count,elapsedTrips));
+ return {count:count+added,next:firstTrip+elapsedTrips*POTTY_INTERVAL,first:count||!added?first:firstTrip};
+}
+
 function applyOfflineProgress(savedAt,now=Date.now()){
  const elapsed=Math.max(0,Math.min(30*86400000,now-(Number(savedAt)||now)))/60000;
  if(!elapsed)return;
  const sleeping=isSleeping;
- if(homeInside&&!sleeping&&now>=nextPottyAt){const due=1+Math.floor((now-nextPottyAt)/POTTY_INTERVAL);if(!poopCount)firstLitterAt=nextPottyAt;poopCount=Math.min(5,poopCount+due);nextPottyAt=now+POTTY_INTERVAL;}
+ const own=homeInside&&(!gameStarted||(!guestShelter&&!plotReturn&&!invitedShelter));
+ const litter=dinoOfflineLitter({inside:own,sleeping,from:Number(savedAt),now,due:nextPottyAt,count:poopCount,first:firstLitterAt});
+ poopCount=litter.count;firstLitterAt=litter.first;nextPottyAt=litter.next;
  meters.hunger=Math.max(0,meters.hunger-elapsed*(sleeping?.03:.075));
  meters.thirst=Math.max(0,meters.thirst-elapsed*(sleeping?.035:.095));
  meters.clean=Math.max(0,meters.clean-elapsed*(sleeping?.014:.026));
