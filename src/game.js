@@ -8272,25 +8272,35 @@ async function offerConnectedLand(neighbor,path){
  catch(e){if(neighborhood===path)streetNotice(streetError(e.message));}
  finally{if(neighborhood===path)path.opening=false;}
 }
-const ROAD_LAND_FIRST=235, ROAD_LAND_SPAN=345;
-function roadCrossingSlot(index){return ROAD_LAND_FIRST+ROAD_LAND_SPAN*index;}
-function roadLandSlot(distance){return Math.max(0,Math.round((distance-ROAD_LAND_FIRST)/ROAD_LAND_SPAN));}
+const ROAD_LAND_SPAN=1120, ROAD_LAND_FIRST=ROAD_LAND_SPAN/2;
+function roadCrossingSlot(index,home){return ROAD_LAND_FIRST+ROAD_LAND_SPAN*(Math.abs(index-home)-1);}
+function roadLandSide(slot,home){return slot>home?'right':'left';}
+function roadLandOwnedCore(x){return Number.isFinite(x)&&x>=1030&&x<=2170;}
+function roadLandSlotAt(x,home){
+ const side=roadSide(x);if(!side||!Number.isSafeInteger(home))return null;
+ return home+roadSign(side)*(1+Math.floor(roadDistance(side,x)/ROAD_LAND_SPAN));
+}
+function roadLandLocalX(fraction){return HOME_DOOR_X+(fraction-.5)*1140;}
+function roadLandRemoteX(center,local){return center+(local-HOME_DOOR_X)/1140*ROAD_LAND_SPAN;}
 function normalizeStreetHouses(data,path){
  const unique=new Set(),occupied=new Set(),lands=[];
+ const own=data?.houses?.find(p=>p?.self===true)?.slot;
+ const home=Number.isSafeInteger(own)?own:path.homeSlot;
+ if(!Number.isSafeInteger(home)||home< -1||home>=128)return lands;
  for(const p of Array.isArray(data?.houses)?data.houses:[]){
   const slot=p?.slot;
   // The server assigns the same physical address to every player.
   // Never reuse a hidden address or invent a slot from this client's viewport.
-  if(!/^[a-f0-9]{20}$/.test(p?.key??'')||unique.has(p.key)||lands.length>=30||
+  if(p?.self===true||slot===home||roadLandSide(slot,home)!==path.side||!/^[a-f0-9]{20}$/.test(p?.key??'')||unique.has(p.key)||lands.length>=30||
      !Number.isSafeInteger(slot)||slot<0||slot>=128||occupied.has(slot))continue;
   unique.add(p.key);occupied.add(slot);
-  const distance=roadCrossingSlot(slot),verifiedLook=p.lookVerified!==false&&typeof p.shelter==='string'&&Object.hasOwn(SHELTER_TYPES,p.shelter);
+  const distance=roadCrossingSlot(slot,home),verifiedLook=p.lookVerified!==false&&typeof p.shelter==='string'&&Object.hasOwn(SHELTER_TYPES,p.shelter);
   const look=verifiedLook?readShelter({type:p.shelter,palette:p.color,entry:p.entry,decor:p.decor}).appearance:null;
   lands.push({key:p.key,name:String(p.name||'Una mascota').replace(/[\p{Cc}\p{Cf}]/gu,' ').trim().slice(0,24)||'Una mascota',sex:p.sex,
    shelter:look?.type??null,palette:look?.palette??null,entry:look?.entry??null,decor:look?.decor??null,
-   verifiedLook,self:p.self===true,friend:p.friend===true,canEnter:p.canEnter===true,canKnock:p.canKnock===true,petColor:/^#[a-f0-9]{6}$/i.test(p.petColor??"")?p.petColor:null,slot,distance,x:roadX(path.side,distance)});
+   verifiedLook,tree:['sapling','young','mature'].includes(p.tree)?p.tree:null,self:false,friend:p.friend===true,canEnter:p.canEnter===true,canKnock:p.canKnock===true,petColor:/^#[a-f0-9]{6}$/i.test(p.petColor??"")?p.petColor:null,slot,distance,x:roadX(path.side,distance)});
  }
- return lands.sort((a,b)=>a.slot-b.slot);
+ return lands.sort((a,b)=>a.distance-b.distance);
 }
 function sharedRoadLands(path,scene=sceneRef){
  const roster=scene?.roadRoster;
@@ -8300,7 +8310,22 @@ function sharedRoadLands(path,scene=sceneRef){
 }
 function connectedRoadLotAt(x,scene=sceneRef){
  const side=roadSide(x);if(!side)return null;
- return sharedRoadLands(scene?.streetSides?.[side],scene).find(p=>Math.abs(p.x-x)<ROAD_LAND_SPAN*.5)??null;
+ const slot=roadLandSlotAt(x,ownRoadLandSlot(scene));
+ return sharedRoadLands(scene?.streetSides?.[side],scene).find(p=>p.slot===slot)??null;
+}
+function roadLandDirectorySlot(slot,scene=sceneRef){
+ const home=ownRoadLandSlot(scene);
+ if(!Number.isSafeInteger(slot)||slot<0||slot>=128||!Number.isSafeInteger(home)||slot===home)return null;
+ return sharedRoadLands(scene?.streetSides?.[roadLandSide(slot,home)],scene).find(p=>p.slot===slot)??null;
+}
+function ownRoadLandSlot(scene=sceneRef){
+ const raw=scene?.roadRoster?.data?.houses??scene?.landMap?.data?.houses;
+ return Array.isArray(raw)?raw.find(p=>p.self===true)?.slot:null;
+}
+function remoteOwnLand(peer,scene=sceneRef){
+ if(!peer?.friendId)return null;
+ const left=sharedRoadLands(scene?.streetSides?.left,scene),right=sharedRoadLands(scene?.streetSides?.right,scene);
+ return [...left,...right].find(p=>p.key===peer.friendId)??null;
 }
 function notifyStreetPresence(active){
  if(liveSocket?.readyState!==1||!liveSelf||liveRoom!==WORLD_LIVE_REQUEST)return;
@@ -8329,7 +8354,11 @@ function loadStreetNeighbors(scene,path){
   if(data?.ready===false){path.nextRefresh=Date.now()+2400;return;}
   // Do not move signposts out from under the player during a conversation or a quote.
   if(path.opening||$('#plotVisitConfirm')?.hidden===false||neighborhoodMailbox){path.nextRefresh=Date.now()+3500;return;}
+  const own=data.houses?.find(p=>p.self===true)?.slot;if(Number.isSafeInteger(own))path.homeSlot=own;
   const remote=normalizeStreetHouses(data,path);
+  const prevFront=path.lotFrontage??0;
+  path.lotFrontage=remote.length?Math.max(...remote.map(p=>p.distance))+ROAD_LAND_FIRST:0;
+  if(prevFront!==path.lotFrontage)scene.roadRosterChanged=path.side;
   const trip=scene.destinationRoute;
   if(trip?.landSide===path.side){
    const next=remote.find(land=>land.key===trip.landKey);
@@ -8337,7 +8366,7 @@ function loadStreetNeighbors(scene,path){
    else if(next.x!==trip.x){scene.mapRoute=next.x;trip.x=next.x;}
   }
   if(!remote.length)path.nextRefresh=Date.now()+3300;
-  const sig=remote.map(p=>JSON.stringify([p.key,p.name,p.sex,p.distance,p.shelter,p.palette,p.entry,p.decor,p.verifiedLook,p.canEnter,p.canKnock,p.petColor])).join('|');
+  const sig=remote.map(p=>JSON.stringify([p.key,p.name,p.sex,p.distance,p.shelter,p.palette,p.entry,p.decor,p.tree,p.verifiedLook,p.canEnter,p.canKnock,p.petColor])).join('|');
   if(path.rosterSig===sig)return;
   path.rosterSig=sig;
   path.houses=[...path.houses.filter(p=>p.local),...remote];path.playerHomes=remote.length;
@@ -8387,14 +8416,15 @@ function mountStreetScenery(scene,x,force=false){
   const path=roadProfiles(scene,side);
   if(!liveMeetVisit&&d>-(ROAD_DRAW_AHEAD-200))loadStreetNeighbors(scene,path);
   const biome=side==='left'?0:4;
+  const frontage=path.lotFrontage??0;
   const from=Math.max(0,Math.floor((d-ROAD_DRAW_AHEAD)/ROAD_CHUNK));
   const to=Math.max(0,Math.floor((d+ROAD_DRAW_AHEAD)/ROAD_CHUNK));
   for(let i=from;i<=to;i++){
-   const k=side+':'+i;needed.add(k);
+   const k=side+':'+i+':'+frontage;needed.add(k);
    if(!sides.has(k))sides.set(k,paintStreetChunk(scene,path,i,biome));
   }
   for(const p of sharedRoadLands(path,scene))if(Math.abs(p.distance-d)<ROAD_DRAW_AHEAD+ROAD_LAND_SPAN*.5){
-   const key=[side,p.key,p.distance,p.name,p.shelter,p.palette,p.entry,p.decor,p.verifiedLook].join(':');gates.add(key);
+   const key=[side,p.key,p.distance,p.name,p.shelter,p.palette,p.entry,p.decor,p.tree,p.verifiedLook].join(':');gates.add(key);
    if(!gateViews.has(key))gateViews.set(key,paintRoadCrossing(scene,p));
   }
   for(const [layer,speed] of [.16,.33,.56].entries()){
@@ -8442,6 +8472,23 @@ function paintRoadCrossing(scene,p){
   }
   for(const y of [-49,-37])line(dark,2,x-side*39,y,x,y-2,.67);
  }
+ // The land has its own garden from A to B; do not paint another building or
+ // street venue inside it. The walking lane itself is still continuous.
+ for(const x of [-half+54,half-54]){
+  oval(dark,x,-12,74,16,.6);rect(0x736047,x-7,-69,14,57,.9);
+  oval(0x5b8063,x,-76,78,56);oval(0x8daa77,x-11,-86,54,39);
+ }
+ oval(0x536e62,-319,-21,156,38,.85);oval(0x7ab5a8,-319,-24,139,28,.95);oval(0xb8ded0,-325,-28,95,11,.56);
+ for(const x of [-226,-198,197,225,279,332]){
+  oval(dark,x,-9,45,11,.58);oval(light,x,-18,41,20,.89);
+  oval(x%2?0xfbe9ae:0xe9aa97,x-4,-23,7,5,.9);
+ }
+ if(p.tree){
+  const treeScale=p.tree==='mature'?1:p.tree==='young'?.68:.38;
+  rect(0x7f6249,316-8*treeScale,-22-82*treeScale,16*treeScale,82*treeScale);
+  oval(0x577d53,316,-16-95*treeScale,116*treeScale,70*treeScale);
+  oval(0x9cba78,308,-26-98*treeScale,89*treeScale,52*treeScale);
+ }
  g.add(section);
  g.add(scene.add.text(0,-29,p.self?'Mi tierra':'Tierra de '+p.name,{fontFamily:'system-ui,sans-serif',fontSize:'16px',fontStyle:'bold',color:'#fff5da',stroke:'#273d2f',strokeThickness:4,align:'center',wordWrap:{width:267}}).setOrigin(.5,1).setName('street-owner-sign'));
  // An unavailable or unverified appearance never gets replaced with an invented home.
@@ -8470,10 +8517,18 @@ const STREET_LANDMARKS=Object.freeze({
  right:Object.freeze([{kind:'gym',x:805,title:'Gimnasio de Troncos'},
   {kind:'water',x:1380,title:'Parque del Agua'}, {kind:'picnic',x:1820,title:'Merendero del Roble'}, {kind:'return',x:2160,title:'Vuelta al valle'}])
 });
+function streetLandmarksFor(path){
+ const frontage=path?.lotFrontage??0;
+ if(path.landmarkFrontage!==frontage){
+  path.landmarkFrontage=frontage;
+  path.activeLandmarks=(STREET_LANDMARKS[path.side]??[]).map(p=>({...p,baseX:p.x,x:p.x+frontage}));
+ }
+ return path.activeLandmarks??[];
+}
 function streetLandmarkNear(path,x,reach=130){
  if(!path||!Number.isFinite(x))return null;
  const n=roadDistance(path.side,x);
- return (STREET_LANDMARKS[path.side]||[]).find(p=>Math.abs(p.x-n)<=reach)??null;
+ return streetLandmarksFor(path).find(p=>Math.abs(p.x-n)<=reach)??null;
 }
 function useStreetLandmark(spot){
  const street=neighborhood,scene=sceneRef;
@@ -8676,12 +8731,15 @@ function paintStreetChunk(scene,path,index,biome){
  const start=index*ROAD_CHUNK,lo=Math.min(roadX(path.side,start),roadX(path.side,start+ROAD_CHUNK)),w=ROAD_CHUNK;
  const phaseOrigin=path.side==='left'?0:13300;
  const phase=((lo-phaseOrigin)%512+512)%512;
- const items=[],add=o=>(items.push(o),o),foliage=[],landmarks=[],homes=path.houses.filter(p=>p.local&&p.distance>=start&&p.distance<start+w);
+ const items=[],add=o=>(items.push(o),o),foliage=[],landmarks=[],frontage=path.lotFrontage??0,
+  localX=p=>roadX(path.side,p.distance+frontage),
+  homes=path.houses.filter(p=>p.local&&p.distance+frontage>=start&&p.distance+frontage<start+w);
+ const spots=streetLandmarksFor(path);
  add(scene.add.tileSprite(lo+w/2,GROUND_Y+114,w,228,'dm-ground-'+biome).setOrigin(.5).setDepth(.05).setTilePosition(phase,0).setName('street-valley-ground'));
  add(scene.add.tileSprite(lo+w/2,DINO_TRAIL_CENTER_Y,w,76,'dm-trail-'+biome).setOrigin(.5).setDepth(.62).setTilePosition(phase,0).setName('street-valley-trail'));
  let paintSeed=81081+index*139+biome*219;const rng=()=>((paintSeed=(Math.imul(paintSeed,1664525)+1013904223)>>>0)/4294967296);
  for(let d=start+44,i=0;d<start+w-30;d+=88+rng()*69,i++){
-  const x=roadX(path.side,d),near=path.houses.some(h=>h.local&&Math.abs(h.x-x)<158)||!!streetLandmarkNear(path,x,106);
+  const x=roadX(path.side,d),near=d<frontage||homes.some(h=>Math.abs(localX(h)-x)<158)||!!streetLandmarkNear(path,x,106);
   const y=GROUND_Y-18-(i%3)*3,s=.5+rng()*.49;
   if(!near){
    const key='dm-tree-'+Math.floor(rng()*3),depth=1.1+y/10000;
@@ -8735,18 +8793,18 @@ function paintStreetChunk(scene,path,index,biome){
    const t=scene.textures.createCanvas(key,340,270);
    paintShelterOutside(t.getContext(),{type:p.shelter,palette:p.palette,entry:p.entry,decor:p.decor});t.refresh();
   }
-  add(scene.add.ellipse(p.x,GROUND_Y-2,246,20,0x294239,.24).setDepth(1.37));
-  add(scene.add.image(p.x,GROUND_Y-108,key).setScale(.9).setDepth(1.42).setName('street-home-'+p.key));
+  add(scene.add.ellipse(localX(p),GROUND_Y-2,246,20,0x294239,.24).setDepth(1.37));
+  add(scene.add.image(localX(p),GROUND_Y-108,key).setScale(.9).setDepth(1.42).setName('street-home-'+p.key));
   const a=npcArtKey(scene,p.art),spriteKey=a??'street-npc-'+p.key;
   if(!scene.textures.exists(spriteKey))makeNewNeighborTexture(scene,spriteKey,p);
-  const nx=p.x+roadSign(path.side)*82;
+  const nx=localX(p)+roadSign(path.side)*82;
   p.obj=add(scene.physics.add.sprite(nx,GROUND_Y-(a?47:43)-NPC_REAR_LANE,spriteKey,0).setDepth(4).setScale(1.02).setName(p.key));
  p.obj.body.setAllowGravity(false).setImmovable(true);
  Object.assign(p,{range:[nx-86,nx+86],energy:.86,fun:.6,canSpeak:p.canSpeak??0,first:p.hello,play:p.hello});
   p.obj.setFlipX(path.side==='right');p.obj.anims.play(spriteKey+'-idle');p.spriteKey=spriteKey;
   add(scene.add.ellipse(nx,GROUND_Y+1-NPC_REAR_LANE,60,10,0x243b35,.24).setDepth(1.38));
  }
- for(const spot of STREET_LANDMARKS[path.side])if(spot.x>=start&&spot.x<start+w)landmarks.push(paintStreetLandmark(scene,path,spot,add));
+ for(const spot of spots)if(spot.x>=start&&spot.x<start+w)landmarks.push(paintStreetLandmark(scene,path,spot,add));
  return {items,foliage,homes,landmarks};
 }
 function streetNearbyHouse(){
@@ -9892,12 +9950,27 @@ function warmPeerRex(scene,p){
  }).finally(()=>{p.artPending=false;});
 }
 function livePeerSceneX(peer){
- return Number.isFinite(peer?.road)?peer.road:(Number(peer?.x)||0)/100*WORLD_W;
+ const raw=Number.isFinite(peer?.road)?peer.road:(Number(peer?.x)||0)/100*WORLD_W;
+ if(liveRoom!==WORLD_LIVE_REQUEST||!hasPublicWorld)return raw;
+ const own=ownRoadLandSlot(),remote=remoteOwnLand(peer);
+ if(Number.isFinite(peer?.road)&&Number.isSafeInteger(own)&&remote){
+  const sender=remote.slot,target=roadLandSlotAt(raw,sender);
+  const oldCenter=roadX(roadLandSide(target,sender),roadCrossingSlot(target,sender)),fraction=.5+(raw-oldCenter)/ROAD_LAND_SPAN;
+  if(target===own)return roadLandLocalX(fraction);
+  const goal=roadLandDirectorySlot(target);
+  if(goal)return goal.x+(fraction-.5)*ROAD_LAND_SPAN;
+ }
+ if(!Number.isFinite(peer?.road)&&roadLandOwnedCore(raw)){
+  const land=remoteOwnLand(peer);
+  if(land)return roadLandRemoteX(land.x,raw);
+ }
+ return raw;
 }
 function livePeerVisible(peer,uid,now){
  if(!peer||peer.inShelter===true)return false;
  const seen=liveMapSeen.get(uid);
  if(Number.isFinite(peer.road))return Number.isFinite(seen)&&now-seen<=12000;
+ if(liveRoom===WORLD_LIVE_REQUEST&&hasPublicWorld&&roadLandOwnedCore(Number(peer.x)/100*WORLD_W)&&!remoteOwnLand(peer))return false;
  return liveRoom!==WORLD_LIVE_REQUEST||!hasPublicWorld||publicPeerOnTrail(peer,seen,now);
 }
 function syncRemoteDinoRide(scene,p,sku){
@@ -11496,7 +11569,7 @@ class ValleyScene extends Phaser.Scene {
   Object.values(peerSprites).forEach(p=>{
    const indoor=homeInside?shelterPeers.get(p.uid):null;
    const show=homeInside?!!indoor:livePeerVisible(livePeers[p.uid],p.uid,peerNow);
-   const targetX=indoor?indoor.x/100*WORLD_W:p.targetX,targetY=indoor?indoor.y:p.targetY;
+   const targetX=indoor?indoor.x/100*WORLD_W:livePeers[p.uid]?livePeerSceneX(livePeers[p.uid]):p.targetX,targetY=indoor?indoor.y:p.targetY;
    const wasVisible=p.sprite.visible;
    if(wasVisible!==show)p.sprite.setVisible(show);
    p.bubble?.setVisible(show);p.badge?.setVisible(show);
@@ -11524,7 +11597,11 @@ class ValleyScene extends Phaser.Scene {
   if(zoneChip.dataset.mapZone!==zone){zoneChip.dataset.mapZone=zone;zoneChip.setAttribute('aria-label','Abrir mapa · '+zone);}
   if($('#dinoDestinations')?.hidden===false)renderDinoDestinations(zone);
   syncWhisperTargets();if(choosingFossilPartner)renderFossilPartners();
-  if(time>=(this.nextMapPosition??0)){this.nextMapPosition=time+180;syncLiveMeetGuide();updateShelterButton(player.x);zoneChip.dataset.position=String(Math.round(player.x));
+  if(liveRoom===WORLD_LIVE_REQUEST&&liveRosterReady()&&!liveMeetVisit&&time>=(this.nextParcelIndex??0)){
+  this.nextParcelIndex=time+1300;
+  for(const side of ['left','right'])loadStreetNeighbors(this,roadProfiles(this,side));
+ }
+ if(time>=(this.nextMapPosition??0)){this.nextMapPosition=time+180;syncLiveMeetGuide();updateShelterButton(player.x);zoneChip.dataset.position=String(Math.round(player.x));
    if(!plotReturn&&!homeInside&&!neighborhood)discoverShelterMaterial(player.x);
    observeDinoPlace(this,zone,time,!plotReturn&&!homeInside);
   }
@@ -12296,7 +12373,7 @@ const DINO_ROAD_DESTINATIONS=['left','right'].flatMap(side=>[
 ].map(place=>{const [icon,title]=DINO_TRAVEL_BOOK[place.key];return {...place,icon,title,reach:30};}));
 const MAP_EXTENT_LEFT=roadX('left',2160),MAP_EXTENT_WIDTH=WORLD_W-MAP_EXTENT_LEFT+2160;
 function mapZoneForRoad(x){
- const side=roadSide(x),point=side&&streetLandmarkNear({side},x,180);
+ const side=roadSide(x),point=side&&streetLandmarkNear(sceneRef?.streetSides?.[side]??{side},x,180);
  const key=side?'road-'+side+(point?'-'+point.kind:''):null;
  if(!key)return null;
  const [icon,title]=DINO_TRAVEL_BOOK[key];
@@ -12528,20 +12605,23 @@ function loadMapLands(scene,state){
  const invite=streetInviteQuery().replace('?','&');
  state.pending=socialApi('/api/world/neighborhood?layout=directory'+invite).then(data=>{
   if(scene!==sceneRef||invite!==streetInviteQuery().replace('?','&'))return;
-  if(data?.ready===true){state.data=data;state.at=Date.now();}
+  if(data?.ready===true){
+   const slot=data.houses?.find(p=>p.self===true)?.slot;if(Number.isSafeInteger(slot))state.homeSlot=slot;
+   state.data=data;state.at=Date.now();
+  }
  }).catch(()=>{}).finally(()=>{state.pending=null;});
 }
 function renderDinoConnectedLands(){
  const box=$('#dinoMapLands');if(!box||!sceneRef)return;
- const side=(plotReturn?.x??liveMeetOrigin?.x??player?.x)>WORLD_W/2?'right':'left',path=roadProfiles(sceneRef,side);
+ const paths=['left','right'].map(side=>roadProfiles(sceneRef,side));
  const visiting=!!(plotReturn||liveMeetVisit||guestShelter||worldMeetInvite&&!liveRosterReady());
- if(!visiting&&liveRoom===WORLD_LIVE_REQUEST&&liveRosterReady())loadStreetNeighbors(sceneRef,path);
+ if(!visiting&&liveRoom===WORLD_LIVE_REQUEST&&liveRosterReady())for(const path of paths)loadStreetNeighbors(sceneRef,path);
  const state=sceneRef.landMap??={};loadMapLands(sceneRef,state);
  const directory=state.data?.ready===true&&Date.now()-(state.at??0)<=15000?state.data:null;
- const labels=(directory?normalizeStreetHouses(directory,path):sharedRoadLands(path)).filter(p=>!p.self);
- const drawable=visiting?[]:sharedRoadLands(path);
+ const labels=paths.flatMap(path=>(directory?normalizeStreetHouses(directory,{side:path.side,homeSlot:state.homeSlot??path.homeSlot??-1}):sharedRoadLands(path)).map(p=>({...p,side:path.side})));
+ const drawable=visiting?[]:paths.flatMap(path=>sharedRoadLands(path));
  const atHome=!visiting&&(homeInside||nearHomeDoor(player?.x));
- const sig=JSON.stringify([side,visiting,atHome,!!directory,labels.map(({key,name,x,petColor})=>[key,name,x,petColor]),drawable.map(p=>[p.key,p.x])]);
+ const sig=JSON.stringify([visiting,atHome,!!directory,labels.map(({key,name,x,petColor})=>[key,name,x,petColor]),drawable.map(p=>[p.key,p.x])]);
  if(box.dataset.sig===sig)return;box.dataset.sig=sig;
  box.replaceChildren();
  const heading=document.createElement('h3');heading.textContent='Tierras conectadas';box.append(heading);
@@ -12556,6 +12636,7 @@ function renderDinoConnectedLands(){
   box.append(note);
  }
  for(const land of labels){
+  const side=land.side,path=paths.find(p=>p.side===side);
   const row=makeSocialButton('🏡 Tierra de '+land.name+' · '+(side==='left'?'Oeste':'Este'),()=>{
    const fresh=sharedRoadLands(path).find(p=>p.key===land.key);
    if(!fresh){toast('Todavía no pude confirmar esta tierra.');return;}
@@ -12615,7 +12696,9 @@ function openDinoDestinations(){
  syncTelegramBackButton();
 }
 function goToDinoDestination(key){
- const place=dinoDestination(key);if(place)travelToDinoSpot(place,place.title);
+ const place=dinoDestination(key);
+ if(place){const frontage=place.side?(sceneRef?.streetSides?.[place.side]?.lotFrontage??0):0;
+  travelToDinoSpot(frontage?{...place,x:place.x+roadSign(place.side)*frontage}:place,place.title);}
 }
 function travelToDinoSpot(place,title){
  if(!sceneRef||!player?.active||plotReturn)return;
@@ -12663,7 +12746,7 @@ function arriveDirectlyOnRoute(){
  if(land&&!sharedRoadLands(scene.streetSides?.[side]).some(p=>p.key===land&&p.x===target)){
   toast('No pude confirmar esa tierra. Abre el mapa para volver a buscarla.');return;
  }
- if(side&&!land&&!DINO_ROAD_DESTINATIONS.some(place=>place.x===target))return;
+ if(side&&!land&&!DINO_ROAD_DESTINATIONS.some(place=>place.x===target||place.side===side&&place.x+roadSign(side)*(scene.streetSides?.[side]?.lotFrontage??0)===target))return;
  const title=activeDinoMapTrip(scene)?.title??activeMapZone(target);
  const meetPeer=scene.destinationRoute?.key==='meet'?dinoMeetFocus?.uid:null;
  // Map targets on the banks are valid; arbitrary meeting points in deep water are not spawn points.
