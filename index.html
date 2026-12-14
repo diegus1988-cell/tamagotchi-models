@@ -1,4 +1,4 @@
-<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="theme-color" content="#d7e4c9"><meta name="color-scheme" content="light"><meta name="apple-mobile-web-app-title" content="CapuRex"><meta property="og:title" content="CapuRex"><meta property="og:image" content="https://capurex.lalibertadmovil.workers.dev/art/brand/capurex-logo.jpg?v=109"><title>CapuRex</title><link rel="icon" type="image/png" href="/art/brand/capurex-192.png?v=109"><link rel="apple-touch-icon" href="/art/brand/capurex-192.png?v=109"><link rel="stylesheet" href="styles.css?v=20261214-capurex-203"><style>
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="theme-color" content="#d7e4c9"><meta name="color-scheme" content="light"><meta name="apple-mobile-web-app-title" content="CapuRex"><meta property="og:title" content="CapuRex"><meta property="og:image" content="https://capurex.lalibertadmovil.workers.dev/art/brand/capurex-logo.jpg?v=109"><title>CapuRex</title><link rel="icon" type="image/png" href="/art/brand/capurex-192.png?v=109"><link rel="apple-touch-icon" href="/art/brand/capurex-192.png?v=109"><link rel="stylesheet" href="styles.css?v=20261214-capurex-204"><style>
 /* A matched pair: fixed hit boxes, mirrored art and an equal distance from each edge. */
 #game .world .edge-move{width:44px;height:44px;min-width:44px;min-height:44px;top:68%;padding:0}
 #game .world #moveLeft{left:max(0px,calc(env(safe-area-inset-left,0px) - 6px));justify-items:start}
@@ -230,7 +230,23 @@
 .nursery-shop-preview{grid-column:1/-1;margin:.25rem 0 .45rem;border:1px solid #e3dcc7;border-radius:12px;padding:.4rem;background:#fff9ed;text-align:center}
 .nursery-shop-preview canvas{display:block;width:min(220px,100%);height:auto;margin:auto}
 .nursery-shop-preview figcaption{font-size:.77rem;color:#48624a}
-</style><style>.chat-unread-badge:not([hidden]){display:inline-flex!important;align-items:center;justify-content:center;min-width:1.28em;padding:1px 4px;border-radius:999px;background:#a62141;color:#fff;font-size:10px;font-weight:800;line-height:1.2}[data-online-shortcut=chat]{position:relative}#chatNavBadge:not([hidden]){position:absolute;top:3px;right:5px;pointer-events:none}</style></head><body>
+</style><style>.chat-unread-badge:not([hidden]){display:inline-flex!important;align-items:center;justify-content:center;min-width:1.28em;padding:1px 4px;border-radius:999px;background:#a62141;color:#fff;font-size:10px;font-weight:800;line-height:1.2}[data-online-shortcut=chat]{position:relative}#chatNavBadge:not([hidden]){position:absolute;top:3px;right:5px;pointer-events:none}</style><style>
+.sling-panel{width:min(94vw,500px);max-width:100%;max-height:min(93dvh,750px);box-sizing:border-box;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;padding:13px;border:1px solid #bc9c60;border-radius:20px;background:#1a3030;color:#ffefce;box-shadow:0 12px 40px #071413cc;font-family:system-ui;margin:auto}
+.sling-panel:not([open]){display:none}.sling-panel::backdrop{background:#0b211dde}
+.sling-panel header{display:flex;align-items:center;justify-content:space-between;margin:0 0 9px;padding:0;gap:12px;background:none;border:0}
+.sling-panel header small{font-size:.68rem;letter-spacing:.16em;color:#e5ba7a;font-weight:800}.sling-panel h2{color:#fff1d2;margin:2px 0;font-size:1.27rem}.sling-panel .sling-close{background:#304841;color:#fff4d8;border:1px solid #72896e;border-radius:50%;font-size:25px;line-height:1;width:42px;height:42px;padding:0;flex:none}
+.sling-field{position:relative;overflow:hidden;border:1px solid #9a9d77;border-radius:13px;background:#597f78}
+.sling-field canvas{display:block;width:100%;height:auto;max-height:58dvh;object-fit:fill;touch-action:none;cursor:crosshair}
+.sling-hud{position:absolute;inset:8px 8px auto;display:flex;justify-content:space-between;pointer-events:none;gap:4px}.sling-hud span{font-size:.78rem;color:#fff6db;background:#173333ea;border:1px solid #bcab7a;border-radius:9px;padding:4px 8px;font-variant-numeric:tabular-nums}
+.sling-panel p{font-size:.86rem;color:#e5e2c4;margin:9px 0;min-height:1.1em}.sling-menu{display:flex;gap:8px;flex-wrap:wrap}
+.sling-menu button{min-height:42px;flex:1;background:#35554a;color:#fff0d0;border:1px solid #84946d;border-radius:10px;font-weight:750}.sling-menu button:nth-child(2){background:#d7ac68;color:#231f18;border-color:#efcc8d}.sling-menu button:disabled{background:#43534c;color:#c5cdc0}
+.sling-menu button[hidden]{display:none}.sling-panel ol:empty{display:none}.sling-panel ol{padding:0;margin:10px 0 0;list-style:none;display:grid;gap:4px}
+.sling-panel li{display:grid;align-items:center;grid-template-columns:32px 1fr auto;gap:5px;border:1px solid #567168;border-radius:9px;padding:6px 8px;color:#eee9d0;background:#263f3e;overflow-wrap:anywhere;font-size:.81rem}.sling-panel li[data-rank="1"]{border-color:#e6bb75;background:#594b32}.sling-panel li[data-rank="2"]{border-color:#afc4ce}.sling-panel li[data-rank="3"]{border-color:#bc8b6a}
+.dino-map-game-lane{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:9px 0;padding:9px;border:1px solid #908459;border-radius:12px;background:#253e39;color:#fff0ce}
+.dino-map-game-lane small{display:block;color:#dfdcbf}.dino-map-game-lane button{min-height:40px}
+@media (orientation:landscape) and (max-height:520px){.sling-field canvas{max-height:55dvh}}
+</style>
+</head><body>
 <section id="creation" class="screen">
  <div class="start-brand"><img class="brand-mark" src="/art/brand/capurex-192.png?v=109" width="43" height="43" alt=""><div><div class="brand">CapuRex</div><small>UN COMPAÑERO PARA TODA LA VIDA</small></div></div>
  <div class="start-copy"><h1>Tu historia comienza aquí</h1><p>Adopta a tu mascota, cuídala cada día y cread recuerdos juntos.</p></div>
@@ -362,7 +378,7 @@
   <div id="mapExteriorVisitStatus" class="exterior-visit-status" hidden><span role="status"></span><button type="button" id="mapExteriorVisitBack">Volver al juego</button></div>
   <section id="dinoMapLands" class="map-destination-area" aria-label="Tierras conectadas"></section>
   <div id="dinoMapTravel">
-   <p id="dinoMapPresence" class="dino-map-presence"></p>
+   <div class="dino-map-game-lane"><div><b>🎮 Zona de Juegos</b><small>Tiro al vuelo · Podio online</small></div><button type="button" data-game-lane>Ir a jugar</button></div><p id="dinoMapPresence" class="dino-map-presence"></p>
    <div id="dinoDestinationList" class="dino-destination-list" role="group" aria-label="Destinos del mapa"></div>
    <p class="dino-festival-context">Elige un destino. Toca «Ir directo» para llegar ya o usa las flechas para detenerte.</p>
   </div>
@@ -588,7 +604,7 @@
   <div class="social-note">Jugadores de CapuRex. Puedes cuidar mascotas que pidan ayuda y enviarles regalos.</div>
   <div class="care-toolbar"><b>🆘 Pedir ayuda</b><div class="care-request-buttons"><button data-care-request="food">🍎 Comida</button><button data-care-request="water">💧 Agua</button><button data-care-request="clean">🫧 Limpieza</button><button data-care-request="play">🎾 Compañía</button></div><span id="walletSummary">🎒 Cargando inventario…</span></div>
   <div id="careRequests" class="care-requests"><div class="pet-chat-empty">Buscando mascotas que necesitan ayuda…</div></div>
-  <section id="socialGamesArea" class="dino-visit-search" aria-labelledby="socialGamesTitle"><b id="socialGamesTitle">🎮 Juegos</b><div class="dino-social-buttons"><button id="soloTtt" type="button">✕ Tres en raya contra un vecino</button></div><div id="plazaPlayers" class="plaza-players"></div><details class="social-extra"><summary>Juegos de tu Dino</summary><div id="socialSoloButtons" class="dino-social-buttons"><button id="npcPlay" class="npc-only" type="button">🤝 Jugar con vecino</button><button id="joke">😜 Contar chiste</button><button id="prank">🤪 Travesura</button><button id="petChat">🦖 Mascota</button><button id="acceptChallenge" hidden>🎮 Jugar el reto</button></div></details></section>
+  <section id="socialGamesArea" class="dino-visit-search" aria-labelledby="socialGamesTitle"><b id="socialGamesTitle">🎮 Juegos</b><div class="dino-social-buttons"><button type="button" data-game-lane>🎯 Zona de Juegos</button><button id="soloTtt" type="button">✕ Tres en raya contra un vecino</button></div><div id="plazaPlayers" class="plaza-players"></div><details class="social-extra"><summary>Juegos de tu Dino</summary><div id="socialSoloButtons" class="dino-social-buttons"><button id="npcPlay" class="npc-only" type="button">🤝 Jugar con vecino</button><button id="joke">😜 Contar chiste</button><button id="prank">🤪 Travesura</button><button id="petChat">🦖 Mascota</button><button id="acceptChallenge" hidden>🎮 Jugar el reto</button></div></details></section>
 
  </div>
  <div id="landSocialPanel" class="social-view" hidden>
@@ -637,7 +653,7 @@
 </section><form class="live-chat-panel" id="privateChatForm"><input id="privateChatText" aria-label="Mensaje privado" aria-describedby="privateDraftHint" maxlength="180" autocomplete="off" placeholder="Mensaje privado…"><button type="submit" id="privateChatSend">Enviar</button></form></div><div class="plaza-chat-overlay" role="dialog" aria-modal="true" aria-label="Chat general" id="plazaChatOverlay" hidden><div class="plaza-chat-head"><b>💬 Chat general · <span id="plazaWorld">Plaza online</span></b><button id="plazaClose" aria-label="Cerrar chat">✕</button></div><nav class="chat-mode-switch" aria-label="Tipo de chat"><strong>General</strong><button type="button" id="openPrivateChat">🔒 Ir al chat privado <b id="chatPrivateBadge" class="chat-unread-badge" aria-hidden="true" hidden></b></button></nav><p class="chat-notices-link">El chat general es de tu mundo. <button id="chatOpenPreferences" type="button">Ajustar avisos</button></p><div class="chat-log visible" id="chatLog" aria-live="polite"></div><small id="countryChatTyping" class="dino-chat-typing" hidden></small><small id="countryChatStatus" class="country-chat-status" role="status" aria-live="polite"></small><div class="live-chat-panel" id="liveChatPanel"><input id="liveText" aria-label="Mensaje al chat general" maxlength="180" placeholder="Habla con los jugadores…"><button id="liveSend" type="button" disabled>Enviar</button></div></div></div><script>
 (()=>{
  const start=document.getElementById('start'),status=document.getElementById('bootStatus'),retry=document.getElementById('bootRetry');
- const moduleURL='./src/game.js?v=20261214-capurex-203';
+ const moduleURL='./src/game.js?v=20261214-capurex-204';
  const tgURL='https://telegram.org/js/telegram-web-app.js?62';
  const cdn='https://cdn.jsdelivr.net/npm/phaser@3.90.0/dist/phaser.min.js';
  const integrity='sha384-AvQiDMZAVLda3VtAoU5MCfBz8pzXhteb2CiUJeKBmPlWzpXj1uJ96Km11+YuFNu/';
