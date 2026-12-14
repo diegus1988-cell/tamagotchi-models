@@ -2463,7 +2463,7 @@ function mountVeloArt(scene){
   tex.refresh();
   scene.anims.create({key:key+'-idle',frames:[0,0,0,0,0,0,0,0,1,0].map(frame=>({key,frame})),frameRate:5,repeat:-1});
   scene.anims.create({key:key+'-walk',frames:[2,3,4,5].map(frame=>({key,frame})),frameRate:11,repeat:-1});
-  scene.veloArtReady=true;
+  scene.veloArtReady=true;paintNeighborBook(scene);
  };
  img.onerror=()=>{scene.veloArtReady=false;};
  img.src=VELO_SPRITES;
@@ -4829,7 +4829,7 @@ function mountEco(scene){
   if(!scene.sys?.isActive())return;
   tex.getContext().drawImage(img,0,0);
   for(let i=0;i<3;i++)tex.add(i,0,i*128,0,128,112);
-  tex.refresh();show();
+  tex.refresh();show();paintNeighborBook(scene);
  };
  img.src=ECO_IMAGE;
 }
@@ -5086,6 +5086,7 @@ function installNpcArt(scene){
  }
  scene.npcArtWaiting=false;
  for(const n of npcs)applyNpcArt(scene,n);
+ paintNeighborBook(scene);
  for(const path of Object.values(scene.streetSides??{}))for(const n of path.houses)if(n.local)applyNpcArt(scene,n,true);
 }
 function applyNpcArt(scene,n,street=false){
@@ -16133,13 +16134,30 @@ function renderDinoMapGuide(){
   button.querySelector('small').textContent=detail;button.lastElementChild.textContent=label;
  }
 }
-function selectDinoMapView(guide=false){
- $('#dinoMapDestinations')?.setAttribute('aria-pressed',String(!guide));
+function paintNeighborBook(scene=sceneRef){
+ const book=$('#dinoNeighborBook');if(!scene||!book||book.hidden)return;
+ for(const canvas of book.querySelectorAll('canvas[data-book-portrait]')){
+  const key=canvas.dataset.bookPortrait;
+  if(canvas.dataset.painted==='yes'||!scene.textures.exists(key))continue;
+  const frame=scene.textures.getFrame(key,0),source=scene.textures.get(key).getSourceImage();
+  if(!frame||!source||!frame.cutWidth||!frame.cutHeight)continue;
+  const ctx=canvas.getContext('2d');if(!ctx)continue;
+  const scale=Math.min((canvas.width-4)/frame.cutWidth,(canvas.height-4)/frame.cutHeight);
+  const w=Math.round(frame.cutWidth*scale),h=Math.round(frame.cutHeight*scale);
+  ctx.drawImage(source,frame.cutX,frame.cutY,frame.cutWidth,frame.cutHeight,Math.round((canvas.width-w)/2),Math.round((canvas.height-h)/2),w,h);
+  canvas.dataset.painted='yes';
+ }
+}
+function selectDinoMapView(view=false){
+ const guide=view===true,book=view==='neighbors';
+ $('#dinoMapDestinations')?.setAttribute('aria-pressed',String(!guide&&!book));
  $('#dinoMapActivities')?.setAttribute('aria-pressed',String(guide));
- $('#dinoMapTravel').hidden=guide;const panel=$('#dinoMapGuide');
+ $('#openDinoNeighborBook')?.setAttribute('aria-pressed',String(book));
+ $('#dinoMapTravel').hidden=guide||book;const panel=$('#dinoMapGuide');
  if(guide&&panel.hidden)delete panel.dataset.sorted;
  panel.hidden=!guide;
- renderDinoMapGuide();
+ $('#dinoNeighborBook').hidden=!book;
+ if(book)paintNeighborBook();else renderDinoMapGuide();
 }
 function useDinoMapGuide(key){
  const guide=mapGuideEntries().find(entry=>entry.key===key);if(!guide)return;
@@ -17435,6 +17453,12 @@ $('#dinoMapReturnHome')?.addEventListener('click',goToOwnLand);
 $('#closeDinoDestinations')?.addEventListener('click',()=>closeDinoDestinations());
 $('#stopDinoMapTrip')?.addEventListener('click',stopDinoMapTrip);
 $('#dinoMapDestinations')?.addEventListener('click',()=>selectDinoMapView(false));
+$('#openDinoNeighborBook')?.addEventListener('click',()=>selectDinoMapView('neighbors'));
+$('#capuNewsNeighbors')?.addEventListener('click',()=>{
+ closeSocialHub();
+ if($('#dinoDestinations')?.hidden)openDinoDestinations();
+ if($('#dinoDestinations')?.hidden===false){selectDinoMapView('neighbors');$('#openDinoNeighborBook').focus();}
+});
 $('#dinoGuideFilters')?.addEventListener('click',e=>{const b=e.target.closest('button[data-guide-filter]');if(b)setDinoGuideFilter(b.dataset.guideFilter);});
 $('#dinoMapActivities')?.addEventListener('click',()=>selectDinoMapView(true));
 $('#openGuideAlbum')?.addEventListener('click',()=>{

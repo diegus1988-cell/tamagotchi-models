@@ -1,4 +1,4 @@
-<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover,interactive-widget=resizes-content"><meta name="theme-color" content="#d7e4c9"><meta name="color-scheme" content="light"><meta name="apple-mobile-web-app-title" content="CapuRex"><meta property="og:title" content="CapuRex"><meta property="og:image" content="https://capurex.lalibertadmovil.workers.dev/art/brand/capurex-logo.jpg?v=109"><title>CapuRex</title><link rel="icon" type="image/png" href="/art/brand/capurex-192.png?v=109"><link rel="apple-touch-icon" href="/art/brand/capurex-192.png?v=109"><link rel="stylesheet" href="styles.css?v=20261214-capurex-221"><style>
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover,interactive-widget=resizes-content"><meta name="theme-color" content="#d7e4c9"><meta name="color-scheme" content="light"><meta name="apple-mobile-web-app-title" content="CapuRex"><meta property="og:title" content="CapuRex"><meta property="og:image" content="https://capurex.lalibertadmovil.workers.dev/art/brand/capurex-logo.jpg?v=109"><title>CapuRex</title><link rel="icon" type="image/png" href="/art/brand/capurex-192.png?v=109"><link rel="apple-touch-icon" href="/art/brand/capurex-192.png?v=109"><link rel="stylesheet" href="styles.css?v=20261214-capurex-222"><style>
 /* A matched pair: fixed hit boxes, mirrored art and an equal distance from each edge. */
 #game .world .edge-move{width:44px;height:44px;min-width:44px;min-height:44px;top:68%;padding:0}
 #game .world #moveLeft{left:max(0px,calc(env(safe-area-inset-left,0px) - 6px));justify-items:start}
@@ -341,6 +341,17 @@ button#gameAppleCount:hover{filter:brightness(.96)}
 #ecoDialog #ecoHint{margin:14px 0;padding:12px;border-radius:10px;background:#e0e9ce;line-height:1.45}
 #ecoDialog button{min-width:44px;min-height:44px;border:1px solid #8dae88;border-radius:12px;padding:7px;background:#d9ebd0;color:#204331;font-weight:800}
 #ecoDialog #ecoRoute{width:100%;margin-bottom:8px;background:#356e53;color:#fff}
+</style><style>#game .dino-map-views{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+#game .dino-map-views button{min-width:0;padding:5px 2px;font-size:clamp(11px,3.3vw,15px);line-height:1.15}
+#game #dinoNeighborBook h3{margin:8px 0 3px;color:#294c3a;font-size:1.05rem}
+#game #dinoNeighborBook>p{margin:0 0 8px;color:#4a6654;font-size:.84rem}
+#game .capu-neighbor-cards{display:grid;gap:8px}
+#game .capu-neighbor-sheet{display:grid;grid-template-columns:minmax(58px,27%) minmax(0,1fr);align-items:center;gap:8px;background:#edf2dd;border:1px solid #bec9a9;border-radius:12px;padding:8px}
+#game .capu-neighbor-sheet canvas{width:100%;height:auto;max-width:112px;image-rendering:auto;border-radius:10px;background:radial-gradient(ellipse at 38% 38%,#f7efd3,#d6e5ca)}
+#game .capu-neighbor-sheet h4{margin:0;font-size:1rem}
+#game .capu-neighbor-sheet p,#game .capu-neighbor-sheet small{font-size:.77rem;line-height:1.24;overflow-wrap:anywhere}
+#game .capu-neighbor-sheet p{margin:5px 0 6px}
+#game .capu-neighbor-sheet button{padding:5px 9px;min-height:44px;background:#346b4f;color:white;font-size:.77rem}
 </style></head><body>
 <section id="creation" class="screen">
  <div class="start-brand"><img class="brand-mark" src="/art/brand/capurex-192.png?v=109" width="43" height="43" alt=""><div><div class="brand">CapuRex</div><small>UN COMPAÑERO PARA TODA LA VIDA</small></div></div>
@@ -439,6 +450,7 @@ button#gameAppleCount:hover{filter:brightness(.96)}
   <nav class="dino-map-views" aria-label="Vistas del mapa">
    <button id="dinoMapDestinations" type="button" aria-pressed="true" aria-controls="dinoMapTravel">📍 Destinos</button>
    <button id="dinoMapActivities" type="button" aria-pressed="false" aria-controls="dinoMapGuide">🐾 Qué hacer</button>
+   <button id="openDinoNeighborBook" type="button" aria-pressed="false" aria-controls="dinoNeighborBook">📖 Vecinos</button>
   </nav>
   <style>
   #game #dinoMapReturnCard:not([hidden]){display:grid;gap:4px;padding:8px;margin:0 0 7px;border:1px solid #abbc93;border-radius:10px;background:#edf1d7}
@@ -477,6 +489,28 @@ button#gameAppleCount:hover{filter:brightness(.96)}
    <div id="dinoDestinationList" class="dino-destination-list" role="group" aria-label="Destinos del mapa"></div>
    <p class="dino-festival-context">Elige un destino. Toca «Ir directo» para llegar ya o usa las flechas para detenerte.</p>
   </div>
+<section id="dinoNeighborBook" aria-labelledby="dinoNeighborBookTitle" hidden>
+ <h3 id="dinoNeighborBookTitle">📖 Cuaderno de vecinos</h3>
+ <p>Conoce a cuatro vecinos del valle, qué hacen y cómo llegar hasta ellos.</p>
+ <div class="capu-neighbor-cards">
+  <article class="capu-neighbor-sheet">
+   <canvas width="112" height="88" data-book-portrait="neighbor-art-11" aria-hidden="true"></canvas>
+   <div><h4>Caña</h4><small>Parasaurolofa · Lago de los Juncos</small><p>Escucha y repite tres melodías. Si vas sin sonido, sigue las figuras.</p><button type="button" data-cana-route>Ir a ver a Caña</button></div>
+  </article>
+  <article class="capu-neighbor-sheet">
+   <canvas width="112" height="88" data-book-portrait="eco-archaeopteryx" aria-hidden="true"></canvas>
+   <div><h4>Eco</h4><small>Arqueoptérix · Bosque Antiguo</small><p>Pistas para encontrar luciérnagas, huellas o las luces de las grutas.</p><button type="button" data-eco-route>Ir a ver a Eco</button></div>
+  </article>
+  <article class="capu-neighbor-sheet">
+   <canvas width="112" height="88" data-book-portrait="neighbor-art-12" aria-hidden="true"></canvas>
+   <div><h4>Guijo</h4><small>Anquilosaurio · Cantera del Cañón Rojo</small><p>Aparta una roca con la cola y tú cepillas el fósil que hay debajo.</p><button type="button" data-guijo-route>Ir a ver a Guijo</button></div>
+  </article>
+  <article class="capu-neighbor-sheet">
+   <canvas width="112" height="88" data-book-portrait="velo-gallimimo" aria-hidden="true"></canvas>
+   <div><h4>Velo</h4><small>Gallimimo · Camino del este</small><p>Reta a Velo en una carrera corta a pie hasta la bandera.</p><button type="button" data-velo-route>Ir a ver a Velo</button></div>
+  </article>
+ </div>
+</section>
   <div id="dinoMapGuide" class="dino-map-guide" role="region" aria-label="Qué hacer en el valle" hidden>
    <div class="dino-guide-progress">
     <div><p id="dinoGuideCount" role="status"></p><progress id="dinoGuideProgress" aria-label="Aventuras completadas" max="5" value="0"></progress></div>
@@ -504,7 +538,7 @@ button#gameAppleCount:hover{filter:brightness(.96)}
 <p>Empieza por el primer paseo: camina, acaricia a Dino y entra en su refugio. No necesitas comprar nada. En Juegos → Novedades → Empieza aquí verás cuántos pasos llevas. El botón te lleva a la acción que toca.</p>
 <button type="button" id="capuGuideFirstWalk">🐾 Abrir el primer paseo</button>
 <details open><summary>🌿 Jugar en solitario</summary><ol>
-<li><b>Pasea:</b> mantén pulsada una flecha del borde. Toca el nombre de la zona para ver el mapa. Un ▼ señala algo que puedes usar o investigar.</li>
+<li><b>Pasea:</b> mantén pulsada una flecha del borde. Toca el nombre de la zona para ver el mapa. La pestaña Vecinos te enseña dónde encontrar a Caña, Eco, Guijo y Velo. Un ▼ señala algo que puedes usar o investigar.</li>
 <li><b>Cuida a Dino:</b> en Cuidado puedes darle una manzana, agua o un baño. Si un botón tiene un punto de aviso, Dino necesita esa acción.</li>
 <li><b>Explora:</b> Planes te propone qué hacer cerca. Misiones indica retos y rutas. Si te pide una postal, toca «Guardar postal» en el lugar indicado.</li>
 <li><b>Vuelve a casa:</b> toca «Mi casa» y, al llegar a la puerta, «Entrar». En Refugio puedes diseñar el exterior o decorar el interior cuando estés dentro.</li>
@@ -641,6 +675,7 @@ button#gameAppleCount:hover{filter:brightness(.96)}
    </section>
    <h4>Últimas novedades</h4>
    <!-- Incluye una entrada por actualización importante. Conserva los ID y pon el mayor primero. -->
+   <article data-capu-news="222"><small><time datetime="2026-12-14">14 de diciembre</time> · Mapa</small><h4>Un cuaderno para encontrar a los vecinos</h4><p>Los retratos de Caña, Eco, Guijo y Velo, con sus actividades y un acceso directo a la ruta.</p><button id="capuNewsNeighbors" type="button">📖 Abrir cuaderno</button></article>
    <article data-capu-news="221"><small><time datetime="2026-12-14">14 de diciembre</time> · Vecinos y exploración</small><h4>Eco, el guía del Bosque Antiguo</h4><p>El arqueoptérix te cuenta si hay luciérnagas, huellas frescas o si es mejor ir a las Grutas Cristalinas. Puedes seguir la ruta desde el propio mensaje.</p></article>
    <article data-capu-news="220"><small><time datetime="2026-12-14">14 de diciembre</time> · Vecinos y juegos</small><h4>Corre con Velo</h4><p>El gallimimo del Camino del este te reta a una carrera a pie. Espera la salida y mantén pulsada la flecha derecha hasta la bandera.</p></article>
    <article data-capu-news="219"><small><time datetime="2026-12-14">14 de diciembre</time> · Vecinos y exploración</small><h4>Guijo y la roca de la cantera</h4><p>El anquilosaurio del Cañón Rojo aparta una roca con su cola. Ayúdalo a limpiar el fósil que aparece debajo y completa vuestra excavación.</p></article>
@@ -789,7 +824,7 @@ button#gameAppleCount:hover{filter:brightness(.96)}
 </section></div><form class="live-chat-panel" id="privateChatForm"><input id="privateChatText" enterkeyhint="send" aria-label="Mensaje privado" aria-describedby="privateDraftHint" maxlength="180" autocomplete="off" placeholder="Mensaje privado…"><button type="submit" id="privateChatSend">Enviar</button></form></div><div class="plaza-chat-overlay" role="dialog" aria-modal="true" aria-label="Chat general" id="plazaChatOverlay" hidden><div class="plaza-chat-head"><b>💬 Chat general · <span id="plazaWorld">Plaza online</span></b><button id="plazaClose" aria-label="Cerrar chat">✕</button></div><div class="capu-chat-body"><nav class="chat-mode-switch" aria-label="Tipo de chat"><strong>General</strong><button type="button" id="openPrivateChat">🔒 Ir al chat privado <b id="chatPrivateBadge" class="chat-unread-badge" aria-hidden="true" hidden></b></button></nav><p class="chat-notices-link">El chat general es de tu mundo. <button id="chatOpenPreferences" type="button">Ajustar avisos</button></p><div class="chat-log visible" id="chatLog" aria-live="polite"></div><small id="countryChatTyping" class="dino-chat-typing" hidden></small><small id="countryChatStatus" class="country-chat-status" role="status" aria-live="polite"></small></div><div class="live-chat-panel" id="liveChatPanel"><input id="liveText" enterkeyhint="send" aria-label="Mensaje al chat general" maxlength="180" placeholder="Habla con los jugadores…"><button id="liveSend" type="button" disabled>Enviar</button></div></div></div><script>
 (()=>{
  const start=document.getElementById('start'),status=document.getElementById('bootStatus'),retry=document.getElementById('bootRetry');
- const moduleURL='./src/game.js?v=20261214-capurex-221';
+ const moduleURL='./src/game.js?v=20261214-capurex-222';
  const tgURL='https://telegram.org/js/telegram-web-app.js?62';
  const cdn='https://cdn.jsdelivr.net/npm/phaser@3.90.0/dist/phaser.min.js';
  const integrity='sha384-AvQiDMZAVLda3VtAoU5MCfBz8pzXhteb2CiUJeKBmPlWzpXj1uJ96Km11+YuFNu/';
