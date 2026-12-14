@@ -4211,13 +4211,27 @@ function rexScenicSeat(row){
  const seat=document.createElement('canvas');seat.width=160;seat.height=144;
  const c=seat.getContext('2d',{willReadFrequently:true});
  c.drawImage(rexPoses,320,row*144,160,144,0,0,160,144);
+ if(row<2){
+  // Use the same open-eyed smile already painted on the baby Rex, not the bored face.
+  const head=document.createElement('canvas');head.width=160;head.height=144;
+  const h=head.getContext('2d');
+  h.drawImage(rexPoses,60,row*144+25,73,53,60,40,65,52);
+  const mask=document.createElement('canvas');mask.width=160;mask.height=144;
+  const m=mask.getContext('2d'),fade=m.createLinearGradient(0,83,0,90);
+  fade.addColorStop(0,'black');fade.addColorStop(1,'transparent');
+  m.fillStyle=fade;m.fillRect(0,0,103,144);m.fillStyle='black';m.fillRect(103,0,57,144);
+  h.globalCompositeOperation='destination-in';h.drawImage(mask,0,0);
+  c.clearRect(60,0,65,83);c.clearRect(106,83,26,10);
+  c.drawImage(head,0,0);
+  return rexScenicSeats[row]=seat;
+ }
  const next=c.getImageData(0,0,160,144),src=next.data.slice();
- const [mx,my,span,ex,ey]=[[105,84,17,93,66],[105,83,17,93,65],[98,77,18,85,66],[96,74,18,84,64],[94,77,22,82,63]][row];
+ const [mx,my,span,ex,ey]=[[98,77,18,85,66],[96,74,18,84,64],[94,77,22,82,63]][row-2];
  // Lift the real eyelid and the corners of the painted mouth without adding an outline.
  for(let y=53;y<99;y++)for(let x=63;x<126;x++){
   const q=(x-mx)/(span*.5);
-  const lip=(1.9-4.9*Math.min(1.3,q*q))*Math.exp(-Math.pow((y-my)/4.3,2)-Math.pow(Math.abs(q*.79),6));
-  const eye=-3.6*Math.exp(-Math.pow((x-ex)/6,2)-Math.pow((y-ey)/3.7,2));
+  const lip=(.3-2.6*Math.min(1,q*q))*Math.exp(-Math.pow((y-my)/5.5,2)-Math.pow(Math.abs(q*.79),6));
+  const eye=-5.4*Math.exp(-Math.pow((x-ex)/6,2)-Math.pow((y-ey)/3.7,2));
   const sy=y-lip-eye,base=Math.floor(sy),blend=sy-base;
   const from=(base*160+x)*4,to=(y*160+x)*4;
   for(let k=0;k<4;k++)next.data[to+k]=src[from+k]*(1-blend)+src[from+640+k]*blend;
@@ -4454,6 +4468,11 @@ function makeDinoTexture(scene,previewCtx=null,previewFront=false) {
   if(rexPoses){paintRexPoseRow(ctx,w,h,6,rexPoseRow(rexAgeIds[age.stage],sex),n,2,[1,1.012,1.008,.998][i],0,-.021,sex,true);}
   else ctx.drawImage(art,(24+i)%6*w,Math.floor((24+i)/6)*h,w,h,x,y+132*(1-.82),w,h*.82);
  }
+ for(let i=0;i<2;i++){
+  const n=82+i,x=(n%6)*w,y=Math.floor(n/6)*h;
+  if(rexPoses)paintRexPoseRow(ctx,w,h,6,rexPoseRow(rexAgeIds[age.stage],sex),n,2,[1.15,1.05][i],0,-.021,sex,true);
+  else ctx.drawImage(ctx.canvas,0,13*h,w,h,x,y,w,h);
+ }
  recolorRex(ctx,w*6,h*14,color,elder,{age:rexAgeIds[age.stage],variant:sex,painted:!!rexPoses});
  registerDinoFrames(scene,sheet,w,h,6,14);
  if(typeof sheet.getSourceImage==='function'){makeDinoCoat(scene,sheet,w,h,6,14,age.stage);makeDinoBodyPoses(scene,sheet);}
@@ -4614,7 +4633,7 @@ function makeLegacyDinoTexture(scene,previewCtx=null) {
   drawFrame(60,'sad',0,false);drawFrame(61,'sad',1,true);drawFrame(62,'sad',2,false);drawFrame(63,'sad',3,true);
   drawFrame(64,'happy',0,false);drawFrame(65,'happy',1,true);
   for(let i=0;i<4;i++){drawFrame(66+i,'happy',i,false);drawFrame(70+i,'sad',i,false);drawFrame(74+i,'sad',i,false);}
-  for(let i=0;i<4;i++)drawFrame(78+i,'happy',i,false);
+  for(let i=0;i<6;i++)drawFrame(78+i,'happy',i,false);
   if(typeof sheet.getSourceImage==='function')recolorRex(ctx,fw*cols,fh*rows,'#f28a27',elder,{age:rexAgeIds[stage],variant:sex});
   registerDinoFrames(scene,sheet,fw,fh,cols,rows);
   if(typeof sheet.getSourceImage==='function'){makeDinoCoat(scene,sheet,fw,fh,cols,rows,stage);makeDinoBodyPoses(scene,sheet);}
@@ -4853,11 +4872,11 @@ function updateDinoWardrobe(scene,pose){
 function registerDinoFrames(scene,sheet,fw,fh,cols,rows){
   for(let i=0;i<cols*rows;i++)sheet.add(i,0,(i%cols)*fw,Math.floor(i/cols)*fh,fw,fh);
   sheet.refresh();
-  ['dino-idle','dino-run','dino-jump','dino-blink','dino-happy','dino-sad','dino-sleep','dino-eat','dino-drink','dino-dance','dino-walk','dino-fall','dino-land','dino-wash','dino-play','dino-look-up','dino-hunt-jump','dino-cry','dino-cry-standing','dino-sick','dino-affection','dino-hello','dino-seated','dino-seated-happy','dino-sit-down'].forEach(key=>{if(scene.anims.exists(key))scene.anims.remove(key);});
+  ['dino-idle','dino-run','dino-jump','dino-blink','dino-happy','dino-sad','dino-sleep','dino-eat','dino-drink','dino-dance','dino-walk','dino-fall','dino-land','dino-wash','dino-play','dino-look-up','dino-hunt-jump','dino-cry','dino-cry-standing','dino-sick','dino-affection','dino-hello','dino-seated','dino-seated-happy','dino-sit-down','dino-sit-down-happy'].forEach(key=>{if(scene.anims.exists(key))scene.anims.remove(key);});
   scene.anims.create({key:'dino-idle',frames:scene.anims.generateFrameNumbers('dino',{start:0,end:3}),frameRate:4,repeat:-1});
   scene.anims.create({key:'dino-run',frames:scene.anims.generateFrameNumbers('dino',{start:6,end:11}),frameRate:12,repeat:-1});
   for(const [key,start,end,frameRate,repeat] of [
-    ['jump',12,12,10,0],['look-up',4,5,5,-1],['hunt-jump',58,59,9,-1],['cry',60,61,1.8,-1],['cry-standing',28,29,2.4,-1],['sick',62,63,1.6,-1],['affection',64,65,4,-1],['hello',66,69,6,-1],['seated',70,73,2,-1],['seated-happy',78,81,3,-1],['sit-down',74,77,11,0],['fall',13,13,10,0],['land',22,23,12,0],
+    ['jump',12,12,10,0],['look-up',4,5,5,-1],['hunt-jump',58,59,9,-1],['cry',60,61,1.8,-1],['cry-standing',28,29,2.4,-1],['sick',62,63,1.6,-1],['affection',64,65,4,-1],['hello',66,69,6,-1],['seated',70,73,2,-1],['seated-happy',78,81,3,-1],['sit-down-happy',82,83,10,0],['sit-down',74,77,11,0],['fall',13,13,10,0],['land',22,23,12,0],
     ['walk',48,53,9,-1],['wash',14,17,9,-1],['play',54,57,9,-1]
   ])scene.anims.create({key:'dino-'+key,frames:scene.anims.generateFrameNumbers('dino',{start,end}),frameRate,repeat});
   scene.anims.create({key:'dino-blink',frames:scene.anims.generateFrameNumbers('dino',{start:18,end:21}),frameRate:12,repeat:0});
@@ -6126,7 +6145,7 @@ function updateFestiveDecor(scene,pose){
  if(layer.lastIndoor!==indoors||layer.lastOn!==on){layer.lastIndoor=indoors;layer.lastOn=on;layer.room.setVisible(on&&indoors);layer.outside.forEach(o=>o.setVisible(on&&!indoors));}
  const show=layer.outfit!=='none'&&!dinoWardrobeEquipped('wool_hat')&&!!player?.active&&player.visible&&!isSleeping&&!FEST_HIDE_POSES.has(pose);
  layer.pet.setVisible(show);if(!show)return;
- const frontal=rexPoses&&(pose==='dino-hello'||pose==='dino-seated'||pose==='dino-seated-happy'||pose==='dino-sit-down');
+ const frontal=rexPoses&&(pose==='dino-hello'||pose==='dino-seated'||pose==='dino-seated-happy'||pose==='dino-sit-down'||pose==='dino-sit-down-happy');
  const age=rexAgeIds[ageInfo().stage]??0,dx=frontal?0:[14,21,24,23][age],dy=(frontal?-31:[-35,-39,-44,-43][age]);
  const anchor=petFaceWorld(dx,dy+(pose==='dino-happy'?-2:0)),s=player.scaleX*(age===0?.73:.84);
  layer.pet.setPosition(anchor.x,anchor.y).setScale(s).setRotation(player.rotation).setFlipX(player.flipX);
@@ -8058,9 +8077,9 @@ function dinoMotionPose({sleep,bed,grounded,vy,vx,landing,action,mood,lookUp=fal
  if(Math.abs(vx)>13)return Math.abs(vx)<145?'dino-walk':'dino-run';
  if(mood==='Llorando')return canSitToCry?'dino-cry':'dino-cry-standing';
  if(mood==='Enfermo'||mood==='Recuperándose')return 'dino-sick';
+ if(lookUp)return mood==='Aburrido'||seated?'dino-seated-happy':'dino-look-up';
  if(mood==='Triste')return 'dino-sad';
  if(mood==='Aburrido')return 'dino-seated';
- if(lookUp)return 'dino-look-up';
  if(seated)return 'dino-seated';
  if(mood==='Feliz')return 'dino-idle';
  if(['Triste','Agotado','Sediento','Hambriento','Incómodo','Sucio'].includes(mood))return 'dino-sad';
@@ -15187,7 +15206,8 @@ class ValleyScene extends Phaser.Scene {
   const currentPose=player.anims.currentAnim?.key;
   const seatedMood=['dino-seated','dino-seated-happy','dino-cry'];
   if(seatedMood.includes(pose)&&!seatedMood.includes(currentPose)){
-   if(currentPose!=='dino-sit-down'||player.anims.isPlaying)pose='dino-sit-down';
+   const sitDown=pose==='dino-seated-happy'?'dino-sit-down-happy':'dino-sit-down';
+   if(currentPose!==sitDown||player.anims.isPlaying)pose=sitDown;
   }
   if(currentPose!==pose){
    const keepPhase=DINO_CONTACT_GAITS.has(pose)&&DINO_CONTACT_GAITS.has(currentPose)&&player.anims.currentFrame;
