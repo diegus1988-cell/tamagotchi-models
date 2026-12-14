@@ -3350,7 +3350,12 @@ const SHELTER_DECOR={
  crystal_entry:{name:'Umbral de amatista',paid:true},
  starlight_garland:{name:'Guirnalda estelar',paid:true},
  aurora_lights:{name:'Luces de Aurora',paid:true,detail:'Faroles y reflejos en verde, lila y azul.'},
- jade_garden:{name:'Jardín de Jade',paid:true,detail:'Bambú, plantas y una fuente de piedra.'}
+ jade_garden:{name:'Jardín de Jade',paid:true,detail:'Bambú, plantas y una fuente de piedra.'},
+ vine_pergola:{name:'Pérgola de enredaderas',paid:true,detail:'Madera, parra y un rincón de sombra.'},
+ blossom_porch:{name:'Porche en flor',paid:true,detail:'Jardineras rosadas y un arco de flores.'},
+ stone_fountain:{name:'Fuente de piedra luna',paid:true,detail:'Dos pilas de piedra y reflejos azulados.'},
+ bamboo_fence:{name:'Valla de bambú y sendero',paid:true,detail:'Bambú atado y piedras hasta la puerta.'},
+ firefly_garden:{name:'Jardín de luciérnagas',paid:true,detail:'Flores violetas y puntitos de luz.'}
 };
 let shelterAppearance={type:'house',palette:'forest',entry:'arch',decor:'none'};
 let shelterDiscovery=[],shelterDraft=null,shelterMode='edit',shelterShop=null,shelterFocus=null,shelterInvoicePending=false,shelterShopLoading=null,shelterSession=0;
@@ -4756,6 +4761,41 @@ function paintShelterOutside(c,look,preview=false){
   oval(170,246,41,9,'#51685c');oval(170,243,37,8,'#a2ad80');oval(170,242,29,5,'#659b91');
   curve(165,229,10,14,3,'#758c78');oval(170,228,15,4,'#abbe9b');
   line([[160,231],[155,235],[155,239]],'#addfd2b2',1.5);line([[179,231],[184,236],[184,239]],'#bfe7d4be',1.5);
+ }
+ if(look.decor==='vine_pergola'||look.decor==='blossom_porch'){
+  const flower=look.decor==='blossom_porch';
+  for(const x of [105,230]){curve(x-4,164,9,71,3,'#765440');curve(x-2,168,2,63,1,'#b68b65');}
+  line([[104,168],[119,147],[148,135],[171,131],[199,138],[219,150],[232,168]],flower?'#668053':'#81583e',5);
+  for(let i=0;i<15;i++){
+   const k=i/14,x=104+126*k,y=168-37*Math.sin(k*Math.PI);
+   oval(x,y+3,7,5,i%2?'#3e7950':'#71975a');
+   if(flower&&i%2===0){for(let j=0;j<5;j++)oval(x+Math.cos(j*1.257)*3,y+Math.sin(j*1.257)*3,2.7,2.7,'#e9a1aa');oval(x,y,1.9,1.9,'#ffe8a6');}
+   else if(!flower&&i%3===0){for(let j=0;j<4;j++)oval(x+2*Math.sin(j),y+9+j*2,2.2,2.2,'#9b69a1');}
+  }
+  for(const x of [89,249]){curve(x-13,221,24,16,4,'#a96b58');for(let i=-1;i<=1;i++){line([[x,225],[x+i*7,211]],'#6c8c59',2);oval(x+i*7,210,4,4,flower?'#efaabd':'#a785bf');}}
+ }
+ if(look.decor==='stone_fountain'){
+  const x=246,y=243;
+  oval(x,y+4,30,7,'#5a575581');oval(x,y,29,8,'#76868d');oval(x,y-2,22,5,'#83bfd0');
+  curve(x-6,y-22,12,24,3,'#a9b5b4');oval(x,y-21,18,6,'#697c86');oval(x,y-22,14,4,'#a6d8dd');
+  line([[x,y-24],[x,y-37],[x+5,y-29]],'#c8f2f1e8',1.8);
+  line([[x-12,y-19],[x-17,y-13],[x-15,y-3]],'#a5d9deef',1.5);
+  line([[x+13,y-19],[x+17,y-11],[x+15,y-3]],'#a5d9deef',1.5);
+ }
+ if(look.decor==='bamboo_fence'){
+  for(const [a,b] of [[53,110],[230,287]]){
+   for(const y of [216,225])line([[a,y],[b,y+3]],'#b69b6b',4);
+   for(let x=a;x<=b;x+=9){line([[x,235],[x-2,208+(x%5)]],x%2?'#e1c581':'#c3ab65',3.4);line([[x-2,221],[x+2,223]],'#766449',1.4);}
+  }
+  for(let i=0;i<6;i++)oval(160+i*3,229+i*5,12+i*.55,3.8,i%2?'#a1a094':'#bdad93');
+ }
+ if(look.decor==='firefly_garden'){
+  for(const x of [76,113,244,275]){
+   oval(x,235,13,5,'#4e745c');for(let i=-1;i<=1;i++){line([[x,234],[x+i*7,219]],'#5b8765',2);oval(x+i*7,218,3.7,3.5,i%2?'#d18bca':'#ac93da');}
+  }
+  for(const [x,y] of [[68,213],[103,200],[115,215],[238,205],[263,213],[279,198]]){
+   oval(x,y,10,9,shine(x,y,9,'#e9f692a0'));oval(x,y,1.8,1.8,'#fff8ba');
+  }
  }
 }
 const SHELTER_WINDOW_SKIES={
@@ -14306,7 +14346,7 @@ function renderShelterEditor(){
  $('#shelterShopCatalog').hidden=showDinoOrders;
  if(showDinoOrders)return;
  const list=$('#shelterShopItems'),previous=document.activeElement?.dataset.shopFocus;list.replaceChildren();
- const enabled=shelterShop?.enabled===true&&typeof window.Telegram?.WebApp?.openInvoice==='function';
+ const admin=shelterShop?.admin_free===true,enabled=admin||shelterShop?.enabled===true&&typeof window.Telegram?.WebApp?.openInvoice==='function';
  const tabs=$('#shelterShopFilters');for(const b of tabs.querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.shopFilter===dinoShopFilter));
  const balance=$('#shelterShopBalance');
  const wallet=walletFresh?walletBalance:!walletRevision?shelterShop?.wallet:null;
@@ -14330,7 +14370,7 @@ function renderShelterEditor(){
    if(product.detail){const description=document.createElement('small');description.textContent=product.detail;detail.append(title,description);}
    else detail.append(title);
    meta.className='shelter-product-state';
-   meta.textContent=item?.refund_review?'Cargo en revisión · /paysupport':equipped?'Equipado':owned?(id==='scooter'?'Siempre disponible':'En tu colección'):item?(item.stars+' Telegram Stars'+(repeat?' · paquete':' · pago único')):repeat?'Se compra desde Telegram':'Disponible en la tienda de Telegram';
+   meta.textContent=item?.refund_review?'Cargo en revisión · /paysupport':equipped?'Equipado':owned?(id==='scooter'?'Siempre disponible':'En tu colección'):item?(admin?'Gratis · administrador':item.stars+' Telegram Stars'+(repeat?' · paquete':' · pago único')):repeat?'Se compra desde Telegram':'Disponible en la tienda de Telegram';
    detail.append(meta);row.append(detail);
    if(key==='type'||key==='decor'){
    const preview=document.createElement('button');preview.textContent=owned?'Usar':'Ver';preview.type='button';
@@ -14366,9 +14406,9 @@ function renderShelterEditor(){
    }
    if(enabled&&!owned&&item&&!item.refund_review&&(!repeat||
      item.repeatable===true&&item.currency===product.currency&&item.quantity===product.quantity)){
-    const buy=document.createElement('button');buy.type='button';buy.className='shelter-buy';buy.textContent='⭐ '+item.stars;buy.disabled=shelterInvoicePending;
+    const buy=document.createElement('button');buy.type='button';buy.className='shelter-buy';buy.textContent=admin?'Recoger gratis':'⭐ '+item.stars;buy.disabled=shelterInvoicePending;
     buy.dataset.shopFocus='buy-'+id;
-    buy.setAttribute('aria-label','Comprar '+product.name+' por '+item.stars+' Telegram Stars');
+    buy.setAttribute('aria-label',admin?'Recoger '+product.name+' gratis':'Comprar '+product.name+' por '+item.stars+' Telegram Stars');
     buy.addEventListener('click',()=>purchaseShelterItem(item));row.append(buy);
    }
    group.append(row);
@@ -14380,7 +14420,7 @@ function renderShelterEditor(){
  terms.hidden=!enabled||!meta?.version||!meta?.text;
  $('#shelterTermsText').textContent=meta?.text||'';
  if(!terms.hidden&&terms.dataset.version!==meta.version){terms.dataset.version=meta.version;$('#shelterAccept').checked=false;}
- $('#shelterShopHint').textContent=enabled?'Pagas con Telegram Stars. Lo que recibes en la mochila es moneda del juego.':'Explora la tienda. Las compras no están disponibles aquí.';
+ $('#shelterShopHint').textContent=admin?'Acceso de administrador: todo el catálogo es gratis.':enabled?'Pagas con Telegram Stars. Lo que recibes en la mochila es moneda del juego.':'Explora la tienda. Las compras no están disponibles aquí.';
 }
 function openShelterEditor(mode='edit'){
  if(guestShelter){if(mode==='shop')toast('La tienda se abre fuera del refugio de otra mascota.');return;}
@@ -14405,15 +14445,23 @@ function setShelterTab(mode){
  shelterMode=mode;showDinoOrders=false;dinoOrdersRequest++;setShelterStatus('');renderShelterEditor();
  if(mode==='shop')loadShelterShop();
 }
+const dinoAdminGrantKeys=new Map();
 async function purchaseShelterItem(item){
  const tg=window.Telegram?.WebApp,terms=shelterShop?.terms_version?{version:shelterShop.terms_version}:null,session=shelterSession;
- if(shelterInvoicePending||!shelterShop?.enabled||!item?.id||!terms?.version||!tg?.openInvoice)return;
- if(!$('#shelterAccept')?.checked){setShelterStatus('Lee y acepta las condiciones antes de comprar.');$('#shelterAccept')?.focus?.();return;}
+ const admin=shelterShop?.admin_free===true;
+ if(shelterInvoicePending||!item?.id||!admin&&(!shelterShop?.enabled||!terms?.version||!tg?.openInvoice))return;
+ if(!admin&&!$('#shelterAccept')?.checked){setShelterStatus('Lee y acepta las condiciones antes de comprar.');$('#shelterAccept')?.focus?.();return;}
  shelterInvoicePending=true;renderShelterEditor();
  const finish=()=>{shelterInvoicePending=false;if(shelterMode==='shop')renderShelterEditor();};
  try{
-  const req=await fetch('/api/shelter-shop/invoice',{method:'POST',headers:shelterApi(),signal:globalThis.AbortSignal?.timeout?.(8500),body:JSON.stringify({id:item.id,terms_version:terms.version})});
-  const data=await req.json();if(!req.ok||!data.ok||!data.invoice_url){const wait=Number(data.retry_after_seconds);throw Error((data.error||'No se pudo abrir la compra.')+(Number.isFinite(wait)&&wait>0?' Si no hubo ningún cargo, puedes reintentar en '+Math.ceil(wait/60)+' min.':''));}
+  const key=admin?(dinoAdminGrantKeys.get(item.id)||crypto.randomUUID()):null;
+  if(key)dinoAdminGrantKeys.set(item.id,key);
+  const req=await fetch('/api/shelter-shop/invoice',{method:'POST',headers:shelterApi(),signal:globalThis.AbortSignal?.timeout?.(8500),body:JSON.stringify({id:item.id,terms_version:terms?.version,request_id:key})});
+  const data=await req.json();
+  if(admin&&req.ok&&data.ok&&data.granted&&data.admin_free){
+   dinoAdminGrantKeys.delete(item.id);await Promise.all([loadShelterShop(),loadWallet()]);setShelterStatus('Recogido gratis. Ya está en tu mochila.');finish();return;
+  }
+  if(!req.ok||!data.ok||!data.invoice_url||admin){const wait=Number(data.retry_after_seconds);throw Error((data.error||'No se pudo abrir la compra.')+(Number.isFinite(wait)&&wait>0?' Si no hubo ningún cargo, puedes reintentar en '+Math.ceil(wait/60)+' min.':''));}
   tg.openInvoice(data.invoice_url,async status=>{
    if(status!=='paid'&&status!=='pending'){setShelterStatus(status==='failed'?'La compra no se ha completado.':'Compra cancelada.');finish();return;}
    setShelterStatus('Comprobando la compra con Telegram…');
