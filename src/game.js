@@ -3703,7 +3703,7 @@ function readSoloCrystalPickups(raw){
 let legacyMedals=0;
 // Save campaign coordinates relative to the permanent trail, never a plot, a
 // live invitation, or a changing raw world position beyond the valley.
-const DINO_SOLO_ROAD_MAX=2140;
+const DINO_SOLO_ROAD_MAX=2140,NEIGHBOR_SAFE_EDGE=140;
 let bootCampaignRoad=null;
 function readCampaignRoadResume(raw){
  const side=raw?.side,d=raw?.distance;
@@ -3767,8 +3767,8 @@ function dinoPlacementSnapshot(){
 }
 function saveProgress(){
  if(cloudRestorePending||hiddenAt||capuSyncMode==='hold'||capuSyncActive&&!capuSyncReady)return;
- const savedPlacement=(liveMeetVisit?.offline?liveMeetOrigin?.placement:null)??neighborhood?.placement??plotReturn?.placement??((guestShelter||canEnterGuestShelter())?liveMeetOrigin?.placement:null)??dinoPlacementSnapshot();
- const resume=campaignRoadResume();
+ const savedPlacement=publicLandReturn?.placement??((liveMeetVisit||guestShelter||worldMeetInvite)?liveMeetOrigin?.placement:null)??plotReturn?.placement??neighborhood?.placement??dinoPlacementSnapshot();
+ const resume=readCampaignRoadResume(savedPlacement.campaignRoadResume)??campaignRoadResume();
  const placement=resume?{...savedPlacement,worldX:campaignRoadGate(resume.side)}:savedPlacement;
  const data={version:18,...(resume?{campaignRoadResume:resume}:{}),legacyMedals,life:petLife,firstWalk:readFirstWalk(firstWalk),firstLitterAt,dinoVehicle,festiveSelection,careMemory:readCareMemory(careMemory),nm:dinoNeighborMemory,dinoPlanHistory:readDinoPlanHistory(dinoPlanHistory),valleyGuide,petThermal,seenSocialEffects,appliedGameMeals,...placement,poopCount,nextPottyAt,name:petName,sex,color,score,inventory,bornAt,meters,lastActivity,gems,soloCrystalPickups:[...soloCrystalPickups],wardrobe:readDinoWardrobe(dinoWardrobe),shelter:{...shelterAppearance,discovered:shelterDiscovery},savedAt:Date.now()};
  const raw=JSON.stringify(data);if(capuSyncActive){capuSyncChanged(raw);return;}cacheProgress(cloudSaveUnverified?JSON.stringify({...data,cloudUnverified:true}):raw);queueCloudSave(raw);
@@ -9305,7 +9305,7 @@ function confinePrivatePlotPlayer(scene,sprite){
 
 let worldMeetInvite=null,liveMeetVisit=null,liveMeetOrigin=null,dinoMeetFocus=null,onlineRosterNext=null,onlineRosterSig='',onlineRosterRequest=null,onlineMeetSig='';
 let neighborhood=null,neighborhoodMailbox=null;
-const NEIGHBOR_SAFE_EDGE=140,ROAD_CHUNK=1200,ROAD_DRAW_AHEAD=1450,ROAD_WORLD_LIMIT=720000;
+const ROAD_CHUNK=1200,ROAD_DRAW_AHEAD=1450,ROAD_WORLD_LIMIT=720000;
 const STREET_LOCALS={
  left:[
   {key:'local-trufa',name:'Trufa',art:10,shape:'frill',color:'#9b826b',accent:'#f2cf9a',shelter:'cabin',palette:'forest',entry:'canopy',decor:'fern',distance:340,hello:'Mi cabaña huele a madera y a bellotas. ¿Echamos unos pases?'},
@@ -9558,12 +9558,29 @@ function exteriorVisitFeedback(source,message){
  const notice=$(source==='map'?'#mapExteriorVisitStatus':'#socialExteriorVisitStatus');
  if(notice){notice.hidden=!message;notice.querySelector('span').textContent=message;}
 }
+// Save only the player's own starting point, never the temporary front of a
+// visited house. Campaign points are anchored to the permanent trail.
+function captureOwnVisitOrigin(){
+ const home=dinoPlacementSnapshot(),raw=logicalRoadX(),waypoint=campaignRoadOnScene();
+ if(waypoint)return {placement:{...home,worldX:campaignRoadGate(waypoint.side),campaignRoadResume:waypoint},x:raw,y:player.y,facing:player.flipX};
+ const side=!home.homeInside?roadSide(raw):null;
+ if(side){
+  const gate=campaignRoadGate(side);
+  return {placement:{...home,worldX:gate},x:gate,y:OUTDOOR_SPAWN_Y,facing:player.flipX};
+ }
+ return {placement:home,x:player.x,y:player.y,facing:player.flipX};
+}
+function visitReturnCoordinate(origin){
+ const way=readCampaignRoadResume(origin?.placement?.campaignRoadResume);
+ if(!way||!sceneRef)return origin.x;
+ const path=roadProfiles(sceneRef,way.side);
+ return roadX(way.side,(path.lotFrontage??0)+way.distance);
+}
 function exteriorVisitOrigin(){
  const back=publicLandReturn??liveMeetOrigin;
  if(back)return back;
  if(plotReturn)return {placement:plotReturn.placement,x:plotReturn.x,y:plotReturn.y,facing:plotReturn.facing};
- const x=logicalRoadX();
- return {placement:dinoPlacementSnapshot(),x,y:player.y,facing:player.flipX};
+ return captureOwnVisitOrigin();
 }
 function returnFromPublicExterior(){
  const back=publicLandReturn;publicLandReturn=null;
@@ -9578,7 +9595,8 @@ function returnFromPublicExterior(){
    setPlotScenePlacement(back.x,back.y,true,keep.isSleeping);
    player.setFlipX(back.facing);refreshMood();saveProgress();
   }else{
-   directOutdoorPosition(back.x);player.setFlipX(back.facing);
+   directOutdoorPosition(visitReturnCoordinate(back));player.setFlipX(back.facing);
+   if(readCampaignRoadResume(keep.campaignRoadResume))sceneRef.trackRestoredCampaignRoad=true;
   }
  }
  toast('Has vuelto a donde estabas.');
@@ -9622,6 +9640,7 @@ function openSavedExterior(raw,returnTo,door=null){
  refreshSceneShelter(sceneRef);updateShelterButton(player.x);
  updateDinoMeetStatus('🏡 Tierra de '+raw.name+' · Visita exterior guardada');
  closeSocialHub();closeDinoDestinations(false);
+ saveProgress();if(capuSyncActive)capuSyncFlush();
  toast('🏡 Tierra de '+raw.name+' · Exterior guardado');
  return true;
 }
@@ -9693,13 +9712,14 @@ async function goToPublicExterior(p,localStatus=onlineMeetNotice,source='social'
   for(const path of paths)applyStreetRoster(scene,path,fresh);
   const destination=paths.flatMap(path=>sharedRoadLands(path,scene)).find(l=>l.key===key&&l.slot===target.slot);
   if(!destination?.verifiedLook){await snapshot;if(!useSaved()&&active())status(fail());return;}
-  liveMeetVisit=null;clearMeetNavigation();publicLandReturn=back;
+  liveMeetVisit=null;clearMeetNavigation();publicLandReturn={...back,visitName:destination.name};
   directOutdoorPosition(destination.x);
   const arrived=connectedRoadLotAt(logicalRoadX(),scene);
   if(arrived?.key!==key){
    returnFromPublicExterior();status('No pude confirmar la llegada. Has vuelto a donde estabas.');return;
   }
   status('');closeSocialHub();closeDinoDestinations(false);
+  if(capuSyncActive)capuSyncFlush();
   updateDinoMeetStatus('🏡 Tierra de '+arrived.name);
   toast('📍 Tierra de '+arrived.name+'.');
  }catch(_){
@@ -10821,8 +10841,7 @@ $('#refreshOnlinePlayers')?.addEventListener('click',()=>{
 $('#moreOnlinePlayers')?.addEventListener('click',()=>loadOnlinePlayers(true));
 function rememberLiveMeetOrigin(){
  if(player&&!liveMeetOrigin){
-  const keep=neighborhood?.placement??dinoPlacementSnapshot();
-  liveMeetOrigin={x:neighborhood?keep.worldX:player.x,y:player.y,facing:player.flipX,placement:keep,pending:true};
+  liveMeetOrigin={...(publicLandReturn??captureOwnVisitOrigin()),pending:true};
  }
 }
 function returnFromLiveMeet(keepPanel=false,keepWorld=false){
@@ -10833,8 +10852,12 @@ function returnFromLiveMeet(keepPanel=false,keepWorld=false){
  if(origin&&player?.active){
   const keep=origin.placement,inside=keep.homeInside;
   ({placeChangedAt,insideWorldX,homeReturnX}=keep);savedWorldX=keep.worldX;
-  setPlotScenePlacement(inside?origin.x:outdoorSpawnX(origin.x),inside?origin.y:OUTDOOR_SPAWN_Y,inside,keep.isSleeping);
-  player.setFlipX(origin.facing);refreshMood();saveProgress();
+  const x=inside?origin.x:outdoorSpawnX(visitReturnCoordinate(origin));
+  if(!inside&&roadSide(x))mountStreetScenery(sceneRef,x,true);
+  setPlotScenePlacement(x,inside?origin.y:OUTDOOR_SPAWN_Y,inside,keep.isSleeping);
+  player.setFlipX(origin.facing);syncWalkingRoad(sceneRef);
+  if(readCampaignRoadResume(keep.campaignRoadResume))sceneRef.trackRestoredCampaignRoad=true;
+  refreshMood();saveProgress();
  }
  connectLive(WORLD_LIVE_REQUEST,true);
 }
@@ -10869,6 +10892,11 @@ async function knockSavedLand(){
 $('#dinoMeetKnock')?.addEventListener('click',knockSavedLand);
 function syncLiveMeetGuide(){
  const visit=liveMeetVisit;
+ if(!visit&&publicLandReturn&&player?.active){
+  const name=publicLandReturn.visitName||'otra mascota';
+  updateDinoMeetStatus(liveRosterReady()?'🏡 Tierra de '+name:'Sin conexión. Puedes volver a donde estabas.');
+  return;
+ }
  if(visit?.offline&&!hiddenAt&&!visit.offline.checking&&Date.now()-visit.offline.checkedAt>=15000){
   visit.offline.checkedAt=Date.now();visit.offline.checking=true;
   socialApi('/api/world/neighborhood?layout=exterior&door=1&target='+encodeURIComponent(visit.terrain.key)).then(data=>{
