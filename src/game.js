@@ -10343,11 +10343,16 @@ function handleShelterMessage(m){
 function onlineMeetNotice(text){
  const note=$('#onlineMeetNotice');if(note){note.hidden=!text;note.textContent=text;}
 }
-async function sendOnlineMeeting(p,kind){
+async function sendOnlineMeeting(p,kind,feedback=onlineMeetNotice){
+ feedback('Enviando invitación…');
  try{
-  await socialApi('/api/online/meet',{action:'send',kind,target:p.id});
-  onlineMeetNotice(kind==='world'?'Invitación enviada a '+p.name+'. Cuando acepte, llegará cerca de ti.':'Solicitud de visita enviada a '+p.name+'.');
- }catch(e){onlineMeetNotice(e.message);}
+  const result=await socialApi('/api/online/meet',{action:'send',kind,target:p.id});
+  if(result?.ok!==true)throw Error('No se pudo confirmar la invitación.');
+  feedback(kind==='world'?'Invitación enviada a '+p.name+'. Le aparecerá en Avisos.':'Solicitud de visita enviada a '+p.name+'.');
+ }catch(e){feedback(e.message);}
+}
+function friendsMeetNotice(text){
+ const note=$('#friendsMeetStatus');if(note){note.hidden=!text;note.textContent=text;}
 }
 function onlinePetCard(p,actions){
  const card=document.createElement('article'),title=document.createElement('b'),row=document.createElement('div');
@@ -10385,32 +10390,33 @@ async function answerOnlineMeeting(invite,action){
  try{
   const result=await socialApi('/api/online/meet',{action,id:invite.id});
   const message=action==='decline'?'Solicitud descartada.':result.join?'Entrando al mundo invitado…':'Has permitido que esa mascota visite durante 30 minutos.';
-  onlineMeetNotice(message);if(friendInboxOpen())$('#friendInboxStatus').textContent=message;
+  onlineMeetNotice(message);friendsMeetNotice(message);if(friendInboxOpen())$('#friendInboxStatus').textContent=message;
   if(result.join){rememberLiveMeetOrigin();if(neighborhood)leaveNeighborhood();leaveGuestShelter();invitedShelter=false;resumeGuestShelter=false;liveMeetVisit=null;dinoMeetFocus=null;if(liveMeetOrigin)liveMeetOrigin.pending=true;worldMeetInvite=result.join;closeSocialHub();connectLive(WORLD_LIVE_REQUEST,true);}
   loadOnlineMeetInbox(true);
- }catch(e){onlineMeetNotice(e.message);if(friendInboxOpen())$('#friendInboxStatus').textContent=e.message;}
+ }catch(e){onlineMeetNotice(e.message);friendsMeetNotice(e.message);if(friendInboxOpen())$('#friendInboxStatus').textContent=e.message;}
 }
 let onlineMeetLoading=false,onlineMeetBadge=0;
 async function loadOnlineMeetInbox(force=false){
- if(onlineMeetLoading||!capuOnlineAccount()||!force&&!liveRosterReady()||hiddenAt)return;
+ if(onlineMeetLoading||!capuOnlineAccount()||!force&&!liveRosterReady()&&!canShowGlobalOnline()||hiddenAt)return;
  onlineMeetLoading=true;
  try{
   const {requests}=await socialApi('/api/online/meet');
   const box=$('#onlineMeetInbox');if(!box)return;
   const rows=(Array.isArray(requests)?requests:[]).filter(invite=>invite.kind==='world'),sig=JSON.stringify(rows);
-  const unread=rows.length,shortcut=document.querySelector('[data-online-shortcut=friends]');
-  if(onlineMeetBadge!==unread&&shortcut){
-   onlineMeetBadge=unread;shortcut.textContent=unread?'🏡 Visitar · '+unread:'🏡 Visitar';
-  }
+  const unread=rows.length,shortcut=$('#onlineMeetShortcutCount'),trigger=document.querySelector('[data-online-shortcut=friends]');
+  onlineMeetBadge=unread;
+  if(shortcut){shortcut.hidden=!unread;shortcut.textContent=String(unread);}
+  if(trigger)trigger.setAttribute('aria-label',unread?'Visitar tierra y ver amistades · '+unread+' invitaciones':'Visitar tierra y ver amistades');
   updateFriendInboxBell();
   if(sig===onlineMeetSig)return;
   onlineMeetSig=sig;box.replaceChildren();
-  const extra=$('#meetInboxList');extra?.replaceChildren();
+  const extra=$('#meetInboxList'),friends=$('#friendsMeetList'),section=$('#friendsMeetSection');extra?.replaceChildren();friends?.replaceChildren();
+  if(section)section.hidden=!rows.length;
   for(const invite of rows){
    const pet=invite.pet;
    const title=pet.name+' te invita a '+countryWorldName(invite.country);
    const addTo=node=>{if(!node)return;const accept=makeSocialButton('Entrar gratis',()=>answerOnlineMeeting(invite,'accept'));
-    node.append(onlinePetCard({name:title},[accept,makeSocialButton('Ahora no',()=>answerOnlineMeeting(invite,'decline'))]));};addTo(box);addTo(extra);
+    node.append(onlinePetCard({name:title},[accept,makeSocialButton('Ahora no',()=>answerOnlineMeeting(invite,'decline'))]));};addTo(box);addTo(extra);addTo(friends);
   }
  }catch(_){}finally{onlineMeetLoading=false;}
 }
@@ -10502,6 +10508,7 @@ function loadFriendInbox(force=false){
 $('#gameInboxBell')?.addEventListener('click',openFriendInbox);
 $('#refreshFriendInbox')?.addEventListener('click',()=>{loadFriendInbox(true);loadOnlineMeetInbox(true);refreshPrivateInbox(true);loadPlotInbox(true);void refreshDinoNursery(true);});
 $('#privateInboxOpenChat')?.addEventListener('click',()=>openPrivateChat(privateInboxGroups()[0]?.peer.uid??whisperPartner));
+$('#refreshFriends')?.addEventListener('click',()=>{void loadFriends();void loadOnlineMeetInbox(true);});
 $('#refreshOnlinePlayers')?.addEventListener('click',()=>{
  delete $('#onlinePlayersList').dataset.expanded;onlineRosterSig='';loadOnlinePlayers();loadOnlineMeetInbox(true);
 });
@@ -11114,7 +11121,8 @@ async function loadFriends(){
   for(const b of friendState.values())pool.set(b.target,{...b,...pool.get(b.target),id:b.target});
   for(const f of (discovery.friends||[]))if(!pool.has(f.id))pool.set(f.id,f);
   for(const list of [box,community,requests])list.replaceChildren();
-  for(const f of pool.values()){
+  const playing=id=>friendState.get(id)?.playing===true||online.some(p=>p.id===id);
+  for(const f of [...pool.values()].sort((a,b)=>Number(playing(b.id))-Number(playing(a.id)))){
    const state=friendState.get(f.id)||{friend:'none',love:'none'};
    const card=document.createElement('article');card.className='friend-card dino-friend-card';
    const title=document.createElement('b');title.textContent=socialPetLabel(f)+(online.some(p=>p.id===f.id)?' · En directo':'')+(state.love==='couple'?' · 💞 Pareja':state.friend==='friends'?' · 🤝 Amigos':'');
@@ -11138,6 +11146,16 @@ async function loadFriends(){
     row.append(makeSocialButton('Cancelar solicitud',()=>bond('friend_remove')));
     card.append(title,row);requests.append(card);continue;
    }
+   if(state.friend==='friends'&&typeof state.playing==='boolean'){
+    const presence=document.createElement('small');presence.className='friend-presence';
+    presence.textContent=playing(f.id)?'● Jugando ahora':'No está jugando ahora';
+    title.append(presence);
+   }
+   const inviteNote=document.createElement('small');inviteNote.setAttribute('role','status');inviteNote.hidden=true;
+   if(state.friend==='friends'&&playing(f.id)&&state.can_invite===true){
+    const button=makeSocialButton('Invitar aquí',()=>sendOnlineMeeting(f,'world',text=>{inviteNote.hidden=false;inviteNote.textContent=text;}));
+    button.className='friend-meet-action';row.append(button);
+   }
    row.append(makeSocialButton('🏡 Visitar Tierra',()=>goToPublicExterior(f,visitSearchStatus)));
    row.append(makeSocialButton('👋 Saludar',async()=>{const out=await socialApi('/api/visit',{target:f.id,action:'hello'});toast(out.message||'👋 Saludo enviado.');}));
    if(state.friend==='friends'){
@@ -11149,7 +11167,7 @@ async function loadFriends(){
     if(state.love==='incoming')actions.append(makeSocialButton('💞 Aceptar pareja',()=>bond('love_accept')),makeSocialButton('Ahora no',()=>bond('love_remove')));
     if(['outgoing','couple'].includes(state.love))actions.append(makeSocialButton(state.love==='couple'?'Terminar relación':'Cancelar propuesta',()=>bond('love_remove')));
     actions.append(makeSocialButton('Quitar amistad',()=>bond('friend_remove')));
-    more.append(caption,actions);if(state.love==='couple'){const family=document.createElement('div');family.className='dino-family';more.append(family);more.addEventListener('toggle',()=>{if(more.open)renderDinoFamily(family,f);});}card.append(title,row,more);
+    more.append(caption,actions);if(state.love==='couple'){const family=document.createElement('div');family.className='dino-family';more.append(family);more.addEventListener('toggle',()=>{if(more.open)renderDinoFamily(family,f);});}card.append(title,row,inviteNote,more);
    }else card.append(title,row);
    (state.friend==='friends'?box:community).append(card);
   }
