@@ -15892,7 +15892,10 @@ async function startGame(){
  if(cloudRestorePending){toast('☁️ Recuperando tu partida de Telegram…');return;}
  void openDinoAudio();
  dinoStarting=true;
- const startButton=$('#start'),label=startButton.textContent;startButton.disabled=true;startButton.textContent='Entrando…';startButton.setAttribute('aria-busy','true');
+ const startButton=$('#start'),label=startButton.textContent;
+ const creation=$('#creation'),bootStatus=$('#bootStatus');
+ creation.dataset.startup='loading';bootStatus.hidden=false;bootStatus.textContent='Abriendo el valle…';
+ startButton.disabled=true;startButton.textContent='Entrando…';startButton.setAttribute('aria-busy','true');
  try{await Promise.all([waitForDinoBootArt(),restoreDinoManualColor()]);}
  finally{
   dinoStarting=false;startButton.disabled=false;startButton.textContent=label;startButton.setAttribute('aria-busy','false');
@@ -15909,6 +15912,7 @@ async function startGame(){
  catch(error){
   gameStarted=false;$('#game').hidden=true;$('#creation').hidden=false;
   const status=$('#bootStatus'),retry=$('#bootRetry');
+  creation.dataset.startup='error';
   if(status){status.hidden=false;status.textContent='No pude abrir el mundo. Tu partida no se ha borrado. Toca Reintentar.';}
   if(retry)retry.hidden=false;
   console.error('Error iniciando CapuRex',error);return;
@@ -18021,10 +18025,18 @@ $('#liveText').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing
 $('#map').addEventListener('click',toggleMapRoute);
 
 function setCreationLoading(loading){
- document.querySelectorAll('#nameInput,#start,[data-sex],[data-color]').forEach(control=>{control.disabled=loading;});
- const button=$('#start');
- if(button){button.textContent=loading?'☁️ Recuperando tu partida…':'✨ Comenzar aventura';button.setAttribute('aria-busy',String(loading));}
+ const screen=$('#creation'),button=$('#start'),status=$('#bootStatus'),retry=$('#bootRetry');
+ const blocked=!loading&&(capurexRestoreBlocked||cloudSaveUnverified&&!localProgressLoaded);
+ const returning=!loading&&!blocked&&(localProgressLoaded||!!localSave||capuSyncReady);
+ screen.dataset.startup=loading?'loading':blocked?'blocked':returning?'return':'adopt';
+ document.querySelectorAll('#nameInput,[data-sex],[data-color]').forEach(control=>{control.disabled=loading||blocked||returning;});
+ button.disabled=loading||blocked;
+ button.textContent=returning?'Entrar con '+petName:'✨ Comenzar aventura';
+ button.setAttribute('aria-busy',String(loading));
+ status.hidden=!loading; if(loading)status.textContent='Recuperando tu partida…';
+ retry.hidden=!blocked;
 }
+window.capurexSettleStartup=()=>{if(!cloudRestorePending&&!dinoStarting&&!gameStarted)setCreationLoading(false);};
 function renderDinoAdoption(load=true){
  const canvas=$('#previewSprite'),context=canvas?.getContext?.('2d');
  if(!context)return;

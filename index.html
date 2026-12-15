@@ -1,4 +1,4 @@
-<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover,interactive-widget=resizes-content"><meta name="theme-color" content="#d7e4c9"><meta name="color-scheme" content="light"><meta name="apple-mobile-web-app-title" content="CapuRex"><meta property="og:title" content="CapuRex"><meta property="og:image" content="https://capurex.lalibertadmovil.workers.dev/art/brand/capurex-logo.jpg?v=109"><title>CapuRex</title><link rel="icon" type="image/png" href="/art/brand/capurex-192.png?v=109"><link rel="apple-touch-icon" href="/art/brand/capurex-192.png?v=109"><link rel="stylesheet" href="styles.css?v=20261215-capurex-237"><style>
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover,interactive-widget=resizes-content"><meta name="theme-color" content="#d7e4c9"><meta name="color-scheme" content="light"><meta name="apple-mobile-web-app-title" content="CapuRex"><meta property="og:title" content="CapuRex"><meta property="og:image" content="https://capurex.lalibertadmovil.workers.dev/art/brand/capurex-logo.jpg?v=109"><title>CapuRex</title><link rel="icon" type="image/png" href="/art/brand/capurex-192.png?v=109"><link rel="apple-touch-icon" href="/art/brand/capurex-192.png?v=109"><link rel="stylesheet" href="styles.css?v=20261215-capurex-238"><style>
 /* A matched pair: fixed hit boxes, mirrored art and an equal distance from each edge. */
 #game .world .edge-move{width:44px;height:44px;min-width:44px;min-height:44px;top:68%;padding:0}
 #game .world #moveLeft{left:max(0px,calc(env(safe-area-inset-left,0px) - 6px));justify-items:start}
@@ -379,16 +379,24 @@ button#gameAppleCount:hover{filter:brightness(.96)}
 .rally-plaza-loader{position:absolute;inset:0;display:grid;place-items:center;margin:0;color:#eac48b;pointer-events:none}
 .rally-plaza-panel footer{display:flex;align-items:center;justify-content:space-between;min-height:26px;padding:0 10px;gap:4px;font-size:10px;color:#cfd9cb}
 .rally-plaza-external{color:#f5ce90}
+/* Until a save is resolved, do not show a new pet in the returning player's place. */
+.adoption-fields{display:contents}
+#creation:not([data-startup="adopt"]) :is(.start-copy,.adoption-fields){display:none!important}
+#creation:not([data-startup="adopt"]):not([data-startup="return"]) #start{display:none!important}
+#creation[data-startup="loading"] #welcomeShortcut{display:none!important}
+#creation:not([data-startup="adopt"]) #bootStatus{margin:0;padding:16px 10px;text-align:center}
 </style>
 </head><body>
-<section id="creation" class="screen">
+<section id="creation" class="screen" data-startup="loading">
  <div class="start-brand"><img class="brand-mark" src="/art/brand/capurex-192.png?v=109" width="43" height="43" alt=""><div><div class="brand">CapuRex</div><small>UN COMPAÑERO PARA TODA LA VIDA</small></div></div>
  <div class="start-copy"><h1>Tu historia comienza aquí</h1><p>Adopta a tu mascota, cuídala cada día y cread recuerdos juntos.</p></div>
  <div class="start-form">
+  <div class="adoption-fields">
   <label>¿Cómo se llamará tu mascota?<input id="nameInput" disabled maxlength="16" value="Dino" placeholder="Escribe su nombre"></label>
   <div class="pick"><span>Elige tu compañero</span><button class="choice selected" disabled data-sex="macho">♂ Macho</button><button class="choice" disabled data-sex="hembra">♀ Hembra</button></div>
   <div class="pick"><span>Elige su color</span><div id="colors"><button class="swatch selected" disabled data-color="#69bd70" style="--c:#69bd70" aria-label="Verde"></button><button class="swatch" disabled data-color="#68b7d9" style="--c:#68b7d9" aria-label="Azul"></button><button class="swatch" disabled data-color="#e7a65d" style="--c:#e7a65d" aria-label="Naranja"></button><button class="swatch" disabled data-color="#b68bd8" style="--c:#b68bd8" aria-label="Lila"></button><button class="swatch" disabled data-color="#e58eaa" style="--c:#e58eaa" aria-label="Rosa"></button><button type="button" class="swatch" disabled data-color="#bb4658" style="--c:#bb4658" aria-label="Rojo cereza"></button><button type="button" class="swatch" disabled data-color="#f3869d" style="--c:#f3869d" aria-label="Rosa coral"></button><button type="button" class="swatch" disabled data-color="#63c7a2" style="--c:#63c7a2" aria-label="Verde menta"></button><button type="button" class="swatch" disabled data-color="#e6bb43" style="--c:#e6bb43" aria-label="Amarillo miel"></button><button type="button" class="swatch" disabled data-color="#e9dfd4" style="--c:#e9dfd4" aria-label="Blanco perla"></button><button type="button" class="swatch" disabled data-color="#575868" style="--c:#575868" aria-label="Gris carbón"></button><button type="button" class="swatch" disabled data-color="#809c4b" style="--c:#809c4b" aria-label="Verde musgo"></button><button type="button" class="swatch" disabled data-color="#a874cf" style="--c:#a874cf" aria-label="Lila"></button><button type="button" class="swatch" disabled data-color="#559cce" style="--c:#559cce" aria-label="Azul laguna"></button></div></div>
   <div class="preview" id="preview"><canvas id="previewSprite" width="160" height="144" role="img" aria-label="Vista previa de Dino"></canvas></div>
+  </div>
   <button id="start" class="primary" type="button" disabled>✨ Comenzar aventura</button>
   <aside id="capurexTransfer" class="capurex-transfer" hidden>
    <p id="capurexTransferMessage" role="status"></p>
@@ -860,7 +868,7 @@ button#gameAppleCount:hover{filter:brightness(.96)}
 </section></div><form class="live-chat-panel" id="privateChatForm"><input id="privateChatText" enterkeyhint="send" aria-label="Mensaje privado" aria-describedby="privateDraftHint" maxlength="180" autocomplete="off" placeholder="Mensaje privado…"><button type="submit" id="privateChatSend">Enviar</button></form></div><div class="plaza-chat-overlay" role="dialog" aria-modal="true" aria-label="Chat general" id="plazaChatOverlay" hidden><div class="plaza-chat-head"><b>💬 Chat general · <span id="plazaWorld">Plaza online</span></b><button id="plazaClose" aria-label="Cerrar chat">✕</button></div><div class="capu-chat-body"><nav class="chat-mode-switch" aria-label="Tipo de chat"><strong>General</strong><button type="button" id="openPrivateChat">🔒 Ir al chat privado <b id="chatPrivateBadge" class="chat-unread-badge" aria-hidden="true" hidden></b></button></nav><p class="chat-notices-link">El chat general es de tu mundo. <button id="chatOpenPreferences" type="button">Ajustar avisos</button></p><div class="chat-log visible" id="chatLog" aria-live="polite"></div><small id="countryChatTyping" class="dino-chat-typing" hidden></small><small id="countryChatStatus" class="country-chat-status" role="status" aria-live="polite"></small></div><div class="live-chat-panel" id="liveChatPanel"><input id="liveText" enterkeyhint="send" aria-label="Mensaje al chat general" maxlength="180" placeholder="Habla con los jugadores…"><button id="liveSend" type="button" disabled>Enviar</button></div></div></div><script>
 (()=>{
  const start=document.getElementById('start'),status=document.getElementById('bootStatus'),retry=document.getElementById('bootRetry');
- const moduleURL='./src/game.js?v=20261215-capurex-237';
+ const moduleURL='./src/game.js?v=20261215-capurex-238';
  const tgURL='https://telegram.org/js/telegram-web-app.js?62';
  const cdn='https://cdn.jsdelivr.net/npm/phaser@3.90.0/dist/phaser.min.js';
  const integrity='sha384-AvQiDMZAVLda3VtAoU5MCfBz8pzXhteb2CiUJeKBmPlWzpXj1uJ96Km11+YuFNu/';
@@ -881,7 +889,7 @@ button#gameAppleCount:hover{filter:brightness(.96)}
   return new Promise((resolve,reject)=>{const t=setTimeout(()=>reject(Error('timeout')),ms);
    p.then(v=>{clearTimeout(t);resolve(v);},e=>{clearTimeout(t);reject(e);});});
  }
- function fail(message){start.disabled=true;status.hidden=false;status.textContent=message;retry.hidden=false;}
+ function fail(message){document.getElementById('creation').dataset.startup='error';start.disabled=true;status.hidden=false;status.textContent=message;retry.hidden=false;}
  retry.addEventListener('click',()=>location.reload());
  const session=(async()=>{
   if(!telegram)return;
@@ -899,8 +907,7 @@ button#gameAppleCount:hover{filter:brightness(.96)}
  })();
  Promise.all([session,engine]).then(()=>withTime(import(moduleURL),9500)).then(()=>{
   // The game module owns the button while it restores a Telegram save.
-  if(start.getAttribute('aria-busy')!=='true')document.querySelectorAll('#nameInput,#start,[data-sex],[data-color]').forEach(control=>{control.disabled=false;});
-  status.hidden=true;retry.hidden=true;
+  if(start.getAttribute('aria-busy')!=='true'&&document.getElementById('creation').dataset.startup==='loading')window.capurexSettleStartup?.();
  }).catch(error=>fail(error?.message==='telegram'?
   'No pude conectar con Telegram. Reintenta o cierra esta ventana y vuelve a entrar desde el bot.':
   'No pude cargar el juego. Comprueba los datos o el wifi y toca Reintentar.'));
