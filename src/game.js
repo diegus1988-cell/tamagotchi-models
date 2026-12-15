@@ -4695,9 +4695,9 @@ const DINO_BODY_FRAMES=Object.freeze({
  soften:[[0,.980,0],[1,.998,0],[0,1.014,.003]],
  wake:[[34,1,0],[35,1.012,.003],[20,.72,.035,.98,-28],[19,.84,.026,1,-17],
   [18,.92,.012,1,-7],[0,.97,.004],[0,.92,-.044,1.04],[0,.95,-.036,1.035],[1,1.015,-.012],[0,1,0]],
- 'scoot-glide':[[0,.96,-.021,1,-12],[1,.977,-.027,1,-12]],
- 'scoot-push':[[0,.94,-.092,1,-12],[1,.955,-.106,1,-12]],
- 'scoot-brake':[[0,.91,.068,1,-12],[1,.935,.083,1,-12]],
+ 'scoot-glide':[[0,.97,-.022,1,-10],[1,.985,-.027,1,-10]],
+ 'scoot-push':[[0,.97,-.052,1,-10,0,-1],[1,.98,-.048,1,-10,0,1]],
+ 'scoot-brake':[[0,.94,.037,1,-10],[1,.952,.043,1,-10]],
  'cycle-rest':[[0,.96,-.035,1,-19,-16,0],[1,.97,-.035,1,-19,-16,0]],
  'cycle-pedal':[[0,.96,-.05,1,-19,-16,-1],[1,.97,-.035,1,-19,-16,1]],
  'cycle-brake':[[0,.94,.02,1,-20,-16,0],[1,.96,.04,1,-19,-16,0]],
@@ -4720,6 +4720,33 @@ const DINO_MOUNTED_TEXTURE_LEGS=[
  [[[90,92],[83,109],[88,119],[102,124]],[[71,88],[57,106],[51,119],[67,125]]],
  [[[90,92],[83,108],[87,120],[102,125]],[[70,88],[58,107],[51,120],[66,125]]]
 ];
+// Original painted shoulders, elbows and claws for baby, young, adult, elder.
+const DINO_MOUNTED_TEXTURE_ARMS=[
+ [[93,90],[100,99],[107,107]],[[106,82],[113,90],[114,97]],
+ [[108,76],[112,83],[113,89]],[[105,88],[109,96],[109,103]]
+];
+const DINO_MOUNTED_CONTACTS=Object.freeze({
+ scooter:Object.freeze({seat:[75,92],grip:[104,88],feet:[[69,117],[88,117]]}),
+ bike:Object.freeze({seat:[59,82],grip:[102,81],feet:[[76,114],[86,118]]}),
+ motorbike:Object.freeze({seat:[56,88],grip:[100,79],feet:[[81,114],[87,114]]})
+});
+function dinoMountedAnchors(name,age,phase=0){
+ const sku=name.startsWith('scoot-')?'scooter':name.startsWith('moto-')?'motorbike':'bike';
+ const contacts=DINO_MOUNTED_CONTACTS[sku],brake=name.endsWith('-brake'),push=name==='scoot-push',pedal=name==='cycle-pedal';
+ const [x,y]=contacts.seat, short=age===0?1:0,elder=age===3?1:0;
+ const grip=contacts.grip;
+ return {
+  sku,seat:[x,y],grip,
+  legs:contacts.feet.map(([fx,fy],i)=>{
+   const step=pedal?(i===0?-phase:phase):0, kick=push&&i===0;
+   const foot=[fx+step*4+(kick?-12-2*phase:0),fy+step*4+(kick?5+phase:0)];
+   const hip=[x+(i?4:-3),y-6-short*2];
+   const knee=[sku==='scooter'?fx-3:x+(sku==='motorbike'?25:17)+(i?4:-3),y+(sku==='scooter'?11:8)+step*3];
+   return [hip,knee,[foot[0]-4,foot[1]-3],foot];
+  }),
+  arms:[0,1].map(i=>[[x+22+short*4-elder*2,y-14+(i?0:1)],[grip[0]-8,grip[1]+(i?2:5)+(brake?1:0)],[grip[0]+(i?0:2),grip[1]]])
+ };
+}
 function paintDinoMountedStrip(ctx,source,frame,a,b,c,d,half,thickness=1){
  const [sx,sy]=a,[ex,ey]=b,sl=Math.hypot(ex-sx,ey-sy),tl=Math.hypot(d[0]-c[0],d[1]-c[1]);
  if(sl<1||tl<1)return;
@@ -4731,26 +4758,26 @@ function paintDinoMountedStrip(ctx,source,frame,a,b,c,d,half,thickness=1){
  ctx.restore();
 }
 function paintMountedDinoFrame(ctx,source,index,desc,name,coat=false,age=rexAgeIds[ageInfo().stage]??0){
- const w=160,h=144,x=index%6*w,y=Math.floor(index/6)*h,moto=name.startsWith('moto-');
+ const w=160,h=144,x=index%6*w,y=Math.floor(index/6)*h;
+ const rig=dinoMountedAnchors(name,age,desc[6]??0),frame=desc[0],cycle=rig.sku!=='scooter';
+ // Remap the original painted atlas. Nothing is drawn on top of the Rex to
+ // imitate another leg: contours, skin, claws and the tail come from its frame.
  paintDinoBodyFrame(ctx,source,index,desc,w,h);
- const hipY=moto?88:82;
- ctx.clearRect(x,y+hipY+7,w,144-hipY-7);if(coat)return;
  ctx.save();ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip();ctx.translate(x,y);
- const phase=desc[6]??0,pedal=name==='cycle-pedal',hipX=moto?55:61,gripY=moto?79:81;
- const gripX=moto?98:100,footX=moto?88:84+(pedal?phase*5:0),footY=moto?115:116+(pedal?phase*4:0);
- const frame=desc[0],strips=DINO_MOUNTED_TEXTURE_LEGS[age]??DINO_MOUNTED_TEXTURE_LEGS[0];
+ ctx.clearRect(44,rig.seat[1]+10,101,144-(rig.seat[1]+10));
+ const strips=DINO_MOUNTED_TEXTURE_LEGS[age]??DINO_MOUNTED_TEXTURE_LEGS[0];
  for(let side=0;side<2;side++){
-  const far=side===0,offset=far?-4:0,fy=footY+(far&&pedal?-phase*6:far?-3:0);
-  const target=[[hipX+offset,hipY-4],[hipX+(moto?31:18)+offset,hipY+10],[footX+offset-2,fy-3],[footX+offset+6,fy]];
+  const far=side===0,target=rig.legs[side];
   for(let i=0;i<3;i++){
-   paintDinoMountedStrip(ctx,source,frame,strips[side][i],strips[side][i+1],target[i],target[i+1],[8.2,6.1,5.4][i],far?.70:.86);
+   paintDinoMountedStrip(ctx,source,frame,strips[side][i],strips[side][i+1],target[i],target[i+1],[8.6,6.6,5.6][i],far?.70:.90);
   }
  }
- // The steering arms also reuse the atlas and fit the appropriate handlebar.
- const arm=age===0?[[96,82],[98,90],[102,94]]:[[91,82],[97,87],[94,93]];
- for(const far of [true,false]){
-  const target=[[hipX+23,hipY-15],[gripX-9,gripY+(far?2:5)],[gripX+(far?2:0),gripY]];
-  for(let i=0;i<2;i++)paintDinoMountedStrip(ctx,source,frame,arm[i],arm[i+1],target[i],target[i+1],3.7,far?.68:.90);
+ if(!coat){
+  const arm=DINO_MOUNTED_TEXTURE_ARMS[age]??DINO_MOUNTED_TEXTURE_ARMS[0];
+  for(let side=0;side<2;side++){
+   const target=rig.arms[side];
+   for(let i=0;i<2;i++)paintDinoMountedStrip(ctx,source,frame,arm[i],arm[i+1],target[i],target[i+1],cycle?3.9:3.65,side===0?.73:.97);
+  }
  }
  ctx.restore();
 }
@@ -4765,7 +4792,7 @@ function makeDinoBodyPoses(scene,sheet){
  for(const [name,frames] of Object.entries(DINO_BODY_FRAMES)){
   const start=index;
   for(const desc of frames){
-   if(/^(?:cycle|moto)-/.test(name)){
+   if(/^(?:scoot|cycle|moto)-/.test(name)){
     paintMountedDinoFrame(bc,base,index,desc,name);
     if(cc)paintMountedDinoFrame(cc,coatSource,index,desc,name,true);
    }else{
@@ -4883,7 +4910,7 @@ function wardrobeTexture(scene,sheet,id){
  let index=0;
  for(const [name,arr] of Object.entries(DINO_BODY_FRAMES))for(const desc of arr){
   const source=tex.getSourceImage();
-  if(name.startsWith('cycle-')||name.startsWith('moto-'))paintMountedDinoFrame(bc,source,index,desc,name,true);
+  if(/^(?:scoot|cycle|moto)-/.test(name))paintMountedDinoFrame(bc,source,index,desc,name,true);
   else paintDinoBodyFrame(bc,source,index,desc,w,h);
   body.add(index,0,(index%cols)*w,Math.floor(index/cols)*h,w,h);index++;
  }
@@ -12992,7 +13019,7 @@ function getPeerRexAtlas(scene,look,art){
     const start=i*2;
     DINO_BODY_FRAMES[pose].forEach((frame,j)=>{
      const n=start+j;
-     if(/^(?:cycle|moto)-/.test(pose))paintMountedDinoFrame(rc,source,n,frame,pose,false,rexAgeIds[look.stage]??0);
+     if(/^(?:scoot|cycle|moto)-/.test(pose))paintMountedDinoFrame(rc,source,n,frame,pose,false,rexAgeIds[look.stage]??0);
      else paintDinoBodyFrame(rc,source,n,frame,w,h);
      rideTex.add(n,0,n%6*w,Math.floor(n/6)*h,w,h);
     });
@@ -15438,7 +15465,7 @@ class ValleyScene extends Phaser.Scene {
   updateScooter(this,delta);syncScooterRoll(this,grounded,waterContact,puddleContact);
   if(this.scooter&&!isSleeping&&!specialAnim){
    const ride=this.scooter,variant=ride.sku;
-   if(variant==='scooter'&&grounded)pose='dino-scoot-'+ride.pose;
+   if(variant==='scooter')pose='dino-scoot-'+(grounded?ride.pose:'glide');
    else if(variant!=='scooter')pose='dino-'+(variant==='motorbike'?'moto-':'cycle-')+(ride.pose==='brake'?'brake':variant==='bike'&&grounded&&Math.abs(player.body.velocity.x)>24?'pedal':'rest');
   }
   if(!isSleeping&&!acting&&!bed&&!landing&&!this.scooter&&!waterContact&&grounded&&!manual&&!route.direction&&Math.abs(player.body.velocity.x)<13&&time<(this.greetingUntil??0)&&['Contento','Feliz'].includes(currentMood))pose='dino-hello';
@@ -15555,7 +15582,7 @@ class ValleyScene extends Phaser.Scene {
    const ride=indoor?null:livePeers[p.uid]?.ride;
    const riding=typeof ride==='string'&&Object.hasOwn(DINO_RIDES,ride);
    const ridePose=livePeers[p.uid]?.ridePose,rolling=state==='run'||moving;
-   const mountClip=!riding?'':ride==='scooter'?(state==='jump'?'':'scoot-'+(['glide','push','brake'].includes(ridePose)?ridePose:'glide')):
+   const mountClip=!riding?'':ride==='scooter'?('scoot-'+(state!=='jump'&&['glide','push','brake'].includes(ridePose)?ridePose:'glide')):
     (ride==='motorbike'?'moto-':'cycle-')+(ridePose==='brake'?'brake':ride==='bike'&&rolling&&state!=='jump'?'pedal':'rest');
    const clip=mountClip&&this.anims.exists(p.key+'-'+mountClip)?p.key+'-'+mountClip:anim;
    if(p.sprite.anims.currentAnim?.key!==clip)p.sprite.anims.play(clip,true);
