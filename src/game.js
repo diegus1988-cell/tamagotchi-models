@@ -7196,7 +7196,6 @@ function nearbyInteractionTarget(scene){
  if(garden?.run?.phase==='rest'&&!garden.run.joined&&garden.hit?.input?.enabled)
   return {key:'seat',x:garden.hit.x,y:GROUND_Y-47};
  if(canWatchDinoAurora(scene))return {key:'aurora',x:DINO_AURORA_X,y:GROUND_Y-141};
- if(canUseRallyPlaza(x))return {key:'rally_plaza',x:REX_RALLY_PLAZA_X,y:GROUND_Y-160};
  if(Math.abs(x-GAME_LANE_X)<=71)return {key:'games_lane',x:GAME_LANE_X,y:GROUND_Y-117};
  const stone=lakeStoneNearbyTarget(scene);
  if(canaNearby(scene)&&!scene.lakeStone&&!scene.lakeHerdWatch&&(!stone||Math.abs(x-CANA_LAKE_X)<Math.abs(x-stone.x)))
@@ -7230,7 +7229,7 @@ function nearbyInteractionTarget(scene){
  return x>=5850&&x<=8120?fireflyNearbyTarget(scene):null;
 }
 const DINO_TAP_LABELS=Object.freeze({
- eco:'Hablar con Eco',road_velo:'Correr con Velo',guijo:'Ayudar a Guijo',cana:'Jugar con Caña',aurora:'Mirar la aurora',games_lane:'Entrar en Zona de Juegos',rally_plaza:'Entrar a Rex Rally',
+ eco:'Hablar con Eco',road_velo:'Correr con Velo',guijo:'Ayudar a Guijo',cana:'Jugar con Caña',aurora:'Mirar la aurora',games_lane:'Entrar en Zona de Juegos',
  plant:'Plantar el árbol',tree:'Acercarte a tu árbol',shade:'Descansar a la sombra del árbol',
  seat:'Sentarte con Dino',herd:'Observar la manada',stones:'Cruzar por las piedras',
  fountain:'Beber en la fuente',fossils:'Buscar fósiles',crystals:'Jugar con los cristales',
@@ -7398,7 +7397,6 @@ function activateWorldTap(scene,t){
  else if(t.key==='mud')inspectMudTrack(scene,t.i);
  else if(t.key==='aurora')startDinoAuroraWatch(scene);
  else if(t.key==='games_lane')slingshotUi.open(true);
- else if(t.key==='rally_plaza')openPlazaRally();
  else if(t.key==='firefly')startFireflyWatch(scene);
  else if(t.key==='hillrace')startHillRace(scene);
  else if(t.key==='obsidian')discoverObsidian(scene);
@@ -14822,57 +14820,8 @@ async function connectLive(roomName=WORLD_LIVE_REQUEST,force=false){
 }
 
 
-const REX_RALLY_BETA_URL='https://rex-rally-beta.lalibertadmovil.workers.dev/';
-// West side: keep the sign, bench and fountain in separate visible footprints.
+// Decorative teaser only. Private testing must never launch from CapuRex.
 const REX_RALLY_PLAZA_X=SHARED_PLAZA_LEFT+135, REX_RALLY_SIGN_WIDTH=214, REX_RALLY_SIGN_HEIGHT=133;
-let rallyPlazaPanel=null,rallyPlazaFrame=null,rallyPlazaPrevious=null;
-function plazaRallyOpen(){return rallyPlazaPanel?.open===true;}
-function closePlazaRally(){
- if(!plazaRallyOpen())return;
- rallyPlazaFrame?.remove();rallyPlazaFrame=null;
- rallyPlazaPanel.close();resumeClock=true;
- const anchor=rallyPlazaPrevious;
- rallyPlazaPrevious=null;
- if(anchor?.isConnected&&anchor.getClientRects().length)anchor.focus({preventScroll:true});
- else document.querySelector('#scene')?.focus?.({preventScroll:true});
- syncTelegramBackButton();
-}
-function openPlazaRally(){
- if(!player?.active||plazaRallyOpen())return;
- if(!rallyPlazaPanel){
-  const panel=document.createElement('dialog');panel.className='rally-plaza-panel';panel.setAttribute('aria-labelledby','rallyPlazaTitle');
-  panel.innerHTML='<header><div><small>TORNEO DEL VALLE · BETA</small><h2 id="rallyPlazaTitle">Rex Rally</h2></div><button type="button" class="rally-plaza-back">Volver a CapuRex</button></header><div class="rally-plaza-embed" aria-busy="true"><p class="rally-plaza-loader" role="status">Abriendo el circuito…</p></div><footer><a class="rally-plaza-external" href="'+REX_RALLY_BETA_URL+'" target="_blank" rel="noopener noreferrer">Abrir en el navegador</a><span>3 circuitos · Hasta 6 pilotos</span></footer>';
-  panel.querySelector('.rally-plaza-back').onclick=closePlazaRally;
-  panel.querySelector('.rally-plaza-external').onclick=event=>{
-   const tg=window.Telegram?.WebApp;
-   if(!tg?.openLink)return;
-   try{tg.openLink(REX_RALLY_BETA_URL);event.preventDefault();}catch(_){}
-  };
-  panel.addEventListener('cancel',e=>{e.preventDefault();closePlazaRally();});
-  document.body.append(panel);rallyPlazaPanel=panel;
- }
- rallyPlazaPrevious=document.activeElement;
- if(sceneRef?.mapRoute)setMapRoute(null);
- closeDinoDestinations(false);closeSocialHub();closePlazaChat();closePrivateChat();
- touchDirection=0;resetEdgeSteering();autoWalkDirection=0;autoWalkUntil=0;
- player.setVelocityX(0);player.setAccelerationX(0);stopScooterRoll();
- const host=rallyPlazaPanel.querySelector('.rally-plaza-embed'),loader=host.querySelector('.rally-plaza-loader');
- host.setAttribute('aria-busy','true');loader.hidden=false;
- const frame=document.createElement('iframe');rallyPlazaFrame=frame;
- frame.title='Rex Rally · Torneo del Valle';frame.allowFullscreen=true;
- frame.allow='fullscreen; clipboard-write';frame.referrerPolicy='no-referrer';
- frame.setAttribute('sandbox','allow-scripts allow-same-origin');
- frame.onload=()=>{if(rallyPlazaFrame!==frame)return;host.setAttribute('aria-busy','false');loader.hidden=true;};
- frame.src=REX_RALLY_BETA_URL;
- rallyPlazaPanel.querySelector('.rally-plaza-back').textContent=onSharedPlaza(player.x)&&!homeInside&&!neighborhood?'Volver a la plaza':'Volver a CapuRex';
- host.append(frame);rallyPlazaPanel.showModal();
- rallyPlazaPanel.querySelector('.rally-plaza-back').focus({preventScroll:true});
- syncTelegramBackButton();
-}
-function canUseRallyPlaza(x=player?.x){
- return !!player?.active&&!homeInside&&!plotReturn&&!neighborhood&&!isSleeping
-  &&Number.isFinite(x)&&Math.abs(x-REX_RALLY_PLAZA_X)<=102;
-}
 function mountRallyPlazaSign(scene){
  const key='rex-rally-wood-carving-v1',w=544,h=338;
  if(!scene.textures.exists(key)){
@@ -14923,7 +14872,7 @@ function mountRallyPlazaSign(scene){
   c.font='900 64px system-ui';c.strokeStyle='#1a2b28';c.lineWidth=7;c.strokeText('REX RALLY',272,159);
   c.fillStyle='#ffe2a1';c.fillText('REX RALLY',272,156);
   line(151,187,393,187,'#efca8a66',2);
-  c.font='800 16px system-ui';c.fillStyle='#e4c28a';c.fillText('PUNTO DE ENCUENTRO',272,201);
+  c.font='800 16px system-ui';c.fillStyle='#e4c28a';c.fillText('PRÓXIMAMENTE',272,201);
   for(const [x,y,s] of [[42,320,1.1],[487,315,1.2],[459,324,.6],[90,325,.7]]){
    el(x,y,21*s,6*s,'#324d32a9');
    for(let j=0;j<7;j++){
@@ -14934,9 +14883,6 @@ function mountRallyPlazaSign(scene){
   tex.refresh();
  }
  const sign=scene.add.image(REX_RALLY_PLAZA_X,GROUND_Y+2,key).setName('rex-rally-plaza-sign').setOrigin(.5,1).setDisplaySize(REX_RALLY_SIGN_WIDTH,REX_RALLY_SIGN_HEIGHT).setDepth(1.43);
- scene.add.zone(REX_RALLY_PLAZA_X,GROUND_Y-82,192,91).setDepth(1.44).setInteractive({useHandCursor:true}).on('pointerdown',(_ptr,_x,_y,event)=>{
-  if(canUseRallyPlaza()){event?.stopPropagation?.();openPlazaRally();}
- });
  return sign;
 }
 
@@ -15340,7 +15286,6 @@ class ValleyScene extends Phaser.Scene {
   syncOutdoorLaneCamera(this);
   syncGameSky(this);updateDinoAmbience(time);
   if(this.rallyPlazaSign)this.rallyPlazaSign.setVisible(!homeInside&&!plotReturn&&!neighborhood);
-  if(plazaRallyOpen()){player.setAccelerationX(0);player.setVelocityX(0);return;}
   if($('#shelterHub')?.hidden===false||$('#caveMemoryPanel')?.hidden===false||$('#fossilPanel')?.hidden===false){stopScooterRoll();player.setAccelerationX(0);player.setVelocityX(0);return;}
   if(resumeClock){lastHud=time;lastSave=time;resumeClock=false;delta=0;}
   cullScenery(this);
@@ -17163,14 +17108,6 @@ document.querySelectorAll('[data-fish-lane]').forEach(b=>b.addEventListener('cli
 document.querySelectorAll('[data-fish-rank]').forEach(b=>b.addEventListener('click',()=>capuFishingUi.open(true)));
 document.querySelectorAll('[data-game-lane]').forEach(b=>b.addEventListener('click',()=>slingshotUi.open()));
 $('#soloTtt')?.addEventListener('click',()=>startSoloTtt());
-document.querySelectorAll('[data-rally-play]').forEach(button=>button.addEventListener('click',openPlazaRally));
-document.querySelectorAll('[data-rally-find]').forEach(button=>button.addEventListener('click',()=>{
- closeSocialHub();closeDinoDestinations(false);
- if(liveRoom===WORLD_LIVE_REQUEST||!capuOnlineAccount()){
-  if(!homeInside&&!neighborhood&&!plotReturn&&canUseRallyPlaza())return openPlazaRally();
-  travelToDinoSpot({key:'rally_plaza',x:REX_RALLY_PLAZA_X,reach:58},'el cartel de Rex Rally');
- }else requestPublicWorldEntry();
-}));
 $('#socialBall')?.addEventListener('click',()=>startSocialOrNeighborGame('ball'));
 $('#socialPlay')?.addEventListener('click',()=>startSocialOrNeighborGame('jumps'));
 $('#socialPrank')?.addEventListener('click',()=>startSocialOrNeighborGame('prank'));
@@ -17766,7 +17703,7 @@ $('#actionToolbar')?.addEventListener('click',event=>{
  if(event.target.closest('[data-primary-action]')&&mobileActionsOpen())toggleMobileActions(false);
 });
 $('#scene')?.addEventListener('pointerdown',e=>{if(!e.target.closest?.('#moveLeft,#moveRight')&&mobileActionsOpen())toggleMobileActions(false);},{passive:true});
-function hasDinoDetailPanel(){return plazaRallyOpen()||ecoPanel||!!canaSong||$('#capuSettings')?.hidden===false||$('#dinoRoadChallenge')?.hidden===false||$('#streetMailbox')?.hidden===false||$('#dinoConnectionPanel')?.hidden===false||isCoopFossilOpen()||isTttBoardOpen()||isRpsPanel()||isCoopStepsPanel()||$('#plotVisitConfirm')?.hidden===false||$('#fossilPartners')?.hidden===false||$('#fossilPanel')?.hidden===false||$('#caveMemoryPanel')?.hidden===false||$('#dinoDestinations')?.hidden===false||$('#dinoPlanPanel')?.hidden===false||$('#needsPanel')?.hidden===false||$('#dinoMissionsPanel')?.hidden===false||$('#festivalPanel')?.hidden===false||$('#plotGuestPanel')?.hidden===false;}
+function hasDinoDetailPanel(){return ecoPanel||!!canaSong||$('#capuSettings')?.hidden===false||$('#dinoRoadChallenge')?.hidden===false||$('#streetMailbox')?.hidden===false||$('#dinoConnectionPanel')?.hidden===false||isCoopFossilOpen()||isTttBoardOpen()||isRpsPanel()||isCoopStepsPanel()||$('#plotVisitConfirm')?.hidden===false||$('#fossilPartners')?.hidden===false||$('#fossilPanel')?.hidden===false||$('#caveMemoryPanel')?.hidden===false||$('#dinoDestinations')?.hidden===false||$('#dinoPlanPanel')?.hidden===false||$('#needsPanel')?.hidden===false||$('#dinoMissionsPanel')?.hidden===false||$('#festivalPanel')?.hidden===false||$('#plotGuestPanel')?.hidden===false;}
 function hasDinoBackLayer(){
  return !!(capuPenaltyUi.active()||capuFishingUi.active()||slingshotUi.active()||rexRallyUi.active()||decorMode()||sceneRef?.hillRace||hasDinoDetailPanel()||plazaOpen||
   $('#dinoChatScreen')?.hidden===false||$('#socialHub')?.hidden===false||
@@ -17830,7 +17767,6 @@ function closePlazaChat(){
 }
 function closeSocialHub(){closePetChat();if($('#socialHub')?.hidden===false){++outsideNavigation;exteriorVisitFeedback('social','');}resetPlotSeen();requestedPublicEntry=false;const hub=$('#socialHub');if(hub)hub.hidden=true;dockSocialGameBar();syncTelegramBackButton();}
 function handleAppBack(){
- if(plazaRallyOpen()){closePlazaRally();return;}
  if($('#petChatOverlay')?.hidden===false){closePetChat();return;}
  if(ecoPanel){closeEco();return;}
  if(canaSong){canaSongClose();return;}
