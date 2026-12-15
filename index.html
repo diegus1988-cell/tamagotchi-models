@@ -1,4 +1,4 @@
-<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover,interactive-widget=resizes-content"><meta name="theme-color" content="#d7e4c9"><meta name="color-scheme" content="light"><meta name="apple-mobile-web-app-title" content="CapuRex"><meta property="og:title" content="CapuRex"><meta property="og:image" content="https://capurex.lalibertadmovil.workers.dev/art/brand/capurex-logo.jpg?v=109"><title>CapuRex</title><link rel="icon" type="image/png" href="/art/brand/capurex-192.png?v=109"><link rel="apple-touch-icon" href="/art/brand/capurex-192.png?v=109"><link rel="stylesheet" href="styles.css?v=20261215-capurex-240"><style>
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover,interactive-widget=resizes-content"><meta name="theme-color" content="#d7e4c9"><meta name="color-scheme" content="light"><meta name="apple-mobile-web-app-title" content="CapuRex"><meta property="og:title" content="CapuRex"><meta property="og:image" content="https://capurex.lalibertadmovil.workers.dev/art/brand/capurex-logo.jpg?v=109"><title>CapuRex</title><link rel="icon" type="image/png" href="/art/brand/capurex-192.png?v=109"><link rel="apple-touch-icon" href="/art/brand/capurex-192.png?v=109"><link rel="stylesheet" href="styles.css?v=20261215-capurex-241"><style>
 /* A matched pair: fixed hit boxes, mirrored art and an equal distance from each edge. */
 #game .world .edge-move{width:44px;height:44px;min-width:44px;min-height:44px;top:68%;padding:0}
 #game .world #moveLeft{left:max(0px,calc(env(safe-area-inset-left,0px) - 6px));justify-items:start}
@@ -417,6 +417,50 @@ button#gameAppleCount:hover{filter:brightness(.96)}
  #creation:not([data-startup="adopt"]) .brand-mark{width:43px;height:43px;border-radius:12px}
  #creation[data-startup="return"] #preview{height:105px;width:132px}
 }
+#creation:not([hidden]){
+ display:flex;flex-direction:column;justify-content:center;justify-content:safe center;align-items:center;
+ height:100vh;height:100dvh;min-height:0;max-height:100dvh;overflow:auto;overscroll-behavior:contain;
+}
+#creation .capu-wordmark{display:block;width:min(78vw,305px);height:auto;max-width:100%;margin-inline:auto;filter:drop-shadow(0 4px 12px #0a241e55)}
+#creation :is(.start-brand small,.start-foot,#welcomeShortcut){display:none!important}
+#creation[data-startup="adopt"]:not([hidden]){
+ position:relative;isolation:isolate;
+ gap:clamp(6px,1.3vh,12px);padding:max(18px,env(safe-area-inset-top)) 20px max(18px,env(safe-area-inset-bottom));
+ background:#102f29;color:#f8efd9;
+}
+#creation[data-startup="adopt"] .caporex-cover{display:block;position:absolute;inset:0;width:100%;height:100%;z-index:-1}
+#creation[data-startup="adopt"] .start-brand{display:flex;align-items:center;justify-content:center;gap:8px;width:min(100%,385px);margin:0 auto}
+#creation[data-startup="adopt"] .brand-mark{width:42px;height:42px;border-radius:12px}
+#creation[data-startup="adopt"] .capu-wordmark{width:min(62vw,267px)}
+#creation[data-startup="adopt"] .start-copy{margin:0}
+#creation[data-startup="adopt"] .start-copy h1{font-size:clamp(20px,5.6vw,28px);line-height:1.16;color:#fff4d8;margin:0;text-wrap:balance}
+#creation[data-startup="adopt"] .start-copy p{display:none}
+#creation[data-startup="adopt"] .start-form{
+ display:grid;gap:10px;width:min(100%,375px);max-width:100%;margin:0 auto;padding:clamp(11px,3.8vw,17px);
+ border:1px solid #e8c79755;border-radius:20px;background:#183c34e8;box-shadow:0 10px 24px #07241e5c;
+}
+#creation[data-startup="adopt"] :is(label,.pick>span){color:#f8e9ca;font-size:13px;font-weight:760;text-align:left}
+#creation[data-startup="adopt"] #nameInput{width:100%;min-height:40px;padding:7px 10px;margin-top:3px;background:#102e28;color:#fff4d8;border:1px solid #beccac75;border-radius:10px}
+#creation[data-startup="adopt"] .pick{display:flex;justify-content:flex-start;align-items:center;flex-wrap:wrap;gap:7px;margin:0}
+#creation[data-startup="adopt"] .pick>span{width:100%;margin:0}
+#creation[data-startup="adopt"] .choice{min-height:34px;padding:5px 12px;margin:0;color:#f8e9ca;background:#254b40;border:1px solid #b7c8a980;box-shadow:none}
+#creation[data-startup="adopt"] .choice.selected{border-color:#f6cb82;color:#ffe9a8;background:#3d5744}
+#creation[data-startup="adopt"] #colors{display:flex;gap:5px;flex-wrap:wrap}
+#creation[data-startup="adopt"] .swatch{width:29px;height:29px;min-width:0;margin:0;border:2px solid #f0dfc8a0;box-shadow:none}
+#creation[data-startup="adopt"] .swatch.selected{border-color:#fff4d2;outline:1.5px solid #ffd06e;outline-offset:1px}
+#creation[data-startup="adopt"] #preview{
+ display:grid;place-items:center;width:100%;height:clamp(82px,16vh,130px);min-height:0;margin:0;padding:0;
+ background:radial-gradient(ellipse,#c1a06160,transparent 67%);border:0;box-shadow:none;
+}
+#creation[data-startup="adopt"] #preview canvas{width:auto;height:100%;max-width:100%;max-height:100%;object-fit:contain}
+#creation[data-startup="adopt"] #start{
+ width:100%;margin:0;min-height:48px;padding:9px 13px;border:1px solid #fff4bf;border-radius:13px;
+ background:linear-gradient(180deg,#f8e3a8,#e8ba64);color:#213b2c;box-shadow:0 3px 0 #9c743e;font-size:clamp(15px,4.4vw,17px);
+}
+@media (max-height:590px){
+ #creation[data-startup="adopt"] .start-form{gap:7px;padding:10px}
+ #creation[data-startup="adopt"] #preview{height:67px}
+}
 </style>
 </head><body>
 <section id="creation" class="screen" data-startup="loading">
@@ -446,7 +490,39 @@ button#gameAppleCount:hover{filter:brightness(.96)}
 <path fill="url(#cover-edge)" d="M0 0h480v900H0z"/>
 </svg>
 
- <div class="start-brand"><img class="brand-mark" src="/art/brand/capurex-192.png?v=109" width="43" height="43" alt=""><div><div class="brand">CapuRex</div><small>UN COMPAÑERO PARA TODA LA VIDA</small></div></div>
+ <div class="start-brand"><img class="brand-mark" src="/art/brand/capurex-192.png?v=109" width="43" height="43" alt=""><div><div class="brand"><svg class="capu-wordmark" viewBox="0 0 382 86" role="img" aria-label="CapuRex" xmlns="http://www.w3.org/2000/svg">
+<defs>
+ <linearGradient id="capu-stone" x1="0" x2=".22" y1="0" y2="1">
+  <stop stop-color="#f8d494"/><stop offset=".37" stop-color="#d89659"/><stop offset=".71" stop-color="#a86139"/><stop offset="1" stop-color="#593728"/>
+ </linearGradient>
+ <linearGradient id="capu-chisel" x1="0" x2=".22" y1="0" y2="1"><stop stop-color="#fff5ce"/><stop offset=".57" stop-color="#e6aa70"/><stop offset="1" stop-color="#794323"/></linearGradient>
+ <linearGradient id="capu-magma"><stop stop-color="#ff923b"/><stop offset=".53" stop-color="#ffd88b"/><stop offset="1" stop-color="#ed6e25"/></linearGradient>
+ <pattern id="capu-grain" width="17" height="19" patternUnits="userSpaceOnUse"><path d="m0 7 6-4 3 3-5 3zm10 8 4 2-1 2-5-2zm3-14 3 2-2 2-3-1z" fill="#59382d" opacity=".19"/><path d="m4 12 3 1-1 3-5-1zm5-5 2-1 2 3-2 2z" fill="#ffedc2" opacity=".23"/></pattern>
+ <g id="capu-cut" fill-rule="evenodd">
+  <path d="M37 9 49 14 53 24 43 31 35 25 25 26 19 36 19 53 26 61 36 62 44 55 54 62 49 72 38 78 21 78 9 70 3 57 3 33 10 18 23 10Z"/>
+  <path d="m63 34 8-7 18-1 12 7 3 12v30l-11 3-4-5-9 5-12-1-8-7-2-9 5-10 10-4 15-1-1-5-5-3-9 1-7 4Zm25 23-10 1-5 4 2 6 8 1 5-4Z"/>
+  <path d="m114 29 11-2 4 4 9-5 12 2 9 9 3 14-3 15-9 10-12 2-9-5-1 9-12 2-3-4Zm15 13v20l5 4 8-1 5-7 1-10-4-8-8-2Z"/>
+  <path d="m171 28 13-1 2 3v31l4 4 7-1 4-5V28l14-1 2 3v45l-10 3-5-5-8 5-12-1-9-7-3-10Z"/>
+  <path d="m231 12 14-3 20 1 12 7 5 10-1 13-8 10-6 2 17 20-5 5-14 1-16-22h-3v20l-14 2-3-4Zm15 11v19l12-1 6-4 1-7-4-5Z"/>
+  <path d="m293 33 10-7 13 1 10 7 5 12-1 10-28 1 3 7 8 3 10-4 7 8-10 6-15 1-12-7-6-12 1-15Zm8 15 16-1-3-7-6-2-5 3Z"/>
+  <path d="m337 29 14-2 11 15 10-15 13 2-15 21 16 24-13 4-12-17-12 17-13-3 17-25Z"/>
+ </g>
+ <clipPath id="capu-letter-clip"><use href="#capu-cut" clip-rule="evenodd"/></clipPath>
+</defs>
+<g transform="translate(7 5) scale(.956 .90)">
+ <use href="#capu-cut" transform="translate(0 4)" fill="#2c1e19" stroke="#291c18" stroke-width="7" stroke-linejoin="round"/>
+ <use href="#capu-cut" fill="url(#capu-stone)" stroke="#422b21" stroke-width="5.6" stroke-linejoin="bevel"/>
+ <use href="#capu-cut" fill="url(#capu-stone)" stroke="url(#capu-chisel)" stroke-width="2.1" stroke-linejoin="bevel"/>
+ <g clip-path="url(#capu-letter-clip)">
+  <path d="M0 26 50 10l55 14 63 2 66-10 69 11 39-2-9 14-93-8-39 9-55-3-68 5-52-5Z" fill="#ffe1aa" opacity=".24"/>
+  <path d="m0 56 48 10 63-4 47-8 69 6 44-1 66 8 3 25H0Z" fill="#563728" opacity=".18"/>
+  <path d="M0 0h392v86H0z" fill="url(#capu-grain)"/>
+  <path d="m4 23 10 9-1 12 7 7M79 27l-5 7 4 8-5 5M119 60l9 6-5 8 5 7m58-34 7 5-2 10 8 6m46-49-7 7 6 6-5 9m45 17 9-4 5 4 11-1m1-24 8 8-4 8 11 8" fill="none" stroke="#693820" stroke-width="3.3" stroke-linejoin="bevel" opacity=".68"/>
+  <path d="m4 23 10 9-1 12 7 7M79 27l-5 7 4 8-5 5M119 60l9 6-5 8 5 7m58-34 7 5-2 10 8 6m46-49-7 7 6 6-5 9m45 17 9-4 5 4 11-1m1-24 8 8-4 8 11 8" fill="none" stroke="url(#capu-magma)" stroke-width="1.25" stroke-linejoin="bevel"/>
+ </g>
+</g>
+</svg>
+</div><small>UN COMPAÑERO PARA TODA LA VIDA</small></div></div>
  <div class="start-copy"><h1>Tu historia comienza aquí</h1><p>Adopta a tu mascota, cuídala cada día y cread recuerdos juntos.</p></div>
  <div class="start-form">
   <div class="adoption-fields">
@@ -926,7 +1002,7 @@ button#gameAppleCount:hover{filter:brightness(.96)}
  const qs=new URLSearchParams(location.search);
  if(qs.get('apkDemo')==='1')document.getElementById('creation').dataset.appEntry='android';
  const start=document.getElementById('start'),status=document.getElementById('bootStatus'),retry=document.getElementById('bootRetry');
- const moduleURL='./src/game.js?v=20261215-capurex-240';
+ const moduleURL='./src/game.js?v=20261215-capurex-241';
  const tgURL='https://telegram.org/js/telegram-web-app.js?62';
  const cdn='https://cdn.jsdelivr.net/npm/phaser@3.90.0/dist/phaser.min.js';
  const integrity='sha384-AvQiDMZAVLda3VtAoU5MCfBz8pzXhteb2CiUJeKBmPlWzpXj1uJ96Km11+YuFNu/';
