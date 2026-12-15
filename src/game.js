@@ -4911,6 +4911,8 @@ function bindDinoWardrobeRender(scene,owner){
     const clothing=scene.wardrobeLayers?.[id]?.sprite;
     if(clothing?.visible)clothing[method](renderer,clothing,camera,...rest);
    }
+   const festive=fitDinoFestiveClothing(scene,owner.anims.currentAnim?.key);
+   if(festive?.visible)festive[method](renderer,festive,camera,...rest);
    return result;
   };
  }
@@ -6181,7 +6183,9 @@ function mountFestiveDecor(scene){
  if(!scene?.homeInterior||scene.festiveLayer)return;
  const room=scene.add.image(75,115,'__WHITE').setOrigin(.5,.93).setVisible(false).setScale(.74);scene.homeInterior.add(room);
  const outside=[310,1840,2950,4900,7400,9550,12640].map((x,i)=>scene.add.image(x,GROUND_Y+2,'__WHITE').setOrigin(.5,.93).setScale(i%2?.69:.79).setDepth(1.43).setVisible(false));
- const pet=scene.add.image(0,0,'__WHITE').setOrigin(.5,.8).setDepth(DINO_FRONT_DEPTH+.13).setVisible(false);
+ const pet=scene.add.image(0,0,'__WHITE').setOrigin(.5,.8).setVisible(false);
+ pet.removeFromDisplayList();
+ scene.events.once('shutdown',()=>pet.destroy());
  scene.festiveLayer={room,outside,pet,world:'none',outfit:'none'};refreshFestiveDecor(scene,festiveSelection);
 }
 function refreshFestiveDecor(scene,value){
@@ -6194,12 +6198,30 @@ function updateFestiveDecor(scene,pose){
  const layer=scene?.festiveLayer;if(!layer)return;
  const on=layer.world!=='none',indoors=!!homeInside;
  if(layer.lastIndoor!==indoors||layer.lastOn!==on){layer.lastIndoor=indoors;layer.lastOn=on;layer.room.setVisible(on&&indoors);layer.outside.forEach(o=>o.setVisible(on&&!indoors));}
- const show=layer.outfit!=='none'&&!dinoWardrobeEquipped('wool_hat')&&!!player?.active&&player.visible&&!isSleeping&&!FEST_HIDE_POSES.has(pose);
- layer.pet.setVisible(show);if(!show)return;
- const frontal=rexPoses&&(pose==='dino-hello'||pose==='dino-seated'||pose==='dino-seated-happy'||pose==='dino-sit-down'||pose==='dino-sit-down-happy');
- const age=rexAgeIds[ageInfo().stage]??0,dx=frontal?0:[14,21,24,23][age],dy=(frontal?-31:[-35,-39,-44,-43][age]);
- const anchor=petFaceWorld(dx,dy+(pose==='dino-happy'?-2:0)),s=player.scaleX*(age===0?.73:.84);
- layer.pet.setPosition(anchor.x,anchor.y).setScale(s).setRotation(player.rotation).setFlipX(player.flipX);
+}
+const festiveCrownCache=new WeakMap();
+function festiveDinoCrown(texture,frame,pose='dino-idle'){
+ if(!texture?.getSourceImage||!frame||frame.cutWidth!==160||frame.cutHeight!==144)return null;
+ const canvas=texture.getSourceImage(),ctx=canvas?.getContext?.('2d',{willReadFrequently:true});if(!ctx)return null;
+ const rows=festiveCrownCache.get(canvas)??new Map();festiveCrownCache.set(canvas,rows);
+ const front=pose==='dino-hello'||pose.startsWith('dino-seat')||pose.startsWith('dino-sit-down');
+ const key=frame.name+':'+Number(front);
+ if(!rows.has(key)){
+  const pixels=ctx.getImageData(frame.cutX,frame.cutY,160,144).data;
+  const crown=wardrobeCrown(pixels,{front});
+  const age=rexAgeIds[ageInfo().stage]??0;
+  rows.set(key,crown?{x:crown.x+(front?0:age?2:-1),y:crown.y+6,scale:age===0?.73:.80}:null);
+ }
+ return rows.get(key);
+}
+function fitDinoFestiveClothing(scene,pose='dino-idle'){
+ const layer=scene?.festiveLayer;if(!layer)return null;
+ const show=layer.outfit!=='none'&&!dinoWardrobeEquipped('wool_hat')&&player?.active&&player.visible&&!isSleeping&&!FEST_HIDE_POSES.has(pose);
+ const crown=show?festiveDinoCrown(player.texture,player.frame,pose):null;
+ layer.pet.setVisible(!!crown);if(!crown)return null;
+ const anchor=petFaceWorld(crown.x-player.displayOriginX,crown.y-player.displayOriginY);
+ const s=player.scaleX*crown.scale;
+ return layer.pet.setPosition(anchor.x,anchor.y).setScale(s).setRotation(player.rotation).setFlipX(player.flipX);
 }
 
 const VOLCANIC_SKY_X=365,VOLCANIC_VENT_Y=220,VOLCANIC_PARALLAX=.042;
@@ -13933,6 +13955,28 @@ function slingshotPick(seed,elapsed,x,y,hit){
  return targets.sort((a,b)=>a.d-b.d)[0]?.i??null;
 }
 const GAME_LANE_X=3768;
+function paintDinoMinigameFrame(ctx,index,x,y,w,h){
+ const game=sceneRef,tx=game?.textures;
+ if(!tx?.exists('dino'))return;
+ const atlas=tx.get('dino'),frame=atlas.get(index);
+ ctx.drawImage(atlas.getSourceImage(),frame.cutX,frame.cutY,frame.cutWidth,frame.cutHeight,x,y,w,h);
+ const equipped=['winter_coat','wool_hat'].filter(dinoWardrobeEquipped);
+ if(equipped.some(id=>game.wardrobeLayers?.[id]?.base!==atlas))updateDinoWardrobe(game,'dino-idle');
+ for(const id of equipped){
+  const key=game.wardrobeLayers?.[id]?.keys?.[0],layer=key&&tx.exists(key)?tx.get(key):null;
+  if(!layer?.has(frame.name))continue;
+  const f=layer.get(frame.name);
+  ctx.drawImage(layer.getSourceImage(),f.cutX,f.cutY,f.cutWidth,f.cutHeight,x,y,w,h);
+ }
+ const theme=game.festiveLayer?.outfit;
+ if(theme&&theme!=='none'&&!equipped.includes('wool_hat')){
+  const crown=festiveDinoCrown(atlas,frame);
+  const art=crown&&tx.get(festiveTexture(game,theme,'pet')).getSourceImage();
+  if(art){const a=w/160,b=h/144;
+   ctx.drawImage(art,x+a*(crown.x-24*crown.scale),y+b*(crown.y-28.8*crown.scale),48*crown.scale*a,36*crown.scale*b);
+  }
+ }
+}
 const slingshotUi=(()=>{
  let panel,canvas,c,backdrop,frame,opener,notice,list,badge,timer,point,practice,join,leave,
   mode='',game=null,rankView=false,rankArchive=false,rankRequest=0,rankDeadline=0,rankOffset=0,rankRows=[],rankRetry=0,hits=new Set(),shots=new Map(),arcs=[],score=0,shot=0,seenShot=0,nextPoll=0,nextSend=0,aim=1,aimAt=0;
@@ -14036,13 +14080,14 @@ const slingshotUi=(()=>{
   if(pic){
    const f=lean>.17?12:Math.floor(now/450)%3;
    c.save();c.translate(launchX-38,371-lean*2);c.scale(aim*scale,scale);
-   const tex=sceneRef.textures.get('dino').get(f);
-   c.drawImage(pic,tex.cutX,tex.cutY,tex.cutWidth,tex.cutHeight,-80,-113,160,144);c.restore();
+   paintDinoMinigameFrame(c,f,-80,-113,160,144);c.restore();
   }
   const x=launchX+lean*5,y=launchY+lean*4;
-  line(c,'#49362b',8,[[x-3,y+20],[x,y+3],[x-8,y-13]]);
+  const [handX,handY]=[[96,95],[111,96],[112,94],[112,94]][grown];
+  const grip=[launchX-38+aim*scale*(handX-80),371-lean*2+scale*(handY-113)];
+  line(c,'#49362b',8,[[grip[0]-2,grip[1]+4],grip,[x,y+3],[x-8,y-13]]);
   line(c,'#634934',7,[[x,y+3],[x+8,y-13]]);
-  line(c,'#b38959',3,[[x-4,y+12],[x-1,y+1],[x-8,y-12]]);
+  line(c,'#b38959',3,[[grip[0]+1,grip[1]-1],[x-1,y+1],[x-8,y-12]]);
   line(c,'#e0cba5',2,[[x-8,y-13],[x-lean*11,y-10+lean*11],[x+8,y-13]]);
  }
  function showRank(players,competitive,self){
@@ -14274,9 +14319,7 @@ function wave(g,x,y,w,h,col,width=1){g.beginPath();g.ellipse(x,y,w,h,0,0,Math.PI
 function sprite(g,k,...d){
  const tx=sceneRef?.textures;
  if(k.startsWith('rex-')){
-  if(!tx?.exists('dino'))return;
-  const atlas=tx.get('dino'),f=atlas.get(d[0]===480?12:d[0]===160?1:0);
-  g.drawImage(atlas.getSourceImage(),f.cutX,f.cutY,f.cutWidth,f.cutHeight,...d.slice(4));return;
+  paintDinoMinigameFrame(g,d[0]===480?12:d[0]===160?1:0,...d.slice(4));return;
  }
  if(tx?.exists(k))g.drawImage(tx.get(k).getSourceImage(),...d);
 }
@@ -14330,11 +14373,15 @@ function draw(now){
  const tug=success?Math.sin(z*Math.PI):0,bob=reduce?0:Math.sin(t*3)*1.8;
  const px=age===0?146:151,baseY=363;
  oval(ctx,151,363,48,9,'#24392c68');
- const fw=[155,163,175,177][age],fh=fw*.9,f=success&&z<.45?3:waiting&&Math.floor(t*2)%12===0?1:0;
- sprite(ctx,'rex-'+age,160*f,0,160,144,px-fw*.5,baseY-fh*.89-tug*10,fw,fh);
- const rodStart=[191,320-tug*10],rodTip=[291,234-tug*42],fx=373+(reduce?0:Math.sin(t*1.7)*7),fy=285+bob;
+ const fw=[155,163,175,177][age],fh=fw*.9,f=waiting&&Math.floor(t*2)%12===0?1:0;
+ const drawX=px-fw*.5,drawY=baseY-fh*.89-tug*10;
+ sprite(ctx,'rex-'+age,160*f,0,160,144,drawX,drawY,fw,fh);
+ // Match the front claw in each stage of the game atlas; keep the grip
+ // attached while the same standing pose lifts to reel in a fish.
+ const [handX,handY]=[[96,95],[111,96],[112,94],[112,94]][age];
+ const rodStart=[drawX+handX*fw/160,drawY+handY*fh/144],rodTip=[291,234-tug*42],fx=373+(reduce?0:Math.sin(t*1.7)*7),fy=285+bob;
  ctx.beginPath();ctx.moveTo(...rodStart);ctx.quadraticCurveTo(238,247-tug*25,...rodTip);ctx.strokeStyle='#3b3b31';ctx.lineWidth=5.1;ctx.lineCap='round';ctx.stroke();ctx.strokeStyle='#c9ac72';ctx.lineWidth=2.3;ctx.stroke();
- line(ctx,[[190,321-tug*10],[189,326-tug*10],[187,329-tug*10]],'#594833',4);
+ const [gx,gy]=rodStart;line(ctx,[[gx+1,gy-1],[gx-1,gy+4],[gx-2,gy+7]],'#594833',4);
  if(success){const x=fx+(230-fx)*z,y=fy-(Math.sin(Math.PI*z)*117);
   ctx.beginPath();ctx.moveTo(...rodTip);ctx.quadraticCurveTo((rodTip[0]+x)/2,y-2,x,y);ctx.strokeStyle='#edf5cbba';ctx.lineWidth=1.35;ctx.stroke();
   fishArt(ctx,x,y,-.55+z*2.7,ev.kind,t);
