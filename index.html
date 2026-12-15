@@ -1,4 +1,4 @@
-<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover,interactive-widget=resizes-content"><meta name="theme-color" content="#d7e4c9"><meta name="color-scheme" content="light"><meta name="apple-mobile-web-app-title" content="CapuRex"><meta property="og:title" content="CapuRex"><meta property="og:image" content="https://capurex.lalibertadmovil.workers.dev/art/brand/capurex-logo.jpg?v=109"><title>CapuRex</title><link rel="icon" type="image/png" href="/art/brand/capurex-192.png?v=109"><link rel="apple-touch-icon" href="/art/brand/capurex-192.png?v=109"><link rel="stylesheet" href="styles.css?v=20261215-capurex-241"><style>
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover,interactive-widget=resizes-content"><meta name="theme-color" content="#d7e4c9"><meta name="color-scheme" content="light"><meta name="apple-mobile-web-app-title" content="CapuRex"><meta property="og:title" content="CapuRex"><meta property="og:image" content="https://capurex.lalibertadmovil.workers.dev/art/brand/capurex-logo.jpg?v=109"><title>CapuRex</title><link rel="icon" type="image/png" href="/art/brand/capurex-192.png?v=109"><link rel="apple-touch-icon" href="/art/brand/capurex-192.png?v=109"><link rel="stylesheet" href="styles.css?v=20261215-capurex-242"><style>
 /* A matched pair: fixed hit boxes, mirrored art and an equal distance from each edge. */
 #game .world .edge-move{width:44px;height:44px;min-width:44px;min-height:44px;top:68%;padding:0}
 #game .world #moveLeft{left:max(0px,calc(env(safe-area-inset-left,0px) - 6px));justify-items:start}
@@ -399,6 +399,7 @@ button#gameAppleCount:hover{filter:brightness(.96)}
  content:"";position:absolute;left:15%;right:15%;bottom:7px;height:15px;
  background:radial-gradient(ellipse,#071e17aa,transparent 71%);z-index:-1
 }
+#creation[data-startup="return"] #preview:not([data-current-rex="true"]) canvas{visibility:hidden}
 #creation[data-startup="return"] #preview canvas{width:clamp(144px,47vw,190px);height:auto;max-height:100%;object-fit:contain;filter:drop-shadow(0 8px 11px #08271d64)}
 #creation:not([data-startup="adopt"]):not([data-startup="return"]) #preview{display:none!important}
 #creation:not([data-startup="adopt"]) :is(#start,#bootRetry){
@@ -496,6 +497,9 @@ button#gameAppleCount:hover{filter:brightness(.96)}
   <stop stop-color="#f8d494"/><stop offset=".37" stop-color="#d89659"/><stop offset=".71" stop-color="#a86139"/><stop offset="1" stop-color="#593728"/>
  </linearGradient>
  <linearGradient id="capu-chisel" x1="0" x2=".22" y1="0" y2="1"><stop stop-color="#fff5ce"/><stop offset=".57" stop-color="#e6aa70"/><stop offset="1" stop-color="#794323"/></linearGradient>
+ <linearGradient id="capu-rex-selva" x1="0" x2=".22" y1="0" y2="1"><stop stop-color="#c5e19f"/><stop offset=".37" stop-color="#79ad63"/><stop offset=".71" stop-color="#4f8450"/><stop offset="1" stop-color="#2a593b"/></linearGradient>
+ <linearGradient id="capu-rex-bisel" x1="0" x2=".22" y1="0" y2="1"><stop stop-color="#f8eab9"/><stop offset=".57" stop-color="#baca84"/><stop offset="1" stop-color="#61804c"/></linearGradient>
+ <clipPath id="capu-rex-letras"><rect x="223" y="0" width="172" height="90"/></clipPath>
  <linearGradient id="capu-magma"><stop stop-color="#ff923b"/><stop offset=".53" stop-color="#ffd88b"/><stop offset="1" stop-color="#ed6e25"/></linearGradient>
  <pattern id="capu-grain" width="17" height="19" patternUnits="userSpaceOnUse"><path d="m0 7 6-4 3 3-5 3zm10 8 4 2-1 2-5-2zm3-14 3 2-2 2-3-1z" fill="#59382d" opacity=".19"/><path d="m4 12 3 1-1 3-5-1zm5-5 2-1 2 3-2 2z" fill="#ffedc2" opacity=".23"/></pattern>
  <g id="capu-cut" fill-rule="evenodd">
@@ -513,6 +517,10 @@ button#gameAppleCount:hover{filter:brightness(.96)}
  <use href="#capu-cut" transform="translate(0 4)" fill="#2c1e19" stroke="#291c18" stroke-width="7" stroke-linejoin="round"/>
  <use href="#capu-cut" fill="url(#capu-stone)" stroke="#422b21" stroke-width="5.6" stroke-linejoin="bevel"/>
  <use href="#capu-cut" fill="url(#capu-stone)" stroke="url(#capu-chisel)" stroke-width="2.1" stroke-linejoin="bevel"/>
+ <g clip-path="url(#capu-rex-letras)">
+  <use href="#capu-cut" fill="url(#capu-rex-selva)" stroke="#27422f" stroke-width="5.6" stroke-linejoin="bevel"/>
+  <use href="#capu-cut" fill="url(#capu-rex-selva)" stroke="url(#capu-rex-bisel)" stroke-width="2.1" stroke-linejoin="bevel"/>
+ </g>
  <g clip-path="url(#capu-letter-clip)">
   <path d="M0 26 50 10l55 14 63 2 66-10 69 11 39-2-9 14-93-8-39 9-55-3-68 5-52-5Z" fill="#ffe1aa" opacity=".24"/>
   <path d="m0 56 48 10 63-4 47-8 69 6 44-1 66 8 3 25H0Z" fill="#563728" opacity=".18"/>
@@ -528,7 +536,7 @@ button#gameAppleCount:hover{filter:brightness(.96)}
   <div class="adoption-fields">
   <label>¿Cómo se llamará tu mascota?<input id="nameInput" disabled maxlength="16" value="Dino" placeholder="Escribe su nombre"></label>
   <div class="pick"><span>Elige tu compañero</span><button class="choice selected" disabled data-sex="macho">♂ Macho</button><button class="choice" disabled data-sex="hembra">♀ Hembra</button></div>
-  <div class="pick"><span>Elige su color</span><div id="colors"><button class="swatch selected" disabled data-color="#69bd70" style="--c:#69bd70" aria-label="Verde"></button><button class="swatch" disabled data-color="#68b7d9" style="--c:#68b7d9" aria-label="Azul"></button><button class="swatch" disabled data-color="#e7a65d" style="--c:#e7a65d" aria-label="Naranja"></button><button class="swatch" disabled data-color="#b68bd8" style="--c:#b68bd8" aria-label="Lila"></button><button class="swatch" disabled data-color="#e58eaa" style="--c:#e58eaa" aria-label="Rosa"></button><button type="button" class="swatch" disabled data-color="#bb4658" style="--c:#bb4658" aria-label="Rojo cereza"></button><button type="button" class="swatch" disabled data-color="#f3869d" style="--c:#f3869d" aria-label="Rosa coral"></button><button type="button" class="swatch" disabled data-color="#63c7a2" style="--c:#63c7a2" aria-label="Verde menta"></button><button type="button" class="swatch" disabled data-color="#e6bb43" style="--c:#e6bb43" aria-label="Amarillo miel"></button><button type="button" class="swatch" disabled data-color="#e9dfd4" style="--c:#e9dfd4" aria-label="Blanco perla"></button><button type="button" class="swatch" disabled data-color="#575868" style="--c:#575868" aria-label="Gris carbón"></button><button type="button" class="swatch" disabled data-color="#809c4b" style="--c:#809c4b" aria-label="Verde musgo"></button><button type="button" class="swatch" disabled data-color="#a874cf" style="--c:#a874cf" aria-label="Lila"></button><button type="button" class="swatch" disabled data-color="#559cce" style="--c:#559cce" aria-label="Azul laguna"></button></div></div>
+  <div class="pick"><span>Elige su color</span><div id="colors"><button class="swatch selected" disabled data-color="#378655" style="--c:#378655" aria-label="Verde selva"></button><button class="swatch" disabled data-color="#69bd70" style="--c:#69bd70" aria-label="Verde"></button><button class="swatch" disabled data-color="#68b7d9" style="--c:#68b7d9" aria-label="Azul"></button><button class="swatch" disabled data-color="#e7a65d" style="--c:#e7a65d" aria-label="Naranja"></button><button class="swatch" disabled data-color="#b68bd8" style="--c:#b68bd8" aria-label="Lila"></button><button class="swatch" disabled data-color="#e58eaa" style="--c:#e58eaa" aria-label="Rosa"></button><button type="button" class="swatch" disabled data-color="#bb4658" style="--c:#bb4658" aria-label="Rojo cereza"></button><button type="button" class="swatch" disabled data-color="#f3869d" style="--c:#f3869d" aria-label="Rosa coral"></button><button type="button" class="swatch" disabled data-color="#63c7a2" style="--c:#63c7a2" aria-label="Verde menta"></button><button type="button" class="swatch" disabled data-color="#e6bb43" style="--c:#e6bb43" aria-label="Amarillo miel"></button><button type="button" class="swatch" disabled data-color="#e9dfd4" style="--c:#e9dfd4" aria-label="Blanco perla"></button><button type="button" class="swatch" disabled data-color="#575868" style="--c:#575868" aria-label="Gris carbón"></button><button type="button" class="swatch" disabled data-color="#809c4b" style="--c:#809c4b" aria-label="Verde musgo"></button><button type="button" class="swatch" disabled data-color="#a874cf" style="--c:#a874cf" aria-label="Lila"></button><button type="button" class="swatch" disabled data-color="#559cce" style="--c:#559cce" aria-label="Azul laguna"></button></div></div>
   </div>
   <div class="preview" id="preview"><canvas id="previewSprite" width="160" height="144" role="img" aria-label="Vista previa de Dino"></canvas></div>
   <button id="start" class="primary" type="button" disabled>✨ Comenzar aventura</button>
@@ -1002,7 +1010,7 @@ button#gameAppleCount:hover{filter:brightness(.96)}
  const qs=new URLSearchParams(location.search);
  if(qs.get('apkDemo')==='1')document.getElementById('creation').dataset.appEntry='android';
  const start=document.getElementById('start'),status=document.getElementById('bootStatus'),retry=document.getElementById('bootRetry');
- const moduleURL='./src/game.js?v=20261215-capurex-241';
+ const moduleURL='./src/game.js?v=20261215-capurex-242';
  const tgURL='https://telegram.org/js/telegram-web-app.js?62';
  const cdn='https://cdn.jsdelivr.net/npm/phaser@3.90.0/dist/phaser.min.js';
  const integrity='sha384-AvQiDMZAVLda3VtAoU5MCfBz8pzXhteb2CiUJeKBmPlWzpXj1uJ96Km11+YuFNu/';
