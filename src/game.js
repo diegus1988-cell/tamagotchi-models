@@ -2548,7 +2548,9 @@ function hillRaceNearbyTarget(scene){
  const luna=hillRaceNeighbor(scene);
  return luna?.obj.visible?{key:'hillrace',x:luna.obj.x,y:GROUND_Y-128}:null;
 }
-function hillRaceHud(text){
+function hillRaceHud(text,cue=''){
+ const board=$('#hillRaceCue');
+ if(board&&board.textContent!==String(cue)){board.textContent=String(cue);board.dataset.cue=String(cue);board.hidden=!cue;}
  const hud=$('#hillRaceHud'),status=$('#hillRaceStatus');if(!hud||!status)return;
  hud.hidden=!text;if(status.textContent!==text)status.textContent=text;
 }
@@ -2571,7 +2573,7 @@ function startHillRace(scene,visitor=null){
  n.joinedGame=true;n.obj.setVelocityX(0).setFlipX(false);npcGameAnimation(n,'idle');
  scene.hillRace={n,street:visitor?.street??null,gate:visitor?.gate??null,startX:player.x,goAt:scene.time.now+HILL_RACE_COUNT_MS,opponentAt:null,npcX:n.obj.x,npcLast:scene.time.now+HILL_RACE_COUNT_MS,flag,...course};
  nextAutoBehavior=Math.max(nextAutoBehavior,scene.time.now+HILL_RACE_MAX_MS+HILL_RACE_COUNT_MS);
- hillRaceHud('🏁 Con '+n.name+' · 3');updateNearbyInteractionHint(scene,scene.time.now);syncTelegramBackButton();
+ hillRaceHud('🏁 Con '+n.name+' · 3',3);updateNearbyInteractionHint(scene,scene.time.now);syncTelegramBackButton();
 }
 function stopHillRace(scene=sceneRef,result=null){
  const race=scene?.hillRace;if(!race)return;
@@ -2597,7 +2599,7 @@ function updateHillRace(scene,time){
  const n=r.n;
  if(homeInside||plotReturn||isSleeping||petLife.sick||scene.scooter||scene.mapRoute!=null||!n.obj?.active||
     (r.street?neighborhood!==r.street||!!scene.parcelView||!!liveMeetVisit||r.street.ball||r.street.opening:dinoRainNow(localWeather))||player.x<r.startX-125||time>r.goAt+HILL_RACE_MAX_MS){stopHillRace(scene);return false;}
- if(time<r.goAt){hillRaceHud('🏁 Con '+n.name+' · '+hillRaceNumber(r.goAt-time));return true;}
+ if(time<r.goAt){const count=hillRaceNumber(r.goAt-time);hillRaceHud('🏁 Con '+n.name+' · '+count,count);return true;}
  if(r.street){
   const dt=Math.max(0,Math.min(50,time-r.npcLast))/1000;r.npcLast=time;
   // Keep the rival in the chase view even when a slower phone drops physics frames.
@@ -2613,7 +2615,7 @@ function updateHillRace(scene,time){
   npcGameAnimation(n,'walk');
  }
  if(player.x>=r.end){stopHillRace(scene,r.opponentAt===null?'win':'finish');return false;}
- hillRaceHud(r.opponentAt===null?'🏁 ¡Ya! Mantén pulsada la flecha derecha.':'🏁 '+n.name+' llegó. ¡La bandera está delante!');
+ hillRaceHud(r.opponentAt===null?'🏁 ¡Ya! Mantén pulsada la flecha derecha.':'🏁 '+n.name+' llegó. ¡La bandera está delante!',time-r.goAt<690?'¡Ya!':'');
  return false;
 }
 function paintRainOnGlass(scene,time){
@@ -3199,12 +3201,21 @@ function syncShelterControls(inside){
   const controls=$('#gameControls');if(controls)controls.scrollTop=0;
  }
 }
+const CAPU_GAME_BRAND='<svg class="capu-game-wordmark" viewBox="0 0 382 86" role="img" aria-label="CapuRex"><use href="#capu-brand-drawing"/></svg>';
+function capuGameBrand(css){
+ const template=document.createElement('template');template.innerHTML=CAPU_GAME_BRAND;
+ const icon=template.content.firstElementChild;if(css)icon.setAttribute('class',css);return icon;
+}
 function updateShelterButton(x=player?.x){
  const b=$('#home');if(!b)return;
  syncShelterControls(homeInside);
  const brand=$('#gameBrand');
  const caption=homeInside?dinoShelterCaption():activeConnectedLand()?'🌿 Tierra de '+activeConnectedLand().name:liveRoom===WORLD_LIVE_REQUEST&&hasPublicWorld?'🌍 '+activePublicWorldName():'CapuRex';
- if(brand&&brand.textContent!==caption)brand.textContent=caption;
+ if(brand&&brand.dataset.caption!==caption){
+  brand.dataset.caption=caption;brand.classList.toggle('has-wordmark',caption==='CapuRex');
+  if(caption==='CapuRex')brand.replaceChildren(capuGameBrand('capu-hud-mark'));
+  else brand.textContent=caption;
+ }
  b.hidden=!!plotReturn||!!liveMeetVisit?.offline;
  const parcel=sceneRef?.parcelView?.land;
  const mode=homeInside?'exit':parcel?'parcel':canEnterGuestShelter()?'guest':homeButtonMode(false,x);
@@ -14239,7 +14250,7 @@ const slingshotUi=(()=>{
  }
  function make(){
   panel=document.createElement('dialog');panel.className='sling-panel';panel.setAttribute('aria-labelledby','slingTitle');
-  panel.innerHTML='<header><div><small>ZONA DE JUEGOS</small><h2 id="slingTitle">Tiro al vuelo</h2></div><button type="button" class="sling-close" aria-label="Volver al juego">×</button></header><div class="sling-field"><canvas width="420" height="418" aria-label="Campo de tiro: toca al volador para lanzar"></canvas><div class="sling-level" aria-live="polite"></div><div class="sling-hud"><span>⏱ <b data-clock>45 s</b></span><span>🎯 <b data-points>0</b> puntos</span></div></div><p role="status">Dispara a los voladores. Acierto +1 · Fallo −1.</p><div class="sling-menu"><button type="button">Jugar solo</button><button type="button">Competir online</button><button type="button" hidden>Salir de la ronda</button><button type="button" class="sling-ranking">🏆 Ranking</button><button type="button" class="sling-back" hidden>Volver a Tiro al vuelo</button><button type="button" class="sling-history" hidden>Ver marcas de 3 niveles</button></div><ol aria-label="Clasificación completa de la ronda" tabindex="-1"></ol><button type="button" class="sling-more" hidden>Ver más jugadores</button>';
+  panel.innerHTML='<header><div>'+CAPU_GAME_BRAND+'<h2 id="slingTitle">Tiro al vuelo</h2></div><button type="button" class="sling-close" aria-label="Volver al juego">×</button></header><div class="sling-field"><canvas width="420" height="418" aria-label="Campo de tiro: toca al volador para lanzar"></canvas><div class="sling-level" aria-live="polite"></div><div class="sling-hud"><span>⏱ <b data-clock>45 s</b></span><span>🎯 <b data-points>0</b> puntos</span></div></div><p role="status">Dispara a los voladores. Acierto +1 · Fallo −1.</p><div class="sling-menu"><button type="button">Jugar solo</button><button type="button">Competir online</button><button type="button" hidden>Salir de la ronda</button><button type="button" class="sling-ranking">🏆 Ranking</button><button type="button" class="sling-back" hidden>Volver a Tiro al vuelo</button><button type="button" class="sling-history" hidden>Ver marcas de 3 niveles</button></div><ol aria-label="Clasificación completa de la ronda" tabindex="-1"></ol><button type="button" class="sling-more" hidden>Ver más jugadores</button>';
   document.body.append(panel);canvas=panel.querySelector('canvas');c=canvas.getContext('2d');notice=panel.querySelector('p');list=panel.querySelector('ol');timer=panel.querySelector('[data-clock]');point=panel.querySelector('[data-points]');badge=panel.querySelector('.sling-level');
   [practice,join,leave]=panel.querySelectorAll('.sling-menu button');practice.onclick=()=>begin(false);join.onclick=()=>begin(true);leave.onclick=()=>{stop(true);notice.textContent='Has salido de la ronda.';};
   panel.querySelector('.sling-ranking').onclick=showBoard;panel.querySelector('.sling-back').onclick=leaveBoard;panel.querySelector('.sling-more').onclick=()=>sendBoard(rankOffset+24);
@@ -14553,7 +14564,7 @@ function draw(now){
  }
  function make(){
   panel=document.createElement('dialog');panel.className='sling-panel capu-fishing';panel.setAttribute('aria-labelledby','capuFishTitle');
-  panel.innerHTML='<header><div><small>ZONA DE JUEGOS</small><h2 id="capuFishTitle">Pesca en los Juncos</h2></div><button type="button" class="sling-close" aria-label="Volver al juego">×</button></header><div class="sling-field"><canvas width="560" height="454" aria-label="Lago de los Juncos"></canvas><div class="sling-hud"><span>⏱ <b data-fish-clock>45</b> s</span><span>🎣 Puntos: <b data-fish-score>0</b></span></div><strong class="fish-bite" hidden>¡Pica!</strong></div><p role="status">Espera a que el flotador se hunda. Entonces, tira.</p><div class="sling-menu"><button type="button" data-fish-play> <span>Jugar solo</span></button><button type="button" data-fish-join>Competir online</button><button type="button" data-fish-board>🏆 Ranking</button><button type="button" data-fish-back hidden>Volver a Pesca</button></div><p class="fish-stats"></p><ol aria-label="Clasificación de pesca"></ol><button type="button" class="sling-more" hidden>Ver más jugadores</button>';
+  panel.innerHTML='<header><div>'+CAPU_GAME_BRAND+'<h2 id="capuFishTitle">Pesca en los Juncos</h2></div><button type="button" class="sling-close" aria-label="Volver al juego">×</button></header><div class="sling-field"><canvas width="560" height="454" aria-label="Lago de los Juncos"></canvas><div class="sling-hud"><span>⏱ <b data-fish-clock>45</b> s</span><span>🎣 Puntos: <b data-fish-score>0</b></span></div><strong class="fish-bite" hidden>¡Pica!</strong></div><p role="status">Espera a que el flotador se hunda. Entonces, tira.</p><div class="sling-menu"><button type="button" data-fish-play> <span>Jugar solo</span></button><button type="button" data-fish-join>Competir online</button><button type="button" data-fish-board>🏆 Ranking</button><button type="button" data-fish-back hidden>Volver a Pesca</button></div><p class="fish-stats"></p><ol aria-label="Clasificación de pesca"></ol><button type="button" class="sling-more" hidden>Ver más jugadores</button>';
   document.body.append(panel);canvas=panel.querySelector('canvas');ctx=canvas.getContext('2d');hint=panel.querySelector('p[role="status"]');clock=panel.querySelector('[data-fish-clock]');
   scoreLabel=panel.querySelector('[data-fish-score]');tag=panel.querySelector('.fish-bite');stats=panel.querySelector('.fish-stats');results=panel.querySelector('ol');play=panel.querySelector('[data-fish-play]');action=play.querySelector('span');
   join=panel.querySelector('[data-fish-join]');board=panel.querySelector('[data-fish-board]');back=panel.querySelector('[data-fish-back]');more=panel.querySelector('.sling-more');
@@ -14646,7 +14657,7 @@ const capuPenaltyUi=(()=>{
   if(active()){if(ranking)viewRank();return;}
   if(!panel){
    panel=document.createElement('dialog');panel.className='capu-penalty';panel.setAttribute('aria-labelledby','capuPenaltyTitle');
-   panel.innerHTML='<header><div><h2 id="capuPenaltyTitle">⚽ Tiro al gol</h2><small>Toca la portería o desliza desde el balón.</small></div><button type="button" aria-label="Volver al juego">×</button></header><p data-penalty-status role="status">Abriendo el campo…</p><button data-penalty-retry type="button" hidden>Volver a intentar</button><section class="penalty-rank-view" hidden><h3>Ranking de Tiro al gol</h3><button data-penalty-back type="button">Volver a Tiro al gol</button><p role="status"></p><ol aria-label="Clasificación de penaltis"></ol><button data-penalty-more type="button" hidden>Ver más jugadores</button><button data-penalty-refresh type="button">Actualizar ranking</button></section>';
+   panel.innerHTML='<header><div>'+CAPU_GAME_BRAND+'<h2 id="capuPenaltyTitle">⚽ Tiro al gol</h2><small>Toca la portería o desliza desde el balón.</small></div><button type="button" aria-label="Volver al juego">×</button></header><p data-penalty-status role="status">Abriendo el campo…</p><button data-penalty-retry type="button" hidden>Volver a intentar</button><section class="penalty-rank-view" hidden><h3>Ranking de Tiro al gol</h3><button data-penalty-back type="button">Volver a Tiro al gol</button><p role="status"></p><ol aria-label="Clasificación de penaltis"></ol><button data-penalty-more type="button" hidden>Ver más jugadores</button><button data-penalty-refresh type="button">Actualizar ranking</button></section>';
    document.body.append(panel);status=panel.querySelector('[data-penalty-status]');retry=panel.querySelector('[data-penalty-retry]');
    boardBox=panel.querySelector('.penalty-rank-view');boardText=boardBox.querySelector('[role=status]');list=boardBox.querySelector('ol');loadMore=boardBox.querySelector('[data-penalty-more]');
    boardBox.querySelector('[data-penalty-back]').onclick=goGame;boardBox.querySelector('[data-penalty-refresh]').onclick=()=>viewRank();
