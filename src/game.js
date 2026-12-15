@@ -4262,6 +4262,8 @@ function applyRexBodyPoses(ctx,w,h,cols,age,variant){
  for(let i=0;i<4;i++){
   appearance(66+i,1,[.988,1,1.022,1][i],[0,-1,1,0][i],[0,-.013,.018,0][i]);
   appearance(70+i,2,[1,1.009,1.004,.995][i]);
+  // The added atlas columns do not exist in the source; paint every transition frame.
+  appearance(74+i,2,[1.15,1.10,1.055,1.01][i]);
  }
  appearance(60,3,1);appearance(61,3,1.018);
  appearance(62,3,.982);appearance(63,3,.965);
@@ -4693,37 +4695,47 @@ function paintDinoBodyFrame(ctx,source,index,desc,w=160,h=144){
  ctx.drawImage(source,frame%6*w,Math.floor(frame/6)*h,w,h,-w/2,-sole,w,h);
  ctx.restore();
 }
-function paintMountedDinoFrame(ctx,source,index,desc,name,coat=false){
+// Hip, knee, ankle and claw of each actual painted leg. These are source
+// atlas coordinates, not new flat-colored limbs drawn over the dinosaur.
+const DINO_MOUNTED_TEXTURE_LEGS=[
+ [[[83,92],[83,109],[85,122],[99,125]],[[63,88],[54,107],[52,122],[65,126]]],
+ [[[89,92],[81,109],[87,119],[100,124]],[[73,88],[59,107],[52,120],[65,125]]],
+ [[[90,92],[83,109],[88,119],[102,124]],[[71,88],[57,106],[51,119],[67,125]]],
+ [[[90,92],[83,108],[87,120],[102,125]],[[70,88],[58,107],[51,120],[66,125]]]
+];
+function paintDinoMountedStrip(ctx,source,frame,a,b,c,d,half,thickness=1){
+ const [sx,sy]=a,[ex,ey]=b,sl=Math.hypot(ex-sx,ey-sy),tl=Math.hypot(d[0]-c[0],d[1]-c[1]);
+ if(sl<1||tl<1)return;
+ const sa=Math.atan2(ey-sy,ex-sx),ta=Math.atan2(d[1]-c[1],d[0]-c[0]);
+ ctx.save();ctx.translate(c[0],c[1]);ctx.rotate(ta);ctx.scale(tl/sl,thickness);
+ ctx.beginPath();ctx.roundRect(-2,-half,sl+4,half*2,Math.min(3,half));ctx.clip();
+ ctx.rotate(-sa);ctx.translate(-sx,-sy);
+ ctx.drawImage(source,frame%6*160,Math.floor(frame/6)*144,160,144,0,0,160,144);
+ ctx.restore();
+}
+function paintMountedDinoFrame(ctx,source,index,desc,name,coat=false,age=rexAgeIds[ageInfo().stage]??0){
  const w=160,h=144,x=index%6*w,y=Math.floor(index/6)*h,moto=name.startsWith('moto-');
  paintDinoBodyFrame(ctx,source,index,desc,w,h);
- // Preserve Rex's painted head, abdomen, scales and tail. The lower standing
- // silhouette is replaced by bent legs and new forearms painted from his skin.
  const hipY=moto?88:82;
  ctx.clearRect(x,y+hipY+7,w,144-hipY-7);if(coat)return;
- const skin=[];
- try{const img=ctx.getImageData(x+61,y+80,37,23).data;let r=0,g=0,b=0,n=0;
-  for(let i=0;i<img.length;i+=4)if(img[i+3]>245){r+=img[i];g+=img[i+1];b+=img[i+2];n++;}
-  if(n)skin.push(r/n,g/n,b/n);
- }catch(_){}
- const src=skin.length?skin:[160,110,66],rgb=(k,q=0)=>'rgb('+src.map(v=>Math.max(0,Math.min(255,Math.round(v*k+q)))).join(',')+')';
- const pic=ctx;pic.save();pic.translate(x,y);
- const {oval,line}=shelterCanvasTools(pic);
+ ctx.save();ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip();ctx.translate(x,y);
  const phase=desc[6]??0,pedal=name==='cycle-pedal',hipX=moto?55:61,gripY=moto?79:81;
  const gripX=moto?98:100,footX=moto?88:84+(pedal?phase*5:0),footY=moto?115:116+(pedal?phase*4:0);
- const limb=(points,width,shadow,face)=>{
-  line(points,rgb(shadow),width+1.6);line(points,rgb(face),width);
-  line(points.map(([a,b])=>[a+.45,b-.9]),rgb(face+.16,5),width*.38);
- };
- // The saddle, pegs/pedals and handlebar are the anchors in the vehicle drawing.
- // Use the same coordinates on local, preview and remote sprite sheets.
- limb([[hipX-3,hipY-2],[hipX+11,hipY+8],[footX-7,footY-(pedal?phase*5:3)]],5,.43,.70);
- oval(footX-5,footY-(pedal?phase*5:3),4,2.1,rgb(.66));
- limb([[hipX,hipY-3],[hipX+17,hipY+7],[footX,footY]],6.5,.51,.98);
- oval(footX+3,footY,6,2.5,rgb(.83));oval(footX+2,footY-1,4,1.3,rgb(1.05,4));
- limb([[hipX+21,hipY-13],[gripX-9,gripY+2],[gripX+2,gripY]],3.5,.42,.71);
- limb([[hipX+22,hipY-14],[gripX-9,gripY+3],[gripX,gripY]],4.5,.48,.91);
- oval(gripX,gripY,3.8,2.6,rgb(.84));
- pic.restore();
+ const frame=desc[0],strips=DINO_MOUNTED_TEXTURE_LEGS[age]??DINO_MOUNTED_TEXTURE_LEGS[0];
+ for(let side=0;side<2;side++){
+  const far=side===0,offset=far?-4:0,fy=footY+(far&&pedal?-phase*6:far?-3:0);
+  const target=[[hipX+offset,hipY-4],[hipX+(moto?31:18)+offset,hipY+10],[footX+offset-2,fy-3],[footX+offset+6,fy]];
+  for(let i=0;i<3;i++){
+   paintDinoMountedStrip(ctx,source,frame,strips[side][i],strips[side][i+1],target[i],target[i+1],[8.2,6.1,5.4][i],far?.70:.86);
+  }
+ }
+ // The steering arms also reuse the atlas and fit the appropriate handlebar.
+ const arm=age===0?[[96,82],[98,90],[102,94]]:[[91,82],[97,87],[94,93]];
+ for(const far of [true,false]){
+  const target=[[hipX+23,hipY-15],[gripX-9,gripY+(far?2:5)],[gripX+(far?2:0),gripY]];
+  for(let i=0;i<2;i++)paintDinoMountedStrip(ctx,source,frame,arm[i],arm[i+1],target[i],target[i+1],3.7,far?.68:.90);
+ }
+ ctx.restore();
 }
 function makeDinoBodyPoses(scene,sheet){
  const w=160,h=144,cols=6,rows=Math.ceil(Object.values(DINO_BODY_FRAMES).reduce((sum,frames)=>sum+frames.length,0)/cols),base=sheet.getSourceImage();
@@ -4772,7 +4784,7 @@ function paintWardrobeHat(c,x,y,{sleep=false,front=false,age=0}={}){
  // Later stages have a longer muzzle, so a side-facing hat sits behind the brow.
  const width=sleep?.68:front?[.79,.89,.87,.86][age]:[.76,.83,.82,.82][age];
  const height=sleep?.64:Math.min(width,Math.max(.59,(y+4)/25));
- const dx=sleep?-2:front?0:[-3,-5,-5,-5][age],dy=sleep?3:front?-5:-5;
+ const dx=sleep?-1:front?0:[-1,2,1,1][age],dy=sleep?3:front?-4:-3;
  c.save();c.translate(x+dx,Math.max(14,y+dy));c.rotate(front?0:sleep?.09:.055);c.scale(width,height);
  const {oval,line}=shelterCanvasTools(c);
  const knit=c.createLinearGradient(-15,-10,11,13);knit.addColorStop(0,'#e5a181');knit.addColorStop(.4,'#c86760');knit.addColorStop(1,'#8e3c56');
@@ -4870,7 +4882,10 @@ function updateDinoWardrobe(scene,pose){
   const base=scene.textures.get('dino');
   if(!base?.getContext||!base?.getSourceImage)continue;
   if(!layer){
-   layer=layers[id]={base:null,keys:[],sprite:scene.add.image(player.x,player.y,'__WHITE').setName('wardrobe-'+id).setVisible(false)};
+   const clothing=scene.add.image(player.x,player.y,'__WHITE').setName('wardrobe-'+id).setVisible(false);
+   // Clothing is drawn with the player, never as an independently updated scene item.
+   clothing.removeFromDisplayList();
+   layer=layers[id]={base:null,keys:[],sprite:clothing};
   }
   if(layer.base!==base){layer.keys=wardrobeTexture(scene,base,id);layer.base=base;}
   const key=layer.keys[player.texture.key==='dino-body'?1:0];
@@ -4879,10 +4894,30 @@ function updateDinoWardrobe(scene,pose){
   const sprite=layer.sprite;
   if(sprite.texture!==scene.textures.get(key))sprite.setTexture(key,frame);
   else if(sprite.frame.name!==frame)sprite.setFrame(frame);
-  changeDepth(sprite,player.depth+(id==='wool_hat'?.12:.09));
   sprite.setOrigin(player.originX,player.originY).setPosition(player.x,player.y+dinoForegroundY()).setRotation(player.rotation)
    .setScale(player.scaleX,player.scaleY).setFlipX(player.flipX).setFlipY(player.flipY).setVisible(true).setAlpha(player.alpha);
  }
+}
+
+function bindDinoWardrobeRender(scene,owner){
+ for(const method of ['renderCanvas','renderWebGL']){
+  const draw=owner[method];
+  if(typeof draw!=='function')continue;
+  owner[method]=function(renderer,src,camera,...rest){
+   const result=draw.call(this,renderer,src,camera,...rest);
+   if(player!==owner||src!==owner)return result;
+   updateDinoWardrobe(scene,owner.anims.currentAnim?.key);
+   for(const id of ['winter_coat','wool_hat']){
+    const clothing=scene.wardrobeLayers?.[id]?.sprite;
+    if(clothing?.visible)clothing[method](renderer,clothing,camera,...rest);
+   }
+   return result;
+  };
+ }
+ scene.events.once('shutdown',()=>{
+  for(const layer of Object.values(scene.wardrobeLayers??{}))layer.sprite.destroy();
+  scene.wardrobeLayers=null;
+ });
 }
 
 function registerDinoFrames(scene,sheet,fw,fh,cols,rows){
@@ -12909,7 +12944,7 @@ function getPeerRexAtlas(scene,look,art){
     const start=i*2;
     DINO_BODY_FRAMES[pose].forEach((frame,j)=>{
      const n=start+j;
-     if(/^(?:cycle|moto)-/.test(pose))paintMountedDinoFrame(rc,source,n,frame,pose);
+     if(/^(?:cycle|moto)-/.test(pose))paintMountedDinoFrame(rc,source,n,frame,pose,false,rexAgeIds[look.stage]??0);
      else paintDinoBodyFrame(rc,source,n,frame,w,h);
      rideTex.add(n,0,n%6*w,Math.floor(n/6)*h,w,h);
     });
@@ -14934,8 +14969,7 @@ class ValleyScene extends Phaser.Scene {
   for(let i=0;i<12;i++){const ripple=this.add.ellipse(3940+i*30,GROUND_Y+15+(i%3)*5,34,7,0xd7ffff,.75).setDepth(1);this.tweens.add({targets:ripple,scaleX:1.8,alpha:0,duration:1800+(i%4)*250,repeat:-1,delay:i*120});}for(const x of [3932,4300]){const reeds=this.add.graphics().setDepth(1.05);reeds.lineStyle(3,0x3c7b4d,.9);for(let i=0;i<5;i++){reeds.beginPath();reeds.moveTo(x+i*5,GROUND_Y+7);reeds.lineTo(x-4+i*8,GROUND_Y-18-(i%3)*7);reeds.strokePath();}}this.river=this.add.zone(4115,GROUND_Y-22,390,90);this.physics.world.enable(this.river);this.river.body.setAllowGravity(false);this.river.body.setImmovable(true);
   makeDinoTexture(this); makeAppleTexture(this);makeGemTexture(this);
   lastAgeStage=ageInfo().stage;player=this.physics.add.sprite(homeInside?1600:outdoorSpawnX(savedWorldX),OUTDOOR_SPAWN_Y,'dino',0).setDepth(DINO_FRONT_DEPTH).setScale(1.05*ageInfo().scale);enableRoadPetRendering(player);player.anims.play('dino-idle');
-  const outfittedPlayer=player,fitOutfit=()=>{if(player===outfittedPlayer&&outfittedPlayer.active)updateDinoWardrobe(this,outfittedPlayer.anims.currentAnim?.key);};
-  this.events.on('postupdate',fitOutfit);this.events.once('shutdown',()=>this.events.off('postupdate',fitOutfit));
+  bindDinoWardrobeRender(this,player);
   if(homeInside){const resumeX=isSleeping?roomFixedX('bed'):ROOM_PICTURE.cx;player.setPosition(resumeX,GROUND_Y-62);player.body?.reset(resumeX,GROUND_Y-62);player.body?.setAllowGravity(false);player.body?.setVelocity(0,0);this.homeExterior?.setVisible(false);this.homeInterior?.setVisible(true);document.querySelector('#game')?.classList.add('home-mode');if(isSleeping){player.anims.play('dino-sleep',true);player.setTint(0xb7c9bd);player.setAngle(0);}const rest=$('#rest');if(rest)rest.textContent=isSleeping?'☀️ Despertar':'🌙 Dormir';const home=$('#home');if(home){home.textContent='🚪 Salir';home.classList.add('home-active');}this.renderHomeDecor?.();updateHomeDecorUI();}
   mountFestiveDecor(this);
   player.setCollideWorldBounds(true);player.setBounce(0);player.setDragX(1050);player.setMaxVelocity(310,900);// The collider's sole must line up with the painted feet (frame y=132).
