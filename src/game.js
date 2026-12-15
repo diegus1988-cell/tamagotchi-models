@@ -7196,7 +7196,7 @@ function nearbyInteractionTarget(scene){
  if(garden?.run?.phase==='rest'&&!garden.run.joined&&garden.hit?.input?.enabled)
   return {key:'seat',x:garden.hit.x,y:GROUND_Y-47};
  if(canWatchDinoAurora(scene))return {key:'aurora',x:DINO_AURORA_X,y:GROUND_Y-141};
- if(canUseRallyPlaza(x))return {key:'rally_plaza',x:REX_RALLY_PLAZA_X,y:GROUND_Y-179};
+ if(canUseRallyPlaza(x))return {key:'rally_plaza',x:REX_RALLY_PLAZA_X,y:GROUND_Y-160};
  if(Math.abs(x-GAME_LANE_X)<=71)return {key:'games_lane',x:GAME_LANE_X,y:GROUND_Y-117};
  const stone=lakeStoneNearbyTarget(scene);
  if(canaNearby(scene)&&!scene.lakeStone&&!scene.lakeHerdWatch&&(!stone||Math.abs(x-CANA_LAKE_X)<Math.abs(x-stone.x)))
@@ -14823,7 +14823,8 @@ async function connectLive(roomName=WORLD_LIVE_REQUEST,force=false){
 
 
 const REX_RALLY_BETA_URL='https://rex-rally-beta.lalibertadmovil.workers.dev/';
-const REX_RALLY_PLAZA_X=3620;
+// West side: keep the sign, bench and fountain in separate visible footprints.
+const REX_RALLY_PLAZA_X=SHARED_PLAZA_LEFT+135, REX_RALLY_SIGN_WIDTH=214, REX_RALLY_SIGN_HEIGHT=133;
 let rallyPlazaPanel=null,rallyPlazaFrame=null,rallyPlazaPrevious=null;
 function plazaRallyOpen(){return rallyPlazaPanel?.open===true;}
 function closePlazaRally(){
@@ -14870,7 +14871,7 @@ function openPlazaRally(){
 }
 function canUseRallyPlaza(x=player?.x){
  return !!player?.active&&!homeInside&&!plotReturn&&!neighborhood&&!isSleeping
-  &&Number.isFinite(x)&&Math.abs(x-REX_RALLY_PLAZA_X)<=122;
+  &&Number.isFinite(x)&&Math.abs(x-REX_RALLY_PLAZA_X)<=102;
 }
 function mountRallyPlazaSign(scene){
  const key='rex-rally-wood-carving-v1',w=544,h=338;
@@ -14932,8 +14933,8 @@ function mountRallyPlazaSign(scene){
   }
   tex.refresh();
  }
- const sign=scene.add.image(REX_RALLY_PLAZA_X,GROUND_Y+2,key).setName('rex-rally-plaza-sign').setOrigin(.5,1).setDisplaySize(245,152).setDepth(1.43);
- scene.add.zone(REX_RALLY_PLAZA_X,GROUND_Y-95,220,103).setDepth(1.44).setInteractive({useHandCursor:true}).on('pointerdown',(_ptr,_x,_y,event)=>{
+ const sign=scene.add.image(REX_RALLY_PLAZA_X,GROUND_Y+2,key).setName('rex-rally-plaza-sign').setOrigin(.5,1).setDisplaySize(REX_RALLY_SIGN_WIDTH,REX_RALLY_SIGN_HEIGHT).setDepth(1.43);
+ scene.add.zone(REX_RALLY_PLAZA_X,GROUND_Y-82,192,91).setDepth(1.44).setInteractive({useHandCursor:true}).on('pointerdown',(_ptr,_x,_y,event)=>{
   if(canUseRallyPlaza()){event?.stopPropagation?.();openPlazaRally();}
  });
  return sign;
@@ -14954,16 +14955,16 @@ function mountDinoSharedPlaza(scene){
   if(edge<.18)continue;
   const py=y+10+edge*9;g.fillStyle(i%2?0xa4896a:0xc2a77e,.95);g.fillRoundedRect(px,py,12,5,2);
  }
- for(const x of [left+68,mid-114,mid+114,right-68]){
+ for(const [x,side] of [[left+17,-1],[mid+114,1],[right-68,1]]){
   g.fillStyle(0x455b3b,.3);g.fillEllipse(x,y-4,38,10);
   g.fillStyle(0x6a543e);g.fillRoundedRect(x-4,y-87,8,83,4);
   g.fillStyle(0xc69e67);g.fillRoundedRect(x-2,y-87,4,79,2);
   g.fillStyle(0xfece72);g.fillCircle(x,y-89,7);
   const c=x<mid?0x367863:0x426e85;
-  g.fillStyle(c);g.fillRoundedRect(x+4,y-78,34,25,4);g.fillTriangle(x+30,y-78,x+48,y-65,x+30,y-53);
-  g.fillStyle(0xffedb5);g.fillCircle(x+19,y-65,4);
+  g.fillStyle(c);g.fillRoundedRect(side===1?x+4:x-38,y-78,34,25,4);g.fillTriangle(x+30*side,y-78,x+48*side,y-65,x+30*side,y-53);
+  g.fillStyle(0xffedb5);g.fillCircle(x+19*side,y-65,4);
  }
- for(const x of [mid-237,mid+232]){
+ for(const x of [mid-123,mid+232]){
   g.fillStyle(0x374b35,.24);g.fillEllipse(x,y-9,105,14);
   g.fillStyle(0x725743);g.fillRoundedRect(x-39,y-31,7,25,3);g.fillRoundedRect(x+32,y-31,7,25,3);
   g.fillStyle(0x9c6d46);g.fillRoundedRect(x-47,y-41,94,15,4);
