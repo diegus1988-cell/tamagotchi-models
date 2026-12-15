@@ -7777,6 +7777,9 @@ function openDinoAudio(){
 // Round off gravel/soil transients and keep the hollow knocks for timber.
 const DINO_WATER_STEP_MIX={gain:.43,cutoff:2160,attack:.006,maxStrength:.74};
 const DINO_STEP_MIX={
+ 'indoor-wood':{sample:'wood',gain:.45,cutoff:1440,attack:.007,maxStrength:.77},
+ 'indoor-stone':{sample:'stone',gain:.42,cutoff:1480,attack:.007,maxStrength:.77},
+ 'indoor-fabric':{sample:'trail',gain:.26,cutoff:1390,attack:.006,maxStrength:.79},
  plaza:{gain:.31,cutoff:1260,attack:.007,maxStrength:.77},trail:{gain:.34,cutoff:1520,attack:.004,maxStrength:.84},forest:{gain:.33,cutoff:1720,attack:.005,maxStrength:.84},
  mud:{gain:.40,cutoff:1380,attack:.004,maxStrength:.84},stone:{gain:.65,cutoff:2380,attack:.003},
  wood:{gain:.72,cutoff:0,attack:0},
@@ -7805,14 +7808,15 @@ function playDinoSound(kind,ground='trail',strength=1){
   const now=ctx.currentTime;
   if(kind==='gulp'){playDinoGulp(ctx,now);return;}
   if(kind!=='pet'){
-   const cue=Object.hasOwn(DINO_CUE_MIX,kind),key=cue?kind:kind==='water'?'water':ground,clips=dinoFoley.get(key);
+   const cue=Object.hasOwn(DINO_CUE_MIX,kind),key=cue?kind:kind==='water'?'water':ground;
+   const mix=kind==='step'?(DINO_STEP_MIX[key]??DINO_STEP_MIX.trail):kind==='water'?DINO_WATER_STEP_MIX:null;
+   const clips=dinoFoley.get(mix?.sample??key);
    const i=dinoFoleyIndex.get(key)??0,clip=clips?.[i%(clips.length||1)]??clips?.find(Boolean);
    if(!clip)return;
    dinoFoleyIndex.set(key,i+1);
    const voice=ctx.createBufferSource(),volume=ctx.createGain();
    const ageRate=kind==='step'?({Bebé:1.04,Joven:1,Adulto:.955,Anciano:.93})[ageInfo().stage]??1:1;
    voice.buffer=clip;voice.playbackRate.value=ageRate*(.972+Math.random()*.056);
-   const mix=kind==='step'?(DINO_STEP_MIX[key]??DINO_STEP_MIX.trail):kind==='water'?DINO_WATER_STEP_MIX:null;
    const level=(cue?DINO_CUE_MIX[kind]:mix?mix.gain*(kind==='step'?DINO_STEP_OUTPUT:1):.77)*Math.min(strength,mix?.maxStrength??Infinity)*(i%2?.91:1);
    if(mix?.attack){
     volume.gain.setValueAtTime(level*.31,now);volume.gain.linearRampToValueAtTime(level,now+mix.attack);
@@ -8000,7 +8004,7 @@ function dinoFootPlant(scene,dino,canStep){
 function dinoStepSurface(x,puddle,foot=true){
  if(homeInside){
   const style=(guestShelter?.look??effectiveShelter()).type;
-  return style==='tent'?'trail':(['cave','castle','garage','palace'].includes(style)||['tile','stone'].includes(activeRoomFinish().floor))?'stone':'wood';
+  return style==='tent'?'indoor-fabric':(['cave','castle','garage','palace'].includes(style)||['tile','stone'].includes(activeRoomFinish().floor))?'indoor-stone':'indoor-wood';
  }
  if(puddle)return 'mud';
  if(onSharedPlaza(x))return foot?'plaza':'stone';
