@@ -1,4 +1,4 @@
-<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover,interactive-widget=resizes-content"><meta name="theme-color" content="#d7e4c9"><meta name="color-scheme" content="light"><meta name="apple-mobile-web-app-title" content="CapuRex"><meta property="og:title" content="CapuRex"><meta property="og:image" content="https://capurex.lalibertadmovil.workers.dev/art/brand/capurex-logo.jpg?v=109"><title>CapuRex</title><link rel="icon" type="image/png" href="/art/brand/capurex-192.png?v=109"><link rel="apple-touch-icon" href="/art/brand/capurex-192.png?v=109"><link rel="stylesheet" href="styles.css?v=20261215-capurex-238"><style>
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover,interactive-widget=resizes-content"><meta name="theme-color" content="#d7e4c9"><meta name="color-scheme" content="light"><meta name="apple-mobile-web-app-title" content="CapuRex"><meta property="og:title" content="CapuRex"><meta property="og:image" content="https://capurex.lalibertadmovil.workers.dev/art/brand/capurex-logo.jpg?v=109"><title>CapuRex</title><link rel="icon" type="image/png" href="/art/brand/capurex-192.png?v=109"><link rel="apple-touch-icon" href="/art/brand/capurex-192.png?v=109"><link rel="stylesheet" href="styles.css?v=20261215-capurex-239"><style>
 /* A matched pair: fixed hit boxes, mirrored art and an equal distance from each edge. */
 #game .world .edge-move{width:44px;height:44px;min-width:44px;min-height:44px;top:68%;padding:0}
 #game .world #moveLeft{left:max(0px,calc(env(safe-area-inset-left,0px) - 6px));justify-items:start}
@@ -385,9 +385,85 @@ button#gameAppleCount:hover{filter:brightness(.96)}
 #creation:not([data-startup="adopt"]):not([data-startup="return"]) #start{display:none!important}
 #creation[data-startup="loading"] #welcomeShortcut{display:none!important}
 #creation:not([data-startup="adopt"]) #bootStatus{margin:0;padding:16px 10px;text-align:center}
+/* Returning players get a game cover, never the setup or install form. */
+#creation:not([data-startup="adopt"]):not([hidden]){
+ position:relative;isolation:isolate;box-sizing:border-box;min-height:100vh;min-height:var(--dino-app-height,100dvh);max-height:100dvh;overflow:auto;
+ margin:0;padding:max(24px,env(safe-area-inset-top)) 24px max(26px,env(safe-area-inset-bottom));
+ display:flex;flex-direction:column;justify-content:center;align-items:center;gap:0;
+ background:#102f29;color:#f8efd9;
+}
+.caporex-cover{display:none;pointer-events:none}
+#creation:not([data-startup="adopt"]) .caporex-cover{display:block;position:absolute;inset:0;width:100%;height:100%;z-index:-1}
+#creation:not([data-startup="adopt"]) :is(.start-brand,.start-form){position:relative;width:min(100%,360px);max-width:100%}
+#creation:not([data-startup="adopt"]) .start-brand{margin:0 auto 20px;display:grid;justify-items:center;gap:11px;text-align:center;padding:0;background:none;box-shadow:none;border:0}
+#creation:not([data-startup="adopt"]) .brand-mark{width:64px;height:64px;border-radius:20px;box-shadow:0 12px 30px #06272185;display:block}
+#creation:not([data-startup="adopt"]) .brand{font-size:clamp(34px,10.5vw,52px);line-height:1;letter-spacing:-.045em;color:#ffefd3;text-shadow:0 4px 15px #0828207a}
+#creation:not([data-startup="adopt"]) :is(.start-brand small,.start-foot,#welcomeShortcut){display:none!important}
+#creation[data-app-entry="android"] #welcomeShortcut{display:none!important}
+#creation:not([data-startup="adopt"]) .start-form{
+ margin:0;padding:0;background:none;border:0;box-shadow:none;
+ display:grid;place-items:center;gap:14px
+}
+#creation[data-startup="return"] #preview{
+ display:grid;place-items:center;padding:0;position:relative;isolation:isolate;
+ width:clamp(166px,52vw,205px);height:clamp(142px,25vh,192px);max-width:100%;overflow:visible;
+ background:none;border:0;margin:0 auto 6px;box-shadow:none;
+}
+#creation[data-startup="return"] #preview::before{
+ content:"";position:absolute;inset:4px 9px 10px;border-radius:50%;
+ background:radial-gradient(ellipse,#e1ac5c7d,#7e965b45 48%,transparent 73%);z-index:-1;
+}
+#creation[data-startup="return"] #preview::after{
+ content:"";position:absolute;left:15%;right:15%;bottom:7px;height:15px;
+ background:radial-gradient(ellipse,#071e17aa,transparent 71%);z-index:-1
+}
+#creation[data-startup="return"] #preview canvas{width:clamp(144px,47vw,190px);height:auto;max-height:100%;object-fit:contain;filter:drop-shadow(0 8px 11px #08271d64)}
+#creation:not([data-startup="adopt"]):not([data-startup="return"]) #preview{display:none!important}
+#creation:not([data-startup="adopt"]) :is(#start,#bootRetry){
+ width:100%;margin:0;min-height:57px;padding:12px 18px;font-size:clamp(15px,4.7vw,19px);font-weight:850;
+ border:1px solid #fff4bf;border-radius:17px;color:#213b2c;
+ background:linear-gradient(180deg,#f8e3a8,#e8ba64);
+ box-shadow:0 3px 0 #9c743e,0 12px 31px #051e1b8c;letter-spacing:0;white-space:normal;overflow-wrap:anywhere
+}
+#creation:not([data-startup="adopt"]) :is(#start,#bootRetry):focus-visible{outline:2px solid #fff;outline-offset:4px}
+#creation:not([data-startup="adopt"]) :is(#bootStatus,#capurexTransferMessage){font-size:15px;line-height:1.55;color:#f6ead3;text-align:center;text-wrap:pretty}
+#creation:not([data-startup="adopt"]) #capurexTransfer{width:100%;padding:12px 15px;background:#133e34dc;border:1px solid #e8c68a46;border-radius:14px;color:#f9edce}
+#creation:not([data-startup="adopt"]) #capurexTransferFormer{color:#f9dda0}
+@media (max-height:540px){
+ #creation:not([data-startup="adopt"]):not([hidden]){padding-top:16px;padding-bottom:16px}
+ #creation:not([data-startup="adopt"]) .start-brand{margin-bottom:10px}
+ #creation:not([data-startup="adopt"]) .brand-mark{width:43px;height:43px;border-radius:12px}
+ #creation[data-startup="return"] #preview{height:105px;width:132px}
+}
 </style>
 </head><body>
 <section id="creation" class="screen" data-startup="loading">
+ <svg class="caporex-cover" viewBox="0 0 480 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
+<defs>
+ <linearGradient id="cover-sky" x2="0" y2="1"><stop stop-color="#153c37"/><stop offset=".50" stop-color="#387160"/><stop offset="1" stop-color="#102f29"/></linearGradient>
+ <radialGradient id="cover-sun"><stop stop-color="#f6ca83" stop-opacity=".48"/><stop offset="1" stop-color="#eacc87" stop-opacity="0"/></radialGradient>
+ <linearGradient id="cover-hill" x2="0" y2="1"><stop stop-color="#83a479"/><stop offset="1" stop-color="#345e48"/></linearGradient>
+ <linearGradient id="cover-floor" x2="0" y2="1"><stop stop-color="#284e3b"/><stop offset="1" stop-color="#0d2823"/></linearGradient>
+ <linearGradient id="cover-path" x2="0" y2="1"><stop stop-color="#ac9664" stop-opacity=".58"/><stop offset="1" stop-color="#564d34" stop-opacity="0"/></linearGradient>
+ <radialGradient id="cover-edge"><stop offset=".42" stop-color="#122620" stop-opacity="0"/><stop offset="1" stop-color="#09251f" stop-opacity=".61"/></radialGradient>
+ <g id="cover-pine"><path d="M-3 5h6v-103h-6z"/><path d="m0-130 21 41-9-1 16 31-12-2 23 34C20-18-22-17-40-26l22-34-12 1 17-31-9 1z"/></g>
+ <g id="cover-fern"><path d="M0 0Q-1-32 31-58 M0-1Q-9-27-33-34 M0-1Q-1-14 25-16" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M5-20Q26-47 34-32Q24-20 5-20m7-16q5-20 26-18-6 15-26 18m-14 22q-5-27-26-33-2 19 26 33m9 6q12-19 28-10Q23-6 7-8m-11 0q-17-16-30-10Q-28-4-4-8" fill="currentColor"/></g>
+</defs>
+<path fill="url(#cover-sky)" d="M0 0h480v900H0z"/><ellipse cx="241" cy="374" rx="270" ry="265" fill="url(#cover-sun)"/>
+<path fill="#8faf8e" opacity=".19" d="M0 351Q64 326 130 343t135-3q91-19 215 26v43H0zM0 432q92-30 170-9t162-4q76-15 148 5v33H0z"/>
+<path fill="#487662" d="M0 554C42 534 69 456 107 460c29 3 39 47 68 55 31 8 53-40 96-84 33-34 56 19 90 43 41 28 63 18 119-14v217H0z"/>
+<path fill="url(#cover-hill)" d="M0 568q40-43 92-47c48-3 88 43 134 34 52-10 87-47 129-45 47 2 78 22 125 17v139H0z"/>
+<path fill="#315c45" d="M0 597q68-33 113-13 67 30 130 5 129-65 237 7v158H0z"/>
+<g fill="#295141" opacity=".93"><use href="#cover-pine" transform="translate(40 632) scale(1.05)"/><use href="#cover-pine" transform="translate(77 614) scale(.62)"/><use href="#cover-pine" transform="translate(112 622) scale(.39)"/><use href="#cover-pine" transform="translate(412 636) scale(.82)"/><use href="#cover-pine" transform="translate(445 637) scale(1.12)"/><use href="#cover-pine" transform="translate(469 640) scale(.77)"/></g>
+<path fill="url(#cover-floor)" d="M0 638q113-31 215-3 89-25 265-6v271H0z"/>
+<path fill="url(#cover-path)" d="M232 623q-61 36 34 77 63 28 18 77L160 900h211q35-79 7-125-30-49-91-77-77-38-43-74z"/>
+<path fill="#134031" d="M0 592q30 10 54 46c29 44 31 89 54 159 13 40 37 63 64 103H0zM480 572q-53 45-60 123-7 91-84 205h144z"/>
+<g color="#487650"><use href="#cover-fern" transform="translate(33 770) scale(1.35)"/><use href="#cover-fern" transform="translate(458 759) scale(-1.32 1.32)"/><use href="#cover-fern" transform="translate(77 841) scale(.99)"/><use href="#cover-fern" transform="translate(425 873) scale(-1.72 1.72)"/></g>
+<g color="#316653"><use href="#cover-fern" transform="translate(2 859) scale(1.89)"/><use href="#cover-fern" transform="translate(473 899) scale(-1.96 1.96)"/></g>
+<g fill="#f3cb79" opacity=".64"><circle cx="78" cy="339" r="2"/><circle cx="97" cy="381" r="1.2"/><circle cx="396" cy="324" r="1.7"/><circle cx="418" cy="368" r="1"/><circle cx="62" cy="709" r="2"/><circle cx="90" cy="745" r="1.1"/><circle cx="405" cy="748" r="2"/><circle cx="381" cy="720" r="1.1"/></g>
+<path fill="url(#cover-edge)" d="M0 0h480v900H0z"/>
+</svg>
+
  <div class="start-brand"><img class="brand-mark" src="/art/brand/capurex-192.png?v=109" width="43" height="43" alt=""><div><div class="brand">CapuRex</div><small>UN COMPAÑERO PARA TODA LA VIDA</small></div></div>
  <div class="start-copy"><h1>Tu historia comienza aquí</h1><p>Adopta a tu mascota, cuídala cada día y cread recuerdos juntos.</p></div>
  <div class="start-form">
@@ -395,8 +471,8 @@ button#gameAppleCount:hover{filter:brightness(.96)}
   <label>¿Cómo se llamará tu mascota?<input id="nameInput" disabled maxlength="16" value="Dino" placeholder="Escribe su nombre"></label>
   <div class="pick"><span>Elige tu compañero</span><button class="choice selected" disabled data-sex="macho">♂ Macho</button><button class="choice" disabled data-sex="hembra">♀ Hembra</button></div>
   <div class="pick"><span>Elige su color</span><div id="colors"><button class="swatch selected" disabled data-color="#69bd70" style="--c:#69bd70" aria-label="Verde"></button><button class="swatch" disabled data-color="#68b7d9" style="--c:#68b7d9" aria-label="Azul"></button><button class="swatch" disabled data-color="#e7a65d" style="--c:#e7a65d" aria-label="Naranja"></button><button class="swatch" disabled data-color="#b68bd8" style="--c:#b68bd8" aria-label="Lila"></button><button class="swatch" disabled data-color="#e58eaa" style="--c:#e58eaa" aria-label="Rosa"></button><button type="button" class="swatch" disabled data-color="#bb4658" style="--c:#bb4658" aria-label="Rojo cereza"></button><button type="button" class="swatch" disabled data-color="#f3869d" style="--c:#f3869d" aria-label="Rosa coral"></button><button type="button" class="swatch" disabled data-color="#63c7a2" style="--c:#63c7a2" aria-label="Verde menta"></button><button type="button" class="swatch" disabled data-color="#e6bb43" style="--c:#e6bb43" aria-label="Amarillo miel"></button><button type="button" class="swatch" disabled data-color="#e9dfd4" style="--c:#e9dfd4" aria-label="Blanco perla"></button><button type="button" class="swatch" disabled data-color="#575868" style="--c:#575868" aria-label="Gris carbón"></button><button type="button" class="swatch" disabled data-color="#809c4b" style="--c:#809c4b" aria-label="Verde musgo"></button><button type="button" class="swatch" disabled data-color="#a874cf" style="--c:#a874cf" aria-label="Lila"></button><button type="button" class="swatch" disabled data-color="#559cce" style="--c:#559cce" aria-label="Azul laguna"></button></div></div>
-  <div class="preview" id="preview"><canvas id="previewSprite" width="160" height="144" role="img" aria-label="Vista previa de Dino"></canvas></div>
   </div>
+  <div class="preview" id="preview"><canvas id="previewSprite" width="160" height="144" role="img" aria-label="Vista previa de Dino"></canvas></div>
   <button id="start" class="primary" type="button" disabled>✨ Comenzar aventura</button>
   <aside id="capurexTransfer" class="capurex-transfer" hidden>
    <p id="capurexTransferMessage" role="status"></p>
@@ -867,8 +943,10 @@ button#gameAppleCount:hover{filter:brightness(.96)}
  <small id="dinoVoiceStatus" role="status"></small>
 </section></div><form class="live-chat-panel" id="privateChatForm"><input id="privateChatText" enterkeyhint="send" aria-label="Mensaje privado" aria-describedby="privateDraftHint" maxlength="180" autocomplete="off" placeholder="Mensaje privado…"><button type="submit" id="privateChatSend">Enviar</button></form></div><div class="plaza-chat-overlay" role="dialog" aria-modal="true" aria-label="Chat general" id="plazaChatOverlay" hidden><div class="plaza-chat-head"><b>💬 Chat general · <span id="plazaWorld">Plaza online</span></b><button id="plazaClose" aria-label="Cerrar chat">✕</button></div><div class="capu-chat-body"><nav class="chat-mode-switch" aria-label="Tipo de chat"><strong>General</strong><button type="button" id="openPrivateChat">🔒 Ir al chat privado <b id="chatPrivateBadge" class="chat-unread-badge" aria-hidden="true" hidden></b></button></nav><p class="chat-notices-link">El chat general es de tu mundo. <button id="chatOpenPreferences" type="button">Ajustar avisos</button></p><div class="chat-log visible" id="chatLog" aria-live="polite"></div><small id="countryChatTyping" class="dino-chat-typing" hidden></small><small id="countryChatStatus" class="country-chat-status" role="status" aria-live="polite"></small></div><div class="live-chat-panel" id="liveChatPanel"><input id="liveText" enterkeyhint="send" aria-label="Mensaje al chat general" maxlength="180" placeholder="Habla con los jugadores…"><button id="liveSend" type="button" disabled>Enviar</button></div></div></div><script>
 (()=>{
+ const qs=new URLSearchParams(location.search);
+ if(qs.get('apkDemo')==='1')document.getElementById('creation').dataset.appEntry='android';
  const start=document.getElementById('start'),status=document.getElementById('bootStatus'),retry=document.getElementById('bootRetry');
- const moduleURL='./src/game.js?v=20261215-capurex-238';
+ const moduleURL='./src/game.js?v=20261215-capurex-239';
  const tgURL='https://telegram.org/js/telegram-web-app.js?62';
  const cdn='https://cdn.jsdelivr.net/npm/phaser@3.90.0/dist/phaser.min.js';
  const integrity='sha384-AvQiDMZAVLda3VtAoU5MCfBz8pzXhteb2CiUJeKBmPlWzpXj1uJ96Km11+YuFNu/';
