@@ -5,6 +5,23 @@ import {registerRexGaitMask} from './rex-gait-mask-registration-qa.js';
 import {draftRexCareAnchor} from './rex-care-mask-drafts.js';
 // Full-catalog draft builder. Every frame is independently sampled and carries
 // its source anchor and confidence diagnostics. No draft is production-approved.
+// Baby drinking cycle: frame 42 has the near eyelid closed. Do not recolor
+// the eyelid, pupil, sclera or reflections as iris.
+function refineBabyDrinkEyes(art,mask,age,frame){
+ if(age!==0||frame<40||frame>43)return mask;
+ const near=[[92,77,11,7],[92,81,11,7],[93,79,12,9],[91,75,11,8]][frame-40];
+ const far=[[116,63,4,8],[117,68,4,8],[118,64,5,8],[116,61,4,8]][frame-40];
+ const inside=(x,y,[cx,cy,rx,ry])=>((x-cx)/rx)**2+((y-cy)/ry)**2<=1;
+ for(let y=0;y<144;y++)for(let x=0;x<160;x++){
+  const i=(y*160+x)*4;if(art[i+3]<8)continue;
+  const n=inside(x+.5,y+.5,near),f=inside(x+.5,y+.5,far);
+  if(!n&&!f){if(mask[i]===5){mask[i]=0;mask[i+3]=0;}continue;}
+  const rr=art[i],gg=art[i+1],bb=art[i+2];
+  const iris=frame!==42&&rr>=95&&rr<=195&&gg>=48&&gg<=143&&rr-gg>=18&&gg-bb>=14&&rr-bb>=40;
+  mask[i]=iris?5:0;mask[i+3]=iris?255:0;
+ }
+ return mask;
+}
 function buildRexDraftAtlas(base,age,sex){
  if(base.width!==960||base.height!==2016)throw Error('Atlas incorrecto');
  const w=960,h=2016,g=base.getContext('2d',{willReadFrequently:true}),mask=new Uint8ClampedArray(w*h*4),report=[];
@@ -17,6 +34,7 @@ function buildRexDraftAtlas(base,age,sex){
   const art=frame(f),anchor=anchorOf(f),ref=anchors.get(anchor),registered=f===anchor?null:registerRexGaitMask(ref.art,ref.mask,art,age),m=registered?registered.mask:ref.mask.slice();
   // Closed eyes during sleeping poses are not assigned an iris mask.
   if(anchor===32)for(let i=0;i<m.length;i+=4)if(m[i]===5){m[i]=0;m[i+3]=0}
+  refineBabyDrinkEyes(art,m,age,f);
   const counts=validateRexZoneMask(art,m,160,144),p={skin:'#20b6aa',crest:'#df3a35',spots:'#382932',belly:'#f5df25',eyes:'#945bd4'},a=auditRexZoneChange(art,applyRexZonePalette(art,m,160,144,p),m,p);
   let solid=0;for(let i=3;i<art.length;i+=4)if(art[i]>=8)solid++;
   const assigned=Object.values(counts).reduce((n,c)=>n+c,0);
