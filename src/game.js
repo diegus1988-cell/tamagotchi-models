@@ -4896,24 +4896,57 @@ function paintWardrobeHat(c,x,y,{sleep=false,front=false,age=0}={}){
  oval(-4,-13,6.9,6.6,'#733e4d');oval(-4.2,-14,5.8,5.5,'#edd3aa');oval(-6.1,-15.7,2,1.3,'#fff0cc');
  c.restore();
 }
-function paintWardrobeCoat(c,x,y,{sleep=false,front=false,age=0}={}){
- const u=sleep?.74:age===0?.84:1;
- c.save();c.translate(x,y);c.scale(u,sleep?u*.82:u);
+function wardrobeTorso(pixels,{sleep=false,front=false,crouched=false,age=0}={}){
+ const solid=(x,y)=>pixels[(y*160+x)*4+3]>145;
+ const center=(sleep?[58,59,61,61]:front||crouched?[80,80,80,80]:[68,82,84,82])[age]??82;
+ const min=sleep?17:front||crouched?[91,92,88,89][age]:[78,60,56,60][age],max=sleep?62:front||crouched?114:105;
+ const starts=[];
+ for(let x=center-6;x<=center+6;x+=3){
+  for(let y=min;y<max;y++)if(solid(x,y)&&solid(x,y+3)&&solid(x,y+6)){starts.push(y);break;}
+ }
+ if(starts.length<3)return null;
+ starts.sort((u,v)=>u-v);
+ const y=starts[Math.floor(starts.length/2)];
+ let x=center,u=front||crouched?[.82,.89,.93,.96][age]:sleep?[.85,.89,.97,.99][age]:[.86,.98,1.02,1.02][age];
+ if(front||crouched){
+  const row=Math.min(114,y+10);let lo=center,hi=center;
+  while(lo>center-16&&solid(lo-1,row))lo--;
+  while(hi<center+16&&solid(hi+1,row))hi++;
+  if(hi-lo>=12){x=(lo+hi)*.5;u=Math.max(.79,Math.min(1.09,(hi-lo)/25));}
+ }
+ return {x,y:y+(sleep?11:front||crouched?6:8),u,v:sleep?.65:front||crouched?.81:.91,front:front||crouched,sleep};
+}
+function paintWardrobeCoat(c,fit){
+ const {x,y,u,v,front,sleep}=fit;
+ c.save();c.translate(x,y);c.scale(u,v);
  const {oval,line}=shelterCanvasTools(c);
- const fabric=c.createLinearGradient(-10,-19,23,23);fabric.addColorStop(0,'#8bbfb3');fabric.addColorStop(.44,'#4e8d84');fabric.addColorStop(1,'#234958');
- c.beginPath();c.moveTo(-22,-7);c.quadraticCurveTo(-24,-17,-7,-19);
- c.quadraticCurveTo(4,-25,19,-17);c.quadraticCurveTo(25,-3,23,13);
- c.quadraticCurveTo(8,24,-14,19);c.quadraticCurveTo(-22,16,-22,-7);c.closePath();
- c.fillStyle=fabric;c.fill();c.strokeStyle='#294453';c.lineWidth=1.8;c.stroke();
+ const fabric=c.createLinearGradient(-18,-12,15,20);
+ fabric.addColorStop(0,'#7ba89d');fabric.addColorStop(.28,'#4e8b82');fabric.addColorStop(.68,'#34696c');fabric.addColorStop(1,'#284851');
+ c.beginPath();
+ if(front){
+  c.moveTo(-14,-4);c.quadraticCurveTo(-10,-11,-6,-10);c.quadraticCurveTo(0,-6,6,-10);
+  c.quadraticCurveTo(13,-11,15,-3);c.quadraticCurveTo(10,4,12,16);c.quadraticCurveTo(0,21,-12,16);c.quadraticCurveTo(-10,6,-14,-4);
+ }else{
+  c.moveTo(-23,0);c.bezierCurveTo(-21,-9,-9,-12,7,-10);c.quadraticCurveTo(18,-12,22,-4);
+  c.quadraticCurveTo(17,0,15,5);c.quadraticCurveTo(15,9,17,11);c.quadraticCurveTo(13,17,7,19);c.quadraticCurveTo(2,20,-1,18);
+  c.quadraticCurveTo(-15,19,-18,12);c.quadraticCurveTo(-19,4,-23,0);
+ }
+ c.closePath();c.fillStyle=fabric;c.fill();c.strokeStyle='#213e48';c.lineWidth=1.2;c.stroke();
  c.save();c.clip();
- for(let j=-10;j<=14;j+=7)line([[-22,j+1],[-10,j+4],[2,j+4],[12,j+1],[24,j-1]],'#cee5cc57',1);
+ for(let j=-5;j<=14;j+=7)line([[-22,j+1],[-12,j+3],[0,j+4],[10,j+2],[22,j-1]],'#9cc9ae93',.72);
+ for(let i=0;i<37;i++){
+  const px=(i*17%43)-21,py=(i*13%25)-8;
+  c.fillStyle=i%2?'#bfe0bf34':'#193a433c';c.fillRect(px,py,.9,1.05);
+ }
  c.restore();
- c.beginPath();c.moveTo(-10,-17);c.quadraticCurveTo(2,-12,16,-18);c.lineTo(20,-12);c.quadraticCurveTo(4,-6,-10,-11);c.closePath();c.fillStyle='#ead4aa';c.fill();
- c.beginPath();c.moveTo(-14,-11);c.quadraticCurveTo(-3,-8,-5,9);c.quadraticCurveTo(-10,14,-17,9);c.quadraticCurveTo(-20,-2,-14,-11);c.closePath();
- c.fillStyle='#336877a8';c.fill();c.strokeStyle='#c8dfbe90';c.lineWidth=.9;c.stroke();
- line([[-15,7],[-10,9],[-6,8]],'#1b4658',1.3);
- const fastening=front?1:13;line([[fastening,-10],[fastening+1,16]],'#355560',2.2);
- for(const ty of [-5,3,11]){oval(fastening+1,ty,2.4,2.4,'#d7b87d');oval(fastening+.5,ty-.5,.8,.8,'#fff1c8');}
+ const zip=front?0:12;
+ line([[zip,-5],[zip+(front?0:-2),13]],'#203e49',1.45);
+ for(const ty of [-2,5,12])oval(zip+(front?0:-.5),ty,1.35,1.35,'#d7bd85');
+ if(!sleep){
+  const px=front?-7:-7;
+  c.beginPath();c.moveTo(px-4,9);c.quadraticCurveTo(px+1,7,px+5,9);c.lineTo(px+4,13);c.quadraticCurveTo(px,16,px-4,13);c.closePath();
+  c.fillStyle='#386a6c';c.fill();c.strokeStyle='#7fa99c';c.lineWidth=.68;c.stroke();
+ }
  c.restore();
 }
 // The game atlas and shop preview share the exact same artwork, mask and anchors.
@@ -4923,12 +4956,13 @@ function paintDinoWardrobeLayer(base,pixels,id,n,{age=0,painted=false,madePoses=
  const c=canvas.getContext('2d');c.clearRect(0,0,160,144);
  const sleep=n>=32&&n<=35,front=madePoses&&n>=60&&n<=69,crouched=madePoses&&n>=70;
  const crown=wardrobeCrown(pixels,{sleep,front,fallback:!painted});
- if(!crown)return canvas;
- if(id==='wool_hat')paintWardrobeHat(c,crown.x,crown.y,{sleep,front,age});
+ if(id==='wool_hat'){
+  if(crown)paintWardrobeHat(c,crown.x,crown.y,{sleep,front,age});
+ }
  if(id==='winter_coat'){
-  const tx=sleep?crown.x-29:front?crown.x:crouched?crown.x-10:crown.x-(painted?23:22);
-  const ty=sleep?crown.y+15:front?crown.y+65:crouched?crown.y+62:Math.min(102,crown.y+(painted?66:76));
-  paintWardrobeCoat(c,tx,ty,{sleep,front,age});
+  const fit=wardrobeTorso(pixels,{sleep,front,crouched,age});
+  if(!fit)return canvas;
+  paintWardrobeCoat(c,fit);
   c.save();c.globalCompositeOperation='destination-in';c.drawImage(base,x,y,160,144,0,0,160,144);c.restore();
  }
  return canvas;
@@ -15549,7 +15583,7 @@ function mountDinoSharedPlaza(scene){
   if(edge<.18)continue;
   const py=y+10+edge*9;g.fillStyle(i%2?0xa4896a:0xc2a77e,.95);g.fillRoundedRect(px,py,12,5,2);
  }
- for(const [x,side] of [[left+17,-1],[mid+114,1],[right-68,1]]){
+ for(const [x,side] of [[left+17,-1],[mid+114,1]]){
   g.fillStyle(0x455b3b,.3);g.fillEllipse(x,y-4,38,10);
   g.fillStyle(0x6a543e);g.fillRoundedRect(x-4,y-87,8,83,4);
   g.fillStyle(0xc69e67);g.fillRoundedRect(x-2,y-87,4,79,2);
@@ -17980,7 +18014,7 @@ function paintCatalogDino(c,sku){
   if(has('winter_coat')){
    const layer=document.createElement('canvas');layer.width=160;layer.height=144;
    const overlay=layer.getContext('2d');
-   paintWardrobeCoat(overlay,crown.x-(painted?23:22),Math.min(102,crown.y+(painted?66:76)),{age});
+   const fit=wardrobeTorso(image.data,{age});if(fit)paintWardrobeCoat(overlay,fit);
    overlay.globalCompositeOperation='destination-in';overlay.drawImage(src,0,0);
    ctx.drawImage(layer,0,0);
   }
