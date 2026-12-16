@@ -5,6 +5,9 @@ on:
     paths:
       - '.github/workflows/rex-mask-browser-qa.yml'
       - 'scripts/rex-mask-browser-qa.mjs'
+      - 'scripts/rex-backpack-wardrobe-qa.mjs'
+      - 'scripts/rex-room-inventory-qa.mjs'
+      - 'scripts/rex-nursery-inventory-qa.mjs'
   workflow_dispatch:
 permissions:
   contents: read
@@ -24,7 +27,22 @@ jobs:
           /tmp/rex-browser/node_modules/.bin/playwright install chromium --with-deps
           mkdir -p node_modules
           ln -s /tmp/rex-browser/node_modules/playwright node_modules/playwright
+      - name: Verify nursery, furniture and wardrobe data
+        run: |
+          node scripts/rex-nursery-inventory-qa.mjs
+          node scripts/rex-room-inventory-qa.mjs
+          node scripts/rex-live-wardrobe-qa.mjs
+      - name: Render all wardrobe combinations
+        run: node scripts/rex-backpack-wardrobe-qa.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: rex-backpack-draft
+          path: rex-backpack-report/
+          if-no-files-found: warn
+          retention-days: 7
       - name: Render and audit actual eight variants
+        if: always()
         run: node scripts/rex-mask-browser-qa.mjs
       - uses: actions/upload-artifact@v4
         if: always()
