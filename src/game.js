@@ -12934,12 +12934,21 @@ $('#jumpToPlotInbox')?.addEventListener('click',()=>{
 document.addEventListener('visibilitychange',()=>{if(document.hidden)resetPlotSeen();else if(friendInboxOpen())watchVisiblePlotRows();});
 // Keep temporary props separate from the player's saved furniture layout.
 function chooseRexRoomPropSlot(preferred,halfWidth,floor,obstacles,left=1330,right=1870){
- const min=left+halfWidth,max=right-halfWidth,start=Math.max(min,Math.min(max,preferred)),candidates=[start];
- for(let d=24;d<=right-left;d+=24){if(start-d>=min)candidates.push(start-d);if(start+d<=max)candidates.push(start+d);}
- candidates.push(min,max);
- const cost=x=>obstacles.reduce((n,o)=>Math.abs(floor-o.y)>o.halfHeight+28?n:n+Math.max(0,halfWidth+o.halfWidth+7-Math.abs(x-o.x)),0);
+ const min=left+halfWidth,max=right-halfWidth;
+ if(min>max)return (left+right)/2;
+ const clamp=x=>Math.max(min,Math.min(max,x));
+ const start=clamp(Number.isFinite(preferred)?preferred:(min+max)/2);
+ const active=obstacles.filter(o=>Number.isFinite(o.x)&&Number.isFinite(o.y)&&o.halfWidth>=0&&o.halfHeight>=0&&Math.abs(floor-o.y)<=o.halfHeight+28);
+ // The overlap cost is piecewise linear: examine every breakpoint, including
+ // narrow gaps between furniture, instead of stepping over them in 24px jumps.
+ const candidates=[start,min,max];
+ for(const o of active){
+  const reach=halfWidth+o.halfWidth+7;
+  candidates.push(clamp(o.x-reach),clamp(o.x),clamp(o.x+reach));
+ }
+ const cost=x=>active.reduce((n,o)=>n+Math.max(0,halfWidth+o.halfWidth+7-Math.abs(x-o.x)),0);
  let best=start,score=cost(start);
- for(const x of candidates){const next=cost(x);if(next<score){best=x;score=next;}if(score===0)break;}
+ for(const x of candidates){const next=cost(x);if(next<score||next===score&&Math.abs(x-start)<Math.abs(best-start)){best=x;score=next;}}
  return best;
 }
 function rexRoomPropSlots(scene,hasNest,hasGift){
