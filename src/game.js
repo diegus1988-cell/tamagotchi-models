@@ -13723,12 +13723,29 @@ function removePeerAtlas(scene,key){
  for(const tex of [key+'-ride',key])if(scene.textures.exists(tex))scene.textures.remove(tex);
  scene.peerRexAtlases?.delete(key);
 }
+// Reclaim only a remote atlas whose owners are all off-screen.
+// The visible players' textures and animation registrations stay intact.
+function rexReclaimablePeerAtlas(keys,peers){
+ for(const key of keys){
+  if(!peers.some(p=>p.key===key&&p.visible))return key;
+ }
+ return null;
+}
+function rexRemoteWheelAngle(previous,distance,face,radius,scale){
+ const old=Number.isFinite(previous)?previous:0;
+ if(!Number.isFinite(distance)||Math.abs(distance)>=95||!Number.isFinite(scale)||scale<=0||!Number.isFinite(radius)||radius<=0)return old;
+ return ((old+distance*(face<0?-1:1)*180/Math.PI/(radius*scale)+180)%360+360)%360-180;
+}
 function getPeerRexAtlas(scene,look,art){
  if(scene.textures.exists(look.key))return look.key;
  const bound=scene.peerRexAtlases??=new Set();
  if(bound.size>=6){
-  const used=new Set(Object.values(peerSprites).map(p=>p.key));
-  for(const key of bound)if(!used.has(key)){removePeerAtlas(scene,key);break;}
+  const peers=Object.values(peerSprites);
+  const key=rexReclaimablePeerAtlas(bound,peers.map(p=>({key:p.key,visible:p.sprite.visible})));
+  if(key){
+   for(const p of peers)if(p.key===key){p.sprite.anims.stop();p.sprite.setTexture('dino',0);p.key='dino';p.rexRetryAt=0;}
+   removePeerAtlas(scene,key);
+  }
  }
  if(bound.size>=6)return '';
  const w=160,h=144,cols=6,rows=14,tex=scene.textures.createCanvas(look.key,cols*w,rows*h);
@@ -13756,13 +13773,13 @@ function warmPeerRex(scene,p){
  if(!p||p.artPending||p.key===p.look.key||performance.now()<(p.rexRetryAt??0))return;
  const look=p.look;p.artPending=true;
  Promise.all([requestRexArt(look.stage,look.variant),requestRexPoses()]).then(([art])=>{
-  if(!art||sceneRef!==scene||peerSprites[p.uid]!==p||!p.sprite.active||p.look.key!==look.key)return;
+  if(!art||sceneRef!==scene||peerSprites[p.uid]!==p||!p.sprite.active||!p.sprite.visible||p.look.key!==look.key)return;
   const key=getPeerRexAtlas(scene,look,art);if(!key)return;
   const old=p.key;p.key=key;p.sprite.anims.stop();p.sprite.setTexture(key,0).clearTint();
   if(old!=='dino'&&old!==key&&!Object.values(peerSprites).some(v=>v.key===old))removePeerAtlas(scene,old);
  }).catch(error=>console.warn('Carga Rex remoto:',error)).finally(()=>{
   p.artPending=false;p.rexRetryAt=performance.now()+3000;
-  if(sceneRef===scene&&peerSprites[p.uid]===p&&p.look.key!==look.key){p.rexRetryAt=0;warmPeerRex(scene,p);}
+  if(sceneRef===scene&&peerSprites[p.uid]===p&&p.sprite.visible&&p.look.key!==look.key){p.rexRetryAt=0;warmPeerRex(scene,p);}
  });
 }
 function livePeerSceneX(peer){
@@ -13802,7 +13819,7 @@ function syncRemoteDinoRide(scene,p,sku){
  if(!sku)return;
  const sprite=p.sprite,r=p.rideArt??=buildDinoRide(scene,sku,sprite,sprite.depth+.1);
  const scale=p.look.scale,face=sprite.flipX?-1:1,meta=DINO_RIDES[sku];
- r.spin=(r.spin+(sprite.x-r.previousX)*face*57.2958/(meta.radius*scale))%360;
+ r.spin=rexRemoteWheelAngle(r.spin,sprite.x-r.previousX,face,meta.radius,scale);
  r.previousX=sprite.x;
  r.deck.setVisible(true).setPosition(sprite.x,sprite.y+dinoForegroundY(sprite)+60*p.look.scale-(meta.radius+(sku==='scooter'?5:3))*scale).setScale(face*scale,scale);
  r.contact?.setVisible(p.state!=='jump');
@@ -16305,7 +16322,7 @@ class ValleyScene extends Phaser.Scene {
    if(wasVisible!==show)p.sprite.setVisible(show);
    p.bubble?.setVisible(show);p.badge?.setVisible(show);if(!show)drawDinoTalkMarker(this,p,false,peerNow);
    if(!show){p.rideArt?.deck.setVisible(false);if(wasVisible)p.sprite.anims.pause();return;}
-   if(!wasVisible){p.sprite.setPosition(targetX,targetY);p.sprite.anims.resume();}
+   if(!wasVisible){p.sprite.setPosition(targetX,targetY);p.sprite.anims.resume();if(p.rideArt)p.rideArt.previousX=targetX;}
    if(p.key!==p.look.key)warmPeerRex(this,p);
    const moving=Math.abs(targetX-p.sprite.x)>3||Math.abs(targetY-p.sprite.y)>3;
    p.sprite.x=Phaser.Math.Linear(p.sprite.x,targetX,.22);p.sprite.y=Phaser.Math.Linear(p.sprite.y,targetY,.28);
@@ -16318,7 +16335,8 @@ class ValleyScene extends Phaser.Scene {
    const mountClip=!riding?'':ride==='scooter'?('scoot-'+(state!=='jump'&&['glide','push','brake'].includes(ridePose)?ridePose:'glide')):
     (ride==='motorbike'?'moto-':'cycle-')+(ridePose==='brake'?'brake':ride==='bike'&&rolling&&state!=='jump'?'pedal':'rest');
    const clip=mountClip&&this.anims.exists(p.key+'-'+mountClip)?p.key+'-'+mountClip:anim;
-   if(p.sprite.anims.currentAnim?.key!==clip)p.sprite.anims.play(clip,true);
+   const safeClip=this.anims.exists(clip)?clip:p.key+'-idle';
+   if(this.anims.exists(safeClip)&&p.sprite.anims.currentAnim?.key!==safeClip)p.sprite.anims.play(safeClip,true);
    syncRemoteDinoRide(this,p,riding?ride:null);
    if(p.key==='dino')p.sprite.setTint(hexColor(p.look.skin));
    p.badge?.setPosition(p.sprite.x,p.sprite.y-66*p.look.scale+dinoForegroundY(p.sprite));
