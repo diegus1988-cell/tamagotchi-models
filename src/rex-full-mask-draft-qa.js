@@ -157,6 +157,22 @@ function rexMaskCoverage(art,mask){
  }
  return {solid,assigned,protectedPixels,unassigned,classifiedCoverage:Math.round(1000*(assigned+protectedPixels)/Math.max(1,solid))/1000};
 }
+// Recover only gaps with two independent, agreeing adjacent poses in
+// the same locomotion cycle. The first-pass maps remain immutable, so
+// uncertain labels cannot grow recursively across frames.
+function recoverBabyCycleConsensus(art,mask,previous,next){
+ let added=0,protectedPixels=0;
+ for(let i=0;i<mask.length;i+=4){
+  if(mask[i+3]||art[i+3]<128||!previous[i+3]||!next[i+3]||previous[i]!==next[i])continue;
+  const id=previous[i];
+  // Eyes and small markings require separate visual anchors; never infer
+  // an iris on a closed eyelid or a spot from movement alone.
+  if(id===3||id===5)continue;
+  mask[i]=id;mask[i+3]=255;
+  if(id===0)protectedPixels++;else added++;
+ }
+ return {added,protectedPixels};
+}
 function buildRexDraftAtlas(base,age,sex){
  if(base.width!==960||base.height!==2016)throw Error('Atlas incorrecto');
  const w=960,h=2016,g=base.getContext('2d',{willReadFrequently:true}),mask=new Uint8ClampedArray(w*h*4),report=[];
@@ -165,8 +181,22 @@ function buildRexDraftAtlas(base,age,sex){
  for(const f of [0,32,60,66,70]){const art=frame(f),m=f===0?draftRexIdleMask(art,age,sex):draftRexSpecialMask(art,age,sex,f);anchors.set(f,{art,mask:m})}
  for(const f of [36,37,40,41]){const art=frame(f),ref=anchors.get(0),initial=registerRexGaitMask(ref.art,ref.mask,art,age).mask;anchors.set(f,{art,mask:draftRexCareAnchor(art,initial,age,sex,f)})}
  function anchorOf(f){if(f>=36&&f<=43)return [36,37,37,36,40,41,40,41][f-36];if(f>=32&&f<=35)return 32;if(f>=60&&f<=63)return 60;if(f>=64&&f<=69)return 66;if(f>=70)return 70;return 0}
+ const motionSeeds=new Map(),motionCycles=[[6,7,8,9,10,11],[48,49,50,51,52,53]];
+ if(age===0)for(const cycle of motionCycles)for(const f of cycle){
+  const art=frame(f),ref=anchors.get(anchorOf(f));
+  motionSeeds.set(f,{art,mask:registerRexGaitMask(ref.art,ref.mask,art,age).mask});
+ }
  for(let f=0;f<84;f++){
-  const art=frame(f),anchor=anchorOf(f),ref=anchors.get(anchor),registered=f===anchor?null:registerRexGaitMask(ref.art,ref.mask,art,age),m=registered?registered.mask:ref.mask.slice();
+  const art=frame(f),anchor=anchorOf(f),ref=anchors.get(anchor);
+  const seed=motionSeeds.get(f),registered=seed||f===anchor?null:registerRexGaitMask(ref.art,ref.mask,art,age);
+  const m=seed?seed.mask.slice():registered?registered.mask:ref.mask.slice();
+  let cycleConsensus={added:0,protectedPixels:0};
+  if(seed){
+   const cycle=motionCycles.find(c=>c.includes(f)),i=cycle.indexOf(f);
+   const p=motionSeeds.get(cycle[(i+cycle.length-1)%cycle.length]),n=motionSeeds.get(cycle[(i+1)%cycle.length]);
+   const before=registerRexGaitMask(p.art,p.mask,art,age).mask,after=registerRexGaitMask(n.art,n.mask,art,age).mask;
+   cycleConsensus=recoverBabyCycleConsensus(art,m,before,after);
+  }
   // Closed eyes during sleeping poses are not assigned an iris mask.
   if(anchor===32)for(let i=0;i<m.length;i+=4)if(m[i]===5){m[i]=0;m[i+3]=255}
   refineBabyDrinkEyes(art,m,age,f);
@@ -178,11 +208,11 @@ function buildRexDraftAtlas(base,age,sex){
   const counts=validateRexZoneMask(art,m,160,144),p={skin:'#20b6aa',crest:'#df3a35',spots:'#382932',belly:'#f5df25',eyes:'#945bd4'},a=auditRexZoneChange(art,applyRexZonePalette(art,m,160,144,p),m,p);
   let solid=0;for(let i=3;i<art.length;i+=4)if(art[i]>=8)solid++;
   const assigned=Object.values(counts).reduce((n,c)=>n+c,0);
-  report.push({frame:f,anchor,tailRefinement,feetRefinement,muzzleRefinement,bellyJoinRefinement,babySkinRefinement,classification,assigned,solid,coverage:Math.round(1000*assigned/Math.max(1,solid))/1000,counts,audit:a});
+  report.push({frame:f,anchor,tailRefinement,feetRefinement,muzzleRefinement,bellyJoinRefinement,babySkinRefinement,cycleConsensus,classification,assigned,solid,coverage:Math.round(1000*assigned/Math.max(1,solid))/1000,counts,audit:a});
   for(let y=0;y<144;y++)mask.set(m.subarray(y*640,(y+1)*640),((Math.floor(f/6)*144+y)*w+f%6*160)*4);
  }
  const cycles=[[0,1,2,3],[6,7,8,9,10,11],[14,15,16,17],[24,25,26,27],[28,29,30,31],[32,33,34,35],[36,37,38,39],[40,41,42,43],[44,45,46,47],[48,49,50,51,52,53],[54,55,56,57],[66,67,68,69],[70,71,72,73],[78,79,80,81]];
  const transitions=[];for(const cycle of cycles)for(let i=0;i<cycle.length;i++){const a=report[cycle[i]],b=report[cycle[(i+1)%cycle.length]];const changes={};for(const zone of Object.keys(a.counts)){const x=a.counts[zone]/Math.max(a.solid,1),y=b.counts[zone]/Math.max(b.solid,1);changes[zone]=Math.round(1000*Math.abs(x-y))/1000;}transitions.push({from:a.frame,to:b.frame,changes,review:Object.entries(changes).filter(([z,n])=>n>(z==='eyes'?.015:.075)).map(([z])=>z)});}
  return {mask,report,transitions};
 }
-export {buildRexDraftAtlas,refineRexBellyJoin,refineBabySkinGaps,rexMaskCoverage};
+export {buildRexDraftAtlas,refineRexBellyJoin,refineBabySkinGaps,rexMaskCoverage,recoverBabyCycleConsensus};
