@@ -1,0 +1,572 @@
+{
+  "status": "draft-not-approved",
+  "summary": {
+    "frames": 32,
+    "outsideChanges": 0,
+    "alphaChanges": 0,
+    "sleepIrisProtected": 8,
+    "missingVisibleIris": 0
+  },
+  "report": [
+    {
+      "age": 0,
+      "sex": "macho",
+      "frames": [
+        {
+          "frame": 32,
+          "counts": {
+            "skin": 2638,
+            "crest": 791,
+            "spots": 39,
+            "belly": 522,
+            "eyes": 0
+          },
+          "audit": {
+            "changed": 3990,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          },
+          "visibleIrisExpected": false
+        },
+        {
+          "frame": 60,
+          "counts": {
+            "skin": 1735,
+            "crest": 347,
+            "spots": 114,
+            "belly": 473,
+            "eyes": 123
+          },
+          "audit": {
+            "changed": 2792,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          },
+          "visibleIrisExpected": true
+        },
+        {
+          "frame": 66,
+          "counts": {
+            "skin": 2331,
+            "crest": 330,
+            "spots": 22,
+            "belly": 947,
+            "eyes": 147
+          },
+          "audit": {
+            "changed": 3777,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          },
+          "visibleIrisExpected": true
+        },
+        {
+          "frame": 70,
+          "counts": {
+            "skin": 2234,
+            "crest": 315,
+            "spots": 159,
+            "belly": 467,
+            "eyes": 95
+          },
+          "audit": {
+            "changed": 3270,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          },
+          "visibleIrisExpected": true
+        }
+      ]
+    },
+    {
+      "age": 0,
+      "sex": "hembra",
+      "frames": [
+        {
+          "frame": 32,
+          "counts": {
+            "skin": 2629,
+            "crest": 790,
+            "spots": 44,
+            "belly": 522,
+            "eyes": 0
+          },
+          "audit": {
+            "changed": 3985,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          },
+          "visibleIrisExpected": false
+        },
+        {
+          "frame": 60,
+          "counts": {
+            "skin": 1938,
+            "crest": 413,
+            "spots": 80,
+            "belly": 474,
+            "eyes": 121
+          },
+          "audit": {
+            "changed": 3026,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          },
+          "visibleIrisExpected": true
+        },
+        {
+          "frame": 66,
+          "counts": {
+            "skin": 2337,
+            "crest": 384,
+            "spots": 28,
+            "belly": 947,
+            "eyes": 152
+          },
+          "audit": {
+            "changed": 3848,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          },
+          "visibleIrisExpected": true
+        },
+        {
+          "frame": 70,
+          "counts": {
+            "skin": 2356,
+            "crest": 348,
+            "spots": 147,
+            "belly": 467,
+            "eyes": 88
+          },
+          "audit": {
+            "changed": 3406,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          },
+          "visibleIrisExpected": true
+        }
+      ]
+    },
+    {
+      "age": 1,
+      "sex": "macho",
+      "frames": [
+        {
+          "frame": 32,
+          "counts": {
+            "skin": 3106,
+            "crest": 914,
+            "spots": 28,
+            "belly": 604,
+            "eyes": 0
+          },
+          "audit": {
+            "changed": 4652,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          },
+          "visibleIrisExpected": false
+        },
+        {
+          "frame": 60,
+          "counts": {
+            "skin": 1931,
+            "crest": 249,
+            "spots": 150,
+            "belly": 624,
+            "eyes": 126
+          },
+          "audit": {
+            "changed": 3080,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          },
+          "visibleIrisExpected": true
+        },
+        {
+          "frame": 66,
+          "counts": {
+            "skin": 1912,
+            "crest": 241,
+            "spots": 14,
+            "belly": 867,
+            "eyes": 98
+          },
+          "audit": {
+            "changed": 3132,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          },
+          "visibleIrisExpected": true
+        },
+        {
+          "frame": 70,
+          "counts": {
+            "skin": 2210,
+            "crest": 244,
+            "spots": 185,
+            "belly": 630,
+            "eyes": 98
+          },
+          "audit": {
+            "changed": 3367,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          },
+          "visibleIrisExpected": true
+        }
+      ]
+    },
+    {
+      "age": 1,
+      "sex": "hembra",
+      "frames": [
+        {
+          "frame": 32,
+          "counts": {
+            "skin": 3125,
+            "crest": 904,
+            "spots": 30,
+            "belly": 604,
+            "eyes": 0
+          },
+          "audit": {
+            "changed": 4663,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          },
+          "visibleIrisExpected": false
+        },
+        {
+          "frame": 60,
+          "counts": {
+            "skin": 1902,
+            "crest": 246,
+            "spots": 147,
+            "belly": 609,
+            "eyes": 117
+          },
+          "audit": {
+            "changed": 3021,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          },
+          "visibleIrisExpected": true
+        },
+        {
+          "frame": 66,
+          "counts": {
+            "skin": 1895,
+            "crest": 237,
+            "spots": 13,
+            "belly": 846,
+            "eyes": 89
+          },
+          "audit": {
+            "changed": 3080,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          },
+          "visibleIrisExpected": true
+        },
+        {
+          "frame": 70,
+          "counts": {
+            "skin": 2170,
+            "crest": 241,
+            "spots": 182,
+            "belly": 616,
+            "eyes": 88
+          },
+          "audit": {
+            "changed": 3297,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          },
+          "visibleIrisExpected": true
+        }
+      ]
+    },
+    {
+      "age": 2,
+      "sex": "macho",
+      "frames": [
+        {
+          "frame": 32,
+          "counts": {
+            "skin": 2906,
+            "crest": 864,
+            "spots": 11,
+            "belly": 516,
+            "eyes": 0
+          },
+          "audit": {
+            "changed": 4297,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          },
+          "visibleIrisExpected": false
+        },
+        {
+          "frame": 60,
+          "counts": {
+            "skin": 2335,
+            "crest": 265,
+            "spots": 127,
+            "belly": 629,
+            "eyes": 116
+          },
+          "audit": {
+            "changed": 3472,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          },
+          "visibleIrisExpected": true
+        },
+        {
+          "frame": 66,
+          "counts": {
+            "skin": 2124,
+            "crest": 255,
+            "spots": 16,
+            "belly": 864,
+            "eyes": 102
+          },
+          "audit": {
+            "changed": 3361,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          },
+          "visibleIrisExpected": true
+        },
+        {
+          "frame": 70,
+          "counts": {
+            "skin": 2695,
+            "crest": 292,
+            "spots": 115,
+            "belly": 627,
+            "eyes": 100
+          },
+          "audit": {
+            "changed": 3829,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          },
+          "visibleIrisExpected": true
+        }
+      ]
+    },
+    {
+      "age": 2,
+      "sex": "hembra",
+      "frames": [
+        {
+          "frame": 32,
+          "counts": {
+            "skin": 2916,
+            "crest": 861,
+            "spots": 11,
+            "belly": 515,
+            "eyes": 0
+          },
+          "audit": {
+            "changed": 4303,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          },
+          "visibleIrisExpected": false
+        },
+        {
+          "frame": 60,
+          "counts": {
+            "skin": 2296,
+            "crest": 260,
+            "spots": 122,
+            "belly": 614,
+            "eyes": 107
+          },
+          "audit": {
+            "changed": 3399,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          },
+          "visibleIrisExpected": true
+        },
+        {
+          "frame": 66,
+          "counts": {
+            "skin": 2121,
+            "crest": 251,
+            "spots": 15,
+            "belly": 843,
+            "eyes": 94
+          },
+          "audit": {
+            "changed": 3324,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          },
+          "visibleIrisExpected": true
+        },
+        {
+          "frame": 70,
+          "counts": {
+            "skin": 2654,
+            "crest": 285,
+            "spots": 110,
+            "belly": 611,
+            "eyes": 90
+          },
+          "audit": {
+            "changed": 3750,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          },
+          "visibleIrisExpected": true
+        }
+      ]
+    },
+    {
+      "age": 3,
+      "sex": "macho",
+      "frames": [
+        {
+          "frame": 32,
+          "counts": {
+            "skin": 2753,
+            "crest": 725,
+            "spots": 61,
+            "belly": 662,
+            "eyes": 0
+          },
+          "audit": {
+            "changed": 4201,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          },
+          "visibleIrisExpected": false
+        },
+        {
+          "frame": 60,
+          "counts": {
+            "skin": 2702,
+            "crest": 256,
+            "spots": 145,
+            "belly": 637,
+            "eyes": 102
+          },
+          "audit": {
+            "changed": 3842,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          },
+          "visibleIrisExpected": true
+        },
+        {
+          "frame": 66,
+          "counts": {
+            "skin": 2318,
+            "crest": 284,
+            "spots": 16,
+            "belly": 886,
+            "eyes": 107
+          },
+          "audit": {
+            "changed": 3611,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          },
+          "visibleIrisExpected": true
+        },
+        {
+          "frame": 70,
+          "counts": {
+            "skin": 3024,
+            "crest": 279,
+            "spots": 167,
+            "belly": 637,
+            "eyes": 100
+          },
+          "audit": {
+            "changed": 4207,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          },
+          "visibleIrisExpected": true
+        }
+      ]
+    },
+    {
+      "age": 3,
+      "sex": "hembra",
+      "frames": [
+        {
+          "frame": 32,
+          "counts": {
+            "skin": 2767,
+            "crest": 725,
+            "spots": 60,
+            "belly": 656,
+            "eyes": 0
+          },
+          "audit": {
+            "changed": 4208,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          },
+          "visibleIrisExpected": false
+        },
+        {
+          "frame": 60,
+          "counts": {
+            "skin": 2646,
+            "crest": 252,
+            "spots": 149,
+            "belly": 619,
+            "eyes": 96
+          },
+          "audit": {
+            "changed": 3762,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          },
+          "visibleIrisExpected": true
+        },
+        {
+          "frame": 66,
+          "counts": {
+            "skin": 2294,
+            "crest": 281,
+            "spots": 14,
+            "belly": 861,
+            "eyes": 102
+          },
+          "audit": {
+            "changed": 3552,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          },
+          "visibleIrisExpected": true
+        },
+        {
+          "frame": 70,
+          "counts": {
+            "skin": 2955,
+            "crest": 274,
+            "spots": 170,
+            "belly": 619,
+            "eyes": 90
+          },
+          "audit": {
+            "changed": 4108,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          },
+          "visibleIrisExpected": true
+        }
+      ]
+    }
+  ]
+}
