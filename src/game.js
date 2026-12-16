@@ -8673,11 +8673,34 @@ function dinoLookAtButterfly(last,present,time){
  if(last?.seen||time<(last?.next??0))return last;
  return {seen:true,until:time+1050,next:time+6200};
 }
-function rexBlinkDecision({eligible,playing,time,next,random=0.5}){
+function rexNaturalRate(stage,pose,speed=null){
+ const age=({Bebé:[1.14,1.10,1.12],Joven:[1.09,1.06,1.08],Adulto:[1,1,1],Anciano:[.88,.94,.87]})[stage]??[1,1,1];
+ if(['walk','run','tired-walk','tired-run'].includes(pose)){
+  const run=pose.endsWith('run');
+  const reference=run?({Bebé:260,Joven:310,Adulto:290,Anciano:205})[stage]??290:105;
+  const pace=Number.isFinite(speed)?Math.max(.70,Math.min(1.15,Math.abs(speed)/reference)):1;
+  return Math.max(.65,Math.min(1.25,age[0]*pace));
+ }
+ if(['idle','sleep','seated','seated-happy','sad','sorrow','cry','cry-standing','sick','soften'].includes(pose))return age[1];
+ if(['blink','look-up','hello','affection','happy'].includes(pose))return age[2];
+ return 1;
+}
+function rexIdleGlance(state,eligible,time,stage,random){
+ const old=state??{next:0,until:0};
+ if(!eligible)return {next:Math.max(old.next,time+1200),until:0,look:false};
+ if(time<old.until)return {...old,look:true};
+ if(time<old.next)return {...old,look:false};
+ const timing=({Bebé:[5500,7000,1000],Joven:[7000,8500,900],Adulto:[9500,11000,800],Anciano:[12000,13000,850]})[stage]??[9500,11000,800];
+ const n=Math.max(0,Math.min(1,random));
+ if(!old.next)return {next:time+timing[0]+n*timing[1],until:0,look:false};
+ return {next:time+timing[0]+n*timing[1],until:time+timing[2],look:true};
+}
+function rexBlinkDecision({eligible,playing,time,next,random=0.5,stage='Adulto'}){
  if(!eligible)return {blink:false,next};
  if(playing)return {blink:true,next};
  if(time<next)return {blink:false,next};
- return {blink:true,next:time+4600+Math.max(0,Math.min(1,random))*5900};
+ const timing=({Bebé:[3500,4400],Joven:[4100,5200],Adulto:[4600,5900],Anciano:[4900,6300]})[stage]??[4600,5900];
+ return {blink:true,next:time+timing[0]+Math.max(0,Math.min(1,random))*timing[1]};
 }
 function dinoMotionPose({sleep,bed,grounded,vy,vx,landing,action,mood,lookUp=false,hunting=false,seated=false,canSitToCry=true}){
  if(sleep)return 'dino-sleep';
@@ -16366,8 +16389,10 @@ class ValleyScene extends Phaser.Scene {
   pose=dinoTiredGait(this,pose,grounded&&!landing&&!bed&&!acting&&!this.scooter&&!waterContact);
   const currentPose=player.anims.currentAnim?.key;
   // Decide blinks only after all higher-priority poses have been selected.
-  const blink=rexBlinkDecision({eligible:pose==='dino-idle'&&grounded&&!bed&&!isSleeping&&!specialAnim&&!manual&&!route.direction&&!acting&&!landing&&!this.scooter&&Math.abs(player.body.velocity.x)<13,playing:currentPose==='dino-blink'&&player.anims.isPlaying,time,next:nextBlinkAt,random:Math.random()});
+  const blink=rexBlinkDecision({eligible:pose==='dino-idle'&&grounded&&!bed&&!isSleeping&&!specialAnim&&!manual&&!route.direction&&!acting&&!landing&&!this.scooter&&Math.abs(player.body.velocity.x)<13,playing:currentPose==='dino-blink'&&player.anims.isPlaying,time,next:nextBlinkAt,random:Math.random(),stage:lifeStage});
   nextBlinkAt=blink.next;if(blink.blink)pose='dino-blink';
+  this.rexGlance=rexIdleGlance(this.rexGlance,pose==='dino-idle'&&grounded&&!bed&&!isSleeping&&!specialAnim&&!manual&&!route.direction&&!acting&&!landing&&!this.scooter&&!waterContact&&!this.sofaRest&&Math.abs(player.body.velocity.x)<13,time,lifeStage,Math.random());
+  if(this.rexGlance.look&&this.anims.exists('dino-look-up'))pose='dino-look-up';
   const seatedMood=['dino-seated','dino-seated-happy','dino-cry'];
   if(seatedMood.includes(pose)&&!seatedMood.includes(currentPose)){
    const sitDown=pose==='dino-seated-happy'?'dino-sit-down-happy':'dino-sit-down';
@@ -16377,6 +16402,7 @@ class ValleyScene extends Phaser.Scene {
    const keepPhase=DINO_CONTACT_GAITS.has(pose)&&DINO_CONTACT_GAITS.has(currentPose)&&player.anims.currentFrame;
    player.anims.play(keepPhase?{key:pose,startFrame:keepPhase.index-1}:pose,true);
   }
+  player.anims.timeScale=rexNaturalRate(lifeStage,pose.slice(5),Math.abs(player.body.velocity.x));
   syncRexBikeCrank(this.scooter,player);
   const strideSpeed=Math.abs(player.body.velocity.x);
   observeDinoScreenTravel(!homeInside&&!roadBlocked&&!isSleeping&&strideSpeed>12&&(manual||!!route.direction||!!autoWalkDirection||!!this.hillRace));
@@ -16473,6 +16499,7 @@ class ValleyScene extends Phaser.Scene {
    const clip=mountClip&&this.anims.exists(p.key+'-'+mountClip)?p.key+'-'+mountClip:anim;
    const safeClip=this.anims.exists(clip)?clip:p.key+'-idle';
    if(this.anims.exists(safeClip)&&p.sprite.anims.currentAnim?.key!==safeClip)p.sprite.anims.play(safeClip,true);
+   p.sprite.anims.timeScale=rexNaturalRate(p.look.stage,safeClip.slice(p.key.length+1));
    syncRemoteDinoRide(this,p,riding?ride:null);
    if(p.key==='dino')p.sprite.setTint(hexColor(p.look.skin));
    p.badge?.setPosition(p.sprite.x,p.sprite.y-66*p.look.scale+dinoForegroundY(p.sprite));
