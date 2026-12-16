@@ -123,6 +123,40 @@ function refineRexBellyJoin(art,mask,age,frame){
  }
  return {added};
 }
+// Repair only an unassigned interior skin gap on baby side-view frames.
+// Never overwrite a protected or already classified pixel, or cross a
+// crest/belly/eye boundary. Compare the original painted color as well.
+function refineBabySkinGaps(art,mask,age,frame){
+ if(age!==0||!((frame>=0&&frame<=31)||(frame>=36&&frame<=59)))return 0;
+ const w=160,h=144,original=mask.slice();let added=0;
+ for(let y=22;y<h-12;y++)for(let x=22;x<w-7;x++){
+  const i=(y*w+x)*4;
+  if(art[i+3]<192||original[i]||original[i+3])continue;
+  const r=art[i],g=art[i+1],b=art[i+2];
+  if(r<125||r-g<25||g-b<15||r-b<50)continue;
+  let same=0,unsafe=false;
+  for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){
+   if(!dx&&!dy)continue;
+   const j=((y+dy)*w+x+dx)*4;
+   if(art[j+3]<128||(original[j+3]&&original[j]!==1)){unsafe=true;continue;}
+   if(original[j]===1&&original[j+3]&&
+      (Math.abs(r-art[j])+Math.abs(g-art[j+1])+Math.abs(b-art[j+2]))/3<=24)same++;
+  }
+  if(!unsafe&&same>=18){mask[i]=1;mask[i+3]=255;added++;}
+ }
+ return added;
+}
+function rexMaskCoverage(art,mask){
+ let solid=0,assigned=0,protectedPixels=0,unassigned=0;
+ for(let i=0;i<art.length;i+=4){
+  if(art[i+3]<8)continue;
+  solid++;
+  if(!mask[i+3])unassigned++;
+  else if(mask[i]===0)protectedPixels++;
+  else assigned++;
+ }
+ return {solid,assigned,protectedPixels,unassigned,classifiedCoverage:Math.round(1000*(assigned+protectedPixels)/Math.max(1,solid))/1000};
+}
 function buildRexDraftAtlas(base,age,sex){
  if(base.width!==960||base.height!==2016)throw Error('Atlas incorrecto');
  const w=960,h=2016,g=base.getContext('2d',{willReadFrequently:true}),mask=new Uint8ClampedArray(w*h*4),report=[];
@@ -140,14 +174,15 @@ function buildRexDraftAtlas(base,age,sex){
   const feetRefinement=refineRexSideFeet(art,m,age,f);
   const muzzleRefinement=refineRexMuzzle(art,m,age,f);
   const bellyJoinRefinement=refineRexBellyJoin(art,m,age,f);
+  const babySkinRefinement=refineBabySkinGaps(art,m,age,f),classification=rexMaskCoverage(art,m);
   const counts=validateRexZoneMask(art,m,160,144),p={skin:'#20b6aa',crest:'#df3a35',spots:'#382932',belly:'#f5df25',eyes:'#945bd4'},a=auditRexZoneChange(art,applyRexZonePalette(art,m,160,144,p),m,p);
   let solid=0;for(let i=3;i<art.length;i+=4)if(art[i]>=8)solid++;
   const assigned=Object.values(counts).reduce((n,c)=>n+c,0);
-  report.push({frame:f,anchor,tailRefinement,feetRefinement,muzzleRefinement,bellyJoinRefinement,assigned,solid,coverage:Math.round(1000*assigned/Math.max(1,solid))/1000,counts,audit:a});
+  report.push({frame:f,anchor,tailRefinement,feetRefinement,muzzleRefinement,bellyJoinRefinement,babySkinRefinement,classification,assigned,solid,coverage:Math.round(1000*assigned/Math.max(1,solid))/1000,counts,audit:a});
   for(let y=0;y<144;y++)mask.set(m.subarray(y*640,(y+1)*640),((Math.floor(f/6)*144+y)*w+f%6*160)*4);
  }
  const cycles=[[0,1,2,3],[6,7,8,9,10,11],[14,15,16,17],[24,25,26,27],[28,29,30,31],[32,33,34,35],[36,37,38,39],[40,41,42,43],[44,45,46,47],[48,49,50,51,52,53],[54,55,56,57],[66,67,68,69],[70,71,72,73],[78,79,80,81]];
  const transitions=[];for(const cycle of cycles)for(let i=0;i<cycle.length;i++){const a=report[cycle[i]],b=report[cycle[(i+1)%cycle.length]];const changes={};for(const zone of Object.keys(a.counts)){const x=a.counts[zone]/Math.max(a.solid,1),y=b.counts[zone]/Math.max(b.solid,1);changes[zone]=Math.round(1000*Math.abs(x-y))/1000;}transitions.push({from:a.frame,to:b.frame,changes,review:Object.entries(changes).filter(([z,n])=>n>(z==='eyes'?.015:.075)).map(([z])=>z)});}
  return {mask,report,transitions};
 }
-export {buildRexDraftAtlas,refineRexBellyJoin};
+export {buildRexDraftAtlas,refineRexBellyJoin,refineBabySkinGaps,rexMaskCoverage};
