@@ -11,13 +11,15 @@ function refineBabyDrinkEyes(art,mask,age,frame){
  if(age!==0||frame<40||frame>43)return mask;
  const near=[[92,77,11,7],[92,81,11,7],[93,79,12,9],[91,75,11,8]][frame-40];
  const far=[[116,63,4,8],[117,68,4,8],[118,64,5,8],[116,61,4,8]][frame-40];
+ const nearIris=[[95,78,5.5,4.5],[95,82,5.5,4.5],null,[94,76,5.5,5]][frame-40];
+ const farIris=[[116,65,2.4,3.8],[117,70,2.4,3.8],null,[116,63,2.4,3.8]][frame-40];
  const inside=(x,y,[cx,cy,rx,ry])=>((x-cx)/rx)**2+((y-cy)/ry)**2<=1;
  for(let y=0;y<144;y++)for(let x=0;x<160;x++){
   const i=(y*160+x)*4;if(art[i+3]<8)continue;
   const n=inside(x+.5,y+.5,near),f=inside(x+.5,y+.5,far);
   if(!n&&!f){if(mask[i]===5){mask[i]=0;mask[i+3]=0;}continue;}
   const rr=art[i],gg=art[i+1],bb=art[i+2];
-  const iris=frame!==42&&rr>=95&&rr<=195&&gg>=48&&gg<=143&&rr-gg>=18&&gg-bb>=14&&rr-bb>=40;
+  const iris=frame!==42&&((nearIris&&inside(x+.5,y+.5,nearIris))||(farIris&&inside(x+.5,y+.5,farIris)))&&rr>=95&&rr<=195&&gg>=48&&gg<=143&&rr-gg>=18&&gg-bb>=14&&rr-bb>=40;
   mask[i]=iris?5:0;mask[i+3]=iris?255:0;
  }
  return mask;
