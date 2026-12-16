@@ -3,6 +3,17 @@ const Phaser = window.Phaser;
 const $ = (s) => document.querySelector(s);
 const DINO_JUNGLE_GREEN='#378655';
 let sex = 'macho', color = DINO_JUNGLE_GREEN, petName = 'Dino', gameStarted = false;
+// Keep optional extra appearance data in the existing save envelope.
+// Do not activate draft art or transmit unconfirmed appearance fields to peers.
+let rexPaletteExtras={};
+const REX_EXTRA_ZONES=Object.freeze(['crest','spots','belly','eyes']);
+function normalizeSavedRexExtras(value){
+ const out={};
+ for(const zone of REX_EXTRA_ZONES){const hex=value?.[zone];if(typeof hex==='string'&&/^#[a-f0-9]{6}$/i.test(hex))out[zone]=hex.toLowerCase();}
+ return out;
+}
+function restoreSavedRexExtras(save){rexPaletteExtras=normalizeSavedRexExtras(save?.rexPalette);}
+function savedRexPalette(){return {skin:color.toLowerCase(),...normalizeSavedRexExtras(rexPaletteExtras)};}
 const CREATION_KEY='tamagotchi-creation-v1';
 let sceneRef, player, cursors, keys, apples, npcs = [], score = 0, lastHud = 0, lastBlink = 0, lastSave = 0, isSleeping = false, touchDirection = 0, lastAgeStage = '', bornAt = Date.now();
 /** Transport for the common account save; separate from existing CloudStorage until the gated cutover. */
@@ -4171,6 +4182,7 @@ function restoreSavedState(s){
  gems=Math.max(0,Number(s.gems)||0);soloCrystalPickups=readSoloCrystalPickups(s.soloCrystalPickups);
  if(s.name)petName=String(s.name).slice(0,16);if(s.sex==='hembra'||s.sex==='macho')sex=s.sex;
  if(/^#[0-9a-f]{6}$/i.test(s.color||''))color=s.color;
+ restoreSavedRexExtras(s);
  dinoVehicle=normalizeDinoVehicle(s.dinoVehicle);syncDinoRideButton();
  festiveSelection=readFestiveSelection(s.festiveSelection);petLife=normalizePetLife(s.life);careMemory=readCareMemory(s.careMemory);dinoNeighborMemory=readDinoNeighborMemory(s.nm);dinoPlanHistory=readDinoPlanHistory(s.dinoPlanHistory);valleyGuide=readValleyGuide(s.valleyGuide);petThermal=normalizeThermal(s.petThermal);seenSocialEffects=Array.isArray(s.seenSocialEffects)?s.seenSocialEffects.filter(Number.isInteger).slice(-150):[];appliedGameMeals=Array.isArray(s.appliedGameMeals)?s.appliedGameMeals.filter(x=>typeof x==='string').slice(-36):[];
  dinoWardrobe=readDinoWardrobe(s.wardrobe);
@@ -4189,6 +4201,7 @@ function loadProgress(){
   if(creation?.name)petName=String(creation.name).slice(0,16);
   if(creation?.sex==='hembra'||creation?.sex==='macho')sex=creation.sex;
   if(/^#[0-9a-f]{6}$/i.test(creation?.color||''))color=creation.color;
+  restoreSavedRexExtras(creation);
  }catch(error){console.warn('No se pudo cargar la configuración local',error);}
 }
 function dinoPlacementSnapshot(){
@@ -4200,13 +4213,13 @@ function saveProgress(){
  const savedPlacement=publicLandReturn?.placement??((liveMeetVisit||guestShelter||worldMeetInvite)?liveMeetOrigin?.placement:null)??plotReturn?.placement??neighborhood?.placement??dinoPlacementSnapshot();
  const resume=readCampaignRoadResume(savedPlacement.campaignRoadResume)??campaignRoadResume();
  const placement=resume?{...savedPlacement,worldX:campaignRoadGate(resume.side)}:savedPlacement;
- const data={version:18,...(resume?{campaignRoadResume:resume}:{}),legacyMedals,life:petLife,firstWalk:readFirstWalk(firstWalk),firstLitterAt,dinoVehicle,festiveSelection,careMemory:readCareMemory(careMemory),nm:dinoNeighborMemory,dinoPlanHistory:readDinoPlanHistory(dinoPlanHistory),valleyGuide,petThermal,seenSocialEffects,appliedGameMeals,...placement,poopCount,nextPottyAt,name:petName,sex,color,score,inventory,bornAt,meters,lastActivity,gems,soloCrystalPickups:[...soloCrystalPickups],wardrobe:readDinoWardrobe(dinoWardrobe),shelter:{...shelterAppearance,discovered:shelterDiscovery},savedAt:Date.now()};
+ const data={version:18,...(resume?{campaignRoadResume:resume}:{}),legacyMedals,life:petLife,firstWalk:readFirstWalk(firstWalk),firstLitterAt,dinoVehicle,festiveSelection,careMemory:readCareMemory(careMemory),nm:dinoNeighborMemory,dinoPlanHistory:readDinoPlanHistory(dinoPlanHistory),valleyGuide,petThermal,seenSocialEffects,appliedGameMeals,...placement,poopCount,nextPottyAt,name:petName,sex,color,rexPalette:savedRexPalette(),score,inventory,bornAt,meters,lastActivity,gems,soloCrystalPickups:[...soloCrystalPickups],wardrobe:readDinoWardrobe(dinoWardrobe),shelter:{...shelterAppearance,discovered:shelterDiscovery},savedAt:Date.now()};
  const raw=JSON.stringify(data);if(capuSyncActive){capuSyncChanged(raw);return data;}cacheProgress(cloudSaveUnverified?JSON.stringify({...data,cloudUnverified:true}):raw);queueCloudSave(raw);return data;
 }
 function saveCreation(){
  if(cloudRestorePending||capuSyncActive)return;
  const input=$('#nameInput');petName=(input?.value??petName).trim().slice(0,16)||'Dino';
- const data=JSON.stringify({name:petName,sex,color,updatedAt:Date.now()});
+ const data=JSON.stringify({name:petName,sex,color,rexPalette:savedRexPalette(),updatedAt:Date.now()});
  try{localStorage.setItem(CREATION_KEY,data);}catch(e){console.warn('No se pudo guardar la configuración local',e);}
  saveProgress();
 }
