@@ -19,7 +19,7 @@ const DINO_BODY_FRAMES=Object.freeze({
  'scoot-push':[[0,.97,-.052,1,-10,0,-1],[1,.98,-.048,1,-10,0,1]],
  'scoot-brake':[[0,.94,.037,1,-10],[1,.952,.043,1,-10]],
  'cycle-rest':[[0,.96,-.035,1,-19,-16,0],[1,.97,-.035,1,-19,-16,0]],
- 'cycle-pedal':[[0,.96,-.05,1,-19,-16,-1],[1,.97,-.035,1,-19,-16,1]],
+ 'cycle-pedal':Array.from({length:8},(_,i)=>[i%2,.965,-.042,1,-19,-16,0,rexBikePedalAngle(i)]),
  'cycle-brake':[[0,.94,.02,1,-20,-16,0],[1,.96,.04,1,-19,-16,0]],
  'moto-rest':[[0,.97,-.045,1,-12,-23,0],[1,.98,-.041,1,-12,-23,0]],
  'moto-brake':[[0,.95,.023,1,-13,-22,0],[1,.97,.032,1,-12,-22,0]]
@@ -64,6 +64,7 @@ function rexBikeGeometry(age,angle=0){
   wheels:[point(-43,3),point(43,3)],wheelRadius:13*scale};
 }
 function rexBikePoseAngle(phase){return Math.atan2(4,8)+(phase<0?Math.PI:0);}
+function rexBikePedalAngle(index){return Math.atan2(4,8)+((index%8+8)%8)*Math.PI/4;}
 // Shared phase for the painted crank and the rider's feet. Keep this
 // preview independent of the existing 152-slot runtime atlas.
 function rexBikeMotion(previous={},input={}){
@@ -162,7 +163,7 @@ function paintDinoMountedStrip(ctx,source,frame,a,b,c,d,half,thickness=1){
 }
 function paintMountedDinoFrame(ctx,source,index,desc,name,coat=false,age=rexAgeIds[ageInfo().stage]??0,bikeAngle){
  const w=160,h=144,x=index%6*w,y=Math.floor(index/6)*h;
- const rig=dinoMountedAnchors(name,age,desc[6]??0,bikeAngle),frame=desc[0],cycle=rig.sku!=='scooter';
+ const rig=dinoMountedAnchors(name,age,desc[6]??0,bikeAngle??desc[7]),frame=desc[0],cycle=rig.sku!=='scooter';
  // Remap the original painted atlas. Nothing is drawn on top of the Rex to
  // imitate another leg: contours, skin, claws and the tail come from its frame.
  const bodyDesc=desc.slice();
