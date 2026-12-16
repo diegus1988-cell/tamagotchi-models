@@ -55,7 +55,7 @@ try{
    const bodyPreview=lc.createImageData(body.width,body.height);bodyPreview.data.set(bodyColored);lc.putImageData(bodyPreview,0,0);
    // Small visual proof of the actual rendered frames. Original and
    // recolored versions use identical background and cell geometry.
-   let review=null;
+   let review=null,gaitReview=null;
    if(a.age===0){
     const original=Object.assign(document.createElement('canvas'),{width:960,height:2016});
     original.getContext('2d').putImageData(raw,0,0);
@@ -69,8 +69,19 @@ try{
      bc.drawImage(base,sx,sy,160,144,x,y+158,160,144);
     }
     review=board.toDataURL('image/jpeg',.84);
+    const gait=Object.assign(document.createElement('canvas'),{width:960,height:616});
+    const gc=gait.getContext('2d');gc.fillStyle='#e9eef0';gc.fillRect(0,0,gait.width,gait.height);
+    for(const [row,start] of [6,48].entries())for(let i=0;i<6;i++){
+     const f=start+i,sx=f%6*160,sy=Math.floor(f/6)*144,x=i*160,y=row*308;
+     gc.fillStyle='#263a42';gc.font='12px sans-serif';gc.fillText((row?'Walk ':'Run ')+(i+1),x+4,y+12);
+     gc.drawImage(original,sx,sy,160,144,x,y+14,160,144);
+     // Magnify the lower limbs without altering their pose.
+     gc.drawImage(original,sx+36,sy+80,84,60,x,y+164,160,114);
+     gc.strokeStyle='#7d9ca5';gc.beginPath();gc.moveTo(x,y+146);gc.lineTo(x+160,y+146);gc.stroke();
+    }
+    gaitReview=gait.toDataURL('image/jpeg',.87);
    }
-   out.push({key:a.age+'-'+a.sex,baseFrames:draft.report.length,bodyFrames:body.mapping.length,lowCoverage:draft.report.filter(r=>r.coverage<.7).length,flaggedTransitions:draft.transitions.filter(t=>t.review.length).length,checks,bodyAudit,runtimeMismatch,report:draft.report,transitions:draft.transitions,preview:base.toDataURL('image/png'),bodyPreview:live.toDataURL('image/png'),review});
+   out.push({key:a.age+'-'+a.sex,baseFrames:draft.report.length,bodyFrames:body.mapping.length,lowCoverage:draft.report.filter(r=>r.coverage<.7).length,flaggedTransitions:draft.transitions.filter(t=>t.review.length).length,checks,bodyAudit,runtimeMismatch,report:draft.report,transitions:draft.transitions,preview:base.toDataURL('image/png'),bodyPreview:live.toDataURL('image/png'),review,gaitReview});
   }
   return out;
  },{runtime,runtimeBody,moduleSource,pose,assets});
@@ -78,6 +89,7 @@ try{
   await writeFile(dir+'/'+r.key+'-preview.png',Buffer.from(r.preview.split(',')[1],'base64'));delete r.preview;
   await writeFile(dir+'/'+r.key+'-body-preview.png',Buffer.from(r.bodyPreview.split(',')[1],'base64'));delete r.bodyPreview;
   if(r.review){const encoded=r.review.split(',')[1];await writeFile(dir+'/'+r.key+'-review.jpg',Buffer.from(encoded,'base64'));for(let i=0;i<encoded.length;i+=10000)console.log('REX_REVIEW:'+r.key+':'+(i/10000)+':'+encoded.slice(i,i+10000));}delete r.review;
+  if(r.gaitReview){const encoded=r.gaitReview.split(',')[1];await writeFile(dir+'/'+r.key+'-gait-review.jpg',Buffer.from(encoded,'base64'));for(let i=0;i<encoded.length;i+=10000)console.log('REX_GAIT:'+r.key+':'+(i/10000)+':'+encoded.slice(i,i+10000));}delete r.gaitReview;
   console.log(r.key,'cycle consensus additions',r.report.reduce((n,f)=>n+(f.cycleConsensus?.added??0),0),'protected recovered',r.report.reduce((n,f)=>n+(f.cycleConsensus?.protectedPixels??0),0));
   console.log(r.key,'skin gap repairs',r.report.reduce((n,f)=>n+(f.babySkinRefinement??0),0),'classification below 90%',r.report.filter(f=>f.classification?.classifiedCoverage<.9).map(f=>[f.frame,f.classification.classifiedCoverage,f.classification.unassigned]));
   console.log(r.key,'base',r.baseFrames,'body',r.bodyFrames,'lowCoverage',r.lowCoverage,'flaggedTransitions',r.flaggedTransitions,'outside',r.checks.reduce((n,x)=>n+x.outsideChanges,0)+r.bodyAudit.outsideChanges,'runtimeMismatch',r.runtimeMismatch,'alpha',r.checks.reduce((n,x)=>n+x.alphaChanges,0)+r.bodyAudit.alphaChanges);
