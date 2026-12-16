@@ -1,0 +1,107 @@
+{
+  "build": "20261216-capurex-249",
+  "date": "2026-12-16",
+  "sourceCommit": "6e62380511306cfe0a356bdd75bbd56ffccf94cc",
+  "method": "Browser QA using current atlas builder /rex-qa on isolated Worker; no writes to production.",
+  "runtime": {
+    "http": 200,
+    "jsErrors": [],
+    "variants": [
+      {
+        "age": "Bebé",
+        "sex": "macho",
+        "frames": 152,
+        "clips": 44,
+        "empty": [],
+        "runUnique": 6,
+        "walkUnique": 6
+      },
+      {
+        "age": "Bebé",
+        "sex": "hembra",
+        "frames": 152,
+        "clips": 44,
+        "empty": [],
+        "runUnique": 6,
+        "walkUnique": 6
+      },
+      {
+        "age": "Joven",
+        "sex": "macho",
+        "frames": 152,
+        "clips": 44,
+        "empty": [],
+        "runUnique": 6,
+        "walkUnique": 6
+      },
+      {
+        "age": "Joven",
+        "sex": "hembra",
+        "frames": 152,
+        "clips": 44,
+        "empty": [],
+        "runUnique": 6,
+        "walkUnique": 6
+      },
+      {
+        "age": "Adulto",
+        "sex": "macho",
+        "frames": 152,
+        "clips": 44,
+        "empty": [],
+        "runUnique": 6,
+        "walkUnique": 6
+      },
+      {
+        "age": "Adulto",
+        "sex": "hembra",
+        "frames": 152,
+        "clips": 44,
+        "empty": [],
+        "runUnique": 6,
+        "walkUnique": 6
+      },
+      {
+        "age": "Anciano",
+        "sex": "macho",
+        "frames": 152,
+        "clips": 44,
+        "empty": [],
+        "runUnique": 6,
+        "walkUnique": 6
+      },
+      {
+        "age": "Anciano",
+        "sex": "hembra",
+        "frames": 152,
+        "clips": 44,
+        "empty": [],
+        "runUnique": 6,
+        "walkUnique": 6
+      }
+    ],
+    "total": 1216,
+    "empty": 0
+  },
+  "dependencyReview": {
+    "productionEngine": "tamagotchi-3d",
+    "release": "b6a4b989-fdf3-4fb8-8bc1-3ebbda6bc5f5",
+    "gateway": "capurex",
+    "gatewayForwards": "/play -> /jugar plus static routes; native and Telegram share engine",
+    "independentRally": {
+      "worker": "rex-rally-beta",
+      "version": "3ca5dcac-e547-4cd8-bf8f-2a555f438baf",
+      "finding": "Independent Three.js procedural character renderer, age-specific geometry and colors. No direct reference to rex-rally-beta hostname found in scanned gateway, game engine or graphical beta worker sources. In-game rally uses current painted atlas, do not conflate. External links not fully audited."
+    },
+    "legacy": {
+      "finding": "Old sprite route /assets/dino/ still serves old PNG and JPG resources; fallback makeLegacyDinoTexture still callable in active client when Rex art cannot load.",
+      "decision": "Exclude old models from migration; no destructive deletion until fallback has current-Rex substitute and routes safely deprecated."
+    }
+  },
+  "limitations": [
+    "Pixel-presence audit does not prove anatomical quality or visual color isolation.",
+    "Actual installed APK and all live scenes not exercised.",
+    "Rally standalone not modified; external dependencies not exhaustively verified."
+  ],
+  "productionChanges": false
+}
