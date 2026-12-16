@@ -1,0 +1,87 @@
+name: Rex alpha audit (draft only)
+on:
+  push:
+    branches: [rex-hibrido-inventario-249]
+    paths:
+      - '.github/workflows/rex-alpha-audit.yml'
+      - 'art/rex/rex-*.webp'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Decode original WebP alpha and audit each cell
+        shell: bash
+        run: |
+          python -m pip install --disable-pip-version-check Pillow==11.3.0
+          python - <<'PY'
+          from PIL import Image, ImageDraw
+          from pathlib import Path
+          import json, hashlib
+          W,H=160,144
+          def audit(im):
+              a=im.getchannel('A')
+              data=list(a.getdata())
+              seen=bytearray(W*H)
+              regions=[]
+              for i,v in enumerate(data):
+                  if not v or seen[i]: continue
+                  seen[i]=1; q=[i]; mass=0
+                  l=r=i%W; t=b=i//W
+                  for j in q:
+                      x,y=j%W,j//W
+                      l=min(l,x);r=max(r,x);t=min(t,y);b=max(b,y);mass+=data[j]
+                      for yy in range(max(0,y-1),min(H,y+2)):
+                          for xx in range(max(0,x-1),min(W,x+2)):
+                              n=yy*W+xx
+                              if data[n] and not seen[n]:
+                                  seen[n]=1;q.append(n)
+                  regions.append((mass,q,l,r,t,b))
+              regions.sort(key=lambda v:v[0], reverse=True)
+              out=im.copy(); pix=out.load(); strips=[]; islands=[]
+              for mass,q,l,r,t,b in regions[1:]:
+                  w,h=r-l+1,b-t+1
+                  candidate=(len(regions[0][1])>=150 and (l==0 or r==W-1) and w>=24 and h<=8 and w>=5*h)
+                  entry={'box':[l,t,r+1,b+1],'pixels':len(q),'maxAlpha':max(data[j] for j in q)}
+                  (strips if candidate else islands).append(entry)
+                  if candidate:
+                      for j in q: pix[j%W,j//W]=(0,0,0,0)
+              runs=[]
+              for y in range(H):
+                  n=0
+                  while n<W and data[y*W+W-1-n]: n+=1
+                  if 24<=n<=W-4: runs.append([y,W-n,max(data[y*W+W-n:(y+1)*W])])
+              return out, {'mainPixels':len(regions[0][1]) if regions else 0,'strips':strips,'otherIslands':len(islands),'rightEdgeRuns':runs}
+          result={'status':'draft-not-approved','variants':[]}
+          dest=Path('rex-alpha-report');dest.mkdir()
+          for age in range(4):
+              for sex in ('macho','hembra'):
+                  key=f'{age}-{sex}'; path=Path(f'art/rex/rex-{key}.webp')
+                  im=Image.open(path).convert('RGBA')
+                  assert im.size==(960,1440),(path,im.size)
+                  cleaned=im.copy(); frames=[]
+                  for f in range(60):
+                      x,y=f%6*W,f//6*H
+                      crop=im.crop((x,y,x+W,y+H)); out,report=audit(crop)
+                      cleaned.paste(out,(x,y));frames.append({'frame':f,**report})
+                  original=im.tobytes(); proposed=cleaned.tobytes()
+                  modified=sum(original[i:i+4]!=proposed[i:i+4] for i in range(0,len(original),4))
+                  allowed=sum(s['pixels'] for f in frames for s in f['strips'])
+                  assert modified==allowed
+                  result['variants'].append({'key':key,'sourceSha256':hashlib.sha256(path.read_bytes()).hexdigest(),'modifiedPixels':modified,'frames':frames})
+                  cleaned.save(dest/f'{key}-candidate.png')
+                  preview=Image.new('RGBA',(960,1440),(236,240,244,255));preview.alpha_composite(im)
+                  preview.convert('RGB').save(dest/f'{key}-original-on-light.jpg',quality=92)
+                  print(key,'frames',len(frames),'candidate removals',modified,'edge-run frames',sum(bool(f['rightEdgeRuns']) for f in frames))
+          (dest/'report.json').write_text(json.dumps(result,indent=2))
+          print('Inspected',len(result['variants'])*60,'cells. No original assets modified.')
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rex-alpha-draft-report
+          path: rex-alpha-report/
+          retention-days: 7
