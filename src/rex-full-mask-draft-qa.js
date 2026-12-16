@@ -68,6 +68,34 @@ function refineRexSideFeet(art,mask,age,frame){
  }
  return {added,protectedTips};
 }
+// Conservative muzzle refinement, only the tip of a side-view snout.
+// Leave existing anatomical labels and mouth/eye boundaries untouched.
+function refineRexMuzzle(art,mask,age,frame){
+ if(!((frame>=0&&frame<=31)||(frame>=36&&frame<=59)))return {added:0,protectedDark:0};
+ const w=160,h=144,headBottom=age===0?105:108;
+ let right=-1;for(let x=80;x<w;x++)for(let y=18;y<headBottom;y++)if(art[(y*w+x)*4+3]>=128)right=Math.max(right,x);
+ if(right<105)return {added:0,protectedDark:0};
+ let added=0,protectedDark=0;
+ for(let x=right-(age===0?11:15);x<=right;x++){
+  let top=-1,bottom=-1,n=0;
+  for(let y=18;y<headBottom;y++)if(art[(y*w+x)*4+3]>=64){if(top<0)top=y;bottom=y;n++}
+  if(top<0||bottom-top<4||n<.88*(bottom-top+1))continue;
+  for(let y=top+1;y<bottom;y++){
+   const i=(y*w+x)*4,t=(y-top+.5)/(bottom-top+1);
+   if(art[i+3]<128||t<.22||t>.53)continue;
+   const r=art[i],g=art[i+1],b=art[i+2];
+   // Strong orange skin only, exclude dark nostril and low-saturation teeth.
+   const warm=r>=155&&r-g>=32&&g-b>=19&&r-b>=60&&g/r<.83;
+   if(!warm){if(r<100&&g<85&&b<75&&mask[i]===1){mask[i]=0;mask[i+3]=0;protectedDark++}continue}
+   if(mask[i]!==0)continue;
+   let near=0;for(const [dx,dy] of [[-1,0],[1,0],[0,-1],[0,1],[-1,-1],[-1,1],[1,-1],[1,1]]){
+    const j=((y+dy)*w+x+dx)*4;if(mask[j]===1&&mask[j+3])near++;
+   }
+   if(near>=3){mask[i]=1;mask[i+3]=255;added++}
+  }
+ }
+ return {added,protectedDark};
+}
 function buildRexDraftAtlas(base,age,sex){
  if(base.width!==960||base.height!==2016)throw Error('Atlas incorrecto');
  const w=960,h=2016,g=base.getContext('2d',{willReadFrequently:true}),mask=new Uint8ClampedArray(w*h*4),report=[];
@@ -83,10 +111,11 @@ function buildRexDraftAtlas(base,age,sex){
   refineBabyDrinkEyes(art,m,age,f);
   const tailRefinement=refineRexSideTail(art,m,age,f);
   const feetRefinement=refineRexSideFeet(art,m,age,f);
+  const muzzleRefinement=refineRexMuzzle(art,m,age,f);
   const counts=validateRexZoneMask(art,m,160,144),p={skin:'#20b6aa',crest:'#df3a35',spots:'#382932',belly:'#f5df25',eyes:'#945bd4'},a=auditRexZoneChange(art,applyRexZonePalette(art,m,160,144,p),m,p);
   let solid=0;for(let i=3;i<art.length;i+=4)if(art[i]>=8)solid++;
   const assigned=Object.values(counts).reduce((n,c)=>n+c,0);
-  report.push({frame:f,anchor,tailRefinement,feetRefinement,assigned,solid,coverage:Math.round(1000*assigned/Math.max(1,solid))/1000,counts,audit:a});
+  report.push({frame:f,anchor,tailRefinement,feetRefinement,muzzleRefinement,assigned,solid,coverage:Math.round(1000*assigned/Math.max(1,solid))/1000,counts,audit:a});
   for(let y=0;y<144;y++)mask.set(m.subarray(y*640,(y+1)*640),((Math.floor(f/6)*144+y)*w+f%6*160)*4);
  }
  const cycles=[[0,1,2,3],[6,7,8,9,10,11],[14,15,16,17],[24,25,26,27],[28,29,30,31],[32,33,34,35],[36,37,38,39],[40,41,42,43],[44,45,46,47],[48,49,50,51,52,53],[54,55,56,57],[66,67,68,69],[70,71,72,73],[78,79,80,81]];
