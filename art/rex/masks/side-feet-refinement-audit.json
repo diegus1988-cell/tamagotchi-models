@@ -1,0 +1,6284 @@
+{
+  "status": "draft-not-approved",
+  "summary": {
+    "frames": 448,
+    "addedSkinPixels": 90104,
+    "protectedTipPixels": 734,
+    "outsideChanges": 0,
+    "alphaChanges": 0
+  },
+  "rows": [
+    {
+      "age": 0,
+      "sex": "macho",
+      "frame": 0,
+      "feet": {
+        "added": 99,
+        "protectedTips": 5
+      },
+      "audit": {
+        "changed": 3318,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 0,
+      "sex": "macho",
+      "frame": 1,
+      "feet": {
+        "added": 103,
+        "protectedTips": 4
+      },
+      "audit": {
+        "changed": 3294,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 0,
+      "sex": "macho",
+      "frame": 2,
+      "feet": {
+        "added": 99,
+        "protectedTips": 5
+      },
+      "audit": {
+        "changed": 3299,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 0,
+      "sex": "macho",
+      "frame": 3,
+      "feet": {
+        "added": 107,
+        "protectedTips": 4
+      },
+      "audit": {
+        "changed": 3264,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 0,
+      "sex": "macho",
+      "frame": 4,
+      "feet": {
+        "added": 165,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2684,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 0,
+      "sex": "macho",
+      "frame": 5,
+      "feet": {
+        "added": 172,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2677,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 0,
+      "sex": "macho",
+      "frame": 6,
+      "feet": {
+        "added": 175,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2606,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 0,
+      "sex": "macho",
+      "frame": 7,
+      "feet": {
+        "added": 134,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2534,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 0,
+      "sex": "macho",
+      "frame": 8,
+      "feet": {
+        "added": 162,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2573,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 0,
+      "sex": "macho",
+      "frame": 9,
+      "feet": {
+        "added": 119,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2789,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 0,
+      "sex": "macho",
+      "frame": 10,
+      "feet": {
+        "added": 123,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2828,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 0,
+      "sex": "macho",
+      "frame": 11,
+      "feet": {
+        "added": 153,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2767,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 0,
+      "sex": "macho",
+      "frame": 12,
+      "feet": {
+        "added": 87,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2543,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 0,
+      "sex": "macho",
+      "frame": 13,
+      "feet": {
+        "added": 165,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2518,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 0,
+      "sex": "macho",
+      "frame": 14,
+      "feet": {
+        "added": 163,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2760,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 0,
+      "sex": "macho",
+      "frame": 15,
+      "feet": {
+        "added": 167,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2569,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 0,
+      "sex": "macho",
+      "frame": 16,
+      "feet": {
+        "added": 167,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2769,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 0,
+      "sex": "macho",
+      "frame": 17,
+      "feet": {
+        "added": 142,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2971,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 0,
+      "sex": "macho",
+      "frame": 18,
+      "feet": {
+        "added": 99,
+        "protectedTips": 5
+      },
+      "audit": {
+        "changed": 3281,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 0,
+      "sex": "macho",
+      "frame": 19,
+      "feet": {
+        "added": 99,
+        "protectedTips": 5
+      },
+      "audit": {
+        "changed": 3281,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 0,
+      "sex": "macho",
+      "frame": 20,
+      "feet": {
+        "added": 99,
+        "protectedTips": 5
+      },
+      "audit": {
+        "changed": 3281,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 0,
+      "sex": "macho",
+      "frame": 21,
+      "feet": {
+        "added": 106,
+        "protectedTips": 4
+      },
+      "audit": {
+        "changed": 3291,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 0,
+      "sex": "macho",
+      "frame": 22,
+      "feet": {
+        "added": 168,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2691,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 0,
+      "sex": "macho",
+      "frame": 23,
+      "feet": {
+        "added": 168,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2768,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 0,
+      "sex": "macho",
+      "frame": 24,
+      "feet": {
+        "added": 162,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2839,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 0,
+      "sex": "macho",
+      "frame": 25,
+      "feet": {
+        "added": 176,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2746,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 0,
+      "sex": "macho",
+      "frame": 26,
+      "feet": {
+        "added": 167,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2842,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 0,
+      "sex": "macho",
+      "frame": 27,
+      "feet": {
+        "added": 178,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2959,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 0,
+      "sex": "macho",
+      "frame": 28,
+      "feet": {
+        "added": 165,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2836,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 0,
+      "sex": "macho",
+      "frame": 29,
+      "feet": {
+        "added": 177,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2737,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 0,
+      "sex": "macho",
+      "frame": 30,
+      "feet": {
+        "added": 162,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2772,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 0,
+      "sex": "macho",
+      "frame": 31,
+      "feet": {
+        "added": 179,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2957,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 0,
+      "sex": "macho",
+      "frame": 36,
+      "feet": {
+        "added": 162,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2754,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 0,
+      "sex": "macho",
+      "frame": 37,
+      "feet": {
+        "added": 181,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2530,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 0,
+      "sex": "macho",
+      "frame": 38,
+      "feet": {
+        "added": 177,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2690,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 0,
+      "sex": "macho",
+      "frame": 39,
+      "feet": {
+        "added": 186,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2895,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 0,
+      "sex": "macho",
+      "frame": 40,
+      "feet": {
+        "added": 166,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2254,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 0,
+      "sex": "macho",
+      "frame": 41,
+      "feet": {
+        "added": 182,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2044,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 0,
+      "sex": "macho",
+      "frame": 42,
+      "feet": {
+        "added": 175,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2266,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 0,
+      "sex": "macho",
+      "frame": 43,
+      "feet": {
+        "added": 180,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2322,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 0,
+      "sex": "macho",
+      "frame": 44,
+      "feet": {
+        "added": 161,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2723,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 0,
+      "sex": "macho",
+      "frame": 45,
+      "feet": {
+        "added": 110,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2428,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 0,
+      "sex": "macho",
+      "frame": 46,
+      "feet": {
+        "added": 169,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2723,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 0,
+      "sex": "macho",
+      "frame": 47,
+      "feet": {
+        "added": 129,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 3027,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 0,
+      "sex": "macho",
+      "frame": 48,
+      "feet": {
+        "added": 251,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2663,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 0,
+      "sex": "macho",
+      "frame": 49,
+      "feet": {
+        "added": 219,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2709,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 0,
+      "sex": "macho",
+      "frame": 50,
+      "feet": {
+        "added": 123,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2719,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 0,
+      "sex": "macho",
+      "frame": 51,
+      "feet": {
+        "added": 114,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2723,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 0,
+      "sex": "macho",
+      "frame": 52,
+      "feet": {
+        "added": 159,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2874,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 0,
+      "sex": "macho",
+      "frame": 53,
+      "feet": {
+        "added": 184,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2870,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 0,
+      "sex": "macho",
+      "frame": 54,
+      "feet": {
+        "added": 169,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2728,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 0,
+      "sex": "macho",
+      "frame": 55,
+      "feet": {
+        "added": 110,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2420,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 0,
+      "sex": "macho",
+      "frame": 56,
+      "feet": {
+        "added": 167,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2729,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 0,
+      "sex": "macho",
+      "frame": 57,
+      "feet": {
+        "added": 129,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 3003,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 0,
+      "sex": "macho",
+      "frame": 58,
+      "feet": {
+        "added": 88,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2719,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 0,
+      "sex": "macho",
+      "frame": 59,
+      "feet": {
+        "added": 88,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2583,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 0,
+      "sex": "hembra",
+      "frame": 0,
+      "feet": {
+        "added": 108,
+        "protectedTips": 7
+      },
+      "audit": {
+        "changed": 3468,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 0,
+      "sex": "hembra",
+      "frame": 1,
+      "feet": {
+        "added": 111,
+        "protectedTips": 5
+      },
+      "audit": {
+        "changed": 3476,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 0,
+      "sex": "hembra",
+      "frame": 2,
+      "feet": {
+        "added": 108,
+        "protectedTips": 6
+      },
+      "audit": {
+        "changed": 3447,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 0,
+      "sex": "hembra",
+      "frame": 3,
+      "feet": {
+        "added": 115,
+        "protectedTips": 6
+      },
+      "audit": {
+        "changed": 3436,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 0,
+      "sex": "hembra",
+      "frame": 4,
+      "feet": {
+        "added": 163,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2698,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 0,
+      "sex": "hembra",
+      "frame": 5,
+      "feet": {
+        "added": 168,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2731,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 0,
+      "sex": "hembra",
+      "frame": 6,
+      "feet": {
+        "added": 175,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2576,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 0,
+      "sex": "hembra",
+      "frame": 7,
+      "feet": {
+        "added": 126,
+        "protectedTips": 1
+      },
+      "audit": {
+        "changed": 2593,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 0,
+      "sex": "hembra",
+      "frame": 8,
+      "feet": {
+        "added": 171,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2631,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 0,
+      "sex": "hembra",
+      "frame": 9,
+      "feet": {
+        "added": 118,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2772,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 0,
+      "sex": "hembra",
+      "frame": 10,
+      "feet": {
+        "added": 104,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2861,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 0,
+      "sex": "hembra",
+      "frame": 11,
+      "feet": {
+        "added": 149,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2776,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 0,
+      "sex": "hembra",
+      "frame": 12,
+      "feet": {
+        "added": 86,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2512,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 0,
+      "sex": "hembra",
+      "frame": 13,
+      "feet": {
+        "added": 168,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2524,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 0,
+      "sex": "hembra",
+      "frame": 14,
+      "feet": {
+        "added": 163,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2779,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 0,
+      "sex": "hembra",
+      "frame": 15,
+      "feet": {
+        "added": 169,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2621,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 0,
+      "sex": "hembra",
+      "frame": 16,
+      "feet": {
+        "added": 167,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2812,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 0,
+      "sex": "hembra",
+      "frame": 17,
+      "feet": {
+        "added": 145,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 3017,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 0,
+      "sex": "hembra",
+      "frame": 18,
+      "feet": {
+        "added": 108,
+        "protectedTips": 6
+      },
+      "audit": {
+        "changed": 3432,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 0,
+      "sex": "hembra",
+      "frame": 19,
+      "feet": {
+        "added": 108,
+        "protectedTips": 6
+      },
+      "audit": {
+        "changed": 3440,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 0,
+      "sex": "hembra",
+      "frame": 20,
+      "feet": {
+        "added": 108,
+        "protectedTips": 6
+      },
+      "audit": {
+        "changed": 3440,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 0,
+      "sex": "hembra",
+      "frame": 21,
+      "feet": {
+        "added": 111,
+        "protectedTips": 6
+      },
+      "audit": {
+        "changed": 3436,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 0,
+      "sex": "hembra",
+      "frame": 22,
+      "feet": {
+        "added": 185,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2656,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 0,
+      "sex": "hembra",
+      "frame": 23,
+      "feet": {
+        "added": 182,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2795,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 0,
+      "sex": "hembra",
+      "frame": 24,
+      "feet": {
+        "added": 161,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2861,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 0,
+      "sex": "hembra",
+      "frame": 25,
+      "feet": {
+        "added": 142,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2878,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 0,
+      "sex": "hembra",
+      "frame": 26,
+      "feet": {
+        "added": 163,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2863,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 0,
+      "sex": "hembra",
+      "frame": 27,
+      "feet": {
+        "added": 179,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 3016,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 0,
+      "sex": "hembra",
+      "frame": 28,
+      "feet": {
+        "added": 163,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2741,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 0,
+      "sex": "hembra",
+      "frame": 29,
+      "feet": {
+        "added": 143,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2762,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 0,
+      "sex": "hembra",
+      "frame": 30,
+      "feet": {
+        "added": 163,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2771,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 0,
+      "sex": "hembra",
+      "frame": 31,
+      "feet": {
+        "added": 179,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2801,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 0,
+      "sex": "hembra",
+      "frame": 36,
+      "feet": {
+        "added": 162,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2706,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 0,
+      "sex": "hembra",
+      "frame": 37,
+      "feet": {
+        "added": 144,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2511,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 0,
+      "sex": "hembra",
+      "frame": 38,
+      "feet": {
+        "added": 142,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2578,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 0,
+      "sex": "hembra",
+      "frame": 39,
+      "feet": {
+        "added": 183,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2863,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 0,
+      "sex": "hembra",
+      "frame": 40,
+      "feet": {
+        "added": 164,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2249,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 0,
+      "sex": "hembra",
+      "frame": 41,
+      "feet": {
+        "added": 149,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2043,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 0,
+      "sex": "hembra",
+      "frame": 42,
+      "feet": {
+        "added": 165,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2196,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 0,
+      "sex": "hembra",
+      "frame": 43,
+      "feet": {
+        "added": 151,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2285,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 0,
+      "sex": "hembra",
+      "frame": 44,
+      "feet": {
+        "added": 163,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2811,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 0,
+      "sex": "hembra",
+      "frame": 45,
+      "feet": {
+        "added": 101,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2584,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 0,
+      "sex": "hembra",
+      "frame": 46,
+      "feet": {
+        "added": 167,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2815,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 0,
+      "sex": "hembra",
+      "frame": 47,
+      "feet": {
+        "added": 129,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2925,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 0,
+      "sex": "hembra",
+      "frame": 48,
+      "feet": {
+        "added": 236,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2726,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 0,
+      "sex": "hembra",
+      "frame": 49,
+      "feet": {
+        "added": 219,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2677,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 0,
+      "sex": "hembra",
+      "frame": 50,
+      "feet": {
+        "added": 148,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2700,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 0,
+      "sex": "hembra",
+      "frame": 51,
+      "feet": {
+        "added": 115,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2750,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 0,
+      "sex": "hembra",
+      "frame": 52,
+      "feet": {
+        "added": 121,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2889,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 0,
+      "sex": "hembra",
+      "frame": 53,
+      "feet": {
+        "added": 173,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2878,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 0,
+      "sex": "hembra",
+      "frame": 54,
+      "feet": {
+        "added": 170,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2849,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 0,
+      "sex": "hembra",
+      "frame": 55,
+      "feet": {
+        "added": 101,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2610,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 0,
+      "sex": "hembra",
+      "frame": 56,
+      "feet": {
+        "added": 167,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2847,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 0,
+      "sex": "hembra",
+      "frame": 57,
+      "feet": {
+        "added": 129,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2918,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 0,
+      "sex": "hembra",
+      "frame": 58,
+      "feet": {
+        "added": 87,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2542,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 0,
+      "sex": "hembra",
+      "frame": 59,
+      "feet": {
+        "added": 87,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2344,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 1,
+      "sex": "macho",
+      "frame": 0,
+      "feet": {
+        "added": 143,
+        "protectedTips": 1
+      },
+      "audit": {
+        "changed": 2663,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 1,
+      "sex": "macho",
+      "frame": 1,
+      "feet": {
+        "added": 150,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2601,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 1,
+      "sex": "macho",
+      "frame": 2,
+      "feet": {
+        "added": 145,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2581,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 1,
+      "sex": "macho",
+      "frame": 3,
+      "feet": {
+        "added": 152,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2558,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 1,
+      "sex": "macho",
+      "frame": 4,
+      "feet": {
+        "added": 292,
+        "protectedTips": 4
+      },
+      "audit": {
+        "changed": 2383,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 1,
+      "sex": "macho",
+      "frame": 5,
+      "feet": {
+        "added": 293,
+        "protectedTips": 4
+      },
+      "audit": {
+        "changed": 2356,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 1,
+      "sex": "macho",
+      "frame": 6,
+      "feet": {
+        "added": 216,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2204,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 1,
+      "sex": "macho",
+      "frame": 7,
+      "feet": {
+        "added": 164,
+        "protectedTips": 1
+      },
+      "audit": {
+        "changed": 2268,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 1,
+      "sex": "macho",
+      "frame": 8,
+      "feet": {
+        "added": 164,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2291,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 1,
+      "sex": "macho",
+      "frame": 9,
+      "feet": {
+        "added": 186,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2221,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 1,
+      "sex": "macho",
+      "frame": 10,
+      "feet": {
+        "added": 310,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2381,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 1,
+      "sex": "macho",
+      "frame": 11,
+      "feet": {
+        "added": 399,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2404,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 1,
+      "sex": "macho",
+      "frame": 12,
+      "feet": {
+        "added": 158,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2178,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 1,
+      "sex": "macho",
+      "frame": 13,
+      "feet": {
+        "added": 184,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2230,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 1,
+      "sex": "macho",
+      "frame": 14,
+      "feet": {
+        "added": 294,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2380,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 1,
+      "sex": "macho",
+      "frame": 15,
+      "feet": {
+        "added": 226,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2300,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 1,
+      "sex": "macho",
+      "frame": 16,
+      "feet": {
+        "added": 293,
+        "protectedTips": 4
+      },
+      "audit": {
+        "changed": 2370,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 1,
+      "sex": "macho",
+      "frame": 17,
+      "feet": {
+        "added": 174,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2430,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 1,
+      "sex": "macho",
+      "frame": 18,
+      "feet": {
+        "added": 144,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2587,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 1,
+      "sex": "macho",
+      "frame": 19,
+      "feet": {
+        "added": 144,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2595,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 1,
+      "sex": "macho",
+      "frame": 20,
+      "feet": {
+        "added": 144,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2595,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 1,
+      "sex": "macho",
+      "frame": 21,
+      "feet": {
+        "added": 145,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2602,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 1,
+      "sex": "macho",
+      "frame": 22,
+      "feet": {
+        "added": 209,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2310,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 1,
+      "sex": "macho",
+      "frame": 23,
+      "feet": {
+        "added": 235,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2329,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 1,
+      "sex": "macho",
+      "frame": 24,
+      "feet": {
+        "added": 296,
+        "protectedTips": 4
+      },
+      "audit": {
+        "changed": 2428,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 1,
+      "sex": "macho",
+      "frame": 25,
+      "feet": {
+        "added": 300,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2353,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 1,
+      "sex": "macho",
+      "frame": 26,
+      "feet": {
+        "added": 290,
+        "protectedTips": 4
+      },
+      "audit": {
+        "changed": 2427,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 1,
+      "sex": "macho",
+      "frame": 27,
+      "feet": {
+        "added": 259,
+        "protectedTips": 4
+      },
+      "audit": {
+        "changed": 2491,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 1,
+      "sex": "macho",
+      "frame": 28,
+      "feet": {
+        "added": 293,
+        "protectedTips": 4
+      },
+      "audit": {
+        "changed": 2167,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 1,
+      "sex": "macho",
+      "frame": 29,
+      "feet": {
+        "added": 299,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2070,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 1,
+      "sex": "macho",
+      "frame": 30,
+      "feet": {
+        "added": 290,
+        "protectedTips": 4
+      },
+      "audit": {
+        "changed": 2187,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 1,
+      "sex": "macho",
+      "frame": 31,
+      "feet": {
+        "added": 259,
+        "protectedTips": 2
+      },
+      "audit": {
+        "changed": 2387,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 1,
+      "sex": "macho",
+      "frame": 36,
+      "feet": {
+        "added": 292,
+        "protectedTips": 4
+      },
+      "audit": {
+        "changed": 2394,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 1,
+      "sex": "macho",
+      "frame": 37,
+      "feet": {
+        "added": 295,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2188,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 1,
+      "sex": "macho",
+      "frame": 38,
+      "feet": {
+        "added": 286,
+        "protectedTips": 2
+      },
+      "audit": {
+        "changed": 2259,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 1,
+      "sex": "macho",
+      "frame": 39,
+      "feet": {
+        "added": 303,
+        "protectedTips": 4
+      },
+      "audit": {
+        "changed": 2567,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 1,
+      "sex": "macho",
+      "frame": 40,
+      "feet": {
+        "added": 290,
+        "protectedTips": 4
+      },
+      "audit": {
+        "changed": 2081,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 1,
+      "sex": "macho",
+      "frame": 41,
+      "feet": {
+        "added": 295,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 1944,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 1,
+      "sex": "macho",
+      "frame": 42,
+      "feet": {
+        "added": 290,
+        "protectedTips": 3
+      },
+      "audit": {
+        "changed": 2052,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 1,
+      "sex": "macho",
+      "frame": 43,
+      "feet": {
+        "added": 325,
+        "protectedTips": 2
+      },
+      "audit": {
+        "changed": 2045,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 1,
+      "sex": "macho",
+      "frame": 44,
+      "feet": {
+        "added": 296,
+        "protectedTips": 4
+      },
+      "audit": {
+        "changed": 2373,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 1,
+      "sex": "macho",
+      "frame": 45,
+      "feet": {
+        "added": 212,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2162,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 1,
+      "sex": "macho",
+      "frame": 46,
+      "feet": {
+        "added": 298,
+        "protectedTips": 4
+      },
+      "audit": {
+        "changed": 2372,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 1,
+      "sex": "macho",
+      "frame": 47,
+      "feet": {
+        "added": 153,
+        "protectedTips": 1
+      },
+      "audit": {
+        "changed": 2391,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 1,
+      "sex": "macho",
+      "frame": 48,
+      "feet": {
+        "added": 186,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2335,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 1,
+      "sex": "macho",
+      "frame": 49,
+      "feet": {
+        "added": 203,
+        "protectedTips": 2
+      },
+      "audit": {
+        "changed": 2366,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 1,
+      "sex": "macho",
+      "frame": 50,
+      "feet": {
+        "added": 232,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2317,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 1,
+      "sex": "macho",
+      "frame": 51,
+      "feet": {
+        "added": 215,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2338,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 1,
+      "sex": "macho",
+      "frame": 52,
+      "feet": {
+        "added": 280,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2509,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 1,
+      "sex": "macho",
+      "frame": 53,
+      "feet": {
+        "added": 266,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2494,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 1,
+      "sex": "macho",
+      "frame": 54,
+      "feet": {
+        "added": 294,
+        "protectedTips": 4
+      },
+      "audit": {
+        "changed": 2366,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 1,
+      "sex": "macho",
+      "frame": 55,
+      "feet": {
+        "added": 210,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2172,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 1,
+      "sex": "macho",
+      "frame": 56,
+      "feet": {
+        "added": 295,
+        "protectedTips": 4
+      },
+      "audit": {
+        "changed": 2367,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 1,
+      "sex": "macho",
+      "frame": 57,
+      "feet": {
+        "added": 158,
+        "protectedTips": 1
+      },
+      "audit": {
+        "changed": 2398,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 1,
+      "sex": "macho",
+      "frame": 58,
+      "feet": {
+        "added": 158,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2188,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 1,
+      "sex": "macho",
+      "frame": 59,
+      "feet": {
+        "added": 158,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2251,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 1,
+      "sex": "hembra",
+      "frame": 0,
+      "feet": {
+        "added": 138,
+        "protectedTips": 4
+      },
+      "audit": {
+        "changed": 2682,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 1,
+      "sex": "hembra",
+      "frame": 1,
+      "feet": {
+        "added": 148,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2635,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 1,
+      "sex": "hembra",
+      "frame": 2,
+      "feet": {
+        "added": 144,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2594,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 1,
+      "sex": "hembra",
+      "frame": 3,
+      "feet": {
+        "added": 144,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2578,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 1,
+      "sex": "hembra",
+      "frame": 4,
+      "feet": {
+        "added": 258,
+        "protectedTips": 4
+      },
+      "audit": {
+        "changed": 2412,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 1,
+      "sex": "hembra",
+      "frame": 5,
+      "feet": {
+        "added": 256,
+        "protectedTips": 4
+      },
+      "audit": {
+        "changed": 2426,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 1,
+      "sex": "hembra",
+      "frame": 6,
+      "feet": {
+        "added": 205,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2345,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 1,
+      "sex": "hembra",
+      "frame": 7,
+      "feet": {
+        "added": 151,
+        "protectedTips": 1
+      },
+      "audit": {
+        "changed": 2372,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 1,
+      "sex": "hembra",
+      "frame": 8,
+      "feet": {
+        "added": 172,
+        "protectedTips": 3
+      },
+      "audit": {
+        "changed": 2408,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 1,
+      "sex": "hembra",
+      "frame": 9,
+      "feet": {
+        "added": 148,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2281,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 1,
+      "sex": "hembra",
+      "frame": 10,
+      "feet": {
+        "added": 320,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2408,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 1,
+      "sex": "hembra",
+      "frame": 11,
+      "feet": {
+        "added": 403,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2445,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 1,
+      "sex": "hembra",
+      "frame": 12,
+      "feet": {
+        "added": 144,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2135,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 1,
+      "sex": "hembra",
+      "frame": 13,
+      "feet": {
+        "added": 198,
+        "protectedTips": 1
+      },
+      "audit": {
+        "changed": 2267,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 1,
+      "sex": "hembra",
+      "frame": 14,
+      "feet": {
+        "added": 257,
+        "protectedTips": 4
+      },
+      "audit": {
+        "changed": 2334,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 1,
+      "sex": "hembra",
+      "frame": 15,
+      "feet": {
+        "added": 224,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2283,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 1,
+      "sex": "hembra",
+      "frame": 16,
+      "feet": {
+        "added": 253,
+        "protectedTips": 4
+      },
+      "audit": {
+        "changed": 2344,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 1,
+      "sex": "hembra",
+      "frame": 17,
+      "feet": {
+        "added": 225,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2521,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 1,
+      "sex": "hembra",
+      "frame": 18,
+      "feet": {
+        "added": 142,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2590,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 1,
+      "sex": "hembra",
+      "frame": 19,
+      "feet": {
+        "added": 143,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2598,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 1,
+      "sex": "hembra",
+      "frame": 20,
+      "feet": {
+        "added": 143,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2598,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 1,
+      "sex": "hembra",
+      "frame": 21,
+      "feet": {
+        "added": 143,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2605,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 1,
+      "sex": "hembra",
+      "frame": 22,
+      "feet": {
+        "added": 295,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2403,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 1,
+      "sex": "hembra",
+      "frame": 23,
+      "feet": {
+        "added": 278,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2411,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 1,
+      "sex": "hembra",
+      "frame": 24,
+      "feet": {
+        "added": 255,
+        "protectedTips": 3
+      },
+      "audit": {
+        "changed": 2403,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 1,
+      "sex": "hembra",
+      "frame": 25,
+      "feet": {
+        "added": 284,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2388,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 1,
+      "sex": "hembra",
+      "frame": 26,
+      "feet": {
+        "added": 258,
+        "protectedTips": 3
+      },
+      "audit": {
+        "changed": 2397,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 1,
+      "sex": "hembra",
+      "frame": 27,
+      "feet": {
+        "added": 255,
+        "protectedTips": 4
+      },
+      "audit": {
+        "changed": 2497,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 1,
+      "sex": "hembra",
+      "frame": 28,
+      "feet": {
+        "added": 255,
+        "protectedTips": 3
+      },
+      "audit": {
+        "changed": 2278,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 1,
+      "sex": "hembra",
+      "frame": 29,
+      "feet": {
+        "added": 272,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2259,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 1,
+      "sex": "hembra",
+      "frame": 30,
+      "feet": {
+        "added": 255,
+        "protectedTips": 3
+      },
+      "audit": {
+        "changed": 2273,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 1,
+      "sex": "hembra",
+      "frame": 31,
+      "feet": {
+        "added": 251,
+        "protectedTips": 2
+      },
+      "audit": {
+        "changed": 2435,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 1,
+      "sex": "hembra",
+      "frame": 36,
+      "feet": {
+        "added": 255,
+        "protectedTips": 3
+      },
+      "audit": {
+        "changed": 2420,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 1,
+      "sex": "hembra",
+      "frame": 37,
+      "feet": {
+        "added": 273,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2288,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 1,
+      "sex": "hembra",
+      "frame": 38,
+      "feet": {
+        "added": 259,
+        "protectedTips": 3
+      },
+      "audit": {
+        "changed": 2383,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 1,
+      "sex": "hembra",
+      "frame": 39,
+      "feet": {
+        "added": 270,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2596,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 1,
+      "sex": "hembra",
+      "frame": 40,
+      "feet": {
+        "added": 256,
+        "protectedTips": 2
+      },
+      "audit": {
+        "changed": 2091,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 1,
+      "sex": "hembra",
+      "frame": 41,
+      "feet": {
+        "added": 286,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2014,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 1,
+      "sex": "hembra",
+      "frame": 42,
+      "feet": {
+        "added": 255,
+        "protectedTips": 4
+      },
+      "audit": {
+        "changed": 2054,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 1,
+      "sex": "hembra",
+      "frame": 43,
+      "feet": {
+        "added": 309,
+        "protectedTips": 3
+      },
+      "audit": {
+        "changed": 2092,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 1,
+      "sex": "hembra",
+      "frame": 44,
+      "feet": {
+        "added": 269,
+        "protectedTips": 4
+      },
+      "audit": {
+        "changed": 2310,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 1,
+      "sex": "hembra",
+      "frame": 45,
+      "feet": {
+        "added": 202,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2139,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 1,
+      "sex": "hembra",
+      "frame": 46,
+      "feet": {
+        "added": 269,
+        "protectedTips": 4
+      },
+      "audit": {
+        "changed": 2308,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 1,
+      "sex": "hembra",
+      "frame": 47,
+      "feet": {
+        "added": 149,
+        "protectedTips": 6
+      },
+      "audit": {
+        "changed": 2378,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 1,
+      "sex": "hembra",
+      "frame": 48,
+      "feet": {
+        "added": 206,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2323,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 1,
+      "sex": "hembra",
+      "frame": 49,
+      "feet": {
+        "added": 178,
+        "protectedTips": 3
+      },
+      "audit": {
+        "changed": 2410,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 1,
+      "sex": "hembra",
+      "frame": 50,
+      "feet": {
+        "added": 194,
+        "protectedTips": 2
+      },
+      "audit": {
+        "changed": 2409,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 1,
+      "sex": "hembra",
+      "frame": 51,
+      "feet": {
+        "added": 219,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2331,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 1,
+      "sex": "hembra",
+      "frame": 52,
+      "feet": {
+        "added": 289,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2510,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 1,
+      "sex": "hembra",
+      "frame": 53,
+      "feet": {
+        "added": 289,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2483,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 1,
+      "sex": "hembra",
+      "frame": 54,
+      "feet": {
+        "added": 255,
+        "protectedTips": 4
+      },
+      "audit": {
+        "changed": 2336,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 1,
+      "sex": "hembra",
+      "frame": 55,
+      "feet": {
+        "added": 202,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2119,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 1,
+      "sex": "hembra",
+      "frame": 56,
+      "feet": {
+        "added": 256,
+        "protectedTips": 4
+      },
+      "audit": {
+        "changed": 2338,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 1,
+      "sex": "hembra",
+      "frame": 57,
+      "feet": {
+        "added": 150,
+        "protectedTips": 6
+      },
+      "audit": {
+        "changed": 2428,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 1,
+      "sex": "hembra",
+      "frame": 58,
+      "feet": {
+        "added": 144,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2187,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 1,
+      "sex": "hembra",
+      "frame": 59,
+      "feet": {
+        "added": 144,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2105,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 2,
+      "sex": "macho",
+      "frame": 0,
+      "feet": {
+        "added": 182,
+        "protectedTips": 2
+      },
+      "audit": {
+        "changed": 3100,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 2,
+      "sex": "macho",
+      "frame": 1,
+      "feet": {
+        "added": 205,
+        "protectedTips": 2
+      },
+      "audit": {
+        "changed": 3108,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 2,
+      "sex": "macho",
+      "frame": 2,
+      "feet": {
+        "added": 198,
+        "protectedTips": 2
+      },
+      "audit": {
+        "changed": 3051,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 2,
+      "sex": "macho",
+      "frame": 3,
+      "feet": {
+        "added": 196,
+        "protectedTips": 4
+      },
+      "audit": {
+        "changed": 3039,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 2,
+      "sex": "macho",
+      "frame": 4,
+      "feet": {
+        "added": 316,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 3024,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 2,
+      "sex": "macho",
+      "frame": 5,
+      "feet": {
+        "added": 295,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2995,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 2,
+      "sex": "macho",
+      "frame": 6,
+      "feet": {
+        "added": 208,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2938,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 2,
+      "sex": "macho",
+      "frame": 7,
+      "feet": {
+        "added": 202,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 3003,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 2,
+      "sex": "macho",
+      "frame": 8,
+      "feet": {
+        "added": 212,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 3052,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 2,
+      "sex": "macho",
+      "frame": 9,
+      "feet": {
+        "added": 245,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2996,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 2,
+      "sex": "macho",
+      "frame": 10,
+      "feet": {
+        "added": 322,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 3053,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 2,
+      "sex": "macho",
+      "frame": 11,
+      "feet": {
+        "added": 336,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 3076,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 2,
+      "sex": "macho",
+      "frame": 12,
+      "feet": {
+        "added": 169,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2805,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 2,
+      "sex": "macho",
+      "frame": 13,
+      "feet": {
+        "added": 261,
+        "protectedTips": 1
+      },
+      "audit": {
+        "changed": 2937,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 2,
+      "sex": "macho",
+      "frame": 14,
+      "feet": {
+        "added": 265,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2981,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 2,
+      "sex": "macho",
+      "frame": 15,
+      "feet": {
+        "added": 273,
+        "protectedTips": 1
+      },
+      "audit": {
+        "changed": 2949,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 2,
+      "sex": "macho",
+      "frame": 16,
+      "feet": {
+        "added": 326,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2971,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 2,
+      "sex": "macho",
+      "frame": 17,
+      "feet": {
+        "added": 268,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 3174,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 2,
+      "sex": "macho",
+      "frame": 18,
+      "feet": {
+        "added": 199,
+        "protectedTips": 2
+      },
+      "audit": {
+        "changed": 3061,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 2,
+      "sex": "macho",
+      "frame": 19,
+      "feet": {
+        "added": 199,
+        "protectedTips": 2
+      },
+      "audit": {
+        "changed": 3072,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 2,
+      "sex": "macho",
+      "frame": 20,
+      "feet": {
+        "added": 199,
+        "protectedTips": 2
+      },
+      "audit": {
+        "changed": 3072,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 2,
+      "sex": "macho",
+      "frame": 21,
+      "feet": {
+        "added": 197,
+        "protectedTips": 4
+      },
+      "audit": {
+        "changed": 3066,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 2,
+      "sex": "macho",
+      "frame": 22,
+      "feet": {
+        "added": 282,
+        "protectedTips": 3
+      },
+      "audit": {
+        "changed": 3045,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 2,
+      "sex": "macho",
+      "frame": 23,
+      "feet": {
+        "added": 284,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 3003,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 2,
+      "sex": "macho",
+      "frame": 24,
+      "feet": {
+        "added": 290,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 3111,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 2,
+      "sex": "macho",
+      "frame": 25,
+      "feet": {
+        "added": 320,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2990,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 2,
+      "sex": "macho",
+      "frame": 26,
+      "feet": {
+        "added": 288,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 3111,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 2,
+      "sex": "macho",
+      "frame": 27,
+      "feet": {
+        "added": 296,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 3183,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 2,
+      "sex": "macho",
+      "frame": 28,
+      "feet": {
+        "added": 296,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2941,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 2,
+      "sex": "macho",
+      "frame": 29,
+      "feet": {
+        "added": 321,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2851,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 2,
+      "sex": "macho",
+      "frame": 30,
+      "feet": {
+        "added": 263,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2927,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 2,
+      "sex": "macho",
+      "frame": 31,
+      "feet": {
+        "added": 292,
+        "protectedTips": 2
+      },
+      "audit": {
+        "changed": 3051,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 2,
+      "sex": "macho",
+      "frame": 36,
+      "feet": {
+        "added": 265,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 3274,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 2,
+      "sex": "macho",
+      "frame": 37,
+      "feet": {
+        "added": 322,
+        "protectedTips": 1
+      },
+      "audit": {
+        "changed": 3114,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 2,
+      "sex": "macho",
+      "frame": 38,
+      "feet": {
+        "added": 315,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 3246,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 2,
+      "sex": "macho",
+      "frame": 39,
+      "feet": {
+        "added": 285,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 3459,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 2,
+      "sex": "macho",
+      "frame": 40,
+      "feet": {
+        "added": 329,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 3022,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 2,
+      "sex": "macho",
+      "frame": 41,
+      "feet": {
+        "added": 322,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 3011,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 2,
+      "sex": "macho",
+      "frame": 42,
+      "feet": {
+        "added": 327,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2972,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 2,
+      "sex": "macho",
+      "frame": 43,
+      "feet": {
+        "added": 346,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 3262,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 2,
+      "sex": "macho",
+      "frame": 44,
+      "feet": {
+        "added": 283,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2982,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 2,
+      "sex": "macho",
+      "frame": 45,
+      "feet": {
+        "added": 257,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2882,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 2,
+      "sex": "macho",
+      "frame": 46,
+      "feet": {
+        "added": 283,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 3003,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 2,
+      "sex": "macho",
+      "frame": 47,
+      "feet": {
+        "added": 239,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 3116,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 2,
+      "sex": "macho",
+      "frame": 48,
+      "feet": {
+        "added": 257,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2970,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 2,
+      "sex": "macho",
+      "frame": 49,
+      "feet": {
+        "added": 226,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 3000,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 2,
+      "sex": "macho",
+      "frame": 50,
+      "feet": {
+        "added": 252,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 3076,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 2,
+      "sex": "macho",
+      "frame": 51,
+      "feet": {
+        "added": 280,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 3016,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 2,
+      "sex": "macho",
+      "frame": 52,
+      "feet": {
+        "added": 275,
+        "protectedTips": 1
+      },
+      "audit": {
+        "changed": 3207,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 2,
+      "sex": "macho",
+      "frame": 53,
+      "feet": {
+        "added": 258,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 3190,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 2,
+      "sex": "macho",
+      "frame": 54,
+      "feet": {
+        "added": 268,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2946,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 2,
+      "sex": "macho",
+      "frame": 55,
+      "feet": {
+        "added": 257,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2909,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 2,
+      "sex": "macho",
+      "frame": 56,
+      "feet": {
+        "added": 272,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2950,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 2,
+      "sex": "macho",
+      "frame": 57,
+      "feet": {
+        "added": 239,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 3116,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 2,
+      "sex": "macho",
+      "frame": 58,
+      "feet": {
+        "added": 169,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2693,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 2,
+      "sex": "macho",
+      "frame": 59,
+      "feet": {
+        "added": 169,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2647,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 2,
+      "sex": "hembra",
+      "frame": 0,
+      "feet": {
+        "added": 170,
+        "protectedTips": 4
+      },
+      "audit": {
+        "changed": 3098,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 2,
+      "sex": "hembra",
+      "frame": 1,
+      "feet": {
+        "added": 194,
+        "protectedTips": 3
+      },
+      "audit": {
+        "changed": 3087,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 2,
+      "sex": "hembra",
+      "frame": 2,
+      "feet": {
+        "added": 180,
+        "protectedTips": 2
+      },
+      "audit": {
+        "changed": 3024,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 2,
+      "sex": "hembra",
+      "frame": 3,
+      "feet": {
+        "added": 184,
+        "protectedTips": 4
+      },
+      "audit": {
+        "changed": 3033,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 2,
+      "sex": "hembra",
+      "frame": 4,
+      "feet": {
+        "added": 274,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 3058,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 2,
+      "sex": "hembra",
+      "frame": 5,
+      "feet": {
+        "added": 273,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 3031,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 2,
+      "sex": "hembra",
+      "frame": 6,
+      "feet": {
+        "added": 170,
+        "protectedTips": 1
+      },
+      "audit": {
+        "changed": 2992,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 2,
+      "sex": "hembra",
+      "frame": 7,
+      "feet": {
+        "added": 166,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 3035,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 2,
+      "sex": "hembra",
+      "frame": 8,
+      "feet": {
+        "added": 178,
+        "protectedTips": 1
+      },
+      "audit": {
+        "changed": 3051,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 2,
+      "sex": "hembra",
+      "frame": 9,
+      "feet": {
+        "added": 188,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 3050,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 2,
+      "sex": "hembra",
+      "frame": 10,
+      "feet": {
+        "added": 306,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 3051,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 2,
+      "sex": "hembra",
+      "frame": 11,
+      "feet": {
+        "added": 364,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 3083,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 2,
+      "sex": "hembra",
+      "frame": 12,
+      "feet": {
+        "added": 177,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2804,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 2,
+      "sex": "hembra",
+      "frame": 13,
+      "feet": {
+        "added": 280,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2990,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 2,
+      "sex": "hembra",
+      "frame": 14,
+      "feet": {
+        "added": 267,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 3088,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 2,
+      "sex": "hembra",
+      "frame": 15,
+      "feet": {
+        "added": 248,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2943,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 2,
+      "sex": "hembra",
+      "frame": 16,
+      "feet": {
+        "added": 265,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 3092,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 2,
+      "sex": "hembra",
+      "frame": 17,
+      "feet": {
+        "added": 268,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 3140,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 2,
+      "sex": "hembra",
+      "frame": 18,
+      "feet": {
+        "added": 179,
+        "protectedTips": 2
+      },
+      "audit": {
+        "changed": 3037,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 2,
+      "sex": "hembra",
+      "frame": 19,
+      "feet": {
+        "added": 179,
+        "protectedTips": 2
+      },
+      "audit": {
+        "changed": 3039,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 2,
+      "sex": "hembra",
+      "frame": 20,
+      "feet": {
+        "added": 179,
+        "protectedTips": 2
+      },
+      "audit": {
+        "changed": 3039,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 2,
+      "sex": "hembra",
+      "frame": 21,
+      "feet": {
+        "added": 182,
+        "protectedTips": 4
+      },
+      "audit": {
+        "changed": 3036,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 2,
+      "sex": "hembra",
+      "frame": 22,
+      "feet": {
+        "added": 296,
+        "protectedTips": 4
+      },
+      "audit": {
+        "changed": 3028,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 2,
+      "sex": "hembra",
+      "frame": 23,
+      "feet": {
+        "added": 292,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 3062,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 2,
+      "sex": "hembra",
+      "frame": 24,
+      "feet": {
+        "added": 266,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 3105,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 2,
+      "sex": "hembra",
+      "frame": 25,
+      "feet": {
+        "added": 254,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 3007,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 2,
+      "sex": "hembra",
+      "frame": 26,
+      "feet": {
+        "added": 267,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 3109,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 2,
+      "sex": "hembra",
+      "frame": 27,
+      "feet": {
+        "added": 281,
+        "protectedTips": 1
+      },
+      "audit": {
+        "changed": 3232,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 2,
+      "sex": "hembra",
+      "frame": 28,
+      "feet": {
+        "added": 268,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2960,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 2,
+      "sex": "hembra",
+      "frame": 29,
+      "feet": {
+        "added": 271,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2912,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 2,
+      "sex": "hembra",
+      "frame": 30,
+      "feet": {
+        "added": 269,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2968,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 2,
+      "sex": "hembra",
+      "frame": 31,
+      "feet": {
+        "added": 279,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 3108,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 2,
+      "sex": "hembra",
+      "frame": 36,
+      "feet": {
+        "added": 268,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 3302,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 2,
+      "sex": "hembra",
+      "frame": 37,
+      "feet": {
+        "added": 260,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 3189,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 2,
+      "sex": "hembra",
+      "frame": 38,
+      "feet": {
+        "added": 261,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 3286,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 2,
+      "sex": "hembra",
+      "frame": 39,
+      "feet": {
+        "added": 296,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 3488,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 2,
+      "sex": "hembra",
+      "frame": 40,
+      "feet": {
+        "added": 267,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 3086,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 2,
+      "sex": "hembra",
+      "frame": 41,
+      "feet": {
+        "added": 269,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 3074,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 2,
+      "sex": "hembra",
+      "frame": 42,
+      "feet": {
+        "added": 270,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 3187,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 2,
+      "sex": "hembra",
+      "frame": 43,
+      "feet": {
+        "added": 299,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 3322,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 2,
+      "sex": "hembra",
+      "frame": 44,
+      "feet": {
+        "added": 266,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 3106,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 2,
+      "sex": "hembra",
+      "frame": 45,
+      "feet": {
+        "added": 212,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2916,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 2,
+      "sex": "hembra",
+      "frame": 46,
+      "feet": {
+        "added": 267,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 3101,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 2,
+      "sex": "hembra",
+      "frame": 47,
+      "feet": {
+        "added": 263,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 3042,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 2,
+      "sex": "hembra",
+      "frame": 48,
+      "feet": {
+        "added": 244,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 3033,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 2,
+      "sex": "hembra",
+      "frame": 49,
+      "feet": {
+        "added": 251,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 3091,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 2,
+      "sex": "hembra",
+      "frame": 50,
+      "feet": {
+        "added": 216,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 3113,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 2,
+      "sex": "hembra",
+      "frame": 51,
+      "feet": {
+        "added": 268,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 3062,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 2,
+      "sex": "hembra",
+      "frame": 52,
+      "feet": {
+        "added": 316,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 3224,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 2,
+      "sex": "hembra",
+      "frame": 53,
+      "feet": {
+        "added": 268,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 3186,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 2,
+      "sex": "hembra",
+      "frame": 54,
+      "feet": {
+        "added": 265,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 3102,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 2,
+      "sex": "hembra",
+      "frame": 55,
+      "feet": {
+        "added": 209,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2933,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 2,
+      "sex": "hembra",
+      "frame": 56,
+      "feet": {
+        "added": 262,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 3099,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 2,
+      "sex": "hembra",
+      "frame": 57,
+      "feet": {
+        "added": 260,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 3024,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 2,
+      "sex": "hembra",
+      "frame": 58,
+      "feet": {
+        "added": 177,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2644,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 2,
+      "sex": "hembra",
+      "frame": 59,
+      "feet": {
+        "added": 177,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2515,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 3,
+      "sex": "macho",
+      "frame": 0,
+      "feet": {
+        "added": 124,
+        "protectedTips": 17
+      },
+      "audit": {
+        "changed": 4005,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 3,
+      "sex": "macho",
+      "frame": 1,
+      "feet": {
+        "added": 136,
+        "protectedTips": 11
+      },
+      "audit": {
+        "changed": 3957,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 3,
+      "sex": "macho",
+      "frame": 2,
+      "feet": {
+        "added": 127,
+        "protectedTips": 12
+      },
+      "audit": {
+        "changed": 3971,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 3,
+      "sex": "macho",
+      "frame": 3,
+      "feet": {
+        "added": 133,
+        "protectedTips": 12
+      },
+      "audit": {
+        "changed": 3913,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 3,
+      "sex": "macho",
+      "frame": 4,
+      "feet": {
+        "added": 187,
+        "protectedTips": 1
+      },
+      "audit": {
+        "changed": 3199,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 3,
+      "sex": "macho",
+      "frame": 5,
+      "feet": {
+        "added": 188,
+        "protectedTips": 1
+      },
+      "audit": {
+        "changed": 3401,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 3,
+      "sex": "macho",
+      "frame": 6,
+      "feet": {
+        "added": 141,
+        "protectedTips": 9
+      },
+      "audit": {
+        "changed": 2967,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 3,
+      "sex": "macho",
+      "frame": 7,
+      "feet": {
+        "added": 160,
+        "protectedTips": 1
+      },
+      "audit": {
+        "changed": 3201,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 3,
+      "sex": "macho",
+      "frame": 8,
+      "feet": {
+        "added": 155,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 3213,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 3,
+      "sex": "macho",
+      "frame": 9,
+      "feet": {
+        "added": 119,
+        "protectedTips": 2
+      },
+      "audit": {
+        "changed": 3025,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 3,
+      "sex": "macho",
+      "frame": 10,
+      "feet": {
+        "added": 302,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 3312,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 3,
+      "sex": "macho",
+      "frame": 11,
+      "feet": {
+        "added": 355,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 3278,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 3,
+      "sex": "macho",
+      "frame": 12,
+      "feet": {
+        "added": 122,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2891,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 3,
+      "sex": "macho",
+      "frame": 13,
+      "feet": {
+        "added": 144,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2923,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 3,
+      "sex": "macho",
+      "frame": 14,
+      "feet": {
+        "added": 190,
+        "protectedTips": 3
+      },
+      "audit": {
+        "changed": 2927,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 3,
+      "sex": "macho",
+      "frame": 15,
+      "feet": {
+        "added": 180,
+        "protectedTips": 2
+      },
+      "audit": {
+        "changed": 3031,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 3,
+      "sex": "macho",
+      "frame": 16,
+      "feet": {
+        "added": 189,
+        "protectedTips": 3
+      },
+      "audit": {
+        "changed": 2925,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 3,
+      "sex": "macho",
+      "frame": 17,
+      "feet": {
+        "added": 164,
+        "protectedTips": 1
+      },
+      "audit": {
+        "changed": 3139,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 3,
+      "sex": "macho",
+      "frame": 18,
+      "feet": {
+        "added": 127,
+        "protectedTips": 12
+      },
+      "audit": {
+        "changed": 3962,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 3,
+      "sex": "macho",
+      "frame": 19,
+      "feet": {
+        "added": 127,
+        "protectedTips": 12
+      },
+      "audit": {
+        "changed": 3967,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 3,
+      "sex": "macho",
+      "frame": 20,
+      "feet": {
+        "added": 127,
+        "protectedTips": 12
+      },
+      "audit": {
+        "changed": 3967,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 3,
+      "sex": "macho",
+      "frame": 21,
+      "feet": {
+        "added": 130,
+        "protectedTips": 12
+      },
+      "audit": {
+        "changed": 3966,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 3,
+      "sex": "macho",
+      "frame": 22,
+      "feet": {
+        "added": 127,
+        "protectedTips": 1
+      },
+      "audit": {
+        "changed": 2966,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 3,
+      "sex": "macho",
+      "frame": 23,
+      "feet": {
+        "added": 152,
+        "protectedTips": 1
+      },
+      "audit": {
+        "changed": 3122,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 3,
+      "sex": "macho",
+      "frame": 24,
+      "feet": {
+        "added": 187,
+        "protectedTips": 3
+      },
+      "audit": {
+        "changed": 3084,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 3,
+      "sex": "macho",
+      "frame": 25,
+      "feet": {
+        "added": 196,
+        "protectedTips": 3
+      },
+      "audit": {
+        "changed": 3206,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 3,
+      "sex": "macho",
+      "frame": 26,
+      "feet": {
+        "added": 189,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 3088,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 3,
+      "sex": "macho",
+      "frame": 27,
+      "feet": {
+        "added": 225,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 3217,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 3,
+      "sex": "macho",
+      "frame": 28,
+      "feet": {
+        "added": 188,
+        "protectedTips": 2
+      },
+      "audit": {
+        "changed": 2902,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 3,
+      "sex": "macho",
+      "frame": 29,
+      "feet": {
+        "added": 218,
+        "protectedTips": 3
+      },
+      "audit": {
+        "changed": 2723,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 3,
+      "sex": "macho",
+      "frame": 30,
+      "feet": {
+        "added": 186,
+        "protectedTips": 2
+      },
+      "audit": {
+        "changed": 2881,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 3,
+      "sex": "macho",
+      "frame": 31,
+      "feet": {
+        "added": 225,
+        "protectedTips": 1
+      },
+      "audit": {
+        "changed": 2967,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 3,
+      "sex": "macho",
+      "frame": 36,
+      "feet": {
+        "added": 187,
+        "protectedTips": 3
+      },
+      "audit": {
+        "changed": 3226,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 3,
+      "sex": "macho",
+      "frame": 37,
+      "feet": {
+        "added": 164,
+        "protectedTips": 4
+      },
+      "audit": {
+        "changed": 2981,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 3,
+      "sex": "macho",
+      "frame": 38,
+      "feet": {
+        "added": 148,
+        "protectedTips": 4
+      },
+      "audit": {
+        "changed": 3056,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 3,
+      "sex": "macho",
+      "frame": 39,
+      "feet": {
+        "added": 207,
+        "protectedTips": 3
+      },
+      "audit": {
+        "changed": 3364,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 3,
+      "sex": "macho",
+      "frame": 40,
+      "feet": {
+        "added": 186,
+        "protectedTips": 2
+      },
+      "audit": {
+        "changed": 2821,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 3,
+      "sex": "macho",
+      "frame": 41,
+      "feet": {
+        "added": 188,
+        "protectedTips": 2
+      },
+      "audit": {
+        "changed": 2707,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 3,
+      "sex": "macho",
+      "frame": 42,
+      "feet": {
+        "added": 189,
+        "protectedTips": 2
+      },
+      "audit": {
+        "changed": 2714,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 3,
+      "sex": "macho",
+      "frame": 43,
+      "feet": {
+        "added": 189,
+        "protectedTips": 4
+      },
+      "audit": {
+        "changed": 2823,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 3,
+      "sex": "macho",
+      "frame": 44,
+      "feet": {
+        "added": 187,
+        "protectedTips": 3
+      },
+      "audit": {
+        "changed": 2997,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 3,
+      "sex": "macho",
+      "frame": 45,
+      "feet": {
+        "added": 225,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 3066,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 3,
+      "sex": "macho",
+      "frame": 46,
+      "feet": {
+        "added": 188,
+        "protectedTips": 4
+      },
+      "audit": {
+        "changed": 2989,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 3,
+      "sex": "macho",
+      "frame": 47,
+      "feet": {
+        "added": 168,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 3193,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 3,
+      "sex": "macho",
+      "frame": 48,
+      "feet": {
+        "added": 179,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 3042,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 3,
+      "sex": "macho",
+      "frame": 49,
+      "feet": {
+        "added": 110,
+        "protectedTips": 1
+      },
+      "audit": {
+        "changed": 3199,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 3,
+      "sex": "macho",
+      "frame": 50,
+      "feet": {
+        "added": 155,
+        "protectedTips": 1
+      },
+      "audit": {
+        "changed": 3183,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 3,
+      "sex": "macho",
+      "frame": 51,
+      "feet": {
+        "added": 164,
+        "protectedTips": 4
+      },
+      "audit": {
+        "changed": 3080,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 3,
+      "sex": "macho",
+      "frame": 52,
+      "feet": {
+        "added": 152,
+        "protectedTips": 2
+      },
+      "audit": {
+        "changed": 3333,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 3,
+      "sex": "macho",
+      "frame": 53,
+      "feet": {
+        "added": 174,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 3279,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 3,
+      "sex": "macho",
+      "frame": 54,
+      "feet": {
+        "added": 187,
+        "protectedTips": 4
+      },
+      "audit": {
+        "changed": 3014,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 3,
+      "sex": "macho",
+      "frame": 55,
+      "feet": {
+        "added": 225,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 3060,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 3,
+      "sex": "macho",
+      "frame": 56,
+      "feet": {
+        "added": 188,
+        "protectedTips": 4
+      },
+      "audit": {
+        "changed": 3011,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 3,
+      "sex": "macho",
+      "frame": 57,
+      "feet": {
+        "added": 168,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 3192,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 3,
+      "sex": "macho",
+      "frame": 58,
+      "feet": {
+        "added": 122,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 3229,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 3,
+      "sex": "macho",
+      "frame": 59,
+      "feet": {
+        "added": 122,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 3207,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 3,
+      "sex": "hembra",
+      "frame": 0,
+      "feet": {
+        "added": 117,
+        "protectedTips": 20
+      },
+      "audit": {
+        "changed": 3913,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 3,
+      "sex": "hembra",
+      "frame": 1,
+      "feet": {
+        "added": 127,
+        "protectedTips": 13
+      },
+      "audit": {
+        "changed": 3848,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 3,
+      "sex": "hembra",
+      "frame": 2,
+      "feet": {
+        "added": 119,
+        "protectedTips": 14
+      },
+      "audit": {
+        "changed": 3846,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 3,
+      "sex": "hembra",
+      "frame": 3,
+      "feet": {
+        "added": 126,
+        "protectedTips": 15
+      },
+      "audit": {
+        "changed": 3826,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 3,
+      "sex": "hembra",
+      "frame": 4,
+      "feet": {
+        "added": 206,
+        "protectedTips": 5
+      },
+      "audit": {
+        "changed": 3188,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 3,
+      "sex": "hembra",
+      "frame": 5,
+      "feet": {
+        "added": 203,
+        "protectedTips": 5
+      },
+      "audit": {
+        "changed": 3271,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 3,
+      "sex": "hembra",
+      "frame": 6,
+      "feet": {
+        "added": 123,
+        "protectedTips": 12
+      },
+      "audit": {
+        "changed": 2962,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 3,
+      "sex": "hembra",
+      "frame": 7,
+      "feet": {
+        "added": 91,
+        "protectedTips": 7
+      },
+      "audit": {
+        "changed": 3191,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 3,
+      "sex": "hembra",
+      "frame": 8,
+      "feet": {
+        "added": 123,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 3190,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 3,
+      "sex": "hembra",
+      "frame": 9,
+      "feet": {
+        "added": 129,
+        "protectedTips": 2
+      },
+      "audit": {
+        "changed": 3040,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 3,
+      "sex": "hembra",
+      "frame": 10,
+      "feet": {
+        "added": 272,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 3365,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 3,
+      "sex": "hembra",
+      "frame": 11,
+      "feet": {
+        "added": 325,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 3283,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 3,
+      "sex": "hembra",
+      "frame": 12,
+      "feet": {
+        "added": 136,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2879,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 3,
+      "sex": "hembra",
+      "frame": 13,
+      "feet": {
+        "added": 119,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2791,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 3,
+      "sex": "hembra",
+      "frame": 14,
+      "feet": {
+        "added": 206,
+        "protectedTips": 3
+      },
+      "audit": {
+        "changed": 2875,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 3,
+      "sex": "hembra",
+      "frame": 15,
+      "feet": {
+        "added": 154,
+        "protectedTips": 2
+      },
+      "audit": {
+        "changed": 3011,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 3,
+      "sex": "hembra",
+      "frame": 16,
+      "feet": {
+        "added": 208,
+        "protectedTips": 5
+      },
+      "audit": {
+        "changed": 2860,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 3,
+      "sex": "hembra",
+      "frame": 17,
+      "feet": {
+        "added": 180,
+        "protectedTips": 3
+      },
+      "audit": {
+        "changed": 3013,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 3,
+      "sex": "hembra",
+      "frame": 18,
+      "feet": {
+        "added": 119,
+        "protectedTips": 16
+      },
+      "audit": {
+        "changed": 3842,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 3,
+      "sex": "hembra",
+      "frame": 19,
+      "feet": {
+        "added": 119,
+        "protectedTips": 16
+      },
+      "audit": {
+        "changed": 3844,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 3,
+      "sex": "hembra",
+      "frame": 20,
+      "feet": {
+        "added": 119,
+        "protectedTips": 16
+      },
+      "audit": {
+        "changed": 3844,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 3,
+      "sex": "hembra",
+      "frame": 21,
+      "feet": {
+        "added": 124,
+        "protectedTips": 16
+      },
+      "audit": {
+        "changed": 3844,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 3,
+      "sex": "hembra",
+      "frame": 22,
+      "feet": {
+        "added": 166,
+        "protectedTips": 1
+      },
+      "audit": {
+        "changed": 2875,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 3,
+      "sex": "hembra",
+      "frame": 23,
+      "feet": {
+        "added": 163,
+        "protectedTips": 1
+      },
+      "audit": {
+        "changed": 2897,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 3,
+      "sex": "hembra",
+      "frame": 24,
+      "feet": {
+        "added": 209,
+        "protectedTips": 3
+      },
+      "audit": {
+        "changed": 3067,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 3,
+      "sex": "hembra",
+      "frame": 25,
+      "feet": {
+        "added": 181,
+        "protectedTips": 2
+      },
+      "audit": {
+        "changed": 3067,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 3,
+      "sex": "hembra",
+      "frame": 26,
+      "feet": {
+        "added": 206,
+        "protectedTips": 2
+      },
+      "audit": {
+        "changed": 3070,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 3,
+      "sex": "hembra",
+      "frame": 27,
+      "feet": {
+        "added": 218,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 3151,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 3,
+      "sex": "hembra",
+      "frame": 28,
+      "feet": {
+        "added": 203,
+        "protectedTips": 3
+      },
+      "audit": {
+        "changed": 2769,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 3,
+      "sex": "hembra",
+      "frame": 29,
+      "feet": {
+        "added": 181,
+        "protectedTips": 3
+      },
+      "audit": {
+        "changed": 2774,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 3,
+      "sex": "hembra",
+      "frame": 30,
+      "feet": {
+        "added": 209,
+        "protectedTips": 2
+      },
+      "audit": {
+        "changed": 2804,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 3,
+      "sex": "hembra",
+      "frame": 31,
+      "feet": {
+        "added": 220,
+        "protectedTips": 1
+      },
+      "audit": {
+        "changed": 2924,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 3,
+      "sex": "hembra",
+      "frame": 36,
+      "feet": {
+        "added": 204,
+        "protectedTips": 4
+      },
+      "audit": {
+        "changed": 3114,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 3,
+      "sex": "hembra",
+      "frame": 37,
+      "feet": {
+        "added": 182,
+        "protectedTips": 4
+      },
+      "audit": {
+        "changed": 2923,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 3,
+      "sex": "hembra",
+      "frame": 38,
+      "feet": {
+        "added": 171,
+        "protectedTips": 6
+      },
+      "audit": {
+        "changed": 3041,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 3,
+      "sex": "hembra",
+      "frame": 39,
+      "feet": {
+        "added": 223,
+        "protectedTips": 4
+      },
+      "audit": {
+        "changed": 3217,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 3,
+      "sex": "hembra",
+      "frame": 40,
+      "feet": {
+        "added": 208,
+        "protectedTips": 3
+      },
+      "audit": {
+        "changed": 2782,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 3,
+      "sex": "hembra",
+      "frame": 41,
+      "feet": {
+        "added": 177,
+        "protectedTips": 3
+      },
+      "audit": {
+        "changed": 2649,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 3,
+      "sex": "hembra",
+      "frame": 42,
+      "feet": {
+        "added": 206,
+        "protectedTips": 3
+      },
+      "audit": {
+        "changed": 2668,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 3,
+      "sex": "hembra",
+      "frame": 43,
+      "feet": {
+        "added": 180,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2858,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 3,
+      "sex": "hembra",
+      "frame": 44,
+      "feet": {
+        "added": 206,
+        "protectedTips": 4
+      },
+      "audit": {
+        "changed": 2893,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 3,
+      "sex": "hembra",
+      "frame": 45,
+      "feet": {
+        "added": 156,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 3039,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 3,
+      "sex": "hembra",
+      "frame": 46,
+      "feet": {
+        "added": 204,
+        "protectedTips": 3
+      },
+      "audit": {
+        "changed": 2873,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 3,
+      "sex": "hembra",
+      "frame": 47,
+      "feet": {
+        "added": 176,
+        "protectedTips": 1
+      },
+      "audit": {
+        "changed": 3059,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 3,
+      "sex": "hembra",
+      "frame": 48,
+      "feet": {
+        "added": 97,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 2971,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 3,
+      "sex": "hembra",
+      "frame": 49,
+      "feet": {
+        "added": 107,
+        "protectedTips": 1
+      },
+      "audit": {
+        "changed": 3108,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 3,
+      "sex": "hembra",
+      "frame": 50,
+      "feet": {
+        "added": 139,
+        "protectedTips": 1
+      },
+      "audit": {
+        "changed": 3095,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 3,
+      "sex": "hembra",
+      "frame": 51,
+      "feet": {
+        "added": 167,
+        "protectedTips": 2
+      },
+      "audit": {
+        "changed": 2990,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 3,
+      "sex": "hembra",
+      "frame": 52,
+      "feet": {
+        "added": 158,
+        "protectedTips": 1
+      },
+      "audit": {
+        "changed": 3184,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 3,
+      "sex": "hembra",
+      "frame": 53,
+      "feet": {
+        "added": 210,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 3165,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 3,
+      "sex": "hembra",
+      "frame": 54,
+      "feet": {
+        "added": 204,
+        "protectedTips": 4
+      },
+      "audit": {
+        "changed": 2890,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 3,
+      "sex": "hembra",
+      "frame": 55,
+      "feet": {
+        "added": 156,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 3036,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 3,
+      "sex": "hembra",
+      "frame": 56,
+      "feet": {
+        "added": 204,
+        "protectedTips": 4
+      },
+      "audit": {
+        "changed": 2890,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 3,
+      "sex": "hembra",
+      "frame": 57,
+      "feet": {
+        "added": 176,
+        "protectedTips": 1
+      },
+      "audit": {
+        "changed": 3061,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 3,
+      "sex": "hembra",
+      "frame": 58,
+      "feet": {
+        "added": 136,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 3028,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    },
+    {
+      "age": 3,
+      "sex": "hembra",
+      "frame": 59,
+      "feet": {
+        "added": 136,
+        "protectedTips": 0
+      },
+      "audit": {
+        "changed": 3007,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      }
+    }
+  ]
+}
