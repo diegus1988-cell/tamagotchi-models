@@ -96,6 +96,33 @@ function refineRexMuzzle(art,mask,age,frame){
  }
  return {added,protectedDark};
 }
+function refineRexBellyJoin(art,mask,age,frame){
+ if(!((frame>=0&&frame<=31)||(frame>=36&&frame<=59)))return {added:0};
+ const w=160,h=144,cap=[46,44,43,43][age],snapshot=mask.slice();
+ let added=0;
+ for(let y=42;y<122;y++)for(let x=cap-8;x<cap+24;x++){
+  const i=(y*w+x)*4;
+  if(art[i+3]<128||snapshot[i]!==0||snapshot[i+3]!==0)continue;
+  const r=art[i],g=art[i+1],b=art[i+2];
+  // Only warm, sufficiently bright painted ventral pixels. Protect dark
+  // outlines, claws and low-chroma highlights.
+  if(r<130||g<78||r-g<10||g-b<18||r-b<45)continue;
+  let belly=0,other=0,similar=0;
+  for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
+   if(!dx&&!dy)continue;
+   const j=((y+dy)*w+x+dx)*4;
+   if(!snapshot[j+3]||!snapshot[j])continue;
+   if(snapshot[j]!==4){other++;continue}
+   belly++;
+   const d=(Math.abs(r-art[j])+Math.abs(g-art[j+1])+Math.abs(b-art[j+2]))/3;
+   if(d<=24&&art[j+3]>=128)similar++;
+  }
+  // Single-pass closure of small interior gaps, never expansion across
+  // an existing zone boundary or recursive growth into the silhouette.
+  if(belly>=5&&similar>=4&&other===0){mask[i]=4;mask[i+3]=255;added++}
+ }
+ return {added};
+}
 function buildRexDraftAtlas(base,age,sex){
  if(base.width!==960||base.height!==2016)throw Error('Atlas incorrecto');
  const w=960,h=2016,g=base.getContext('2d',{willReadFrequently:true}),mask=new Uint8ClampedArray(w*h*4),report=[];
@@ -112,14 +139,15 @@ function buildRexDraftAtlas(base,age,sex){
   const tailRefinement=refineRexSideTail(art,m,age,f);
   const feetRefinement=refineRexSideFeet(art,m,age,f);
   const muzzleRefinement=refineRexMuzzle(art,m,age,f);
+  const bellyJoinRefinement=refineRexBellyJoin(art,m,age,f);
   const counts=validateRexZoneMask(art,m,160,144),p={skin:'#20b6aa',crest:'#df3a35',spots:'#382932',belly:'#f5df25',eyes:'#945bd4'},a=auditRexZoneChange(art,applyRexZonePalette(art,m,160,144,p),m,p);
   let solid=0;for(let i=3;i<art.length;i+=4)if(art[i]>=8)solid++;
   const assigned=Object.values(counts).reduce((n,c)=>n+c,0);
-  report.push({frame:f,anchor,tailRefinement,feetRefinement,muzzleRefinement,assigned,solid,coverage:Math.round(1000*assigned/Math.max(1,solid))/1000,counts,audit:a});
+  report.push({frame:f,anchor,tailRefinement,feetRefinement,muzzleRefinement,bellyJoinRefinement,assigned,solid,coverage:Math.round(1000*assigned/Math.max(1,solid))/1000,counts,audit:a});
   for(let y=0;y<144;y++)mask.set(m.subarray(y*640,(y+1)*640),((Math.floor(f/6)*144+y)*w+f%6*160)*4);
  }
  const cycles=[[0,1,2,3],[6,7,8,9,10,11],[14,15,16,17],[24,25,26,27],[28,29,30,31],[32,33,34,35],[36,37,38,39],[40,41,42,43],[44,45,46,47],[48,49,50,51,52,53],[54,55,56,57],[66,67,68,69],[70,71,72,73],[78,79,80,81]];
  const transitions=[];for(const cycle of cycles)for(let i=0;i<cycle.length;i++){const a=report[cycle[i]],b=report[cycle[(i+1)%cycle.length]];const changes={};for(const zone of Object.keys(a.counts)){const x=a.counts[zone]/Math.max(a.solid,1),y=b.counts[zone]/Math.max(b.solid,1);changes[zone]=Math.round(1000*Math.abs(x-y))/1000;}transitions.push({from:a.frame,to:b.frame,changes,review:Object.entries(changes).filter(([z,n])=>n>(z==='eyes'?.015:.075)).map(([z])=>z)});}
  return {mask,report,transitions};
 }
-export {buildRexDraftAtlas};
+export {buildRexDraftAtlas,refineRexBellyJoin};
