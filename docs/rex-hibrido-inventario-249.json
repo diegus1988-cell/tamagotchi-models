@@ -1,0 +1,441 @@
+{
+  "schema": 1,
+  "scope": "Rex actual; sin diseños antiguos, sin sustituir el velociraptor portero ni otros NPC",
+  "production": {
+    "build": "20261216-capurex-249",
+    "worker": "tamagotchi-3d",
+    "commit": "6e62380511306cfe0a356bdd75bbd56ffccf94cc",
+    "gameJsBlob": "ab5849d0e1a4a7cffc78ab1cbe1fe6a63d0148dd"
+  },
+  "variants": [
+    {
+      "stage": "Bebé",
+      "sex": "macho",
+      "key": "0-macho",
+      "source": "art/rex/rex-0-macho.webp"
+    },
+    {
+      "stage": "Bebé",
+      "sex": "hembra",
+      "key": "0-hembra",
+      "source": "art/rex/rex-0-hembra.webp"
+    },
+    {
+      "stage": "Joven",
+      "sex": "macho",
+      "key": "1-macho",
+      "source": "art/rex/rex-1-macho.webp"
+    },
+    {
+      "stage": "Joven",
+      "sex": "hembra",
+      "key": "1-hembra",
+      "source": "art/rex/rex-1-hembra.webp"
+    },
+    {
+      "stage": "Adulto",
+      "sex": "macho",
+      "key": "2-macho",
+      "source": "art/rex/rex-2-macho.webp"
+    },
+    {
+      "stage": "Adulto",
+      "sex": "hembra",
+      "key": "2-hembra",
+      "source": "art/rex/rex-2-hembra.webp"
+    },
+    {
+      "stage": "Anciano",
+      "sex": "macho",
+      "key": "3-macho",
+      "source": "art/rex/rex-3-macho.webp"
+    },
+    {
+      "stage": "Anciano",
+      "sex": "hembra",
+      "key": "3-hembra",
+      "source": "art/rex/rex-3-hembra.webp"
+    }
+  ],
+  "art": {
+    "ref": "96242d13192ec6ef1fc62c0d4be755c7d40d48cf",
+    "poseRef": "bb6bb8b22bf1c01908be319abe75ec7a9b026523",
+    "poseFile": "art/rex/poses-v1.webp",
+    "sourceSheet": {
+      "width": 960,
+      "height": 1440,
+      "cols": 6,
+      "rows": 10
+    },
+    "runtimeSheet": {
+      "width": 960,
+      "height": 2016,
+      "cols": 6,
+      "rows": 14
+    },
+    "cell": {
+      "width": 160,
+      "height": 144
+    },
+    "baseClips": [
+      {
+        "name": "idle",
+        "first": 0,
+        "last": 3
+      },
+      {
+        "name": "look-up",
+        "first": 4,
+        "last": 5
+      },
+      {
+        "name": "run",
+        "first": 6,
+        "last": 11
+      },
+      {
+        "name": "jump",
+        "first": 12,
+        "last": 12
+      },
+      {
+        "name": "fall",
+        "first": 13,
+        "last": 13
+      },
+      {
+        "name": "wash",
+        "first": 14,
+        "last": 17
+      },
+      {
+        "name": "blink",
+        "first": 18,
+        "last": 21
+      },
+      {
+        "name": "land",
+        "first": 22,
+        "last": 23
+      },
+      {
+        "name": "happy",
+        "first": 24,
+        "last": 27
+      },
+      {
+        "name": "sad",
+        "first": 28,
+        "last": 31
+      },
+      {
+        "name": "cry-standing",
+        "first": 28,
+        "last": 29
+      },
+      {
+        "name": "sleep",
+        "first": 32,
+        "last": 35
+      },
+      {
+        "name": "eat",
+        "first": 36,
+        "last": 39
+      },
+      {
+        "name": "drink",
+        "first": 40,
+        "last": 43
+      },
+      {
+        "name": "dance",
+        "first": 44,
+        "last": 47
+      },
+      {
+        "name": "walk",
+        "first": 48,
+        "last": 53
+      },
+      {
+        "name": "play",
+        "first": 54,
+        "last": 57
+      },
+      {
+        "name": "hunt-jump",
+        "first": 58,
+        "last": 59
+      },
+      {
+        "name": "cry",
+        "first": 60,
+        "last": 61
+      },
+      {
+        "name": "sick",
+        "first": 62,
+        "last": 63
+      },
+      {
+        "name": "affection",
+        "first": 64,
+        "last": 65
+      },
+      {
+        "name": "hello",
+        "first": 66,
+        "last": 69
+      },
+      {
+        "name": "seated",
+        "first": 70,
+        "last": 73
+      },
+      {
+        "name": "sit-down",
+        "first": 74,
+        "last": 77
+      },
+      {
+        "name": "seated-happy",
+        "first": 78,
+        "last": 81
+      },
+      {
+        "name": "sit-down-happy",
+        "first": 82,
+        "last": 83
+      }
+    ],
+    "extraClips": [
+      {
+        "name": "cold",
+        "frames": 4
+      },
+      {
+        "name": "pant",
+        "frames": 4
+      },
+      {
+        "name": "sorrow",
+        "frames": 4
+      },
+      {
+        "name": "tired-walk",
+        "frames": 6
+      },
+      {
+        "name": "tired-run",
+        "frames": 6
+      },
+      {
+        "name": "lean",
+        "frames": 3
+      },
+      {
+        "name": "lean-left",
+        "frames": 6
+      },
+      {
+        "name": "lean-right",
+        "frames": 6
+      },
+      {
+        "name": "soften",
+        "frames": 3
+      },
+      {
+        "name": "wake",
+        "frames": 10
+      },
+      {
+        "name": "scoot-glide",
+        "frames": 2
+      },
+      {
+        "name": "scoot-push",
+        "frames": 2
+      },
+      {
+        "name": "scoot-brake",
+        "frames": 2
+      },
+      {
+        "name": "cycle-rest",
+        "frames": 2
+      },
+      {
+        "name": "cycle-pedal",
+        "frames": 2
+      },
+      {
+        "name": "cycle-brake",
+        "frames": 2
+      },
+      {
+        "name": "moto-rest",
+        "frames": 2
+      },
+      {
+        "name": "moto-brake",
+        "frames": 2
+      }
+    ],
+    "counts": {
+      "variants": 8,
+      "runtimeCellsPerVariant": 84,
+      "extraCellsPerVariant": 68
+    }
+  },
+  "consumers": [
+    {
+      "name": "Jugador / exteriores e interiores",
+      "lines": [
+        4545,
+        4588,
+        8524,
+        8690,
+        15955,
+        16263
+      ]
+    },
+    {
+      "name": "Vestuario / abrigo / gorro / festivos",
+      "lines": [
+        4749,
+        4986,
+        5037,
+        6693,
+        14826,
+        18193
+      ]
+    },
+    {
+      "name": "Vehículos y ruedas",
+      "lines": [
+        4817,
+        4844,
+        4868,
+        13888,
+        17906,
+        18021,
+        18030,
+        18215
+      ]
+    },
+    {
+      "name": "Online / visitas",
+      "lines": [
+        13796,
+        13816,
+        13847,
+        13969,
+        16391
+      ]
+    },
+    {
+      "name": "Rally WebGL y Canvas",
+      "lines": [
+        14227,
+        14512
+      ]
+    },
+    {
+      "name": "Tirachinas y pesca",
+      "lines": [
+        14826,
+        14951,
+        15194,
+        15250
+      ]
+    },
+    {
+      "name": "Adopción, portada, tienda y catálogo",
+      "lines": [
+        5002,
+        13102,
+        18193,
+        18409,
+        19026
+      ]
+    },
+    {
+      "name": "Tiro al gol",
+      "file": "penaltis/index.html",
+      "lines": [
+        267,
+        402
+      ],
+      "note": "velociraptor portero independiente, conservar"
+    },
+    {
+      "name": "Mapa, rutas y refugios",
+      "lines": [
+        17245,
+        17257,
+        17824
+      ]
+    }
+  ],
+  "world": {
+    "places": [
+      "Valle Verde",
+      "Lago de los Juncos",
+      "Colinas Doradas",
+      "Plaza del Valle",
+      "Riachuelo",
+      "Bosque Antiguo",
+      "Cañón Rojo",
+      "Mirador del Volcán",
+      "Cueva de Lava",
+      "Grutas Cristalinas",
+      "Caminos este y oeste",
+      "Tierras propias y ajenas"
+    ],
+    "shelters": [
+      "house",
+      "cabin",
+      "cave",
+      "tent",
+      "castle",
+      "chalet",
+      "garage",
+      "palace",
+      "villa"
+    ],
+    "activities": [
+      "aurora",
+      "herd",
+      "stones",
+      "hillrace",
+      "fireflies",
+      "mudtracks",
+      "fossils",
+      "obsidian",
+      "pterosaur",
+      "crystals",
+      "gym",
+      "water",
+      "picnic",
+      "park",
+      "flores"
+    ]
+  },
+  "requirements": [
+    "Mantener tamaño de celda, anclaje de pies y colisiones",
+    "Cinco máscaras disjuntas por fotograma y variante; vientre hasta cola; sin uñas ni otros elementos",
+    "Conservar piel, cresta, manchas, barriga y ojos; preservar textura, luminosidad y transparencia",
+    "Verificar ropa, vehículos, ruedas, pedales y patas por edad",
+    "Propagar aspecto y colores a pares online, visitas, retratos, minijuegos y APK",
+    "Conservar partidas, sincronización, backend y pagos; no eliminar dependencias activas"
+  ],
+  "pending": [
+    "Inspeccionar píxeles de los ocho atlas actuales y poses-v1; registrar celdas vacías y duplicadas",
+    "Revisar variantes de gráficos del APK y build instalado (no confirmado)",
+    "Comprobar dependencias antes de eliminar archivos anteriores; makeLegacyDinoTexture es aún fallback activo",
+    "Auditar escenas en navegador/Telegram/APK; no se ha verificado ejecución de todas",
+    "Comprobar estado del rally-beta independiente y referencias externas"
+  ]
+}
