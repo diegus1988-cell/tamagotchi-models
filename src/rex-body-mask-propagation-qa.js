@@ -64,16 +64,51 @@ function rexBikeGeometry(age,angle=0){
   wheels:[point(-43,3),point(43,3)],wheelRadius:13*scale};
 }
 function rexBikePoseAngle(phase){return Math.atan2(4,8)+(phase<0?Math.PI:0);}
-function dinoMountedAnchors(name,age,phase=0){
+// Shared phase for the painted crank and the rider's feet. Keep this
+// preview independent of the existing 152-slot runtime atlas.
+function rexBikeMotion(previous={},input={}){
+ const tau=2*Math.PI,wrap=a=>((a%tau)+tau)%tau;
+ const angle=Number.isFinite(previous.angle)?wrap(previous.angle):rexBikePoseAngle(0);
+ const wheel=Number.isFinite(previous.wheel)?wrap(previous.wheel):0;
+ const age=input.age??0,g=rexBikeGeometry(age,angle),scale=input.worldScale??1;
+ if(!Number.isFinite(scale)||scale<=0)throw Error('Invalid rider scale');
+ const distance=Number.isFinite(input.distance)&&Math.abs(input.distance)<95?Math.abs(input.distance):0;
+ const rolling=!input.reduce&&distance>0;
+ const pedaling=rolling&&input.grounded===true&&!input.braking&&Math.abs(input.speed??0)>24;
+ // One crank revolution per two wheel revolutions; coast without pedaling.
+ const delta=rolling?distance/(g.wheelRadius*scale):0;
+ return {angle:wrap(angle+(pedaling?delta/2:0)),wheel:wrap(wheel+delta),pedaling};
+}
+function paintRexBikeCrank(ctx,age,angle){
+ const g=rexBikeGeometry(age,angle),[x,y]=g.crank;
+ ctx.save();ctx.lineCap='round';ctx.lineJoin='round';
+ for(const [i,[fx,fy]] of g.feet.entries()){
+  ctx.strokeStyle=i===0?'#687b70':'#b9cbc0';ctx.lineWidth=2*g.scale;
+  ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(fx,fy);ctx.stroke();
+  ctx.strokeStyle='#293d39';ctx.lineWidth=2.4*g.scale;
+  ctx.beginPath();ctx.moveTo(fx-3*g.scale,fy);ctx.lineTo(fx+3*g.scale,fy);ctx.stroke();
+ }
+ ctx.restore();return g;
+}
+function paintRexBikePreview(ctx,source,index,age,motion,braking=false){
+ const angle=motion.angle,desc=DINO_BODY_FRAMES[braking?'cycle-brake':'cycle-pedal'][0];
+ // Render the visible crank and the rider from the same angle, in the same
+ // cell. The vehicle frame itself is supplied by the existing art renderer.
+ ctx.save();ctx.translate(index%6*160,Math.floor(index/6)*144);
+ const geometry=paintRexBikeCrank(ctx,age,angle);ctx.restore();
+ paintMountedDinoFrame(ctx,source,index,desc,braking?'cycle-brake':'cycle-pedal',false,age,angle);
+ return geometry;
+}
+function dinoMountedAnchors(name,age,phase=0,bikeAngle){
  const sku=name.startsWith('scoot-')?'scooter':name.startsWith('moto-')?'motorbike':'bike';
- const bike=sku==='bike'?rexBikeGeometry(age,rexBikePoseAngle(phase)):null;
+ const bike=sku==='bike'?rexBikeGeometry(age,Number.isFinite(bikeAngle)?bikeAngle:rexBikePoseAngle(phase)):null;
  const contacts=bike??DINO_MOUNTED_CONTACTS[sku],brake=name.endsWith('-brake'),push=name==='scoot-push',pedal=name==='cycle-pedal';
  const [x,y]=contacts.seat, short=age===0?1:0,elder=age===3?1:0;
  const grip=contacts.grip;
  return {
   sku,seat:[x,y],grip,
   legs:contacts.feet.map(([fx,fy],i)=>{
-   const step=pedal?(i===0?-phase:phase):0, kick=push&&i===0;
+   const step=pedal?(bike?(contacts.feet[i][1]-contacts.crank[1])/contacts.radius:(i===0?-phase:phase)):0, kick=push&&i===0;
    const foot=[fx+(bike?0:step*4)+(kick?-12-2*phase:0),fy+(bike?0:step*4)+(kick?5+phase:0)];
    const hip=[x+(i?4:-3),y-6-short*2];
    const knee=[sku==='scooter'?fx-3:x+(sku==='motorbike'?25:17)+(i?4:-3),y+(sku==='scooter'?11:8)+step*3];
@@ -92,9 +127,9 @@ function paintDinoMountedStrip(ctx,source,frame,a,b,c,d,half,thickness=1){
  ctx.drawImage(source,frame%6*160,Math.floor(frame/6)*144,160,144,0,0,160,144);
  ctx.restore();
 }
-function paintMountedDinoFrame(ctx,source,index,desc,name,coat=false,age=rexAgeIds[ageInfo().stage]??0){
+function paintMountedDinoFrame(ctx,source,index,desc,name,coat=false,age=rexAgeIds[ageInfo().stage]??0,bikeAngle){
  const w=160,h=144,x=index%6*w,y=Math.floor(index/6)*h;
- const rig=dinoMountedAnchors(name,age,desc[6]??0),frame=desc[0],cycle=rig.sku!=='scooter';
+ const rig=dinoMountedAnchors(name,age,desc[6]??0,bikeAngle),frame=desc[0],cycle=rig.sku!=='scooter';
  // Remap the original painted atlas. Nothing is drawn on top of the Rex to
  // imitate another leg: contours, skin, claws and the tail come from its frame.
  const bodyDesc=desc.slice();
@@ -161,4 +196,4 @@ function propagateRexBodyMasks(mask,base,age){
  }
  return {mask:out,art,canvas:bc,mapping,width:w,height,protectedAmbiguous,clippedOutside};
 }
-export {propagateRexBodyMasks,DINO_BODY_FRAMES,encodeRexMaskPixels,rexBikeGeometry,rexBikePoseAngle,dinoMountedAnchors};
+export {propagateRexBodyMasks,DINO_BODY_FRAMES,encodeRexMaskPixels,rexBikeGeometry,rexBikePoseAngle,dinoMountedAnchors,rexBikeMotion,paintRexBikeCrank,paintRexBikePreview};
