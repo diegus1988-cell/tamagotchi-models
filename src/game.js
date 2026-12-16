@@ -13065,7 +13065,8 @@ function drawDinoNursery(scene){
  const current=homeInside&&!guestShelter&&!invitedShelter&&!decorMode()?nurseryBabies[0]:null;
  const equipped=nurseryCosmeticsActive(),sig=current?[current.id,current.stage,current.color,current.markings,...equipped].join('-'):'';
  if(!current){scene.nurseryArt?.destroy();scene.nurseryArt=null;scene.nurseryArtKey='';return;}
- const x=ROOM_PICTURE.cx-151,y=roomPetTargetY(scene)+54,key='dm-nursery-painted-193';
+ // The nest is room furniture, not a wearable: keep its floor anchor independent of the pet's size or current action.
+ const x=ROOM_PICTURE.cx-151,y=roomVisibleFloorCenter(scene)-12,key='dm-nursery-painted-193';
  if(scene.nurseryArt&&scene.nurseryArtKey===sig){scene.nurseryArt.setPosition(x,y);return;}
  const tex=scene.textures.exists(key)?scene.textures.get(key):scene.textures.createCanvas(key,140,110),ctx=tex.getContext();
  ctx.clearRect(0,0,140,110);ctx.save();ctx.translate(70,87);paintNurseryScene(ctx,current,equipped);ctx.restore();tex.refresh();
@@ -18411,7 +18412,7 @@ const shopThumbs=new Map();
 function createShopThumbnail(key,id,product,look){
  const canvas=document.createElement('canvas');canvas.width=208;canvas.height=116;canvas.className='shop-art-card';
  canvas.setAttribute('aria-hidden','true');
- const lookKey=['type','decor','sign'].includes(key)?look:key==='wear'?[sceneRef?.rexVisualKey,color,sex,ageInfo().stage,ageInfo().scale,savedRexPalette()]:key==='nursery'?nurseryBabies[0]:null;
+ const lookKey=['type','decor','sign'].includes(key)?look:key==='wear'?[sceneRef?.rexVisualKey,color,sex,ageInfo().stage,ageInfo().scale,savedRexPalette()]:key==='nursery'?[nurseryBabies[0],nurseryCosmeticsActive()]:null;
  const stamp=JSON.stringify([id,lookKey,key==='sign'?petName:null,key==='type'?[homeFinish,furnitureColors]:null]);
  let thumb=shopThumbs.get(stamp);
  if(!thumb){
