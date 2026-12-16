@@ -1,0 +1,202 @@
+{
+  "build": "20261216-capurex-249",
+  "sourceCommit": "6e62380511306cfe0a356bdd75bbd56ffccf94cc",
+  "method": "Browser Canvas alpha > 16, exact RGBA rolling FNV32 hash candidate duplicates; verified 9 decoded images",
+  "atlases": [
+    {
+      "key": "0-macho",
+      "width": 960,
+      "height": 1440,
+      "cells": 60,
+      "empty": [
+        4,
+        5,
+        58,
+        59
+      ],
+      "sparse": [],
+      "edge": [],
+      "duplicateCandidates": [
+        [
+          35,
+          33
+        ]
+      ]
+    },
+    {
+      "key": "0-hembra",
+      "width": 960,
+      "height": 1440,
+      "cells": 60,
+      "empty": [
+        4,
+        5,
+        58,
+        59
+      ],
+      "sparse": [],
+      "edge": [],
+      "duplicateCandidates": [
+        [
+          35,
+          33
+        ]
+      ]
+    },
+    {
+      "key": "1-macho",
+      "width": 960,
+      "height": 1440,
+      "cells": 60,
+      "empty": [
+        4,
+        5,
+        58,
+        59
+      ],
+      "sparse": [],
+      "edge": [],
+      "duplicateCandidates": []
+    },
+    {
+      "key": "1-hembra",
+      "width": 960,
+      "height": 1440,
+      "cells": 60,
+      "empty": [
+        4,
+        5,
+        58,
+        59
+      ],
+      "sparse": [],
+      "edge": [],
+      "duplicateCandidates": []
+    },
+    {
+      "key": "2-macho",
+      "width": 960,
+      "height": 1440,
+      "cells": 60,
+      "empty": [
+        4,
+        5,
+        58,
+        59
+      ],
+      "sparse": [],
+      "edge": [],
+      "duplicateCandidates": []
+    },
+    {
+      "key": "2-hembra",
+      "width": 960,
+      "height": 1440,
+      "cells": 60,
+      "empty": [
+        4,
+        5,
+        58,
+        59
+      ],
+      "sparse": [],
+      "edge": [],
+      "duplicateCandidates": []
+    },
+    {
+      "key": "3-macho",
+      "width": 960,
+      "height": 1440,
+      "cells": 60,
+      "empty": [
+        4,
+        5,
+        58,
+        59
+      ],
+      "sparse": [],
+      "edge": [],
+      "duplicateCandidates": []
+    },
+    {
+      "key": "3-hembra",
+      "width": 960,
+      "height": 1440,
+      "cells": 60,
+      "empty": [
+        4,
+        5,
+        58,
+        59
+      ],
+      "sparse": [],
+      "edge": [],
+      "duplicateCandidates": []
+    }
+  ],
+  "poseSheet": {
+    "width": 640,
+    "height": 720,
+    "cells": 20,
+    "empty": [],
+    "sparse": [],
+    "edge": [],
+    "duplicateCandidates": []
+  },
+  "counts": {
+    "sourceCells": 480,
+    "sourceNonempty": 448,
+    "sourceEmpty": 32,
+    "poseCells": 20,
+    "runtimeBaseCells": 672,
+    "extraRuntimeCells": 544,
+    "runtimeCatalogSlots": 1216
+  },
+  "sourceCodeNotes": [
+    {
+      "lines": [
+        4485,
+        4544
+      ],
+      "finding": "retargetRexHead copies and retargets cells 4,5,58,59 before the runtime atlas is registered; these are intentional placeholders in the player atlas."
+    },
+    {
+      "lines": [
+        4354,
+        4368
+      ],
+      "finding": "pose sheet supplies front/side/seat/emotions; rexPoseRow uses sex-specific baby rows but shared rows for older ages."
+    },
+    {
+      "lines": [
+        13816,
+        13846
+      ],
+      "finding": "Peer atlas copies only first 48 frames from source, adds mounted poses and has 10 peer clips; it must be extended deliberately to match local character gestures."
+    },
+    {
+      "lines": [
+        17906,
+        18030
+      ],
+      "finding": "Existing vehicle wheel rotation is based on actual traveled distance and wheel radius; reuse in integration."
+    },
+    {
+      "lines": [
+        130,
+        166,
+        16447,
+        16502,
+        18845
+      ],
+      "finding": "APK and Telegram share the JS engine with Android/Canvas render paths, but installed APK and live device test are not verified."
+    }
+  ],
+  "blocked": [
+    "No physical deletion yet: makeLegacyDinoTexture is an active fallback and legacy routes require dependency verification.",
+    "Source image pixel audit is not a full runtime rendering audit; verify animation frames after transformations and across all scenes.",
+    "The independent rally beta still needs dependency review.",
+    "No device access to verify installed APK."
+  ],
+  "changesToGame": "none"
+}
