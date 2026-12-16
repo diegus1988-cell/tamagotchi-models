@@ -20,7 +20,7 @@ function refineBabyDrinkEyes(art,mask,age,frame){
   if(!n&&!f){if(mask[i]===5){mask[i]=0;mask[i+3]=0;}continue;}
   const rr=art[i],gg=art[i+1],bb=art[i+2];
   const iris=frame!==42&&((nearIris&&inside(x+.5,y+.5,nearIris))||(farIris&&inside(x+.5,y+.5,farIris)))&&rr>=95&&rr<=195&&gg>=48&&gg<=143&&rr-gg>=18&&gg-bb>=14&&rr-bb>=40;
-  mask[i]=iris?5:0;mask[i+3]=iris?255:0;
+  mask[i]=iris?5:0;mask[i+3]=255;
  }
  return mask;
 }
@@ -41,7 +41,7 @@ function refineRexSideTail(art,mask,age,frame){
  for(const {x,top,bottom} of columns){
   const height=bottom-top+1;
   for(let y=top;y<=bottom;y++){
-   const i=(y*w+x)*4;if(art[i+3]<8)continue;
+   const i=(y*w+x)*4;if(art[i+3]<8||(mask[i]===0&&mask[i+3]))continue;
    const t=(y-top+.5)/height;
    // At the taper, at least the lowest opaque pixel is ventral.
    const id=t>=.72||y===bottom?4:t<=.23?2:1;
@@ -62,8 +62,8 @@ function refineRexSideFeet(art,mask,age,frame){
    const r=art[i],g=art[i+1],b=art[i+2],tip=bottom-y<5;
    const skin=r>=92&&r-g>=24&&g-b>=12&&r-b>=43&&(g-b)/Math.max(1,r-b)>.19;
    const claw=tip&&(!skin||r<118||g>r*.79);
-   if(claw){if(mask[i])protectedTips++;mask[i]=0;mask[i+3]=0;continue}
-   if(skin&&!tip&&!mask[i]){mask[i]=1;mask[i+3]=255;added++}
+   if(claw){if(mask[i])protectedTips++;mask[i]=0;mask[i+3]=255;continue}
+   if(skin&&!tip&&!mask[i]&&!mask[i+3]){mask[i]=1;mask[i+3]=255;added++}
   }
  }
  return {added,protectedTips};
@@ -86,8 +86,8 @@ function refineRexMuzzle(art,mask,age,frame){
    const r=art[i],g=art[i+1],b=art[i+2];
    // Strong orange skin only, exclude dark nostril and low-saturation teeth.
    const warm=r>=155&&r-g>=32&&g-b>=19&&r-b>=60&&g/r<.83;
-   if(!warm){if(r<100&&g<85&&b<75&&mask[i]===1){mask[i]=0;mask[i+3]=0;protectedDark++}continue}
-   if(mask[i]!==0)continue;
+   if(!warm){if(r<100&&g<85&&b<75&&mask[i]===1){mask[i]=0;mask[i+3]=255;protectedDark++}continue}
+   if(mask[i]!==0||mask[i+3])continue;
    let near=0;for(const [dx,dy] of [[-1,0],[1,0],[0,-1],[0,1],[-1,-1],[-1,1],[1,-1],[1,1]]){
     const j=((y+dy)*w+x+dx)*4;if(mask[j]===1&&mask[j+3])near++;
    }
@@ -134,7 +134,7 @@ function buildRexDraftAtlas(base,age,sex){
  for(let f=0;f<84;f++){
   const art=frame(f),anchor=anchorOf(f),ref=anchors.get(anchor),registered=f===anchor?null:registerRexGaitMask(ref.art,ref.mask,art,age),m=registered?registered.mask:ref.mask.slice();
   // Closed eyes during sleeping poses are not assigned an iris mask.
-  if(anchor===32)for(let i=0;i<m.length;i+=4)if(m[i]===5){m[i]=0;m[i+3]=0}
+  if(anchor===32)for(let i=0;i<m.length;i+=4)if(m[i]===5){m[i]=0;m[i+3]=255}
   refineBabyDrinkEyes(art,m,age,f);
   const tailRefinement=refineRexSideTail(art,m,age,f);
   const feetRefinement=refineRexSideFeet(art,m,age,f);
