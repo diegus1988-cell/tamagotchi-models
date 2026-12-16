@@ -4937,7 +4937,11 @@ function paintDinoWardrobeLayer(base,pixels,id,n,{age=0,painted=false,madePoses=
  }
  return canvas;
 }
-function paintDinoWardrobePreview(c,sku,{x=76,y=0,width=168,height=151,isolated=false}={}){
+function rexBagPreviewBounds(x,y,width,height,stage){
+ const ratio=rexWorldScale(stage)/rexWorldScale('Adulto');
+ return {x:x+width*(1-ratio)/2,y:y+height*(132/144)*(1-ratio),width:width*ratio,height:height*ratio};
+}
+function paintDinoWardrobePreview(c,sku,{x=76,y=0,width=168,height=151,isolated=false,ageScaled=false}={}){
  const src=Object.assign(document.createElement('canvas'),{width:160,height:144}),ctx=src.getContext('2d',{willReadFrequently:true});
  const scene=sceneRef,base=scene?.textures?.get('dino');
  if(base?.getSourceImage)ctx.drawImage(base.getSourceImage(),0,0,160,144,0,0,160,144);
@@ -4947,14 +4951,16 @@ function paintDinoWardrobePreview(c,sku,{x=76,y=0,width=168,height=151,isolated=
  for(const id of ['winter_coat','wool_hat'])if(id===sku||!isolated&&dinoWardrobeEquipped(id)){
   ctx.drawImage(paintDinoWardrobeLayer(mask,pixels,id,0,{age,painted}),0,0);
  }
- c.drawImage(src,x,y,width,height);
+ if(ageScaled){const b=rexBagPreviewBounds(x,y,width,height,ageInfo().stage);c.drawImage(src,b.x,b.y,b.width,b.height);}
+ else c.drawImage(src,x,y,width,height);
  return true;
 }
 function wardrobeTexture(scene,sheet,id){
  const w=160,h=144,cols=6,rows=14,base=sheet.getSourceImage(),key='dino-wardrobe-'+id,extra=key+'-body';
  for(const name of [key,extra])if(scene.textures.exists(name))scene.textures.remove(name);
  const tex=scene.textures.createCanvas(key,w*cols,h*rows),c=tex.getContext(),src=sheet.getContext();
- const age=rexAgeIds[ageInfo().stage]??0,painted=!!scene.rexVisualKey,madePoses=!!scene.rexPosesApplied;
+ const visualAge=Number(scene.rexVisualKey?.split('-')[0]);
+ const age=Number.isInteger(visualAge)&&visualAge>=0&&visualAge<=3?visualAge:rexAgeIds[ageInfo().stage]??0,painted=!!scene.rexVisualKey,madePoses=!!scene.rexPosesApplied;
  for(let n=0;n<cols*rows;n++){
   const x=n%cols*w,y=Math.floor(n/cols)*h;
   c.drawImage(paintDinoWardrobeLayer(base,src.getImageData(x,y,w,h).data,id,n,{age,painted,madePoses,x,y}),x,y);
@@ -4966,7 +4972,7 @@ function wardrobeTexture(scene,sheet,id){
  let index=0;
  for(const [name,arr] of Object.entries(DINO_BODY_FRAMES))for(const desc of arr){
   const source=tex.getSourceImage();
-  if(/^(?:scoot|cycle|moto)-/.test(name))paintMountedDinoFrame(bc,source,index,desc,name,true);
+  if(/^(?:scoot|cycle|moto)-/.test(name))paintMountedDinoFrame(bc,source,index,desc,name,true,age);
   else paintDinoBodyFrame(bc,source,index,desc,w,h);
   body.add(index,0,(index%cols)*w,Math.floor(index/cols)*h,w,h);index++;
  }
@@ -4987,7 +4993,8 @@ function updateDinoWardrobe(scene,pose){
    clothing.removeFromDisplayList();
    layer=layers[id]={base:null,keys:[],sprite:clothing};
   }
-  if(layer.base!==base){layer.keys=wardrobeTexture(scene,base,id);layer.base=base;}
+  const stamp=JSON.stringify([scene.rexVisualKey,scene.rexVisualColor,scene.rexPosesApplied]);
+  if(layer.base!==base||layer.stamp!==stamp){layer.keys=wardrobeTexture(scene,base,id);layer.base=base;layer.stamp=stamp;}
   const key=layer.keys[player.texture.key==='dino-body'?1:0];
   const frame=player.frame.name;
   if(!scene.textures.get(key).has(frame)){layer.sprite.setVisible(false);continue;}
@@ -18201,7 +18208,7 @@ function toggleDinoOrderHistory(){
 }
 
 function paintCatalogDino(c,sku){
- if(typeof paintDinoWardrobePreview==='function'){paintDinoWardrobePreview(c,sku,{x:76,y:0,width:168,height:151});return;}
+ if(typeof paintDinoWardrobePreview==='function'){paintDinoWardrobePreview(c,sku,{x:76,y:0,width:168,height:151,ageScaled:true});return;}
  const src=document.createElement('canvas');src.width=160;src.height=144;
  const ctx=src.getContext('2d',{willReadFrequently:true});
  const scene=sceneRef,base=scene?.textures?.get('dino');
@@ -18347,9 +18354,12 @@ function paintCatalogRider(ctx,sku){
  // Same atlas used while driving; no change to the player or the save.
  const key=sku==='scooter'?'dino-scoot-glide':sku==='motorbike'?'dino-moto-rest':'dino-cycle-rest';
  const frame=scene?.anims.get(key)?.frames?.[0]?.frame,atlas=scene?.textures.get('dino-body')?.getSourceImage();
- ctx.save();ctx.translate(160,120);ctx.scale(1.2,1.2);
- const rideY=sku==='motorbike'?115:sku==='scooter'?120:116,baseX=-80,baseY=-rideY;
- if(sku!=='scooter')paintDinoCycle(ctx,sku,{});
+ const stage=ageInfo().stage,age=rexAgeIds[stage]??0;
+ const vehicleScale=sku==='bike'?rexBikeGeometry(age).scale:rexMotorScooterGeometry(sku,age).scale;
+ const previewScale=1.2*rexWorldScale(stage)/rexWorldScale('Adulto');
+ ctx.save();ctx.translate(160,120);ctx.scale(previewScale,previewScale);
+ const rideY=132-(sku==='scooter'?12:17)*vehicleScale,baseX=-80,baseY=-rideY;
+ if(sku!=='scooter')paintDinoCycle(ctx,sku,{scale:vehicleScale});
  if(frame&&atlas){
   ctx.drawImage(atlas,frame.cutX,frame.cutY,160,144,baseX,baseY,160,144);
   for(const id of ['winter_coat','wool_hat'])if(dinoWardrobeEquipped(id)){
@@ -18357,7 +18367,7 @@ function paintCatalogRider(ctx,sku){
    if(f&&src)ctx.drawImage(src,f.cutX,f.cutY,160,144,baseX,baseY,160,144);
   }
  }else paintDinoWardrobePreview(ctx,null,{x:baseX,y:baseY,width:160,height:144});
- if(sku==='scooter'){ctx.scale(1/2.22,1/2.22);ctx.translate(-160,-104);shopPaintExactRide(ctx,sku);}
+ if(sku==='scooter'){ctx.scale(vehicleScale/2.22,vehicleScale/2.22);ctx.translate(-160,-104);shopPaintExactRide(ctx,sku);}
  ctx.restore();
 }
 function catalogArtwork(c,key,id,product,look,{mounted=false,small=false}={}){
@@ -18386,7 +18396,7 @@ function catalogArtwork(c,key,id,product,look,{mounted=false,small=false}={}){
   const source=createNurseryShopPreview(id,{isolated:true}).querySelector('canvas');
   if(source)ctx.drawImage(source,20,0,180,132,27,0,266,154);
  }else if(key==='wear'){
-  paintDinoWardrobePreview(ctx,id,{x:76,y:2,width:168,height:151,isolated:true});
+  paintDinoWardrobePreview(ctx,id,{x:76,y:2,width:168,height:151,isolated:true,ageScaled:true});
  }else if(key==='ride'){
   const sku=skuForCatalog(id);catalogRideGround(ctx,sku,mounted);
   if(mounted)paintCatalogRider(ctx,sku);
@@ -18398,7 +18408,7 @@ const shopThumbs=new Map();
 function createShopThumbnail(key,id,product,look){
  const canvas=document.createElement('canvas');canvas.width=208;canvas.height=116;canvas.className='shop-art-card';
  canvas.setAttribute('aria-hidden','true');
- const lookKey=['type','decor','sign'].includes(key)?look:key==='wear'?[sceneRef?.rexVisualKey,color,ageInfo().stage]:key==='nursery'?nurseryBabies[0]:null;
+ const lookKey=['type','decor','sign'].includes(key)?look:key==='wear'?[sceneRef?.rexVisualKey,color,sex,ageInfo().stage,ageInfo().scale]:key==='nursery'?nurseryBabies[0]:null;
  const stamp=JSON.stringify([id,lookKey,key==='sign'?petName:null,key==='type'?[homeFinish,furnitureColors]:null]);
  let thumb=shopThumbs.get(stamp);
  if(!thumb){
