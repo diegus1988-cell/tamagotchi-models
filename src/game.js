@@ -4223,7 +4223,10 @@ function saveCreation(){
  try{localStorage.setItem(CREATION_KEY,data);}catch(e){console.warn('No se pudo guardar la configuración local',e);}
  saveProgress();
 }
-function ageInfo(){const days=Math.floor(Math.max(0,Date.now()-bornAt)/86400000);const stage=days<3?'Bebé':days<10?'Joven':days<35?'Adulto':'Anciano';const nextStageDays=days<3?3-days:days<10?10-days:days<35?35-days:null;const scale=days<3?.9+(days*.025):days<10?.975+(days-3)*.022:days<35?1.13+Math.min(.09,(days-10)*.0037):1.22;const activity=stage==='Bebé'?'curioso':stage==='Joven'?'juguetón':stage==='Adulto'?'equilibrado':'tranquilo';return {days,stage,scale,nextStageDays,activity};}
+// Shared stage size: same physical scale for both sexes and all online views.
+const REX_WORLD_SCALE=Object.freeze({'Bebé':.88,'Joven':1.02,'Adulto':1.17,'Anciano':1.12});
+function rexWorldScale(stage){return Object.hasOwn(REX_WORLD_SCALE,stage)?REX_WORLD_SCALE[stage]:REX_WORLD_SCALE['Bebé'];}
+function ageInfo(){const days=Math.floor(Math.max(0,Date.now()-bornAt)/86400000);const stage=days<3?'Bebé':days<10?'Joven':days<35?'Adulto':'Anciano';const nextStageDays=days<3?3-days:days<10?10-days:days<35?35-days:null;const scale=rexWorldScale(stage);const activity=stage==='Bebé'?'curioso':stage==='Joven'?'juguetón':stage==='Adulto'?'equilibrado':'tranquilo';return {days,stage,scale,nextStageDays,activity};}
 const WORLD_W = 14000, GROUND_Y = 440, DINO_TRAIL_CENTER_Y=GROUND_Y-13;
 const SHARED_PLAZA_LEFT=3040,SHARED_PLAZA_RIGHT=3860,SHARED_PLAZA_MID=3450;
 const onSharedPlaza=x=>Number.isFinite(x)&&x>=SHARED_PLAZA_LEFT&&x<=SHARED_PLAZA_RIGHT;
@@ -4566,7 +4569,7 @@ function paintSharedCurrentRexAtlas(ctx,art,{stage,variant,skin,scale}){
  ctx.drawImage(art,0,0);
  // Place the curled pose on top of the mattress without changing its hit box.
  const restWidth=[103,118,134,138][rexAgeIds[stage]??0];
- const fit=Math.min(1,142/(restWidth*scale*1.05));
+ const fit=Math.min(1,142/(restWidth*scale));
  for(let n=32;n<=35;n++){
   const x=(n%6)*w,y=Math.floor(n/6)*h;
   ctx.clearRect(x,y,w,h);ctx.save();ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip();
@@ -4594,7 +4597,7 @@ function paintSharedCurrentRexAtlas(ctx,art,{stage,variant,skin,scale}){
 function paintCurrentRexFrame(ctx,source,look,frame=0,alreadyPainted=false){
  if(!source||!Number.isInteger(frame)||frame<0||frame>=84)return false;
  const w=160,h=144;
- const normalized={stage:look.stage,variant:look.variant,skin:look.skin,scale:Number.isFinite(look.scale)?look.scale:({'Bebé':.96,'Joven':1.08,'Adulto':1.21,'Anciano':1.23})[look.stage]||.96};
+ const normalized={stage:look.stage,variant:look.variant,skin:look.skin,scale:Number.isFinite(look.scale)?look.scale:rexWorldScale(look.stage)};
  let atlas=source;
  if(!alreadyPainted){
   atlas=Object.assign(document.createElement('canvas'),{width:w*6,height:h*14});
@@ -8478,7 +8481,7 @@ function reflectPetSex(){
 function updateHud(){
  updateHomeCareUI();syncPlanCount();
  const stars=$('#starCount');if(stars){const amount=walletFresh?String(walletBalance.stars??0):'—';if(stars.textContent!==amount){stars.textContent=amount;stars.setAttribute('aria-label',walletFresh?amount+' estrellas del juego':'Estrellas del juego: saldo no disponible');}}const gc=$('#gemCount');if(gc)gc.textContent=walletFresh?walletBalance.diamonds:gems;updateDaily();
- const age=ageInfo();paintPetAge(age);if(player&&lastAgeStage&&age.stage!==lastAgeStage){careMemory=writeDinoAlbumStage(careMemory,age.stage,careCalendarDay());renderDinoAlbum();saveProgress();refreshDinoAppearance();player.setScale(1.05*age.scale);if(!homeInside){player.body.reset(outdoorSpawnX(player.x),Math.min(player.y,OUTDOOR_SPAWN_Y));sceneRef.wasGrounded=false;}toast('🎉 ¡'+petName+' ha cambiado de etapa! Ahora es '+age.stage.toLowerCase()+'.');}lastAgeStage=age.stage;
+ const age=ageInfo();paintPetAge(age);if(player&&lastAgeStage&&age.stage!==lastAgeStage){careMemory=writeDinoAlbumStage(careMemory,age.stage,careCalendarDay());renderDinoAlbum();saveProgress();refreshDinoAppearance();player.setScale(age.scale);if(!homeInside){player.body.reset(outdoorSpawnX(player.x),Math.min(player.y,OUTDOOR_SPAWN_Y));sceneRef.wasGrounded=false;}else if(!isSleeping){const y=centeredRoomPetY(sceneRef);player.setY(y);player.body.reset(player.x,y);}toast('🎉 ¡'+petName+' ha cambiado de etapa! Ahora es '+age.stage.toLowerCase()+'.');}lastAgeStage=age.stage;
  for(const [k,v] of Object.entries(meters)){const el=$('#'+k);if(el)el.value=Math.round(v);}const inv=$('#inventory');if(inv)inv.textContent=walletFresh?walletBalance.apples:inventory;
  $('#quest').textContent=meters.hunger<35?'🍎 ¡Consigue manzanas!':meters.thirst<35?'💧 Bebe en la plaza, el lago, el riachuelo o en casa.':meters.clean<35?'🫧 ¡Date un baño!':homeInside&&poopCount?'💩 ¡Limpia la caja de arena!':'✨ Explora el valle y descubre sus secretos';
  const rank=$('#rank');if(rank)rank.textContent='Nivel '+(1+Math.floor(score/8))+' · '+(score>=16?'Gran explorador':'Explorador');
@@ -13760,7 +13763,7 @@ function dinoPeerLook(peer){
  const variant=peer.sex==='female'||peer.sex==='hembra'?'hembra':'macho';
  const stage=Object.hasOwn(rexAgeIds,peer.stage)?peer.stage:'Bebé';
  const skin=/^#[0-9a-f]{6}$/i.test(peer.color||'')?peer.color.toLowerCase():'#70b8a0';
- const scale=({'Bebé':.96,'Joven':1.08,'Adulto':1.21,'Anciano':1.23})[stage];
+ const scale=rexWorldScale(stage);
  return {variant,stage,skin,scale,key:'peer-rex-'+rexAgeIds[stage]+'-'+variant+'-'+skin.slice(1)};
 }
 function removePeerAtlas(scene,key){
@@ -14469,7 +14472,7 @@ const rexRallyUi=(()=>{
     const rideY=y+.6+jump+bob;
     draw(models.get(vehicle),[x,rideY,z],yaw+(self?steer*.14:0),self?steer*.13:0);
     const card=rexCard(look,self);if(card){
-     const height=({'Bebé':23,'Joven':26,'Adulto':29,'Anciano':30})[look.stage]??23;
+     const height=({'Bebé':22,'Joven':25,'Adulto':29,'Anciano':27})[look.stage]??22;
      const headingOnScreen=a.dx*right[0]+a.dy*right[2],flip=headingOnScreen<-.17?-1:headingOnScreen>.17?1:p.cardDir??1;
      p.cardDir=flip;
      riders.push({card,pos:[x-.40*a.dx,rideY+5.33,z-.40*a.dy],height,mirror:flip,lean:self?steer*.15:0});
@@ -14516,7 +14519,7 @@ const rexRallyUi=(()=>{
   c.strokeStyle='#c9d7bb';c.lineWidth=5;c.beginPath();c.moveTo(23,-17);c.lineTo(22,-62);c.lineTo(36,-63);c.stroke();
   c.strokeStyle='#273e49';c.lineWidth=4;c.beginPath();c.moveTo(16,-62);c.lineTo(33,-63);c.stroke();
   const sprite=canvasRex(r,i,self);
-  if(sprite)c.drawImage(sprite,-57,-115,120,108);
+  if(sprite){const stage=self?ageInfo().stage:livePeers[r.uid]?.stage??'Bebé';const k=rexWorldScale(stage)/rexWorldScale('Adulto');const w=120*k,h=108*k;c.drawImage(sprite,3-w/2,-16-h*(99/108),w,h);}
   c.restore();
  }
  function rearScene(now,dt,players,me,turning,counter,active){
@@ -14926,7 +14929,7 @@ const slingshotUi=(()=>{
  }
  function drawRex(now){
   const animation=Math.min(1,Math.max(0,(now-aimAt)/280)),lean=Math.sin(animation*Math.PI);
-  const pic=texture('dino'),grown=rexAgeIds[ageInfo().stage]??0,scale=[.72,.80,.85,.87][grown];
+  const pic=texture('dino'),grown=rexAgeIds[ageInfo().stage]??0,scale=[.68,.78,.85,.82][grown];
   ell(c,launchX-33,374,39,7,'#162a2088');
   if(pic){
    const reduce=reduceWindMotion(sceneRef),f=!reduce&&lean>.17?12:rexMinigameIdleFrame(now,{active:lean>.17,reduce});
@@ -15230,7 +15233,7 @@ function draw(now){
  const tug=success?Math.sin(z*Math.PI):0,bob=reduce?0:Math.sin(t*3)*1.8;
  const px=age===0?146:151,baseY=363;
  oval(ctx,151,363,48,9,'#24392c68');
- const fw=[155,163,175,177][age],fh=fw*.9,f=rexMinigameIdleFrame(now,{active:bite||success,reduce});
+ const fw=[142,160,175,168][age],fh=fw*.9,f=rexMinigameIdleFrame(now,{active:bite||success,reduce});
  const drawX=px-fw*.5,drawY=baseY-fh*.89-tug*10;
  sprite(ctx,'rex-'+age,160*(f%6),144*Math.floor(f/6),160,144,drawX,drawY,fw,fh);
  // Match the front claw in each stage of the game atlas; keep the grip
@@ -15940,7 +15943,7 @@ class ValleyScene extends Phaser.Scene {
   // River: visible water with a shallow bank and a trigger zone.
   for(let i=0;i<12;i++){const ripple=this.add.ellipse(3940+i*30,GROUND_Y+15+(i%3)*5,34,7,0xd7ffff,.75).setDepth(1);this.tweens.add({targets:ripple,scaleX:1.8,alpha:0,duration:1800+(i%4)*250,repeat:-1,delay:i*120});}for(const x of [3932,4300]){const reeds=this.add.graphics().setDepth(1.05);reeds.lineStyle(3,0x3c7b4d,.9);for(let i=0;i<5;i++){reeds.beginPath();reeds.moveTo(x+i*5,GROUND_Y+7);reeds.lineTo(x-4+i*8,GROUND_Y-18-(i%3)*7);reeds.strokePath();}}this.river=this.add.zone(4115,GROUND_Y-22,390,90);this.physics.world.enable(this.river);this.river.body.setAllowGravity(false);this.river.body.setImmovable(true);
   makeDinoTexture(this); makeAppleTexture(this);makeGemTexture(this);
-  lastAgeStage=ageInfo().stage;player=this.physics.add.sprite(homeInside?insideWorldX:savedWorldX,OUTDOOR_SPAWN_Y,'dino',0).setDepth(DINO_FRONT_DEPTH).setScale(1.05*ageInfo().scale);enableRoadPetRendering(player);player.anims.play('dino-idle');
+  lastAgeStage=ageInfo().stage;player=this.physics.add.sprite(homeInside?insideWorldX:savedWorldX,OUTDOOR_SPAWN_Y,'dino',0).setDepth(DINO_FRONT_DEPTH).setScale(ageInfo().scale);enableRoadPetRendering(player);player.anims.play('dino-idle');
   bindDinoWardrobeRender(this,player);
   if(homeInside){const resumeX=isSleeping?roomFixedX('bed'):insideWorldX;player.setPosition(resumeX,GROUND_Y-62);player.body?.reset(resumeX,GROUND_Y-62);player.body?.setAllowGravity(false);player.body?.setVelocity(0,0);this.homeExterior?.setVisible(false);this.homeInterior?.setVisible(true);document.querySelector('#game')?.classList.add('home-mode');if(isSleeping){player.anims.play('dino-sleep',true);player.setTint(0xb7c9bd);player.setAngle(0);}const rest=$('#rest');if(rest)rest.textContent=isSleeping?'☀️ Despertar':'🌙 Dormir';const home=$('#home');if(home){home.textContent='🚪 Salir';home.classList.add('home-active');}this.renderHomeDecor?.();updateHomeDecorUI();}
   mountFestiveDecor(this);
@@ -16228,7 +16231,7 @@ class ValleyScene extends Phaser.Scene {
   updateDinoInitiative(this,time,!herdPose&&!this.gardenNook?.run&&specialAnim!=='dino-wake'&&grounded&&!bed&&!acting&&!isSleeping&&!manual&&!route.direction&&!this.scooter&&!waterContact&&!this.butterflyTarget&&Math.abs(player.body.velocity.x)<12);
   if(grounded&&this.greetingPending){this.greetingPending=false;this.greetingUntil=time+3650;this.lastPlayerContact=time;}
   const height=Math.max(0,GROUND_Y-player.body.bottom);
-  this.rexGroundShadow?.setPosition(player.x,GROUND_Y+1+dinoForegroundY()).setScale(Math.max(.45,1-height/220),1).setAlpha(Math.max(.08,.26-height/700)).setVisible(!homeInside&&(player.x<=3920||player.x>=4310));
+  this.rexGroundShadow?.setPosition(player.x,GROUND_Y+1+dinoForegroundY()).setScale(player.scaleX*Math.max(.45,1-height/220),player.scaleX).setAlpha(Math.max(.08,.26-height/700)).setVisible(!homeInside&&(player.x<=3920||player.x>=4310));
   if(grounded&&!this.wasGrounded&&!homeInside){
    this.landingAt=time;
    if(!waterContact&&!puddleContact){
@@ -16862,7 +16865,7 @@ function wakeUp(animate=false){
  const wasSleeping=isSleeping,scene=sceneRef;isSleeping=false;dinoSleepSince=0;
  if(homeInside)markDinoPlacement();
  lastActivity='awake';$('#rest').textContent='🌙 Dormir';const quick=$('#quickWake');if(quick)quick.hidden=true;
- if(player){player.clearTint();player.setAngle(0);player.setScale(1.05*ageInfo().scale);}
+ if(player){player.clearTint();player.setAngle(0);player.setScale(ageInfo().scale);}
  if(animate&&wasSleeping&&homeInside&&player?.active&&scene?.anims?.exists('dino-wake')&&
     !petLife.sick&&!window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches){
   stopDinoReunion(scene);scene.greetingUntil=0;scene.greetingPending=false;scene.petComfortAt=null;
@@ -18074,7 +18077,7 @@ function socialTrick(kind){
  }else if(kind==='prank'){
   showPetThought('🤪');const confetti=['✨','💫','🎉','😂','🍃'];
   for(let i=0;i<5;i++){const t=sceneRef.add.text(x+(Math.random()-.5)*100,y-20-Math.random()*30,confetti[i],{fontSize:'22px'}).setOrigin(.5).setDepth(16);sceneRef.tweens.add({targets:t,y:t.y-65-Math.random()*35,x:t.x+(Math.random()-.5)*70,alpha:0,duration:850,onComplete:()=>t.destroy()});}
-  sceneRef.tweens.add({targets:player,scaleX:1.2,duration:140,yoyo:true,repeat:3,onComplete:()=>player?.setScale(1.05*ageInfo().scale)});
+  sceneRef.tweens.add({targets:player,scaleX:ageInfo().scale*1.12,duration:140,yoyo:true,repeat:3,onComplete:()=>player?.setScale(ageInfo().scale)});
   meters.happiness=Math.min(100,meters.happiness+8);
   toast('🤪 ¡'+petName+' ha hecho una travesura!');
   broadcastTrick('prank','¡Os he gastado una pequeña broma!');
