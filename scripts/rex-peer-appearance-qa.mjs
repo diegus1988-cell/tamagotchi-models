@@ -1,0 +1,24 @@
+import {canUseRexZoneAssets,rexPeerAppearance,readRexPeerAppearance} from '../src/rex-appearance-contract.js';
+const rev='rex-test', hash='a'.repeat(64), stages=['Bebé','Joven','Adulto','Anciano'], sexes=['macho','hembra'];
+const variants=stages.flatMap(stage=>sexes.map(sex=>({stage,sex,frames:158,visualApproved:true,maskHash:hash})));
+const m={status:'approved',revision:rev,variants};
+const save={color:'#123456',rexPalette:{skin:'#123456',crest:'#abcdef',spots:'#ff0000',belly:'#ffff00',eyes:'#0000ff'},score:42};
+const tests={};
+const check=(name,fn)=>{try{tests[name]=!!fn()}catch(e){tests[name]=String(e)}};
+check('approvedEightVariants',()=>canUseRexZoneAssets(m,rev));
+check('nullVariantRejected',()=>!canUseRexZoneAssets({...m,variants:[null,...variants.slice(1)]},rev));
+check('duplicateVariantRejected',()=>!canUseRexZoneAssets({...m,variants:[variants[1],...variants.slice(1)]},rev));
+check('incompleteRejected',()=>!canUseRexZoneAssets({...m,variants:variants.slice(1)},rev));
+check('wrongFrameCountRejected',()=>!canUseRexZoneAssets({...m,variants:[{...variants[0],frames:157},...variants.slice(1)]},rev));
+check('invalidHashRejected',()=>!canUseRexZoneAssets({...m,variants:[{...variants[0],maskHash:'bad'},...variants.slice(1)]},rev));
+check('draftRejected',()=>!canUseRexZoneAssets({...m,status:'draft'},rev));
+check('emptyRevisionRejected',()=>!canUseRexZoneAssets({...m,revision:''},''));
+check('oldServerLegacyOnly',()=>JSON.stringify(rexPeerAppearance(save,m,rev,'old'))===JSON.stringify({color:save.color}));
+check('approvedRoundTrip',()=>JSON.stringify(readRexPeerAppearance(JSON.parse(JSON.stringify(rexPeerAppearance(save,m,rev,rev))),m,rev).rexPalette)===JSON.stringify(save.rexPalette));
+check('oldPeerLegacyOnly',()=>Object.keys(readRexPeerAppearance({...save,rexAppearanceRevision:'old'},m,rev).rexPalette).join()==='skin');
+check('noSaveFieldsLeaked',()=>!('score' in rexPeerAppearance(save,m,rev,rev)));
+check('invalidZoneDropped',()=>!('eyes' in readRexPeerAppearance({color:save.color,rexPalette:{eyes:'bad'},rexAppearanceRevision:rev},m,rev).rexPalette));
+check('sourceUnchanged',()=>save.score===42&&save.rexPalette.crest==='#abcdef');
+
+console.log(JSON.stringify(tests,null,2));
+if(Object.values(tests).some(v=>v!==true))process.exitCode=1;
