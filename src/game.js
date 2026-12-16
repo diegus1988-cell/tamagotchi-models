@@ -14880,7 +14880,7 @@ const slingshotUi=(()=>{
   const pic=texture('dino'),grown=rexAgeIds[ageInfo().stage]??0,scale=[.72,.80,.85,.87][grown];
   ell(c,launchX-33,374,39,7,'#162a2088');
   if(pic){
-   const f=rexMinigameIdleFrame(now,{active:lean>.17,reduce:reduceWindMotion(sceneRef)});
+   const reduce=reduceWindMotion(sceneRef),f=!reduce&&lean>.17?12:rexMinigameIdleFrame(now,{active:lean>.17,reduce});
    c.save();c.translate(launchX-38,371-lean*2);c.scale(aim*scale,scale);
    paintDinoMinigameFrame(c,f,-80,-113,160,144);c.restore();
   }
