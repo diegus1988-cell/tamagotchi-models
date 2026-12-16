@@ -49,6 +49,25 @@ function refineRexSideTail(art,mask,age,frame){
   }
  }return {tail,belly};
 }
+// Provisional lower-leg refinement. Preserve pale and dark tips.
+function refineRexSideFeet(art,mask,age,frame){
+ if(!((frame>=0&&frame<=31)||(frame>=36&&frame<=59)))return {added:0,protectedTips:0};
+ const w=160,h=144,lower=age===0?113:103,xmin=age===0?42:36,xmax=age===0?125:142;
+ let added=0,protectedTips=0;
+ for(let x=xmin;x<xmax;x++){
+  let bottom=-1;for(let y=h-1;y>=lower;y--)if(art[(y*w+x)*4+3]>=32){bottom=y;break}
+  if(bottom<lower)continue;
+  for(let y=lower;y<=bottom;y++){
+   const i=(y*w+x)*4;if(art[i+3]<32)continue;
+   const r=art[i],g=art[i+1],b=art[i+2],tip=bottom-y<5;
+   const skin=r>=92&&r-g>=24&&g-b>=12&&r-b>=43&&(g-b)/Math.max(1,r-b)>.19;
+   const claw=tip&&(!skin||r<118||g>r*.79);
+   if(claw){if(mask[i])protectedTips++;mask[i]=0;mask[i+3]=0;continue}
+   if(skin&&!tip&&!mask[i]){mask[i]=1;mask[i+3]=255;added++}
+  }
+ }
+ return {added,protectedTips};
+}
 function buildRexDraftAtlas(base,age,sex){
  if(base.width!==960||base.height!==2016)throw Error('Atlas incorrecto');
  const w=960,h=2016,g=base.getContext('2d',{willReadFrequently:true}),mask=new Uint8ClampedArray(w*h*4),report=[];
@@ -63,10 +82,11 @@ function buildRexDraftAtlas(base,age,sex){
   if(anchor===32)for(let i=0;i<m.length;i+=4)if(m[i]===5){m[i]=0;m[i+3]=0}
   refineBabyDrinkEyes(art,m,age,f);
   const tailRefinement=refineRexSideTail(art,m,age,f);
+  const feetRefinement=refineRexSideFeet(art,m,age,f);
   const counts=validateRexZoneMask(art,m,160,144),p={skin:'#20b6aa',crest:'#df3a35',spots:'#382932',belly:'#f5df25',eyes:'#945bd4'},a=auditRexZoneChange(art,applyRexZonePalette(art,m,160,144,p),m,p);
   let solid=0;for(let i=3;i<art.length;i+=4)if(art[i]>=8)solid++;
   const assigned=Object.values(counts).reduce((n,c)=>n+c,0);
-  report.push({frame:f,anchor,tailRefinement,assigned,solid,coverage:Math.round(1000*assigned/Math.max(1,solid))/1000,counts,audit:a});
+  report.push({frame:f,anchor,tailRefinement,feetRefinement,assigned,solid,coverage:Math.round(1000*assigned/Math.max(1,solid))/1000,counts,audit:a});
   for(let y=0;y<144;y++)mask.set(m.subarray(y*640,(y+1)*640),((Math.floor(f/6)*144+y)*w+f%6*160)*4);
  }
  const cycles=[[0,1,2,3],[6,7,8,9,10,11],[14,15,16,17],[24,25,26,27],[28,29,30,31],[32,33,34,35],[36,37,38,39],[40,41,42,43],[44,45,46,47],[48,49,50,51,52,53],[54,55,56,57],[66,67,68,69],[70,71,72,73],[78,79,80,81]];
