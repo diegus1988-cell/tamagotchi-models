@@ -1,0 +1,105 @@
+{
+  "status": "source-alpha-audit-passed-no-removal",
+  "run": 49893396179,
+  "artifact": 17043587909,
+  "sourceCells": 480,
+  "variants": [
+    {
+      "age": 0,
+      "sex": "macho",
+      "cells": 60,
+      "candidateRemovedPixels": 0,
+      "edgeRunFrames": 0
+    },
+    {
+      "age": 0,
+      "sex": "hembra",
+      "cells": 60,
+      "candidateRemovedPixels": 0,
+      "edgeRunFrames": 0
+    },
+    {
+      "age": 1,
+      "sex": "macho",
+      "cells": 60,
+      "candidateRemovedPixels": 0,
+      "edgeRunFrames": 0
+    },
+    {
+      "age": 1,
+      "sex": "hembra",
+      "cells": 60,
+      "candidateRemovedPixels": 0,
+      "edgeRunFrames": 0
+    },
+    {
+      "age": 2,
+      "sex": "macho",
+      "cells": 60,
+      "candidateRemovedPixels": 0,
+      "edgeRunFrames": 0
+    },
+    {
+      "age": 2,
+      "sex": "hembra",
+      "cells": 60,
+      "candidateRemovedPixels": 0,
+      "edgeRunFrames": 0
+    },
+    {
+      "age": 3,
+      "sex": "macho",
+      "cells": 60,
+      "candidateRemovedPixels": 0,
+      "edgeRunFrames": 0
+    },
+    {
+      "age": 3,
+      "sex": "hembra",
+      "cells": 60,
+      "candidateRemovedPixels": 0,
+      "edgeRunFrames": 0
+    }
+  ],
+  "syntax": [
+    {
+      "path": "src/game.js",
+      "pass": false,
+      "error": "SyntaxError: await is only valid in async functions and the top level bodies of modules"
+    },
+    {
+      "path": "src/rex-appearance-contract.js",
+      "pass": true,
+      "sha": "77a906782e8c4fd9e80b42b85931c373a961f070"
+    },
+    {
+      "path": "src/rex-zone-palette.js",
+      "pass": true,
+      "sha": "c1742c092a8c7017c991d9c6c1472e06ebf94923"
+    },
+    {
+      "path": "src/rex-body-mask-propagation-qa.js",
+      "pass": true,
+      "sha": "52b03c998b78d126930a87ed73119e0db4008c0d"
+    },
+    {
+      "path": "src/rex-full-mask-draft-qa.js",
+      "pass": true,
+      "sha": "69ee403c407f898a619a1b3bf8eccce33f6d6b30"
+    },
+    {
+      "path": "src/rex-tail-motion-qa.js",
+      "pass": true,
+      "sha": "3ff920382e215eec22e142e7a8f181214ff475ab"
+    },
+    {
+      "path": "src/rex-alpha-cleanup-qa.js",
+      "pass": true,
+      "sha": "9b46b5ba9106797b75dd49bc73a49221209713b5"
+    }
+  ],
+  "limitations": [
+    "Only disconnected border strips and right-edge runs were evaluated; other artifacts are not excluded.",
+    "No original images changed. No approved masks or live deployment. Syntax checks do not prove browser execution."
+  ]
+}
