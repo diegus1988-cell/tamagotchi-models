@@ -12932,12 +12932,38 @@ $('#jumpToPlotInbox')?.addEventListener('click',()=>{
  target.focus({preventScroll:true});
 });
 document.addEventListener('visibilitychange',()=>{if(document.hidden)resetPlotSeen();else if(friendInboxOpen())watchVisiblePlotRows();});
+// Keep temporary props separate from the player's saved furniture layout.
+function chooseRexRoomPropSlot(preferred,halfWidth,floor,obstacles,left=1330,right=1870){
+ const min=left+halfWidth,max=right-halfWidth,start=Math.max(min,Math.min(max,preferred)),candidates=[start];
+ for(let d=24;d<=right-left;d+=24){if(start-d>=min)candidates.push(start-d);if(start+d<=max)candidates.push(start+d);}
+ candidates.push(min,max);
+ const cost=x=>obstacles.reduce((n,o)=>Math.abs(floor-o.y)>o.halfHeight+28?n:n+Math.max(0,halfWidth+o.halfWidth+7-Math.abs(x-o.x)),0);
+ let best=start,score=cost(start);
+ for(const x of candidates){const next=cost(x);if(next<score){best=x;score=next;}if(score===0)break;}
+ return best;
+}
+function rexRoomPropSlots(scene,hasNest,hasGift){
+ const floor=roomVisibleFloorCenter(scene),obstacles=[];
+ for(const [key,item] of Object.entries(ROOM_CATALOG)){
+  if(key==='rug'||item[5]==='wall'||item[5]!=='fixed'&&!roomHasItem(key))continue;
+  const p=roomFixedPosition(key,scene);
+  obstacles.push({x:p.x,y:p.y,halfWidth:item[1]/2,halfHeight:item[2]/2});
+ }
+ obstacles.push({x:ROOM_PICTURE.cx,y:floor,halfWidth:40,halfHeight:25});
+ const signature=JSON.stringify([floor,hasNest,hasGift,obstacles]);
+ if(scene.rexRoomPropSlots?.signature===signature)return scene.rexRoomPropSlots;
+ const nestX=hasNest?chooseRexRoomPropSlot(ROOM_PICTURE.cx-151,72,floor,obstacles):null;
+ if(nestX!==null)obstacles.push({x:nestX,y:floor,halfWidth:72,halfHeight:35});
+ const giftX=hasGift?chooseRexRoomPropSlot(ROOM_PICTURE.cx+180,24,floor,obstacles):null;
+ return scene.rexRoomPropSlots={signature,nestX,giftX,floor};
+}
 function drawShelterGift(scene){
  const gift=(guestShelter?guestShelter.giftAt:plotInboxEvents.find(e=>e.kind==='gift')?.at)||0;
  const show=homeInside&&gift>0&&!decorMode();
  if(!show){scene.noticeBouquet?.destroy();scene.noticeBouquet=null;return;}
  // Gifts are floor objects, not part of the Rex sprite. Do not follow sleep, growth or care poses.
- const x=ROOM_PICTURE.cx+180,y=roomVisibleFloorCenter(scene)-2;
+ const slots=rexRoomPropSlots(scene,!guestShelter&&!invitedShelter&&nurseryBabies.length>0,true);
+ const x=slots.giftX,y=slots.floor-2;
  if(scene.noticeBouquet){scene.noticeBouquet.setPosition(x,y);return;}
  const art=scene.add.graphics().setPosition(x,y).setDepth(4.7);
  art.fillStyle(0x548047,1);art.fillEllipse(-7,-12,14,7);art.fillEllipse(8,-16,14,7);
@@ -13090,7 +13116,8 @@ function drawDinoNursery(scene){
  const equipped=nurseryCosmeticsActive(),sig=current?[current.id,current.stage,current.color,current.markings,...equipped].join('-'):'';
  if(!current){scene.nurseryArt?.destroy();scene.nurseryArt=null;scene.nurseryArtKey='';return;}
  // The nest is room furniture, not a wearable: keep its floor anchor independent of the pet's size or current action.
- const x=ROOM_PICTURE.cx-151,y=roomVisibleFloorCenter(scene)-12,key='dm-nursery-painted-250';
+ const slots=rexRoomPropSlots(scene,true,!!plotInboxEvents.find(e=>e.kind==='gift')?.at);
+ const x=slots.nestX,y=slots.floor-12,key='dm-nursery-painted-250';
  const {width,height,cx,cy}=rexNurseryCanvasBounds();
  if(scene.nurseryArt&&scene.nurseryArtKey===sig){scene.nurseryArt.setPosition(x,y);return;}
  const tex=scene.textures.exists(key)?scene.textures.get(key):scene.textures.createCanvas(key,width,height),ctx=tex.getContext();
