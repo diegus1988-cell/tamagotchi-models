@@ -1,0 +1,14 @@
+import {resolveRexRenderLook,paintRexVerifiedPixels} from '../src/rex-render-appearance.js';
+const stages=['Bebé','Joven','Adulto','Anciano'],revision='test-1';
+const manifest={status:'approved',revision,variants:stages.flatMap(stage=>['macho','hembra'].map(sex=>({stage,sex,frames:158,visualApproved:true,maskHash:'a'.repeat(64)})))};
+const peer={stage:'Bebé',sex:'female',color:'#abcdef',rexAppearanceRevision:revision,rexPalette:{skin:'#abcdef',crest:'#ff0000',belly:'#ffff00'}};
+const look=resolveRexRenderLook(peer,manifest,revision);
+const other=resolveRexRenderLook({...peer,rexPalette:{...peer.rexPalette,crest:'#0000ff'}},manifest,revision);
+const legacy=resolveRexRenderLook(peer,null,revision);
+const pixels=new Uint8ClampedArray([100,100,100,255,100,100,100,255,100,100,100,255,0,0,0,0]);
+let writes=0,painted;
+const ctx={canvas:{width:4,height:1},getImageData:()=>({data:pixels}),createImageData:()=>({data:new Uint8ClampedArray(16)}),putImageData:v=>{writes++;painted=v.data}};
+const mask={revision,stage:'Bebé',variant:'hembra',width:4,height:1,data:new Uint8ClampedArray([2,0,0,255,4,0,0,255,0,0,0,0,0,0,0,0])};
+const ok=paintRexVerifiedPixels(ctx,look,mask);
+const checks={allVariants:stages.every(stage=>['macho','hembra'].every(sex=>resolveRexRenderLook({...peer,stage,sex},manifest,revision).revision===revision)),differentPaletteKey:look.key!==other.key,stableKey:look.key===resolveRexRenderLook(peer,manifest,revision).key,legacyKey:legacy.key==='peer-rex-0-hembra-abcdef',legacyNoExtra:!legacy.palette.crest,oldRevision:!resolveRexRenderLook({...peer,rexAppearanceRevision:'old'},manifest,revision).revision,painted:ok&&writes===1,crestChanged:painted[0]!==100,bellyChanged:painted[4]!==100,protectedUnchanged:painted.slice(8).every((v,i)=>v===pixels[i+8]),alphaUnchanged:[3,7,11,15].every(i=>painted[i]===pixels[i]),wrongVariant:!paintRexVerifiedPixels(ctx,look,{...mask,variant:'macho'}),wrongSize:!paintRexVerifiedPixels(ctx,look,{...mask,width:5}),badMask:!paintRexVerifiedPixels(ctx,look,{...mask,data:new Uint8ClampedArray([2,0,0,255,4,0,0,255,0,0,0,0,1,0,0,255])}),noPartialWrite:writes===1};
+console.log(checks);if(Object.values(checks).some(v=>!v))process.exitCode=1;
