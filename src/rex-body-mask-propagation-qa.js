@@ -99,19 +99,52 @@ function paintRexBikePreview(ctx,source,index,age,motion,braking=false){
  paintMountedDinoFrame(ctx,source,index,desc,braking?'cycle-brake':'cycle-pedal',false,age,angle);
  return geometry;
 }
+// Vehicle contact points derived from the current painted deck, grips,
+// saddle and footrests. All coordinates use the unflipped rider cell.
+function rexMotorScooterGeometry(sku,age){
+ if(!['scooter','motorbike'].includes(sku)||!Number.isInteger(age)||age<0||age>3)throw Error('Invalid mount');
+ const scooter=sku==='scooter',scale=age===0?.85:1,ground=132;
+ const point=(x,y)=>[80+x*scale,ground+(y-(scooter?12:17))*scale];
+ return {scale,ground,seat:scooter?point(-5,-28):point(-24,-27),grip:scooter?point(24,-32):point(19,-37),
+  feet:scooter?[point(-11,-3),point(8,-3)]:[point(5,0),point(12,0)],
+  wheelRadius:(scooter?7:14)*scale,wheels:(scooter?[-28,28]:[-45,45]).map(x=>point(x,scooter?5:3))};
+}
+function rexScooterPushFoot(geometry,phase){
+ if(!Number.isFinite(phase))throw Error('Invalid push phase');
+ const p=((phase%1)+1)%1,[x,y]=geometry.feet[0],s=geometry.scale;
+ // Lower, plant, sweep backward, then lift and return to the deck.
+ const knots=[[0,x,y],[.2,x+4*s,geometry.ground],[.65,x-20*s,geometry.ground],[.85,x-12*s,y-5*s],[1,x,y]];
+ let i=1;while(p>knots[i][0])i++;
+ const [a,ax,ay]=knots[i-1],[b,bx,by]=knots[i],t=(p-a)/(b-a);
+ const u=i===2?t:t*t*(3-2*t);
+ return [ax+(bx-ax)*u,ay+(by-ay)*u];
+}
+function rexMotorScooterMotion(previous={},input={}){
+ const g=rexMotorScooterGeometry(input.sku,input.age),wrap=(n,m)=>((n%m)+m)%m;
+ const wheel=Number.isFinite(previous.wheel)?wrap(previous.wheel,2*Math.PI):0;
+ const phase=Number.isFinite(previous.phase)?wrap(previous.phase,1):0;
+ const scale=input.worldScale??1;if(!Number.isFinite(scale)||scale<=0)throw Error('Invalid world scale');
+ const distance=Number.isFinite(input.distance)&&Math.abs(input.distance)<95?Math.abs(input.distance):0;
+ const rolling=!input.reduce&&distance>0,grounded=input.grounded===true;
+ const braking=grounded&&!input.reduce&&input.braking===true;
+ const pushing=input.sku==='scooter'&&grounded&&!braking&&rolling&&input.accelerating===true&&Math.abs(input.speed??0)>18&&Math.abs(input.speed??0)<290;
+ const dt=Number.isFinite(input.dt)?Math.max(0,Math.min(70,input.dt)):0;
+ return {wheel:wrap(wheel+(rolling?distance/(g.wheelRadius*scale):0),2*Math.PI),
+  phase:pushing?wrap(phase+dt/520,1):0,pose:braking?'brake':pushing?'push':input.sku==='scooter'?'glide':'rest'};
+}
 function dinoMountedAnchors(name,age,phase=0,bikeAngle){
  const sku=name.startsWith('scoot-')?'scooter':name.startsWith('moto-')?'motorbike':'bike';
  const bike=sku==='bike'?rexBikeGeometry(age,Number.isFinite(bikeAngle)?bikeAngle:rexBikePoseAngle(phase)):null;
- const contacts=bike??DINO_MOUNTED_CONTACTS[sku],brake=name.endsWith('-brake'),push=name==='scoot-push',pedal=name==='cycle-pedal';
+ const contacts=bike??rexMotorScooterGeometry(sku,age),brake=name.endsWith('-brake'),push=name==='scoot-push',pedal=name==='cycle-pedal';
  const [x,y]=contacts.seat, short=age===0?1:0,elder=age===3?1:0;
  const grip=contacts.grip;
  return {
   sku,seat:[x,y],grip,
   legs:contacts.feet.map(([fx,fy],i)=>{
    const step=pedal?(bike?(contacts.feet[i][1]-contacts.crank[1])/contacts.radius:(i===0?-phase:phase)):0, kick=push&&i===0;
-   const foot=[fx+(bike?0:step*4)+(kick?-12-2*phase:0),fy+(bike?0:step*4)+(kick?5+phase:0)];
+   const foot=kick?rexScooterPushFoot(contacts,phase<0?.35:.85):[fx,fy];
    const hip=[x+(i?4:-3),y-6-short*2];
-   const knee=[sku==='scooter'?fx-3:x+(sku==='motorbike'?25:17)+(i?4:-3),y+(sku==='scooter'?11:8)+step*3];
+   const knee=[sku==='scooter'?foot[0]-3:x+(sku==='motorbike'?25:17)+(i?4:-3),y+(sku==='scooter'?11:8)+step*3+(kick?4:0)];
    return [hip,knee,[foot[0]-4,foot[1]-3],foot];
   }),
   arms:[0,1].map(i=>[[x+22+short*4-elder*2,y-14+(i?0:1)],[grip[0]-8,grip[1]+(i?2:5)+(brake?1:0)],[grip[0]+(i?0:2),grip[1]]])
@@ -133,7 +166,8 @@ function paintMountedDinoFrame(ctx,source,index,desc,name,coat=false,age=rexAgeI
  // Remap the original painted atlas. Nothing is drawn on top of the Rex to
  // imitate another leg: contours, skin, claws and the tail come from its frame.
  const bodyDesc=desc.slice();
- if(rig.sku==='bike'&&age===0){bodyDesc[4]=(desc[4]??0)+rig.seat[1]-82;bodyDesc[5]=(desc[5]??0)+rig.seat[0]-59;}
+ const oldSeat=DINO_MOUNTED_CONTACTS[rig.sku].seat;
+ bodyDesc[4]=(desc[4]??0)+rig.seat[1]-oldSeat[1];bodyDesc[5]=(desc[5]??0)+rig.seat[0]-oldSeat[0];
  paintDinoBodyFrame(ctx,source,index,bodyDesc,w,h);
  ctx.save();ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip();ctx.translate(x,y);
  ctx.clearRect(44,rig.seat[1]+10,101,144-(rig.seat[1]+10));
@@ -196,4 +230,4 @@ function propagateRexBodyMasks(mask,base,age){
  }
  return {mask:out,art,canvas:bc,mapping,width:w,height,protectedAmbiguous,clippedOutside};
 }
-export {propagateRexBodyMasks,DINO_BODY_FRAMES,encodeRexMaskPixels,rexBikeGeometry,rexBikePoseAngle,dinoMountedAnchors,rexBikeMotion,paintRexBikeCrank,paintRexBikePreview};
+export {propagateRexBodyMasks,DINO_BODY_FRAMES,encodeRexMaskPixels,rexBikeGeometry,rexBikePoseAngle,dinoMountedAnchors,rexBikeMotion,paintRexBikeCrank,paintRexBikePreview,rexMotorScooterGeometry,rexScooterPushFoot,rexMotorScooterMotion};
