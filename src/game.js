@@ -8704,8 +8704,8 @@ function rexIdleGlance(state,eligible,time,stage,random){
  const old=state??{next:0,until:0,ready:false};
  const timing=({Bebé:[5500,7000,1000],Joven:[7000,8500,900],Adulto:[9500,11000,800],Anciano:[12000,13000,850]})[stage]??[9500,11000,800];
  const n=Math.max(0,Math.min(1,random));
- if(!eligible)return {...old,until:0,ready:false,look:false};
- if(!old.ready)return {next:Math.max(old.next,time+timing[0]+n*timing[1]),until:0,ready:true,look:false};
+ if(!eligible)return {...old,next:old.ready?Math.max(old.next,time+1200):0,until:0,look:false};
+ if(!old.ready)return {next:time+timing[0]+n*timing[1],until:0,ready:true,look:false};
  if(time<old.until)return {...old,look:true};
  if(time<old.next)return {...old,look:false};
  return {next:time+timing[0]+n*timing[1],until:time+timing[2],ready:true,look:true};
