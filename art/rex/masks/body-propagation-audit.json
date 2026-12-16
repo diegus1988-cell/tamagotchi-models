@@ -1,0 +1,166 @@
+{
+  "status": "partial-source-frame-zero-only",
+  "note": "Other source frames were deliberately left unassigned; generated slots are not approved masks",
+  "report": [
+    {
+      "age": 0,
+      "sex": "macho",
+      "generatedSlots": 68,
+      "sourceZeroSlots": 21,
+      "counts": {
+        "skin": 66716,
+        "crest": 13290,
+        "spots": 920,
+        "belly": 18188,
+        "eyes": 570
+      },
+      "audit": {
+        "changed": 18188,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      },
+      "protectedAmbiguous": 545,
+      "clippedOutside": 0
+    },
+    {
+      "age": 0,
+      "sex": "hembra",
+      "generatedSlots": 68,
+      "sourceZeroSlots": 21,
+      "counts": {
+        "skin": 70065,
+        "crest": 13587,
+        "spots": 809,
+        "belly": 17916,
+        "eyes": 757
+      },
+      "audit": {
+        "changed": 17916,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      },
+      "protectedAmbiguous": 545,
+      "clippedOutside": 0
+    },
+    {
+      "age": 1,
+      "sex": "macho",
+      "generatedSlots": 68,
+      "sourceZeroSlots": 21,
+      "counts": {
+        "skin": 52728,
+        "crest": 14181,
+        "spots": 4464,
+        "belly": 16574,
+        "eyes": 415
+      },
+      "audit": {
+        "changed": 16571,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      },
+      "protectedAmbiguous": 161,
+      "clippedOutside": 0
+    },
+    {
+      "age": 1,
+      "sex": "hembra",
+      "generatedSlots": 68,
+      "sourceZeroSlots": 21,
+      "counts": {
+        "skin": 53071,
+        "crest": 13970,
+        "spots": 3168,
+        "belly": 16087,
+        "eyes": 400
+      },
+      "audit": {
+        "changed": 16087,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      },
+      "protectedAmbiguous": 195,
+      "clippedOutside": 0
+    },
+    {
+      "age": 2,
+      "sex": "macho",
+      "generatedSlots": 68,
+      "sourceZeroSlots": 21,
+      "counts": {
+        "skin": 61057,
+        "crest": 16981,
+        "spots": 4929,
+        "belly": 18715,
+        "eyes": 526
+      },
+      "audit": {
+        "changed": 18711,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      },
+      "protectedAmbiguous": 391,
+      "clippedOutside": 0
+    },
+    {
+      "age": 2,
+      "sex": "hembra",
+      "generatedSlots": 68,
+      "sourceZeroSlots": 21,
+      "counts": {
+        "skin": 60851,
+        "crest": 16596,
+        "spots": 4023,
+        "belly": 18237,
+        "eyes": 507
+      },
+      "audit": {
+        "changed": 18235,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      },
+      "protectedAmbiguous": 383,
+      "clippedOutside": 0
+    },
+    {
+      "age": 3,
+      "sex": "macho",
+      "generatedSlots": 68,
+      "sourceZeroSlots": 21,
+      "counts": {
+        "skin": 82568,
+        "crest": 20691,
+        "spots": 7146,
+        "belly": 10520,
+        "eyes": 556
+      },
+      "audit": {
+        "changed": 10520,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      },
+      "protectedAmbiguous": 356,
+      "clippedOutside": 0
+    },
+    {
+      "age": 3,
+      "sex": "hembra",
+      "generatedSlots": 68,
+      "sourceZeroSlots": 21,
+      "counts": {
+        "skin": 80146,
+        "crest": 20316,
+        "spots": 7169,
+        "belly": 10380,
+        "eyes": 557
+      },
+      "audit": {
+        "changed": 10375,
+        "alphaChanges": 0,
+        "outsideChanges": 0
+      },
+      "protectedAmbiguous": 387,
+      "clippedOutside": 0
+    }
+  ]
+}
