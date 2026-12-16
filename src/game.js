@@ -4607,6 +4607,20 @@ function paintCurrentRexFrame(ctx,source,look,frame=0,alreadyPainted=false){
  ctx.drawImage(atlas,frame%6*w,Math.floor(frame/6)*h,w,h,0,0,w,h);
  return true;
 }
+// Rally and other standalone cards must use the same equipped layers as the valley.
+function rexCardWardrobe(self){
+ return self?Object.keys(DINO_WARDROBE).filter(dinoWardrobeEquipped):[];
+}
+function paintRexCardWardrobe(ctx,look,frame,ids){
+ if(!ids.length)return;
+ const base=Object.assign(document.createElement('canvas'),{width:160,height:144});
+ const bc=base.getContext('2d',{willReadFrequently:true});bc.drawImage(ctx.canvas,0,0);
+ const pixels=bc.getImageData(0,0,160,144).data,age=rexAgeIds[look.stage]??0;
+ // Each layer fits to the unadorned Rex, not the previously drawn coat or hat.
+ for(const id of ['winter_coat','wool_hat'])if(ids.includes(id)){
+  ctx.drawImage(paintDinoWardrobeLayer(base,pixels,id,frame,{age,painted:true,madePoses:!!rexPoses}),0,0);
+ }
+}
 function currentRexTextureForLook(look,self=false){
  if(self&&sceneRef?.rexVisualKey===rexArtKey(look.stage,look.variant)&&sceneRef.rexVisualColor===look.skin&&sceneRef.textures?.exists('dino'))return sceneRef.textures.get('dino').getSourceImage();
  const key='peer-rex-'+rexArtKey(look.stage,look.variant)+'-'+look.skin.slice(1);
@@ -14215,7 +14229,8 @@ const rexRallyUi=(()=>{
    return peer?dinoPeerLook(peer):{variant:'macho',stage:'Bebé',skin:colors[i%colors.length]};
   }
   function rexCard(look,self=false){
-   const key=rexArtKey(look.stage,look.variant)+'/'+look.skin+(self?'/self':'');
+   const clothes=rexCardWardrobe(self);
+   const key=rexArtKey(look.stage,look.variant)+'/'+look.skin+(self?'/self/'+clothes.join(','):'');
    if(cards.has(key))return cards.get(key);
    if(preparing.has(key))return null;
    const current=currentRexTextureForLook(look,self);
@@ -14225,6 +14240,7 @@ const rexRallyUi=(()=>{
     const cx=c.getContext('2d',{willReadFrequently:true});
     const frame=12; // Same tucked-feet pose and finish used by the valley.
     if(!paintCurrentRexFrame(cx,image,look,frame,retinted))return null;
+    paintRexCardWardrobe(cx,look,frame,clothes);
     const buf=cx.getImageData(0,0,160,144).data;
     let x0=159,x1=0,y0=143,y1=0,count=0;
     for(let y=0;y<144;y++)for(let x=0;x<160;x++)if(buf[(y*160+x)*4+3]>185){x0=Math.min(x,x0);x1=Math.max(x,x1);y0=Math.min(y,y0);y1=Math.max(y,y1);count++;}
@@ -14499,13 +14515,14 @@ const rexRallyUi=(()=>{
  function canvasRex(r,i,self){
   const peer=self?null:livePeers[r.uid];
   const look=self?{stage:ageInfo().stage,variant:sex,skin:color,scale:ageInfo().scale}:peer?dinoPeerLook(peer):{stage:'Bebé',variant:'macho',skin:colors[i%colors.length]};
-  const key=rexArtKey(look.stage,look.variant)+'/'+look.skin+(self?'/self':'');
+  const clothes=rexCardWardrobe(self);
+   const key=rexArtKey(look.stage,look.variant)+'/'+look.skin+(self?'/self/'+clothes.join(','):'');
   const entry=rallyCanvasRex.get(key);
   if(entry?.img||entry?.retry>performance.now())return entry.img;
   function paintOriginal(image,tinted){
    if(!image)return null;
    const box=sheet(160,144,c=>{
-    paintCurrentRexFrame(c,image,look,12,tinted);
+    if(paintCurrentRexFrame(c,image,look,12,tinted))paintRexCardWardrobe(c,look,12,clothes);
    });
    if(rallyCanvasRex.size>=12)rallyCanvasRex.delete(rallyCanvasRex.keys().next().value);
    rallyCanvasRex.set(key,{img:box});return box;
