@@ -8528,7 +8528,7 @@ function updatePetExpression(scene,time,pose){
   scene.tweens.add({targets:drop,x:eye.x+eye.face*3,y:eye.y+22,alpha:0,scale:.66,duration:520,ease:'Quad.In',onComplete:()=>drop.destroy()});
  }else if(pose==='dino-sick'){
   scene.nextFeelingFx=time+8000+Math.random()*7000;
-  const mouth=petFaceWorld(ex+28,ey+17);
+  const [mx,my]=rexCareMouthOffsets(rexAgeIds[ageInfo().stage]??0),mouth=petFaceWorld(frontFace?0:mx,frontFace?10:my);
   for(let i=0;i<3;i++){const puff=scene.add.circle(mouth.x+i*4*mouth.face,mouth.y-i*2,2+i,0xe0ded0,.5).setName('dino-cough').setDepth(DINO_FRONT_DEPTH+.22);
    scene.tweens.add({targets:puff,x:puff.x+mouth.face*(13+i*5),y:puff.y-6,scale:2,alpha:0,duration:470+i*55,onComplete:()=>puff.destroy()});}
  }
@@ -8540,7 +8540,7 @@ function renderDinoBodyBreath(scene,time,pose){
  scene.nextBodyBreath=time+(cold?1900:2700)+Math.random()*800;
  const age=rexAgeIds[ageInfo().stage]??0;
  if(cold){
-  const muzzle=petFaceWorld(age===0?37:30,age===0?-8:-10);
+  const [mx,my]=rexCareMouthOffsets(age),muzzle=petFaceWorld(mx,my);
   for(let i=0;i<2;i++){
    const puff=scene.add.ellipse(muzzle.x+muzzle.face*(3+i*5),muzzle.y,4+i*2,3+i,0xe5f1eb,i?.22:.32).setDepth(DINO_FRONT_DEPTH+.22);
    scene.tweens.add({targets:puff,x:puff.x+muzzle.face*14,y:puff.y-6,scale:2.15,alpha:0,duration:620+i*130,onComplete:()=>puff.destroy()});
@@ -8551,11 +8551,23 @@ function renderDinoBodyBreath(scene,time,pose){
   scene.tweens.add({targets:drop,y:drop.y+10,alpha:0,duration:510,onComplete:()=>drop.destroy()});
  }
 }
-function dinoBodyCue({pose='dino-idle',available,sick,mood,thermal,comfortMs=-1,stroked=false,hand=0}={}){
+// Keep the initial lean separate from repeated strokes. A change of hand
+// may start a new directional response, but extending comfort alone cannot
+// continually restart or cut off the lean animation.
+function rexComfortGesture(previous={},now,stroked=false,hand=0){
+ const direction=hand<0?-1:hand>0?1:0;
+ const continuing=Number.isFinite(previous.at)&&now>=previous.at&&now-previous.at<700;
+ const previousHand=previous.hand??0;
+ const sameDirection=continuing&&direction===previousHand;
+ return {at:now,started:sameDirection&&Number.isFinite(previous.started)?previous.started:now,
+  stroked:!!stroked,hand:direction};
+}
+function rexWakeBlocksTravel(waking,manual){return !!waking&&!manual;}
+function dinoBodyCue({pose='dino-idle',available,sick,mood,thermal,comfortMs=-1,gestureMs=comfortMs,stroked=false,hand=0}={}){
  if(!available||sick||pose==='dino-cry'||pose==='dino-cry-standing'||pose==='dino-sick')return null;
  if(comfortMs>=0&&comfortMs<(stroked?3150:2350)){
-  if(hand&&comfortMs<630)return hand<0?'dino-lean-left':'dino-lean-right';
-  return comfortMs<(stroked?570:430)?'dino-lean':'dino-soften';
+  if(hand&&gestureMs>=0&&gestureMs<600)return hand<0?'dino-lean-left':'dino-lean-right';
+  return gestureMs>=0&&gestureMs<500?'dino-lean':'dino-soften';
  }
  if(thermal==='cold')return 'dino-cold';
  if(thermal==='hot')return 'dino-pant';
@@ -16092,14 +16104,15 @@ class ValleyScene extends Phaser.Scene {
   const garden=gardenNookMotion(this,time,interactionNow,textEntry||manual||acting||bed||rainCalm||fireflyPose||stonePose||!!specialAnim||
    ['#needsPanel','#dinoMissionsPanel','#festivalPanel','#dinoPlanPanel','#socialHub','#plazaChatOverlay','#privateChatOverlay'].some(id=>$(id)?.hidden===false));
   syncLakeStoneBanks(this);syncFossilGround(this);syncGuijoRock(this);syncCaveMemoryCrystals(this,time);updateNearbyInteractionHint(this,time,manual||!!route.direction);
-  const canTravel=!isSleeping&&!bed&&!acting;
+  const waking=rexWakeBlocksTravel(specialAnim==='dino-wake',manual||!!route.direction);
+  const canTravel=!isSleeping&&!bed&&!acting&&!waking;
   updateFirstWalkMotion(this,canTravel,manualLeft,manualRight);
   const left=canTravel&&(manualLeft||(!manualRight&&(route.direction<0||garden.direction<0||!garden.direction&&!garden.pose&&autoWalkDirection<0))),right=canTravel&&(manualRight||(!manualLeft&&(route.direction>0||garden.direction>0||!garden.direction&&!garden.pose&&autoWalkDirection>0)));
   const topSpeed=this.scooter?345:({Bebé:260,Joven:310,Adulto:290,Anciano:205})[lifeStage];
   const cap=route.direction?Math.min(topSpeed,Math.max(85,Math.abs(this.mapRoute-player.x)*2.5)):topSpeed;
   player.setMaxVelocity(garden.direction?Math.min(89,Math.max(34,Math.abs((this.gardenNook.run?.x??player.x)-player.x)*3)):!manual&&!route.direction&&autoWalkDirection?105:!this.scooter&&meters.energy<15?cap*.75:cap,900);
   if(isSleeping){lastActivity='sleep';player.setAccelerationX(0);player.setVelocityX(0);meters.energy=Math.min(100,meters.energy+(homeInside?1.15:.22)*delta/1000);}
-  else if(bed||acting||roadBlocked||neighborhood?.ball){player.setAccelerationX(0);player.setVelocityX(0);}
+  else if(bed||acting||waking||roadBlocked||neighborhood?.ball){player.setAccelerationX(0);player.setVelocityX(0);}
   else if(left!==right){const direction=left?-1:1;player.setAccelerationX(direction*(meters.energy<15?620:920));player.setFlipX(left);}else{player.setAccelerationX(0);}
   const inRiver=updateRiverFootstep(this,player,time);
   const inLake=updateLakeFootstep(this,player,time);
@@ -16175,7 +16188,7 @@ class ValleyScene extends Phaser.Scene {
   if(stonePose&&grounded&&!acting)pose=stonePose;
   if(herdPose&&grounded&&!acting)pose=herdPose;
   const cue=dinoBodyCue({pose,available:pose!=='dino-seated-happy'&&!herdPose&&!garden.pose&&grounded&&!landing&&!bed&&!acting&&!rainCalm&&!fireflyPose&&!stonePose&&!isSleeping&&!manual&&!route.direction&&!this.scooter&&!waterContact&&!specialAnim&&!this.reunionActive&&time>=(this.greetingUntil??0)&&Math.abs(player.body.velocity.x)<13,
-   sick:petLife.sick,mood:currentMood,thermal:lastThermalStatus,stroked:!!this.petComfortStroke,hand:this.rexPosesApplied?this.petComfortHand:0,comfortMs:this.petComfortAt==null?-1:readTime-this.petComfortAt});
+   sick:petLife.sick,mood:currentMood,thermal:lastThermalStatus,stroked:!!this.petComfortStroke,hand:this.rexPosesApplied?this.petComfortHand:0,comfortMs:this.petComfortAt==null?-1:readTime-this.petComfortAt,gestureMs:this.petComfortAt==null?-1:readTime-(this.petComfortStarted??this.petComfortAt)});
   if(cue&&this.anims.exists(cue))pose=cue;
   const idleAttention=pose!=='dino-seated-happy'&&petBored&&currentMood==='Aburrido'&&!textEntry&&!plotReturn&&!isSleeping&&!bed&&!acting&&!landing&&grounded&&!manual&&!route.direction&&
    !this.scooter&&!waterContact&&!cue&&!fireflyPose&&!stonePose&&!rainCalm&&!this.reunionActive&&!specialAnim&&time>=(this.greetingUntil??0)&&Math.abs(player.body.velocity.x)<13;
@@ -16766,6 +16779,7 @@ function wakeUp(animate=false){
  if(animate&&wasSleeping&&homeInside&&player?.active&&scene?.anims?.exists('dino-wake')&&
     !petLife.sick&&!window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches){
   stopDinoReunion(scene);scene.greetingUntil=0;scene.greetingPending=false;scene.petComfortAt=null;
+  autoWalkDirection=0;autoWalkUntil=0;nextAutoBehavior=scene.time.now+20000;player.setAccelerationX(0);player.setVelocityX(0);
   nextBlinkAt=scene.time.now+5000;specialAnim='dino-wake';specialAnimUntil=Date.now()+DINO_WAKE_MS;
   player.anims.play('dino-wake',true);
  }
@@ -16936,7 +16950,7 @@ function performAction(kind,touchStroke=false,touchHand=0){
  if(kind==='pet'){
    const now=Date.now(),recent=now<comfortUntil;comfortUntil=now+5200;
    if(!recent)meters.happiness=Math.min(100,meters.happiness+9);
-   if(!petLife.sick&&!specialAnim){sceneRef.petComfortAt=now;sceneRef.petComfortStroke=touchStroke;sceneRef.petComfortHand=touchHand;sceneRef.greetingUntil=0;sceneRef.greetingPending=false;}
+   if(!petLife.sick&&!specialAnim){const g=rexComfortGesture({at:sceneRef.petComfortAt,started:sceneRef.petComfortStarted,hand:sceneRef.petComfortHand},now,touchStroke,touchHand);sceneRef.petComfortAt=g.at;sceneRef.petComfortStarted=g.started;sceneRef.petComfortStroke=g.stroked;sceneRef.petComfortHand=g.hand;sceneRef.greetingUntil=0;sceneRef.greetingPending=false;}
    showPetThought('💚');playDinoSound('pet');noteFirstWalk(FIRST_WALK_PET);
  }else if(thermalCare){
    const warming=kind==='warm';
