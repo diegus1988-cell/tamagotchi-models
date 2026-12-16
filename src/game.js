@@ -4240,7 +4240,8 @@ function hexColor(hex) { return Number.parseInt(hex.replace('#',''),16); }
 const REX_ART_URL='https://raw.githubusercontent.com/diegus1988-cell/tamagotchi-models/96242d13192ec6ef1fc62c0d4be755c7d40d48cf/art/rex/';
 const REX_POSES_URL='https://raw.githubusercontent.com/diegus1988-cell/tamagotchi-models/bb6bb8b22bf1c01908be319abe75ec7a9b026523/art/rex/poses-v1.webp';
 let rexPoses=null,rexPosesPromise=null,previewPosesQueued=false;
-const DINO_BOOT_ART_BUDGET=1250;
+const DINO_BOOT_ART_ATTEMPTS=2;
+let rexBootArt=null;
 function deferDinoArt(task,timeout=900){
  if(typeof window.requestIdleCallback==='function')window.requestIdleCallback(task,{timeout});
  else setTimeout(task,40);
@@ -4268,10 +4269,12 @@ function applyDinoArtWhenReady(){
  });
 }
 async function waitForDinoBootArt(){
- if(getReadyRexArt())return;
- let timeout;
- try{await Promise.race([requestRexArt(),new Promise(resolve=>{timeout=setTimeout(resolve,DINO_BOOT_ART_BUDGET);})]);}
- finally{clearTimeout(timeout);}
+ for(let attempt=0;attempt<DINO_BOOT_ART_ATTEMPTS;attempt++){
+  const stage=ageInfo().stage,variant=sex,key=rexArtKey(stage,variant);
+  const image=await requestRexArt(stage,variant,attempt>0);
+  if(image&&key===rexArtKey())return {image,key,stage,variant};
+ }
+ return null;
 }
 function warmGameArt(scene){
  if(!homeInside&&!plotReturn)void requestFlyingArt();
@@ -4371,7 +4374,7 @@ const rexAgeIds={'Bebé':0,'Joven':1,'Adulto':2,'Anciano':3};
 let dinoStarting=false;
 function rexArtKey(stage=ageInfo().stage,variant=sex){return (rexAgeIds[stage]??0)+'-'+(variant==='hembra'?'hembra':'macho');}
 function getReadyRexArt(){return rexArtCache.get(rexArtKey())?.image||null;}
-function requestRexArt(stage=ageInfo().stage,variant=sex){
+function requestRexArt(stage=ageInfo().stage,variant=sex,retry=false){
  if(typeof Image!=='function')return Promise.resolve(null);
  const key=rexArtKey(stage,variant);
  if(rexArtCache.has(key))return rexArtCache.get(key).promise;
@@ -4392,7 +4395,7 @@ function requestRexArt(stage=ageInfo().stage,variant=sex){
    }
   };
   image.onerror=()=>{clearTimeout(timer);if(rexArtCache.get(key)===entry)rexArtCache.delete(key);resolve(null);};
-  image.src=REX_ART_URL+'rex-'+key+'.webp';
+  image.src=REX_ART_URL+'rex-'+key+'.webp'+(retry?'?retry='+Date.now():'');
  });
  return entry.promise;
 }
@@ -4543,8 +4546,13 @@ function retargetRexHead(ctx,w,h,cols,rows,ageId){
  ctx.putImageData(pixels,0,0);
 }
 function makeDinoTexture(scene,previewCtx=null,previewFront=false,exactPortrait=false) {
- const art=typeof getReadyRexArt==='function'?getReadyRexArt():null;
- if(!art)return makeLegacyDinoTexture(scene,previewCtx);
+ const ready=typeof getReadyRexArt==='function'?getReadyRexArt():null;
+ // A late age change during scene creation must never bring back the old pixel character.
+ const backup=!previewCtx&&!ready?rexBootArt:null,art=ready||backup?.image;
+ if(!art){
+  if(previewCtx){previewCtx.clearRect(0,0,160,144);void requestRexArt();return false;}
+  throw Error('Atlas del Rex actual no disponible');
+ }
  const w=160,h=144,age=ageInfo(),elder=age.stage==='Anciano';
  if(previewCtx){
   previewCtx.clearRect(0,0,w,h);
@@ -4584,167 +4592,7 @@ function makeDinoTexture(scene,previewCtx=null,previewFront=false,exactPortrait=
  recolorRex(ctx,w*6,h*14,color,elder,{age:rexAgeIds[age.stage],variant:sex,painted:!!rexPoses});
  registerDinoFrames(scene,sheet,w,h,6,14);
  if(typeof sheet.getSourceImage==='function'){makeDinoCoat(scene,sheet,w,h,6,14,age.stage);makeDinoBodyPoses(scene,sheet);}
- scene.rexPosesApplied=!!rexPoses;scene.rexVisualKey=rexArtKey();
-}
-function makeLegacyDinoTexture(scene,previewCtx=null) {
-  // Original 16-bit character: polygons are rasterized onto an 80×72 pixel grid.
-  // Existing frame numbers, palette choice and save/age data stay compatible.
-  const fw=160,fh=144,cols=6,rows=14;
-  const sheet=previewCtx?null:scene.textures.createCanvas('dino',fw*cols,fh*rows);
-  const ctx=previewCtx??sheet.getContext(), stage=ageInfo().stage;
-  const baby=stage==='Bebé', adult=stage==='Adulto', elder=stage==='Anciano';
-  const baseRgb=[1,3,5].map(i=>parseInt(color.slice(i,i+2),16));
-  const mix=(rgb,target,t)=>rgb.map((v,i)=>Math.round(v+(target[i]-v)*t));
-  const rgb=v=>'#'+v.map(n=>n.toString(16).padStart(2,'0')).join('');
-  const tone=elder?mix(baseRgb,[146,180,157],.38):baseRgb;
-  const skin=rgb(tone), highlight=rgb(mix(tone,[255,246,191],.43));
-  const shadow=rgb(mix(tone,[42,30,78],.36)), outline='#23243a';
-  const crest=rgb(mix(tone,[65,45,94],.42));
-  const tummy=elder?'#f4e3bd':'#ffe6a3',tummyShade='#d99c67';
-  let ox=0,oy=0;
-  function px(x,y,w,h,fill){
-    if(w<=0||h<=0)return;
-    const x0=Math.max(0,x), x1=Math.min(80,x+w), y0=Math.max(0,y), y1=Math.min(72,y+h);
-    if(x1<=x0||y1<=y0)return;
-    ctx.fillStyle=fill;ctx.fillRect(ox+x0*2,oy+y0*2,(x1-x0)*2,(y1-y0)*2);
-  }
-  function poly(fill,pts){
-    const first=Math.max(0,Math.floor(Math.min(...pts.map(p=>p[1]))));
-    const last=Math.min(72,Math.ceil(Math.max(...pts.map(p=>p[1]))));
-    for(let y=first;y<last;y++){
-      const scan=y+.5,cross=[];
-      for(let i=0,j=pts.length-1;i<pts.length;j=i++){
-        const [ax,ay]=pts[j],[bx,by]=pts[i];
-        if((ay>scan)!==(by>scan))cross.push(ax+(scan-ay)*(bx-ax)/(by-ay));
-      }
-      cross.sort((a,b)=>a-b);
-      for(let j=0;j+1<cross.length;j+=2){
-        const x=Math.ceil(cross[j]-.5);px(x,y,Math.ceil(cross[j+1]-.5)-x,1,fill);
-      }
-    }
-  }
-  function drawFrame(index,pose,step,blink){
-    ox=(index%cols)*fw;oy=Math.floor(index/cols)*fh;
-    const run=pose==='run',walk=pose==='walk',jump=pose==='jump',fall=pose==='fall',land=pose==='land';
-    const eat=pose==='eat',drink=pose==='drink',sad=pose==='sad',happy=pose==='happy';
-    const wash=pose==='wash',play=pose==='play',dance=pose==='dance',sleep=pose==='sleep';
-    const cycle=Math.sin(step*Math.PI/2),stride=Math.round(Math.sin(step*Math.PI/3)*(run?8:walk?4:0));
-    const bob=run?-Math.round(Math.abs(stride)/3):walk?-(step%3===1?1:0):land?2-step:play?-Math.round(Math.abs(cycle)*4):Math.round(cycle);
-    const tail=Math.round(run?cycle*4:walk||wash?cycle*2:jump?4:fall?-4:cycle);
-    const headSize=baby?1.13:adult?.97:elder?.96:1.04;
-    const bulk=adult?4:elder?1:baby?-2:0;
-    const offsetFace=(fill,points,hx,hy,k=headSize)=>poly(fill,points.map(([x,y])=>[hx+Math.round(x*k),hy+Math.round(y*k)]));
-    function head(hx,hy,k=headSize){
-      const shape=(fill,points)=>offsetFace(fill,points,hx,hy,k);
-      const mark=(x,y,w,h,fill)=>px(hx+Math.round(x*k),hy+Math.round(y*k),Math.max(1,Math.round(w*k)),Math.max(1,Math.round(h*k)),fill);
-      const mouthOpen=!sleep&&((eat&&step%2===1)||(drink&&step%2===0)||happy||play||dance);
-      // A chunky snout, brow ridge and underjaw keep the face readable at phone size.
-      shape(outline,[[0,8],[4,3],[8,2],[9,-1],[sex==='macho'?13:15,0],[16,3],[25,3],[29,7],[30,12],[37,13],[42,17],[42,24],[39,28],[33,29],[30,33],[14,34],[7,31],[3,26],[0,20]]);
-      shape(shadow,[[2,9],[7,5],[15,4],[25,5],[28,9],[29,15],[36,15],[40,18],[40,23],[37,27],[32,27],[29,31],[14,32],[8,29],[4,25],[2,19]]);
-      shape(skin,[[3,9],[8,5],[16,4],[25,5],[28,10],[28,16],[36,15],[39,18],[39,22],[34,25],[21,26],[15,29],[8,26],[4,21]]);
-      shape(highlight,[[5,10],[11,6],[24,6],[27,10],[18,10],[10,11],[6,14]]);
-      if(sex==='macho'){
-        // Macho: angular, swept double crest and darker cheek stripes.
-        const crown=adult?-5:elder?-2:-3;
-        shape(outline,[[3,8],[6,0],[12,crown],[13,1],[18,crown+2],[19,4],[12,7]]);
-        shape(crest,[[6,6],[8,0],[11,crown+3],[11,3],[16,crown+4],[17,4],[11,6]]);
-        mark(5,19,5,2,crest);mark(8,22,4,2,crest);
-      }else{
-        // Hembra: rounded double crest and a pale cluster of cheek scales.
-        const crown=adult?-4:elder?-2:-3;
-        shape(outline,[[4,8],[4,2],[8,crown],[14,crown],[17,0],[22,0],[26,3],[26,7],[16,9]]);
-        shape(crest,[[6,6],[6,3],[9,crown+2],[13,crown+2],[16,3],[21,2],[24,4],[24,6],[15,7]]);
-        mark(9,crown+3,4,2,highlight);mark(7,18,3,3,tummy);mark(11,21,3,2,tummy);mark(7,23,2,2,tummy);
-      }
-      shape(tummy,[[20,25],[30,24],[38,23],[36,27],[31,27],[28,31],[17,32],[14,30]]);
-      mark(35,17,3,2,outline);mark(34,20,3,1,highlight);
-      if(sleep||blink){
-        shape(outline,[[18,15],[20,15],[21,18],[24,18],[25,16],[27,16],[26,19],[24,20],[20,20],[18,18]]);
-      }else{
-        const y=sad?1:0;
-        shape(outline,[[17,10+y],[23,9+y],[27,11+y],[28,16],[26,21],[20,22],[17,19]]);
-        shape('#fff5cc',[[19,11+y],[23,11+y],[26,13+y],[26,17],[24,20],[20,20],[19,18]]);
-        mark(jump?22:23,jump?12:14,3,5,elder?'#526e72':'#176d65');mark(jump?23:24,jump?13:15,2,3,outline);mark(21,12+y,2,2,'#ffffff');
-        if(sad||elder)mark(17,9,7,2,shadow);
-      }
-      if(mouthOpen){
-        shape(outline,[[25,24],[30,25],[39,23],[36,28],[30,30],[25,28]]);
-        mark(29,27,5,2,'#e9877c');mark(36,24,2,2,'#fff2d6');
-      }else if(!sleep){
-        mark(29,25,6,1,outline);mark(35,sad?26:24,2,1,outline);
-      }else mark(31,26,6,1,shadow);
-      mark(15,21,4,2,elder?'#d2b69a':'#ef9a79');
-      if(elder){mark(17,9,7,2,'#ede7cc');mark(12,13,3,1,'#e3e3d8');mark(14,15,3,1,'#e3e3d8');mark(27,21,3,1,shadow);mark(12,26,4,2,'#ede7cc');}
-      else if(baby){mark(10,18,2,2,highlight);mark(12,16,2,2,highlight);}
-      else if(sex==='hembra'){mark(13,13,2,2,tummy);mark(10,16,2,2,tummy);}
-    }
-    function plate(x,y,h){
-      const rounded=sex==='hembra';
-      const end=rounded?[[x+2,y-h],[x+5,y-h+1],[x+7,y]]:[[x+5,y-h],[x+6,y-h+1],[x+8,y]];
-      poly(outline,[[x-2,y+2],[x,y-h+3],...end,[x+9,y+3]]);
-      poly(crest,[[x,y+1],[x+2,y-h+3],[x+5,y-h+2],[x+7,y+1]]);
-      px(x+3,y-h+3,2,2,highlight);
-    }
-    if(sleep){
-      // A real curled body in the bed: folded back foot, tail loop and resting muzzle.
-      poly(outline,[[8,54],[10,47],[16,44],[22,45],[28,39],[37,38],[47,40],[55,45],[60,53],[60,61],[55,65],[21,66],[12,63],[8,59]]);
-      poly(shadow,[[10,54],[12,48],[18,46],[23,48],[28,42],[39,40],[51,44],[57,53],[58,59],[54,63],[22,64],[13,61],[10,58]]);
-      poly(skin,[[21,50],[26,45],[33,42],[44,43],[51,47],[52,54],[48,59],[26,60],[20,57]]);
-      poly(tummyShade,[[25,54],[42,53],[49,56],[47,61],[27,62],[24,60]]);
-      px(31,58,14,4,tummy);px(40,61,7,2,highlight);
-      poly(skin,[[13,47],[17,47],[20,49],[19,52],[15,54],[17,58],[27,60],[26,63],[18,63],[13,61],[11,57],[11,52]]);
-      px(18,53,3,3,highlight);plate(25,45,4);plate(34,42,baby?4:6);plate(43,45,elder?4:6);
-      head(40,43+Math.round(cycle*.7),.76);
-      const zy=37-Math.round(Math.abs(cycle)*3);
-      for(const [x,y] of [[70,zy],[75,zy-6]]){px(x,y,4,1,'#fff5cd');px(x+2,y+1,1,1,'#fff5cd');px(x+1,y+2,1,1,'#fff5cd');px(x,y+3,4,1,'#fff5cd');}
-      return;
-    }
-    const leg=(x,forward,far)=>{
-      const lift=jump?-9:fall?-3:run?-Math.max(0,forward/2):walk?-Math.max(0,forward/2):0;
-      const foot=x+forward,y=Math.min(65,64+Math.round(lift)+Math.min(0,bob));
-      const hip=49+bob;
-      poly(outline,[[x-6,hip],[x+6,hip-1],[x+8,hip+5],[foot+5,y-7],[foot+12,y-7],[foot+14,y-4],[foot+14,y],[foot-5,y],[foot-7,y-4],[x-8,hip+6]]);
-      poly(far?shadow:skin,[[x-5,hip+1],[x+5,hip],[x+6,hip+5],[foot+3,y-6],[foot+11,y-6],[foot+12,y-3],[foot+11,y-2],[foot-4,y-2],[foot-5,y-5],[x-6,hip+7]]);
-      if(!far){px(foot+8,y-5,3,2,tummy);px(foot+4,y-5,2,1,highlight);}
-    };
-    leg(41,-stride-3,true);
-    poly(outline,[[33,42+bob],[23,46+bob],[15,44+bob],[8,41+tail],[3,34+tail],[4,31+tail],[8,32+tail],[15,36+tail],[24,38+bob],[32,36+bob]]);
-    poly(skin,[[31,39+bob],[23,44+bob],[15,42+bob],[9,39+tail],[5,34+tail],[7,34+tail],[15,38+tail],[24,40+bob],[31,38+bob]]);
-    px(19,40+bob,4,1,highlight);
-    plate(20,40+bob,baby?4:5);plate(27,36+bob,baby?6:8);plate(35,32+bob,adult?10:elder?6:7);
-    poly(outline,[[27-bulk,43+bob],[31-bulk,37+bob],[40,32+bob],[48,31+bob],[55,35+bob],[58,43+bob],[58,53+bob],[53,59+bob],[41,61+bob],[31-bulk,57+bob],[26-bulk,52+bob]]);
-    poly(shadow,[[29-bulk,43+bob],[34-bulk,38+bob],[41,34+bob],[48,33+bob],[53,37+bob],[56,44+bob],[56,52+bob],[51,57+bob],[41,59+bob],[32-bulk,55+bob],[28-bulk,51+bob]]);
-    poly(skin,[[29-bulk,44+bob],[35-bulk,38+bob],[43,34+bob],[49,35+bob],[54,39+bob],[54,47+bob],[50,54+bob],[39,55+bob],[31-bulk,52+bob]]);
-    poly(tummyShade,[[47,40+bob],[53,39+bob],[55,44+bob],[54,53+bob],[48,57+bob],[40,56+bob],[42,52+bob]]);
-    poly(tummy,[[48,41+bob],[52,41+bob],[54,44+bob],[53,51+bob],[48,55+bob],[43,54+bob],[45,49+bob]]);
-    px(49,45+bob,4,1,tummyShade);px(47,50+bob,5,1,tummyShade);
-    px(32-bulk,42+bob,4,2,highlight);px(37,39+bob,4,2,highlight);
-    px(33-bulk,47+bob,4,2,crest);px(39,44+bob,2,2,crest);if(adult||elder)px(30,50+bob,3,2,crest);
-    leg(33,stride,false);
-    const arm=Math.round(wash?cycle*6:play?(-5-cycle*4):jump?-4:eat?-4:0);
-    poly(outline,[[46,43+bob],[50,43+bob],[53,47+bob+arm],[59,46+bob+arm],[60,50+bob+arm],[53,52+bob+arm],[48,49+bob]]);
-    poly(skin,[[47,44+bob],[49,44+bob],[53,49+bob+arm],[58,48+bob+arm],[58,49+bob+arm],[53,51+bob+arm],[48,48+bob]]);
-    px(57,47+bob+arm,2,1,tummy);
-    const dip=drink?8+Math.round(Math.abs(cycle)*4):eat?Math.round(Math.abs(cycle)*3):sad?3:jump?-4:fall?2:0;
-    head(baby?32:elder?36:35,(baby?11:elder?17:14)+bob+dip);
-  }
-  if(previewCtx){previewCtx.clearRect(0,0,fw,fh);drawFrame(0,'idle',0,false);if(typeof ctx.getImageData==='function'&&typeof shadeRexDorsal==='function')recolorRex(ctx,fw,fh,'#f28a27',elder,{age:rexAgeIds[stage],variant:sex});return;}
-  for(let i=0;i<4;i++)drawFrame(i,'idle',i,false);
-  for(let i=0;i<6;i++)drawFrame(6+i,'run',i,false);
-  drawFrame(4,'jump',0,false);drawFrame(5,'jump',1,false);
-  drawFrame(12,'jump',0,false);drawFrame(13,'fall',0,false);drawFrame(58,'jump',0,false);drawFrame(59,'jump',1,false);
-  for(let i=0;i<6;i++)drawFrame(48+i,'walk',i,false);
-  for(let i=0;i<4;i++){drawFrame(14+i,'wash',i,false);drawFrame(54+i,'play',i,false);}
-  drawFrame(22,'land',0,false);drawFrame(23,'land',2,false);
-  for(let i=0;i<4;i++)drawFrame(18+i,'idle',i,i===1||i===2);
-  for(let i=0;i<4;i++){drawFrame(24+i,'happy',i,false);drawFrame(28+i,'sad',i,false);drawFrame(32+i,'sleep',i,true);drawFrame(36+i,'eat',i,false);drawFrame(40+i,'drink',i,false);drawFrame(44+i,'dance',i,false);}
-  drawFrame(60,'sad',0,false);drawFrame(61,'sad',1,true);drawFrame(62,'sad',2,false);drawFrame(63,'sad',3,true);
-  drawFrame(64,'happy',0,false);drawFrame(65,'happy',1,true);
-  for(let i=0;i<4;i++){drawFrame(66+i,'happy',i,false);drawFrame(70+i,'sad',i,false);drawFrame(74+i,'sad',i,false);}
-  for(let i=0;i<6;i++)drawFrame(78+i,'happy',i,false);
-  if(typeof sheet.getSourceImage==='function')recolorRex(ctx,fw*cols,fh*rows,'#f28a27',elder,{age:rexAgeIds[stage],variant:sex});
-  registerDinoFrames(scene,sheet,fw,fh,cols,rows);
-  if(typeof sheet.getSourceImage==='function'){makeDinoCoat(scene,sheet,fw,fh,cols,rows,stage);makeDinoBodyPoses(scene,sheet);}
+ scene.rexPosesApplied=!!rexPoses;scene.rexVisualKey=backup?.key||rexArtKey();if(backup)void requestRexArt();
 }
 function makeDinoCoat(scene,sheet,w,h,cols,rows,stage){
  if(typeof sheet.getSourceImage!=='function')return;
@@ -16705,10 +16553,21 @@ async function startGame(){
  const creation=$('#creation'),bootStatus=$('#bootStatus');
  creation.dataset.startup='loading';bootStatus.hidden=false;bootStatus.textContent='Abriendo el valle…';
  startButton.disabled=true;startButton.textContent='Entrando…';startButton.setAttribute('aria-busy','true');
- try{await Promise.all([waitForDinoBootArt(),restoreDinoManualColor(),readyCapuWorldPaint().catch(()=>null)]);}
+ let artReady=null;
+ try{
+  [artReady]=await Promise.all([waitForDinoBootArt(),restoreDinoManualColor(),readyCapuWorldPaint().catch(()=>null)]);
+  if(artReady?.key!==rexArtKey())artReady=await waitForDinoBootArt();
+ }catch(error){console.warn('No se pudo preparar el Rex actual',error);}
  finally{
   dinoStarting=false;startButton.disabled=false;startButton.textContent=label;startButton.setAttribute('aria-busy','false');
  }
+ if(!artReady||artReady.key!==rexArtKey()){
+  creation.dataset.startup='error';bootStatus.hidden=false;
+  bootStatus.textContent='No se pudo descargar tu Rex. Tu partida sigue intacta. Pulsa Entrar para reintentar.';
+  startButton.textContent=label;
+  return;
+ }
+ rexBootArt=artReady;
  openingReunionAway=localSave?Math.max(0,Date.now()-saveTime(localSave)):0;
  careMemory=writeDinoAlbumStage(careMemory,ageInfo().stage,careCalendarDay());
  saveCreation();gameStarted=true;notePetInteraction();$('#petTitle').textContent=petName;reflectPetSex();saveProgress();
@@ -19027,7 +18886,7 @@ function renderDinoAdoption(load=true){
  const canvas=$('#previewSprite'),context=canvas?.getContext?.('2d'),preview=$('#preview');
  if(!context||!preview)return;
  const onCover=$('#creation')?.dataset.startup==='return';
- if(onCover&&(!coverColorReady||!getReadyRexArt())){
+ if(!getReadyRexArt()||onCover&&!coverColorReady){
   preview.removeAttribute('data-current-rex');
   context.clearRect(0,0,canvas.width,canvas.height);
   if(load)warmSelectedRex();
