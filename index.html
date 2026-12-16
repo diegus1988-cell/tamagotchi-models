@@ -1,4 +1,4 @@
-<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover,interactive-widget=resizes-content"><meta name="theme-color" content="#d7e4c9"><meta name="color-scheme" content="light"><meta name="apple-mobile-web-app-title" content="CapuRex"><meta property="og:title" content="CapuRex"><meta property="og:image" content="https://capurex.lalibertadmovil.workers.dev/art/brand/capurex-logo.jpg?v=109"><title>CapuRex</title><link rel="icon" type="image/png" href="/art/brand/capurex-192.png?v=109"><link rel="apple-touch-icon" href="/art/brand/capurex-192.png?v=109"><link rel="stylesheet" href="styles.css?v=20261215-capurex-246"><style>
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover,interactive-widget=resizes-content"><meta name="theme-color" content="#d7e4c9"><meta name="color-scheme" content="light"><meta name="apple-mobile-web-app-title" content="CapuRex"><meta property="og:title" content="CapuRex"><meta property="og:image" content="https://capurex.lalibertadmovil.workers.dev/art/brand/capurex-logo.jpg?v=109"><title>CapuRex</title><link rel="icon" type="image/png" href="/art/brand/capurex-192.png?v=109"><link rel="apple-touch-icon" href="/art/brand/capurex-192.png?v=109"><link rel="stylesheet" href="styles.css?v=20261216-capurex-247"><style>
 /* A matched pair: fixed hit boxes, mirrored art and an equal distance from each edge. */
 #game .world .edge-move{width:44px;height:44px;min-width:44px;min-height:44px;top:68%;padding:0}
 #game .world #moveLeft{left:max(0px,calc(env(safe-area-inset-left,0px) - 6px));justify-items:start}
@@ -122,6 +122,23 @@
 #dinoRoadMissions button{flex:none}
 #dinoRoadChallenge button,#dinoRoadMissions button{min-height:44px}
 #dinoRoadChallenge [hidden]{display:none!important}
+#dinoRoadParkBoard{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:4px;background:#417d78;border-radius:8px}
+#dinoRoadParkBoard button{min-width:0;padding:2px;color:#fffbeb;background:#6c4a34;border:1px solid #a87d4f;border-radius:7px;font-size:.81rem}
+#dinoRoadParkBoard button[data-next="true"]{border:2px solid #f4d893}
+#dinoRoadParkBoard button[data-plank="broken"]{background:#365b59;text-decoration:line-through}
+#dinoRoadParkBoard button[data-plank="nube"]{background:#825a40}
+#dinoRoadParkBoard button[data-plank="dino"]{background:#426744}
+#dinoRoadParkBoard button:focus-visible{outline:2px solid #fff2a1}
+#dinoRoadParkBoard button:disabled{opacity:.79}
+
+#dinoRoadPicnicBoard{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
+#dinoRoadPicnicBoard button{display:grid;place-items:center;min-width:0;padding:4px 1px;color:#fffbeb;background:#38584b;border:1px solid #7d9273;border-radius:8px;font-size:.81rem}
+#dinoRoadPicnicBoard .picnic-court{display:grid;place-items:center;min-height:26px;width:100%;background:#293e3b;border-radius:5px;font-size:1.04rem}
+#dinoRoadPicnicBoard button[data-target="true"] .picnic-court{background:#465b32;box-shadow:inset 0 0 0 1px #e6cc8b}
+#dinoRoadPicnicBoard button[data-landing="true"] .picnic-court{outline:2px solid #f3cf92;outline-offset:-2px}
+#dinoRoadPicnicBoard button:focus-visible{outline:2px solid #f9db8c;outline-offset:1px}
+#dinoRoadPicnicBoard button:disabled{opacity:1}
+
 #dinoRoadStatus{min-height:2.7em;margin:.45rem 0;font-size:.94rem}
 #dinoRoadHow{margin:.48rem 0 .58rem}
 #dinoRoadPracticeRow{display:flex;gap:.45rem;align-items:center;min-height:44px}
@@ -483,7 +500,102 @@ button#gameAppleCount:hover{filter:brightness(.96)}
 }
 #hillRaceCue[data-cue="¡Ya!"]{min-width:111px;border-color:#acc781;color:#efffc6;background:linear-gradient(135deg,#3e6747,#203f2f 72%,#496b45);-webkit-text-stroke-color:#bfdd9c}
 </style>
-</head><body><svg id="brand-art-library" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg"><defs>
+<style>
+.room-art-gallery{margin:.35rem 0;text-align:left;max-width:100%}
+.room-art-gallery summary{cursor:pointer;min-height:36px;padding:7px 3px;font-size:.81rem}
+.room-art-gallery-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+.room-art-gallery-item{min-width:0;background:#1f3031;border:1px solid #827356;border-radius:8px;padding:3px;text-align:center;color:#fff4d5;font-size:.7rem;overflow-wrap:anywhere}
+.room-art-gallery-item canvas{width:100%;height:auto;max-width:116px;display:block;margin:auto}
+</style><style>
+#dinoNeedAlert .dino-need-actions{display:flex;align-items:center;justify-content:flex-end;gap:6px;margin-top:3px;pointer-events:auto}
+#dinoNeedAlert .dino-need-actions button{min-height:44px;padding:3px 8px;line-height:1.15;pointer-events:auto!important}
+#dinoNeedAlertClose{min-width:44px}
+#inboxNewsAction:not([hidden]){min-height:44px;align-self:start;margin-bottom:5px}
+</style><style>
+#game #mapOnlineFirst:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;margin:6px 0 12px;padding:10px;border:1px solid #6b8866;border-radius:10px;background:#dce7ce;color:#223429}
+#game #mapPublicHere:not([hidden]){grid-column:1/-1;display:grid;gap:3px}
+#game .map-public-zone{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;padding:4px 0;border-top:1px solid #aebfa3;font-size:.81rem}
+#game .map-public-zone span{text-align:right;overflow-wrap:anywhere;color:#405849}
+#game #mapOnlineFirst h3,#game .map-subheading{font-size:.92rem;margin:0 0 4px;line-height:1.2}
+#game #mapOnlineFirst small{display:block;line-height:1.35}
+#game #mapFriendsHere:not([hidden]){grid-column:1/-1;display:grid;gap:4px}
+#game .map-friend-zone{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:7px;padding:4px 0;border-top:1px solid #aebfa3}
+#game .map-friend-zone b{display:block;overflow-wrap:anywhere}
+#game .map-friend-zone button{font-size:.78rem;min-height:44px;background:#fff2cd;color:#273d2c;padding:5px 8px}
+#game #mapOnlinePlayers{background:#27543d;color:#fff4d8}
+#game .map-ranked-game{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,auto);gap:8px;align-items:center}
+#game .map-game-buttons{display:grid;grid-template-columns:repeat(2,minmax(0,auto));gap:4px}
+#game :is(.map-game-buttons button,#mapOnlinePlayers){min-height:44px;padding:5px 7px;font-size:.78rem}
+#game .map-game-buttons button:last-child{background:#ecddab;color:#463517}
+#game .map-subheading{margin-top:12px}
+#game #dinoMapLands small{grid-column:1/-1}
+</style><style id="capurex-social-touch-style">
+#socialTouchRow[hidden]{display:none!important}
+#rexComedyBubble[hidden]{display:none!important}
+#game #rexComedyBubble{
+ position:absolute;z-index:16;top:11%;left:50%;transform:translateX(-50%);
+ width:max-content;max-width:76%;padding:5px 9px;border-radius:11px;
+ border:1px solid #fff3cc;background:#fff9e7;color:#294536;font-weight:800;
+ font-size:clamp(11px,3vw,15px);line-height:1.24;text-align:center;pointer-events:none;
+ box-shadow:0 2px 6px #20352c42;
+}
+
+#socialTouchRow:not([hidden]){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;align-items:stretch;width:min(100%,360px);margin:5px auto;box-sizing:border-box}
+#socialTouchRow button{width:100%;min-height:44px;display:flex;align-items:center;justify-content:center;gap:6px;margin:0;padding:4px 6px;font-size:clamp(11px,3vw,14px);line-height:1.15;touch-action:manipulation;white-space:nowrap;box-sizing:border-box}
+#socialTouchRow button:disabled{opacity:.6}
+#game>#socialGameDock[hidden]{display:none!important}
+#game>#socialGameDock:not([hidden]){
+ display:flex;flex-direction:column;flex:0 1 auto;min-height:0;
+ max-height:min(350px,calc(var(--dino-viewport,100svh) * .46));
+ margin:0 8px;padding:4px 5px 5px;overflow:auto;overscroll-behavior:contain;
+ touch-action:pan-y;border:1px solid #d5d9b2;border-radius:12px;background:#eff4d8;
+}
+#game #socialGameDock>.live-game-bar{
+ position:static;inset:auto;transform:none;width:100%;max-width:none;max-height:none;z-index:auto;
+ box-sizing:border-box;overflow:visible;margin:0;padding:4px;border:0;border-radius:0;background:transparent;box-shadow:none;
+}
+#game #socialGameDock #liveGameControls>button{min-height:44px}
+#game:has(>#socialGameDock:not([hidden]))>#gameControls{display:none!important}
+#game:has(>#socialGameDock:not([hidden]))>.world{flex:1 1 0;min-height:96px;max-height:none;aspect-ratio:auto}
+#game.dino-short:has(>#socialGameDock:not([hidden]))>.world{min-height:80px}
+/* In Telegram's short sheet, give the scene and reply controls first claim
+   to the space normally used by shortcuts. Restore them when the game ends. */
+#game.dino-short:has(>#socialGameDock:not([hidden]))>.dino-need-strip{display:none!important}
+#game.dino-short:has(>#socialGameDock:not([hidden]))>.stats{margin-block:0;padding-block:4px}
+@media(max-height:620px){
+ #game:has(>#socialGameDock:not([hidden]))>.dino-need-strip{display:none!important}
+ #game:has(>#socialGameDock:not([hidden]))>.stats{margin-block:0;padding-block:4px}
+}
+#game #socialGameDock .rps-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+#game #socialGameDock .rps-actions>button:not([data-rps-choice]){grid-column:1/-1}
+/* A short sheet could show the category tab but clip every action beneath
+   it. Keep Social usable without scrolling the world or wearing out a tap. */
+#game:not(.home-mode):has(#actionTabs [data-action-tab="social"][aria-expanded="true"]) #actionQuick{display:none!important}
+#game:not(.home-mode):has(#actionTabs [data-action-tab="social"][aria-expanded="true"]) #gameControls{flex:1 1 176px}
+#game:not(.home-mode):has(#actionTabs [data-action-tab="social"][aria-expanded="true"]) #actionDrawer{height:auto;overflow:visible}
+@media(max-height:620px){
+ #game:not(.home-mode):has(#actionTabs [data-action-tab="social"][aria-expanded="true"])>.dino-need-strip{display:none!important}
+ #game:not(.home-mode):has(#actionTabs [data-action-tab="social"][aria-expanded="true"])>.world{min-height:84px;flex-shrink:1}
+}
+
+
+#game #socialGameDock>#socialTouchRow:not([hidden]){flex:none;margin:3px auto 0}
+</style><style>
+#capuLiveNotice[hidden]{display:none!important}
+#capuLiveNotice{position:fixed;z-index:2147480000;inset:max(64px,18dvh) auto auto 50%;transform:translateX(-50%);
+ width:max-content;max-width:min(91vw,385px);min-height:44px;padding:7px 12px;border:1px solid #fff3cc;border-radius:12px;
+ background:#24483c;color:#fff4d8;font:800 13px/1.26 system-ui;box-shadow:0 4px 14px #1c302c66;text-align:center;overflow-wrap:anywhere;touch-action:manipulation}
+#capuLiveNotice[data-kind=private]{background:#24465b}
+#game #capuGameInvites{min-height:44px;background:#295e45;color:#fff4d8}
+</style><style>
+#creation[data-startup="return"] :is(.start-form,#preview,#previewSprite){
+ background:transparent!important;box-shadow:none!important;border:0!important;
+ backdrop-filter:none!important;-webkit-backdrop-filter:none!important;border-radius:0!important;
+}
+#creation[data-startup="return"] :is(.start-form,#preview)::before,
+#creation[data-startup="return"] :is(.start-form,#preview)::after{content:none!important;display:none!important}
+#creation[data-startup="return"] #previewSprite{filter:none!important}
+</style></head><body><svg id="brand-art-library" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg"><defs>
  <linearGradient id="capu-stone" x1="0" x2=".22" y1="0" y2="1">
   <stop stop-color="#f8d494"/><stop offset=".37" stop-color="#d89659"/><stop offset=".71" stop-color="#a86139"/><stop offset="1" stop-color="#593728"/>
  </linearGradient>
@@ -637,13 +749,20 @@ button#gameAppleCount:hover{filter:brightness(.96)}
 <section id="dinoDestinations" class="dino-detail-panel" hidden role="dialog" aria-modal="true" aria-labelledby="dinoDestinationsTitle">
  <div class="dino-detail-card">
   <header><b id="dinoDestinationsTitle">🗺️ Mapa del valle</b><button type="button" id="closeDinoDestinations" aria-label="Cerrar mapa">✕</button></header>
+  <section id="mapOnlineFirst" class="map-online-first" aria-labelledby="mapOnlineTitle" hidden>
+   <div><h3 id="mapOnlineTitle">🟢 Online ahora</h3><small></small></div>
+   <button id="mapOnlinePlayers" type="button">Ver jugadores</button>
+   <div id="mapFriendsHere" class="map-friends-list" role="group" aria-label="Amigos en zonas públicas" hidden></div>
+   <div id="mapPublicHere" class="map-public-list" role="group" aria-label="Jugadores en zonas públicas" hidden></div>
+  </section>
   <p id="dinoDestinationNow" class="dino-festival-context" aria-live="polite"></p>
   <div id="dinoMapReturnCard" hidden>
-   <button id="dinoMapReturnHome" type="button">🏡 Volver a mi Tierra</button>
+   <button id="dinoMapReturnHome" type="button">🏡 Mi casa</button>
    <small id="dinoMapReturnNote">Volverás directamente a la puerta de tu refugio.</small>
   </div>
   <div id="dinoDestinationTrail" class="dino-destination-trail" aria-hidden="true"><i></i><b class="dino-travel-span"></b><em class="dino-travel-pin"></em></div>
   <div id="dinoMapTrip" class="dino-map-trip" hidden><div><p id="dinoTripStatus" role="status"></p><small id="dinoTripMode"></small></div><button id="stopDinoMapTrip" type="button">Parar viaje</button></div>
+  <section id="dinoMapLands" class="map-destination-area" aria-label="Tierras conectadas"></section>
   <nav class="dino-map-views" aria-label="Vistas del mapa">
    <button id="dinoMapDestinations" type="button" aria-pressed="true" aria-controls="dinoMapTravel">📍 Destinos</button>
    <button id="dinoMapActivities" type="button" aria-pressed="false" aria-controls="dinoMapGuide">🐾 Qué hacer</button>
@@ -680,9 +799,10 @@ button#gameAppleCount:hover{filter:brightness(.96)}
 #game :is(#friendsList,#communityList,#friendRequestsList) .dino-social-buttons{justify-content:flex-start;align-items:center;gap:6px;flex-wrap:wrap}
 </style>
   <div id="mapExteriorVisitStatus" class="exterior-visit-status" hidden><span role="status"></span><button type="button" id="mapExteriorVisitBack">Volver al juego</button></div>
-  <section id="dinoMapLands" class="map-destination-area" aria-label="Tierras conectadas"></section>
+
   <div id="dinoMapTravel">
-   <div class="dino-map-game-lane"><div><b>🎮 Zona de Juegos</b><small>Tiro al vuelo · Podio online</small></div><button type="button" data-game-lane>Ir a jugar</button></div><div class="dino-map-game-lane"><div><b>🎣 Pesca en los Juncos</b><small>Lago de los Juncos · Solo y Online</small></div><button type="button" data-fish-lane>Ir a pescar</button></div><div class="dino-map-game-lane"><div><b>⚽ Tiro al gol</b><small>Zona de Juegos · 5 niveles</small></div><button type="button" data-penalty-lane>Ir a tirar penaltis</button></div><div class="dino-map-game-lane"><div><b>🎵 Las melodías de Caña</b><small>Lago de los Juncos · En solitario</small></div><button type="button" data-cana-route>Ir a ver a Caña</button></div><div class="dino-map-game-lane"><div><b>🪨 Fósiles con Guijo</b><small>Cantera del Cañón Rojo</small></div><button type="button" data-guijo-route>Ir a la cantera</button></div><div class="dino-map-game-lane"><div><b>🏁 Carrera con Velo</b><small>Camino del este · A pie</small></div><button type="button" data-velo-route>Ir a la salida</button></div><div class="dino-map-game-lane"><div><b>🌿 Pistas de Eco</b><small>Bosque Antiguo · Según la hora y el tiempo</small></div><button type="button" data-eco-route>Ir a ver a Eco</button></div><p id="dinoMapPresence" class="dino-map-presence"></p>
+   <h3 class="map-subheading">Zona de Juegos</h3>
+   <div class="dino-map-game-lane map-ranked-game"><div><b>🎯 Tiro al vuelo</b><small>Puntería · Solo o en grupo</small></div><div class="map-game-buttons"><button type="button" data-game-lane aria-label="Jugar a Tiro al vuelo">Jugar</button><button type="button" data-sling-ranking aria-label="Ranking: Tiro al vuelo">Ranking</button></div></div><div class="dino-map-game-lane map-ranked-game"><div><b>🎣 Pesca en los Juncos</b><small>Solo o en grupo</small></div><div class="map-game-buttons"><button type="button" data-fish-lane aria-label="Jugar a Pesca en los Juncos">Jugar</button><button type="button" data-fish-rank aria-label="Ranking: Pesca en los Juncos">Ranking</button></div></div><div class="dino-map-game-lane map-ranked-game"><div><b>⚽ Tiro al gol</b><small>Cinco niveles</small></div><div class="map-game-buttons"><button type="button" data-penalty-lane aria-label="Jugar a Tiro al gol">Jugar</button><button type="button" data-penalty-rank aria-label="Ranking: Tiro al gol">Ranking</button></div></div><div class="dino-map-game-lane"><div><b>🎵 Las melodías de Caña</b><small>Lago de los Juncos · En solitario</small></div><button type="button" data-cana-route>Ir a ver a Caña</button></div><div class="dino-map-game-lane"><div><b>🪨 Fósiles con Guijo</b><small>Cantera del Cañón Rojo</small></div><button type="button" data-guijo-route>Ir a la cantera</button></div><div class="dino-map-game-lane"><div><b>🏁 Carrera con Velo</b><small>Camino del este · A pie</small></div><button type="button" data-velo-route>Ir a la salida</button></div><div class="dino-map-game-lane"><div><b>🌿 Pistas de Eco</b><small>Bosque Antiguo · Según la hora y el tiempo</small></div><button type="button" data-eco-route>Ir a ver a Eco</button></div><p id="dinoMapPresence" class="dino-map-presence"></p>
    <div id="dinoDestinationList" class="dino-destination-list" role="group" aria-label="Destinos del mapa"></div>
    <p class="dino-festival-context">Elige un destino. Toca «Ir directo» para llegar ya o usa las flechas para detenerte.</p>
   </div>
@@ -717,6 +837,7 @@ button#gameAppleCount:hover{filter:brightness(.96)}
 <button type="button" data-guide-filter="all" aria-pressed="true">Todas</button>
 <button type="button" data-guide-filter="near" aria-pressed="false">Cerca</button>
 <button type="button" data-guide-filter="new" aria-pressed="false">Por descubrir</button>
+<button type="button" data-guide-filter="done" aria-pressed="false">Completadas</button>
 </div><p id="dinoGuideNearby" class="dino-guide-nearby"></p>
    <div id="dinoMapGuideEntries" class="dino-map-guide-entries" role="group" aria-label="Aventuras"></div>
    <section id="dinoMapGuideExtras" hidden aria-labelledby="dinoMapGuideExtrasTitle">
@@ -771,6 +892,8 @@ button#gameAppleCount:hover{filter:brightness(.96)}
 <li><div><b>🪵 Salto de troncos</b><small>Gimnasio de Troncos</small></div><button type="button" data-road-challenge="gym">Ir →</button></li>
 <li><div><b>🦋 Escondite de mariposas</b><small>Jardín de Mariposas</small></div><button type="button" data-road-challenge="butterfly">Ir →</button></li>
 <li><div><b>💧 Canales de agua</b><small>Parque del Agua</small></div><button type="button" data-road-challenge="water">Ir →</button></li>
+<li><div><b>🧺 Cestas al viento</b><small>Merendero del Roble</small></div><button type="button" data-road-challenge="picnic">Ir →</button></li>
+<li><div><b>🪵 Puente a dos</b><small>Parque de los Helechos</small></div><button type="button" data-road-challenge="park">Ir →</button></li>
 </ul></section><div id="dinoTreeMission" class="dino-tree-mission" data-complete="false"><div><b id="dinoTreeMissionTitle">🌱 Planta vuestro primer árbol</b><small id="dinoTreeMissionText">Ve al jardín y toca la tierra. Solo una vez.</small></div><button id="goTreeMission" type="button">Ir al jardín</button></div></section></div></section>
 <section id="dinoRoadChallenge" class="dino-detail-panel" hidden role="dialog" aria-modal="true" aria-labelledby="dinoRoadTitle">
 <div class="dino-detail-card">
@@ -791,6 +914,18 @@ button#gameAppleCount:hover{filter:brightness(.96)}
 <p id="dinoWaterProgressHelp" role="status"></p>
 <button type="button" id="dinoWaterReset" hidden>Reiniciar canal</button><button type="button" id="dinoWaterNext" hidden>Siguiente charca</button>
 </div></div>
+
+<div id="dinoRoadPicnic" hidden>
+<button type="button" id="dinoRoadPicnicRest">Descansar con Dino</button>
+<p id="dinoRoadPicnicWind" class="picnic-wind" hidden></p>
+<div id="dinoRoadPicnicBoard" role="group" aria-label="Cinco carriles de lanzamiento" hidden></div>
+</div>
+
+<div id="dinoRoadPark" hidden>
+<button type="button" id="dinoRoadParkRest">Descansar con Dino</button>
+<div id="dinoRoadParkBoard" role="group" aria-label="Troncos del puente, desde la salida hasta la otra orilla" hidden></div>
+<button type="button" id="dinoRoadParkReset" hidden>Volver al inicio del puente</button>
+</div>
 <button type="button" id="dinoRoadStart">Empezar</button>
 </div></section>
 <section id="festivalPanel" class="dino-detail-panel" hidden role="dialog" aria-modal="true" aria-labelledby="festivalTitle">
@@ -811,7 +946,7 @@ button#gameAppleCount:hover{filter:brightness(.96)}
   <p class="dino-festival-context">Puedes dejar un detalle por visita. No gasta estrellas.</p>
  </div>
 </section>
-<div id="hudNotices" class="hud-notices"><div id="dinoMeetStatus" class="hill-race-hud dino-meet-status" hidden><span id="dinoMeetStatusText" role="status"></span><button type="button" id="dinoMeetKnock" hidden>🔔 Tocar puerta</button><button type="button" id="dinoVisitMap" aria-controls="dinoDestinations">🗺️ Mapa</button><button type="button" id="dinoMeetReturn" title="Volver al punto anterior">Volver</button><button type="button" id="doorVisitGift" hidden>🎁 Dejar detalle</button></div><div id="hillRaceHud" class="hill-race-hud" hidden><span id="hillRaceStatus" role="status" aria-live="polite"></span><button type="button" id="leaveHillRace" aria-label="Salir de la carrera">Salir</button></div><div id="dinoNeedAlert" class="dino-need-alert" role="status" hidden></div><div class="neighbor-line" id="neighborLine" role="status" aria-live="polite" hidden><strong id="neighborSpeaker"></strong> <span id="neighborWords"></span></div><div class="map-feedback" aria-live="polite"><div class="bubble" id="bubble" hidden></div><div class="live-feed" id="liveFeed" hidden></div></div></div><section class="world"><div id="scene"><span id="hillRaceCue" hidden aria-hidden="true"></span><button type="button" id="dinoWorldTap" aria-label="Interactuar" hidden><span class="dino-tap-arrow" aria-hidden="true">▼</span><span class="dino-door-caption" hidden></span></button><div id="dinoWish" class="dino-scout-clue" hidden><div class="dino-scout-line"><div role="status"><b id="dinoWishName">Dino</b><span id="dinoWishText"></span></div><button id="dinoWishAction" type="button" class="dino-wish-action" hidden></button></div><button id="dinoWishClose" type="button" aria-label="Cerrar el bocadillo">✕</button></div><div id="dinoScoutClue" class="dino-scout-clue" hidden><div class="dino-scout-line" role="status"><b>Dino</b><span id="dinoScoutText"></span><small>Toca 🔽 para mirar</small></div><button id="dinoScoutClose" type="button" aria-label="Cerrar la pista">✕</button></div><div id="dinoRenderWarning" hidden><span>La imagen del juego se ha interrumpido.</span><button type="button" id="retryDinoImage">Recuperar imagen</button></div></div><button id="moveLeft" class="edge-move edge-left" type="button" aria-label="Mover a Dino a la izquierda"><span aria-hidden="true"><svg class="walk-chevron" aria-hidden="true" viewBox="0 0 20 20" fill="none" focusable="false"><path d="M12.5 4 6.5 10l6 6" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button><button id="moveRight" class="edge-move edge-right" type="button" aria-label="Mover a Dino a la derecha"><span aria-hidden="true"><svg class="walk-chevron" aria-hidden="true" viewBox="0 0 20 20" fill="none" focusable="false"><path d="M12.5 4 6.5 10l6 6" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button><button class="zone" id="zone" type="button" aria-label="Abrir mapa del valle" aria-controls="dinoDestinations" aria-expanded="false">🌳 Valle Verde</button><button type="button" class="dino-postcard-camera" id="dinoPostcardShortcut" hidden><span aria-hidden="true">📸</span> Guardar postal</button></section>
+<div id="hudNotices" class="hud-notices"><div id="dinoMeetStatus" class="hill-race-hud dino-meet-status" hidden><span id="dinoMeetStatusText" role="status"></span><button type="button" id="dinoMeetKnock" hidden>🔔 Tocar puerta</button><button type="button" id="dinoVisitMap" aria-controls="dinoDestinations">🗺️ Mapa</button><button type="button" id="dinoMeetReturn" title="Ir a tu propio refugio">Mi casa</button><button type="button" id="doorVisitGift" hidden>🎁 Dejar detalle</button></div><div id="hillRaceHud" class="hill-race-hud" hidden><span id="hillRaceStatus" role="status" aria-live="polite"></span><button type="button" id="leaveHillRace" aria-label="Salir de la carrera">Salir</button></div><div id="dinoNeedAlert" class="dino-need-alert" hidden><span id="dinoNeedAlertText" role="status" aria-live="polite"></span><div class="dino-need-actions"><button type="button" id="dinoNeedAlertAct">Ver estado</button><button type="button" id="dinoNeedAlertClose" aria-label="Cerrar aviso">×</button></div></div><div class="neighbor-line" id="neighborLine" role="status" aria-live="polite" hidden><strong id="neighborSpeaker"></strong> <span id="neighborWords"></span></div><div class="map-feedback" aria-live="polite"><div class="bubble" id="bubble" hidden></div><div class="live-feed" id="liveFeed" hidden></div></div></div><section class="world"><span id="rexComedyBubble" role="status" aria-live="polite" hidden></span><div id="scene"><span id="hillRaceCue" hidden aria-hidden="true"></span><button type="button" id="dinoWorldTap" aria-label="Interactuar" hidden><span class="dino-tap-arrow" aria-hidden="true">▼</span><span class="dino-door-caption" hidden></span></button><div id="dinoWish" class="dino-scout-clue" hidden><div class="dino-scout-line"><div role="status"><b id="dinoWishName">Dino</b><span id="dinoWishText"></span></div><button id="dinoWishAction" type="button" class="dino-wish-action" hidden></button></div><button id="dinoWishClose" type="button" aria-label="Cerrar el bocadillo">✕</button></div><div id="dinoScoutClue" class="dino-scout-clue" hidden><div class="dino-scout-line" role="status"><b>Dino</b><span id="dinoScoutText"></span><small>Toca 🔽 para mirar</small></div><button id="dinoScoutClose" type="button" aria-label="Cerrar la pista">✕</button></div><div id="dinoRenderWarning" hidden><span>La imagen del juego se ha interrumpido.</span><button type="button" id="retryDinoImage">Recuperar imagen</button></div></div><button id="moveLeft" class="edge-move edge-left" type="button" aria-label="Mover a Dino a la izquierda"><span aria-hidden="true"><svg class="walk-chevron" aria-hidden="true" viewBox="0 0 20 20" fill="none" focusable="false"><path d="M12.5 4 6.5 10l6 6" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button><button id="moveRight" class="edge-move edge-right" type="button" aria-label="Mover a Dino a la derecha"><span aria-hidden="true"><svg class="walk-chevron" aria-hidden="true" viewBox="0 0 20 20" fill="none" focusable="false"><path d="M12.5 4 6.5 10l6 6" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button><button class="zone" id="zone" type="button" aria-label="Abrir mapa del valle" aria-controls="dinoDestinations" aria-expanded="false">🌳 Valle Verde</button><button type="button" class="dino-postcard-camera" id="dinoPostcardShortcut" hidden><span aria-hidden="true">📸</span> Guardar postal</button></section><section id="socialGameDock" aria-label="Controles de la partida bajo la escena" hidden><div id="socialTouchRow" class="social-touch-row dino-social-buttons" role="group" aria-label="Controles de la partida" hidden><button type="button" id="socialTouchJump"><span aria-hidden="true">⬆</span><span>Saltar</span></button><button type="button" id="socialTouchBall"><span aria-hidden="true">⚽</span><span>Devolver balón</span></button></div><div id="liveGameBar" class="live-game-bar" hidden aria-label="Juego en directo"><b id="liveGameTitle"></b><small id="liveGameNotice" aria-live="polite"></small><div id="liveGameControls" class="dino-social-buttons"></div></div></section>
 <div id="shelterHub" class="shelter-hub" hidden>
  <section class="shelter-card" role="dialog" aria-modal="true" aria-labelledby="shelterTitle">
   <header class="shelter-head"><div><small class="with-capu-mark">CapuRex</small><h2 id="shelterTitle">Tu refugio</h2></div><button id="closeShelter" type="button" aria-label="Cerrar refugio">✕</button></header>
@@ -872,7 +1007,7 @@ button#gameAppleCount:hover{filter:brightness(.96)}
    </section>
    <h4>Últimas novedades</h4>
    <!-- Incluye una entrada por actualización importante. Conserva los ID y pon el mayor primero. -->
-   <article data-capu-news="231"><h3>🦖 Una charla con Dino</h3><p>Pregúntale cómo se encuentra, qué recuerda del juego o qué podéis hacer juntos. Escribe abajo, como en los otros chats.</p></article><article data-capu-news="222"><small><time datetime="2026-12-14">14 de diciembre</time> · Mapa</small><h4>Un cuaderno para encontrar a los vecinos</h4><p>Los retratos de Caña, Eco, Guijo y Velo, con sus actividades y un acceso directo a la ruta.</p><button id="capuNewsNeighbors" type="button">📖 Abrir cuaderno</button></article>
+   <article data-capu-news="247"><h3>🏡 Refugios renovados y mejoras del valle</h3><p>Los refugios y accesorios tienen las mismas vistas en el juego, la Tienda y la Mochila. También hay mejoras en el mapa, los avisos y los retos sociales.</p><button id="capuNewsOpenPlans" type="button">Ver planes</button><button id="capuNewsOpenGuide" type="button">Empezar con la guía</button></article><article data-capu-news="231"><h3>🦖 Una charla con Dino</h3><p>Pregúntale cómo se encuentra, qué recuerda del juego o qué podéis hacer juntos. Escribe abajo, como en los otros chats.</p></article><article data-capu-news="222"><small><time datetime="2026-12-14">14 de diciembre</time> · Mapa</small><h4>Un cuaderno para encontrar a los vecinos</h4><p>Los retratos de Caña, Eco, Guijo y Velo, con sus actividades y un acceso directo a la ruta.</p><button id="capuNewsNeighbors" type="button">📖 Abrir cuaderno</button></article>
    <article data-capu-news="221"><small><time datetime="2026-12-14">14 de diciembre</time> · Vecinos y exploración</small><h4>Eco, el guía del Bosque Antiguo</h4><p>El arqueoptérix te cuenta si hay luciérnagas, huellas frescas o si es mejor ir a las Grutas Cristalinas. Puedes seguir la ruta desde el propio mensaje.</p></article>
    <article data-capu-news="220"><small><time datetime="2026-12-14">14 de diciembre</time> · Vecinos y juegos</small><h4>Corre con Velo</h4><p>El gallimimo del Camino del este te reta a una carrera a pie. Espera la salida y mantén pulsada la flecha derecha hasta la bandera.</p></article>
    <article data-capu-news="219"><small><time datetime="2026-12-14">14 de diciembre</time> · Vecinos y exploración</small><h4>Guijo y la roca de la cantera</h4><p>El anquilosaurio del Cañón Rojo aparta una roca con su cola. Ayúdalo a limpiar el fósil que aparece debajo y completa vuestra excavación.</p></article>
@@ -883,7 +1018,7 @@ button#gameAppleCount:hover{filter:brightness(.96)}
    <article data-capu-news="209"><small><time datetime="2026-12-14">14 de diciembre</time> · Juego</small><h4>Tiro al gol</h4><p>Quince tiros, cinco niveles y un ranking para competir por el podio.</p><button id="capuNewsGames" type="button">🎮 Ver juegos</button></article>
   </div>
  </div>
- <div id="socialInboxPanel" class="social-view" hidden>
+ <div id="socialInboxPanel" class="social-view" hidden><button type="button" id="inboxNewsAction" hidden>✨ Leer novedades</button>
   <div class="inbox-intro"><b>🔔 Tus avisos</b><button type="button" id="refreshFriendInbox">Actualizar</button></div>
   <div class="inbox-summary-bar"><p id="inboxQuickSummary" role="status">Cargando avisos…</p><button id="jumpToPlotInbox" type="button">Ver visitas y regalos ↓</button><button id="plotInboxRead" type="button" hidden>Marcar avisos de Tierra como vistos</button></div>
   <section id="inboxPendingSection" aria-labelledby="inboxPendingTitle" hidden>
@@ -954,7 +1089,7 @@ button#gameAppleCount:hover{filter:brightness(.96)}
   <div class="social-note">Jugadores de CapuRex. Puedes cuidar mascotas que pidan ayuda y enviarles regalos.</div>
   <div class="care-toolbar"><b>🆘 Pedir ayuda</b><div class="care-request-buttons"><button data-care-request="food">🍎 Comida</button><button data-care-request="water">💧 Agua</button><button data-care-request="clean">🫧 Limpieza</button><button data-care-request="play">🎾 Compañía</button></div><span id="walletSummary">🎒 Cargando inventario…</span><button type="button" id="openWalletMochila">Abrir Mochila</button></div>
   <div id="careRequests" class="care-requests"><div class="pet-chat-empty">Buscando mascotas que necesitan ayuda…</div></div>
-  <section id="socialGamesArea" class="dino-visit-search" aria-labelledby="socialGamesTitle"><b id="socialGamesTitle"><svg class="capu-game-wordmark" viewBox="0 0 382 86" role="img" aria-label="CapuRex"><use href="#capu-brand-drawing"/></svg>Juegos</b><div class="capu-minigame-row"><button type="button" data-game-lane>🎯 Tiro al vuelo</button><button type="button" data-sling-ranking aria-label="Ranking de Tiro al vuelo">🏆 Ranking</button></div><div class="capu-minigame-row"><button type="button" data-fish-lane>🎣 Pesca en los Juncos</button><button type="button" data-fish-rank aria-label="Ranking de Pesca">🏆 Ranking</button></div><div class="capu-minigame-row"><button type="button" data-penalty-lane>⚽ Tiro al gol</button><button type="button" data-penalty-rank aria-label="Ranking de Tiro al gol">🏆 Ranking</button></div><div class="dino-social-buttons"><button id="soloTtt" type="button">✕ Tres en raya contra un vecino</button></div><div class="dino-social-buttons"><button type="button" data-cana-route>🎵 Las melodías de Caña</button></div><div class="dino-social-buttons"><button type="button" data-velo-route>🏁 Carrera con Velo</button></div><div id="plazaPlayers" class="plaza-players"></div><details class="social-extra"><summary>Juegos de tu Dino</summary><div id="socialSoloButtons" class="dino-social-buttons"><button id="npcPlay" class="npc-only" type="button">🤝 Jugar con vecino</button><button id="joke">😜 Contar chiste</button><button id="prank">🤪 Travesura</button><button id="petChat">🦖 Mascota</button><button id="acceptChallenge" hidden>🎮 Jugar el reto</button></div></details></section>
+  <section id="socialGamesArea" class="dino-visit-search" aria-labelledby="socialGamesTitle"><b id="socialGamesTitle"><svg class="capu-game-wordmark" viewBox="0 0 382 86" role="img" aria-label="CapuRex"><use href="#capu-brand-drawing"/></svg>Juegos</b><button type="button" id="capuGameInvites">📨 Invitar a conectados</button><div class="capu-minigame-row"><button type="button" data-game-lane>🎯 Tiro al vuelo</button><button type="button" data-sling-ranking aria-label="Ranking de Tiro al vuelo">🏆 Ranking</button></div><div class="capu-minigame-row"><button type="button" data-fish-lane>🎣 Pesca en los Juncos</button><button type="button" data-fish-rank aria-label="Ranking de Pesca">🏆 Ranking</button></div><div class="capu-minigame-row"><button type="button" data-penalty-lane>⚽ Tiro al gol</button><button type="button" data-penalty-rank aria-label="Ranking de Tiro al gol">🏆 Ranking</button></div><div class="dino-social-buttons"><button id="soloTtt" type="button">✕ Tres en raya contra un vecino</button></div><div class="dino-social-buttons"><button type="button" data-cana-route>🎵 Las melodías de Caña</button></div><div class="dino-social-buttons"><button type="button" data-velo-route>🏁 Carrera con Velo</button></div><div id="plazaPlayers" class="plaza-players"></div><details class="social-extra"><summary>Juegos de tu Dino</summary><div id="socialSoloButtons" class="dino-social-buttons"><button id="npcPlay" class="npc-only" type="button">🤝 Jugar con vecino</button><button id="joke">😜 Contar chiste</button><button id="prank">🤪 Travesura</button><button id="petChat">🦖 Mascota</button><button id="acceptChallenge" hidden>🎮 Jugar el reto</button></div></details></section>
 
  </div>
  <div id="landSocialPanel" class="social-view" hidden>
@@ -995,7 +1130,7 @@ button#gameAppleCount:hover{filter:brightness(.96)}
 <button type="button" data-online-shortcut="friends" aria-label="Visitar tierra y ver amistades"><span class="nav-icon" aria-hidden="true">📍</span><span>Visitar</span><b id="onlineMeetShortcutCount" class="meet-shortcut-count" hidden aria-hidden="true"></b></button>
 <button type="button" data-online-shortcut="games" aria-label="Juegos"><span class="nav-icon" aria-hidden="true">🎮</span><span>Juegos</span><span id="capuNewsShortcutDot" class="capu-news-dot" hidden aria-hidden="true"></span></button>
 <button type="button" data-online-shortcut="chat" aria-label="Chat"><span class="nav-icon" aria-hidden="true">🌐</span><span>Chat</span><b id="chatNavBadge" class="chat-unread-badge" aria-hidden="true" hidden></b></button>
-<button type="button" id="gameShopShortcut" aria-label="Tienda" aria-haspopup="dialog"><span class="nav-icon" aria-hidden="true">🛍️</span><span>Tienda</span></button></nav><div id="gameControls" aria-label="Controles del juego"><div id="liveGameBar" class="live-game-bar" hidden aria-label="Juego en directo"><b id="liveGameTitle"></b><small id="liveGameNotice" aria-live="polite"></small><div id="liveGameControls" class="dino-social-buttons"></div></div><div id="visitPlotTools" class="dino-social-buttons plot-tools" hidden><b id="visitPlotLabel"></b><button id="plotMess" type="button">💩 Dejar caca · 1 ⭐</button><button id="plotScare" type="button">😛 Broma · 1 ⭐</button><button id="plotLeaveNote" type="button">💌 Dejar nota o cariño</button><button id="plotPublicExit" type="button">Volver a mi plaza</button></div><div class="map-readouts" hidden><div class="quest" id="quest">🍎 ¡Consigue manzanas para tu dinosaurio!</div><div class="daily" id="daily">🎯 Misión diaria</div></div><div class="room-decor-studio" id="homeDecorPanel" hidden><div class="room-decor-head"><strong>🛠️ Decorar interior</strong><button type="button" id="roomDecorUndo" aria-label="Deshacer el último cambio">↶ Deshacer</button><button type="button" id="homeDecorClose">Listo</button></div><div class="room-decor-tabs" role="tablist" aria-label="Qué decorar"><button type="button" role="tab" data-room-decor-tab="furniture">Muebles</button><button type="button" role="tab" data-room-decor-tab="wall">Pared</button><button type="button" role="tab" data-room-decor-tab="floor">Suelo</button><button type="button" role="tab" data-room-decor-tab="curtain">Cortinas</button><button type="button" role="tab" data-room-decor-tab="designs">Diseños</button></div><div id="roomDecorChoices" class="room-decor-choices" aria-label="Opciones de decoración"></div><div id="roomDecorMove" class="room-decor-choices" aria-label="Mover el mueble seleccionado"></div></div><div class="toolbar" id="actionToolbar"><div class="verbs"><div class="action-quick" id="actionQuick"><button id="quickWake" class="quick-wake" type="button" hidden>☀️ Despertar</button><button id="roomLeft" data-primary-action class="room-arrow" type="button" aria-label="Mover a Dino a la izquierda">‹</button><button id="roomRight" data-primary-action class="room-arrow" type="button" aria-label="Mover a Dino a la derecha">›</button><button data-primary-action id="skate" aria-pressed="false">🛴 Patinete</button><button data-primary-action id="map" aria-pressed="false">🗺️ Ruta</button><button data-primary-action id="home">🏡 Mi casa</button></div><div class="action-tabs" id="actionTabs" role="group" aria-label="Categorías de acciones"><button type="button" data-action-tab="care" aria-expanded="false" aria-controls="careActions"><span aria-hidden="true">💚</span> Cuidado</button><button type="button" data-action-tab="shelter" aria-expanded="false" aria-controls="refugeActions"><span aria-hidden="true">🏠</span> Refugio</button><button type="button" data-action-tab="social" aria-expanded="false" aria-controls="socialActions"><span aria-hidden="true">👥</span> Social</button></div><div class="action-drawer" id="actionDrawer" role="region" aria-label="Comandos" tabindex="0" hidden><div class="action-group" id="careActions" data-action-group="care" role="group" aria-label="Cuidado" hidden><h3 class="action-heading" aria-hidden="true">Cuidado</h3><button id="play"><span class="action-icon" aria-hidden="true">🎾</span><span class="action-caption">Jugar</span></button><button id="ball"><span class="action-icon" aria-hidden="true">⚽</span><span class="action-caption">Pelota</span></button><button id="petStroke" type="button"><span class="action-icon" aria-hidden="true">💚</span><span class="action-caption">Acariciar</span></button><button id="drink"><span class="action-icon" aria-hidden="true">💧</span><span class="action-caption">Beber</span></button><button id="wash"><span class="action-icon" aria-hidden="true">🫧</span><span class="action-caption">Bañar</span></button><button id="eat">🍎 Comer</button><button id="warmPet" type="button">🔥 Dar calor</button><button id="coolPet" type="button">🌬️ Dar frío</button><button id="petMedicine" type="button" hidden>🤍 Cuidar salud</button><button id="rest">🌙 Dormir</button></div><div class="action-group" id="refugeActions" data-action-group="shelter" role="group" aria-label="Refugio" hidden><h3 class="action-heading" aria-hidden="true">Refugio</h3><button id="chooseShelter" type="button">🏡 Mi refugio</button><button id="homeTreeAction" type="button">🌱 Plantar árbol</button><button id="gardenNookAction" type="button">🍃 Rincón de Dino</button><button id="homeDecorToggle" class="home-decor-toggle" hidden>🪑 Decorar interior</button><button id="useRoomSofa" type="button" hidden>🛋️ Sentarse</button><button id="useRoomLamp" type="button" hidden>💡 Apagar lámpara</button><button id="weather">🌦️ Clima del mundo</button></div><div class="action-group" id="socialActions" data-action-group="social" role="group" aria-label="Social" hidden><h3 class="action-heading" aria-hidden="true">Social</h3><button id="socialPlay" type="button">🎾 Jugar</button><button id="socialBall" type="button">⚽ Pelota</button><button id="npcMuck" type="button">💩 Tirar caca</button><button id="npcTease" type="button">😜 Hacer mueca</button><button id="visit" type="button">👋 Saludar</button><button id="socialPrank" type="button">🎉 Hacer broma</button><button id="socialKiss" type="button">😘 Besito</button><button id="liveVisitPrank" type="button" hidden>😛 Broma de visita · 1 ⭐</button><div id="neighborStreetActions" class="street-visit-actions" hidden><button type="button" id="streetVisit">🏡 Visitar</button><button type="button" id="streetMailboxOpen">📫 Buzón</button></div></div></div></div></div></div></main><dialog id="canaSong" aria-labelledby="canaSongTitle">
+<button type="button" id="gameShopShortcut" aria-label="Tienda" aria-haspopup="dialog"><span class="nav-icon" aria-hidden="true">🛍️</span><span>Tienda</span></button></nav><div id="gameControls" aria-label="Controles del juego"><div id="visitPlotTools" class="dino-social-buttons plot-tools" hidden><b id="visitPlotLabel"></b><button id="plotMess" type="button">💩 Dejar caca · 1 ⭐</button><button id="plotScare" type="button">😛 Broma · 1 ⭐</button><button id="plotLeaveNote" type="button">💌 Dejar nota o cariño</button><button id="plotPublicExit" type="button">Volver a mi plaza</button></div><div class="map-readouts" hidden><div class="quest" id="quest">🍎 ¡Consigue manzanas para tu dinosaurio!</div><div class="daily" id="daily">🎯 Misión diaria</div></div><div class="room-decor-studio" id="homeDecorPanel" hidden><div class="room-decor-head"><strong>🛠️ Decorar interior</strong><button type="button" id="roomDecorUndo" aria-label="Deshacer el último cambio">↶ Deshacer</button><button type="button" id="homeDecorClose">Listo</button></div><div class="room-decor-tabs" role="tablist" aria-label="Qué decorar"><button type="button" role="tab" data-room-decor-tab="furniture">Muebles</button><button type="button" role="tab" data-room-decor-tab="wall">Pared</button><button type="button" role="tab" data-room-decor-tab="floor">Suelo</button><button type="button" role="tab" data-room-decor-tab="curtain">Cortinas</button><button type="button" role="tab" data-room-decor-tab="designs">Diseños</button></div><div id="roomDecorChoices" class="room-decor-choices" aria-label="Opciones de decoración"></div><div id="roomDecorMove" class="room-decor-choices" aria-label="Mover el mueble seleccionado"></div></div><div class="toolbar" id="actionToolbar"><div class="verbs"><div class="action-quick" id="actionQuick"><button id="quickWake" class="quick-wake" type="button" hidden>☀️ Despertar</button><button id="roomLeft" data-primary-action class="room-arrow" type="button" aria-label="Mover a Dino a la izquierda">‹</button><button id="roomRight" data-primary-action class="room-arrow" type="button" aria-label="Mover a Dino a la derecha">›</button><button data-primary-action id="skate" aria-pressed="false">🛴 Patinete</button><button data-primary-action id="map" aria-pressed="false">🗺️ Ruta</button><button data-primary-action id="home">🏡 Mi casa</button></div><div class="action-tabs" id="actionTabs" role="group" aria-label="Categorías de acciones"><button type="button" data-action-tab="care" aria-expanded="false" aria-controls="careActions"><span aria-hidden="true">💚</span> Cuidado</button><button type="button" data-action-tab="shelter" aria-expanded="false" aria-controls="refugeActions"><span aria-hidden="true">🏠</span> Refugio</button><button type="button" data-action-tab="social" aria-expanded="false" aria-controls="socialActions"><span aria-hidden="true">👥</span> Social</button></div><div class="action-drawer" id="actionDrawer" role="region" aria-label="Comandos" tabindex="0" hidden><div class="action-group" id="careActions" data-action-group="care" role="group" aria-label="Cuidado" hidden><h3 class="action-heading" aria-hidden="true">Cuidado</h3><button id="play" type="button" aria-controls="socialActions"><span class="action-icon" aria-hidden="true">🎮</span><span class="action-caption">Jugar</span></button><button id="ball"><span class="action-icon" aria-hidden="true">⚽</span><span class="action-caption">Pelota</span></button><button id="petStroke" type="button"><span class="action-icon" aria-hidden="true">💚</span><span class="action-caption">Acariciar</span></button><button id="drink"><span class="action-icon" aria-hidden="true">💧</span><span class="action-caption">Beber</span></button><button id="wash"><span class="action-icon" aria-hidden="true">🫧</span><span class="action-caption">Bañar</span></button><button id="eat">🍎 Comer</button><button id="warmPet" type="button">🔥 Dar calor</button><button id="coolPet" type="button">🌬️ Dar frío</button><button id="petMedicine" type="button" hidden>🤍 Cuidar salud</button><button id="rest">🌙 Dormir</button></div><div class="action-group" id="refugeActions" data-action-group="shelter" role="group" aria-label="Refugio" hidden><h3 class="action-heading" aria-hidden="true">Refugio</h3><button id="chooseShelter" type="button">🏡 Mi refugio</button><button id="homeTreeAction" type="button">🌱 Plantar árbol</button><button id="gardenNookAction" type="button">🍃 Rincón de Dino</button><button id="homeDecorToggle" class="home-decor-toggle" hidden>🪑 Decorar interior</button><button id="useRoomSofa" type="button" hidden>🛋️ Sentarse</button><button id="useRoomLamp" type="button" hidden>💡 Apagar lámpara</button><button id="weather">🌦️ Clima del mundo</button></div><div class="action-group" id="socialActions" data-action-group="social" role="group" aria-label="Social" hidden><h3 class="action-heading" aria-hidden="true">Social</h3><button id="socialBall" type="button">⚽ Pelota</button><button id="socialPlay" type="button">⬆️ Reto de saltos</button><button id="socialComedy" type="button">🎭 Hacer el payaso</button><button id="npcMuck" type="button">💩 Tirar caca</button><button id="npcTease" type="button">😜 Hacer mueca</button><button id="visit" type="button">👋 Saludar</button><button id="socialPrank" type="button">🎉 Hacer broma</button><button id="socialKiss" type="button">😘 Besito</button><button id="liveVisitPrank" type="button" hidden>😛 Broma de visita · 1 ⭐</button><div id="neighborStreetActions" class="street-visit-actions" hidden><button type="button" id="streetVisit">🏡 Visitar</button><button type="button" id="streetMailboxOpen">📫 Buzón</button></div></div></div></div></div></div></main><dialog id="canaSong" aria-labelledby="canaSongTitle">
  <header><div><svg class="capu-game-wordmark" viewBox="0 0 382 86" role="img" aria-label="CapuRex"><use href="#capu-brand-drawing"/></svg><h2 id="canaSongTitle">🎵 Las melodías de Caña</h2></div><button id="canaSongClose" type="button" aria-label="Volver al juego">✕</button></header>
  <p id="canaRound"></p><p id="canaSongHint" role="status" aria-live="polite"></p>
  <div id="canaNotes" role="group" aria-label="Figuras de la melodía">
@@ -1029,7 +1164,7 @@ button#gameAppleCount:hover{filter:brightness(.96)}
  const qs=new URLSearchParams(location.search);
  if(qs.get('apkDemo')==='1')document.getElementById('creation').dataset.appEntry='android';
  const start=document.getElementById('start'),status=document.getElementById('bootStatus'),retry=document.getElementById('bootRetry');
- const moduleURL='./src/game.js?v=20261215-capurex-246';
+ const moduleURL='./src/game.js?v=20261216-capurex-247';
  const tgURL='https://telegram.org/js/telegram-web-app.js?62';
  const cdn='https://cdn.jsdelivr.net/npm/phaser@3.90.0/dist/phaser.min.js';
  const integrity='sha384-AvQiDMZAVLda3VtAoU5MCfBz8pzXhteb2CiUJeKBmPlWzpXj1uJ96Km11+YuFNu/';
@@ -1073,4 +1208,4 @@ button#gameAppleCount:hover{filter:brightness(.96)}
   'No pude conectar con Telegram. Reintenta o cierra esta ventana y vuelve a entrar desde el bot.':
   'No pude cargar el juego. Comprueba los datos o el wifi y toca Reintentar.'));
 })();
-</script></body></html>
+</script><button id="capuLiveNotice" type="button" hidden><span role="status" aria-live="polite"></span></button></body></html>
