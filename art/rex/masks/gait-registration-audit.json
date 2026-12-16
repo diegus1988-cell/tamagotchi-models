@@ -1,0 +1,1885 @@
+{
+  "status": "draft-not-approved",
+  "summary": {
+    "frames": 96,
+    "assigned": 393989,
+    "unassigned": 145605,
+    "outsideChanges": 0,
+    "alphaChanges": 0,
+    "missingZones": 8
+  },
+  "report": [
+    {
+      "age": 0,
+      "sex": "macho",
+      "frames": [
+        {
+          "frame": 6,
+          "counts": {
+            "skin": 2407,
+            "crest": 416,
+            "spots": 37,
+            "belly": 863,
+            "eyes": 21
+          },
+          "assigned": 3744,
+          "unassigned": 1837,
+          "solid": 5581,
+          "uncertain": 74,
+          "audit": {
+            "changed": 3744,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          }
+        },
+        {
+          "frame": 7,
+          "counts": {
+            "skin": 2376,
+            "crest": 417,
+            "spots": 42,
+            "belly": 890,
+            "eyes": 24
+          },
+          "assigned": 3749,
+          "unassigned": 1744,
+          "solid": 5493,
+          "uncertain": 132,
+          "audit": {
+            "changed": 3749,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          }
+        },
+        {
+          "frame": 8,
+          "counts": {
+            "skin": 2391,
+            "crest": 413,
+            "spots": 42,
+            "belly": 864,
+            "eyes": 25
+          },
+          "assigned": 3735,
+          "unassigned": 1740,
+          "solid": 5475,
+          "uncertain": 169,
+          "audit": {
+            "changed": 3735,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          }
+        },
+        {
+          "frame": 9,
+          "counts": {
+            "skin": 2637,
+            "crest": 408,
+            "spots": 30,
+            "belly": 734,
+            "eyes": 21
+          },
+          "assigned": 3830,
+          "unassigned": 1714,
+          "solid": 5544,
+          "uncertain": 99,
+          "audit": {
+            "changed": 3830,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          }
+        },
+        {
+          "frame": 10,
+          "counts": {
+            "skin": 2667,
+            "crest": 466,
+            "spots": 28,
+            "belly": 917,
+            "eyes": 33
+          },
+          "assigned": 4111,
+          "unassigned": 1954,
+          "solid": 6065,
+          "uncertain": 113,
+          "audit": {
+            "changed": 4111,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          }
+        },
+        {
+          "frame": 11,
+          "counts": {
+            "skin": 2584,
+            "crest": 484,
+            "spots": 28,
+            "belly": 865,
+            "eyes": 33
+          },
+          "assigned": 3994,
+          "unassigned": 2125,
+          "solid": 6119,
+          "uncertain": 100,
+          "audit": {
+            "changed": 3994,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          }
+        },
+        {
+          "frame": 48,
+          "counts": {
+            "skin": 2379,
+            "crest": 333,
+            "spots": 25,
+            "belly": 879,
+            "eyes": 30
+          },
+          "assigned": 3646,
+          "unassigned": 2025,
+          "solid": 5671,
+          "uncertain": 116,
+          "audit": {
+            "changed": 3646,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          }
+        },
+        {
+          "frame": 49,
+          "counts": {
+            "skin": 2446,
+            "crest": 418,
+            "spots": 43,
+            "belly": 800,
+            "eyes": 18
+          },
+          "assigned": 3725,
+          "unassigned": 1862,
+          "solid": 5587,
+          "uncertain": 143,
+          "audit": {
+            "changed": 3725,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          }
+        },
+        {
+          "frame": 50,
+          "counts": {
+            "skin": 2564,
+            "crest": 420,
+            "spots": 43,
+            "belly": 839,
+            "eyes": 18
+          },
+          "assigned": 3884,
+          "unassigned": 1666,
+          "solid": 5550,
+          "uncertain": 119,
+          "audit": {
+            "changed": 3884,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          }
+        },
+        {
+          "frame": 51,
+          "counts": {
+            "skin": 2581,
+            "crest": 333,
+            "spots": 31,
+            "belly": 804,
+            "eyes": 30
+          },
+          "assigned": 3779,
+          "unassigned": 1831,
+          "solid": 5610,
+          "uncertain": 120,
+          "audit": {
+            "changed": 3779,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          }
+        },
+        {
+          "frame": 52,
+          "counts": {
+            "skin": 2675,
+            "crest": 441,
+            "spots": 22,
+            "belly": 982,
+            "eyes": 25
+          },
+          "assigned": 4145,
+          "unassigned": 1883,
+          "solid": 6028,
+          "uncertain": 102,
+          "audit": {
+            "changed": 4145,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          }
+        },
+        {
+          "frame": 53,
+          "counts": {
+            "skin": 2641,
+            "crest": 440,
+            "spots": 22,
+            "belly": 957,
+            "eyes": 25
+          },
+          "assigned": 4085,
+          "unassigned": 1990,
+          "solid": 6075,
+          "uncertain": 107,
+          "audit": {
+            "changed": 4085,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          }
+        }
+      ]
+    },
+    {
+      "age": 0,
+      "sex": "hembra",
+      "frames": [
+        {
+          "frame": 6,
+          "counts": {
+            "skin": 2363,
+            "crest": 424,
+            "spots": 38,
+            "belly": 802,
+            "eyes": 31
+          },
+          "assigned": 3658,
+          "unassigned": 1928,
+          "solid": 5586,
+          "uncertain": 152,
+          "audit": {
+            "changed": 3658,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          }
+        },
+        {
+          "frame": 7,
+          "counts": {
+            "skin": 2410,
+            "crest": 417,
+            "spots": 31,
+            "belly": 837,
+            "eyes": 24
+          },
+          "assigned": 3719,
+          "unassigned": 1738,
+          "solid": 5457,
+          "uncertain": 147,
+          "audit": {
+            "changed": 3719,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          }
+        },
+        {
+          "frame": 8,
+          "counts": {
+            "skin": 2412,
+            "crest": 417,
+            "spots": 34,
+            "belly": 823,
+            "eyes": 23
+          },
+          "assigned": 3709,
+          "unassigned": 1727,
+          "solid": 5436,
+          "uncertain": 165,
+          "audit": {
+            "changed": 3709,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          }
+        },
+        {
+          "frame": 9,
+          "counts": {
+            "skin": 2601,
+            "crest": 470,
+            "spots": 38,
+            "belly": 721,
+            "eyes": 32
+          },
+          "assigned": 3862,
+          "unassigned": 1689,
+          "solid": 5551,
+          "uncertain": 88,
+          "audit": {
+            "changed": 3862,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          }
+        },
+        {
+          "frame": 10,
+          "counts": {
+            "skin": 2691,
+            "crest": 462,
+            "spots": 29,
+            "belly": 832,
+            "eyes": 25
+          },
+          "assigned": 4039,
+          "unassigned": 1983,
+          "solid": 6022,
+          "uncertain": 71,
+          "audit": {
+            "changed": 4039,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          }
+        },
+        {
+          "frame": 11,
+          "counts": {
+            "skin": 2567,
+            "crest": 462,
+            "spots": 29,
+            "belly": 839,
+            "eyes": 25
+          },
+          "assigned": 3922,
+          "unassigned": 2154,
+          "solid": 6076,
+          "uncertain": 65,
+          "audit": {
+            "changed": 3922,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          }
+        },
+        {
+          "frame": 48,
+          "counts": {
+            "skin": 2432,
+            "crest": 413,
+            "spots": 30,
+            "belly": 857,
+            "eyes": 27
+          },
+          "assigned": 3759,
+          "unassigned": 1897,
+          "solid": 5656,
+          "uncertain": 63,
+          "audit": {
+            "changed": 3759,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          }
+        },
+        {
+          "frame": 49,
+          "counts": {
+            "skin": 2415,
+            "crest": 399,
+            "spots": 27,
+            "belly": 798,
+            "eyes": 30
+          },
+          "assigned": 3669,
+          "unassigned": 1887,
+          "solid": 5556,
+          "uncertain": 165,
+          "audit": {
+            "changed": 3669,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          }
+        },
+        {
+          "frame": 50,
+          "counts": {
+            "skin": 2508,
+            "crest": 403,
+            "spots": 27,
+            "belly": 843,
+            "eyes": 30
+          },
+          "assigned": 3811,
+          "unassigned": 1711,
+          "solid": 5522,
+          "uncertain": 144,
+          "audit": {
+            "changed": 3811,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          }
+        },
+        {
+          "frame": 51,
+          "counts": {
+            "skin": 2583,
+            "crest": 413,
+            "spots": 30,
+            "belly": 779,
+            "eyes": 27
+          },
+          "assigned": 3832,
+          "unassigned": 1762,
+          "solid": 5594,
+          "uncertain": 63,
+          "audit": {
+            "changed": 3832,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          }
+        },
+        {
+          "frame": 52,
+          "counts": {
+            "skin": 2728,
+            "crest": 485,
+            "spots": 26,
+            "belly": 952,
+            "eyes": 19
+          },
+          "assigned": 4210,
+          "unassigned": 1780,
+          "solid": 5990,
+          "uncertain": 57,
+          "audit": {
+            "changed": 4210,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          }
+        },
+        {
+          "frame": 53,
+          "counts": {
+            "skin": 2644,
+            "crest": 465,
+            "spots": 26,
+            "belly": 914,
+            "eyes": 19
+          },
+          "assigned": 4068,
+          "unassigned": 1973,
+          "solid": 6041,
+          "uncertain": 86,
+          "audit": {
+            "changed": 4068,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          }
+        }
+      ]
+    },
+    {
+      "age": 1,
+      "sex": "macho",
+      "frames": [
+        {
+          "frame": 6,
+          "counts": {
+            "skin": 1946,
+            "crest": 630,
+            "spots": 189,
+            "belly": 732,
+            "eyes": 15
+          },
+          "assigned": 3512,
+          "unassigned": 1370,
+          "solid": 4882,
+          "uncertain": 67,
+          "audit": {
+            "changed": 3512,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          }
+        },
+        {
+          "frame": 7,
+          "counts": {
+            "skin": 2078,
+            "crest": 614,
+            "spots": 207,
+            "belly": 732,
+            "eyes": 18
+          },
+          "assigned": 3649,
+          "unassigned": 1333,
+          "solid": 4982,
+          "uncertain": 95,
+          "audit": {
+            "changed": 3649,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          }
+        },
+        {
+          "frame": 8,
+          "counts": {
+            "skin": 2100,
+            "crest": 610,
+            "spots": 207,
+            "belly": 745,
+            "eyes": 17
+          },
+          "assigned": 3679,
+          "unassigned": 1296,
+          "solid": 4975,
+          "uncertain": 49,
+          "audit": {
+            "changed": 3679,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          }
+        },
+        {
+          "frame": 9,
+          "counts": {
+            "skin": 1993,
+            "crest": 632,
+            "spots": 197,
+            "belly": 718,
+            "eyes": 17
+          },
+          "assigned": 3557,
+          "unassigned": 1304,
+          "solid": 4861,
+          "uncertain": 68,
+          "audit": {
+            "changed": 3557,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          }
+        },
+        {
+          "frame": 10,
+          "counts": {
+            "skin": 2057,
+            "crest": 630,
+            "spots": 212,
+            "belly": 753,
+            "eyes": 17
+          },
+          "assigned": 3669,
+          "unassigned": 1508,
+          "solid": 5177,
+          "uncertain": 64,
+          "audit": {
+            "changed": 3669,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          }
+        },
+        {
+          "frame": 11,
+          "counts": {
+            "skin": 1977,
+            "crest": 654,
+            "spots": 215,
+            "belly": 764,
+            "eyes": 17
+          },
+          "assigned": 3627,
+          "unassigned": 1574,
+          "solid": 5201,
+          "uncertain": 52,
+          "audit": {
+            "changed": 3627,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          }
+        },
+        {
+          "frame": 48,
+          "counts": {
+            "skin": 2132,
+            "crest": 586,
+            "spots": 202,
+            "belly": 729,
+            "eyes": 7
+          },
+          "assigned": 3656,
+          "unassigned": 1275,
+          "solid": 4931,
+          "uncertain": 49,
+          "audit": {
+            "changed": 3656,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          }
+        },
+        {
+          "frame": 49,
+          "counts": {
+            "skin": 2109,
+            "crest": 631,
+            "spots": 204,
+            "belly": 748,
+            "eyes": 5
+          },
+          "assigned": 3697,
+          "unassigned": 1276,
+          "solid": 4973,
+          "uncertain": 69,
+          "audit": {
+            "changed": 3697,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          }
+        },
+        {
+          "frame": 50,
+          "counts": {
+            "skin": 2029,
+            "crest": 634,
+            "spots": 204,
+            "belly": 731,
+            "eyes": 5
+          },
+          "assigned": 3603,
+          "unassigned": 1366,
+          "solid": 4969,
+          "uncertain": 76,
+          "audit": {
+            "changed": 3603,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          }
+        },
+        {
+          "frame": 51,
+          "counts": {
+            "skin": 2109,
+            "crest": 587,
+            "spots": 202,
+            "belly": 726,
+            "eyes": 7
+          },
+          "assigned": 3631,
+          "unassigned": 1294,
+          "solid": 4925,
+          "uncertain": 50,
+          "audit": {
+            "changed": 3631,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          }
+        },
+        {
+          "frame": 52,
+          "counts": {
+            "skin": 2215,
+            "crest": 593,
+            "spots": 202,
+            "belly": 733,
+            "eyes": 17
+          },
+          "assigned": 3760,
+          "unassigned": 1440,
+          "solid": 5200,
+          "uncertain": 15,
+          "audit": {
+            "changed": 3760,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          }
+        },
+        {
+          "frame": 53,
+          "counts": {
+            "skin": 2214,
+            "crest": 593,
+            "spots": 202,
+            "belly": 738,
+            "eyes": 17
+          },
+          "assigned": 3764,
+          "unassigned": 1448,
+          "solid": 5212,
+          "uncertain": 15,
+          "audit": {
+            "changed": 3764,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          }
+        }
+      ]
+    },
+    {
+      "age": 1,
+      "sex": "hembra",
+      "frames": [
+        {
+          "frame": 6,
+          "counts": {
+            "skin": 2069,
+            "crest": 611,
+            "spots": 127,
+            "belly": 750,
+            "eyes": 11
+          },
+          "assigned": 3568,
+          "unassigned": 1292,
+          "solid": 4860,
+          "uncertain": 48,
+          "audit": {
+            "changed": 3568,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          }
+        },
+        {
+          "frame": 7,
+          "counts": {
+            "skin": 2160,
+            "crest": 670,
+            "spots": 135,
+            "belly": 729,
+            "eyes": 18
+          },
+          "assigned": 3712,
+          "unassigned": 1225,
+          "solid": 4937,
+          "uncertain": 49,
+          "audit": {
+            "changed": 3712,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          }
+        },
+        {
+          "frame": 8,
+          "counts": {
+            "skin": 2177,
+            "crest": 657,
+            "spots": 133,
+            "belly": 726,
+            "eyes": 18
+          },
+          "assigned": 3711,
+          "unassigned": 1222,
+          "solid": 4933,
+          "uncertain": 55,
+          "audit": {
+            "changed": 3711,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          }
+        },
+        {
+          "frame": 9,
+          "counts": {
+            "skin": 2063,
+            "crest": 611,
+            "spots": 129,
+            "belly": 751,
+            "eyes": 11
+          },
+          "assigned": 3565,
+          "unassigned": 1278,
+          "solid": 4843,
+          "uncertain": 62,
+          "audit": {
+            "changed": 3565,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          }
+        },
+        {
+          "frame": 10,
+          "counts": {
+            "skin": 2029,
+            "crest": 632,
+            "spots": 140,
+            "belly": 691,
+            "eyes": 10
+          },
+          "assigned": 3502,
+          "unassigned": 1603,
+          "solid": 5105,
+          "uncertain": 87,
+          "audit": {
+            "changed": 3502,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          }
+        },
+        {
+          "frame": 11,
+          "counts": {
+            "skin": 1982,
+            "crest": 633,
+            "spots": 150,
+            "belly": 671,
+            "eyes": 10
+          },
+          "assigned": 3446,
+          "unassigned": 1684,
+          "solid": 5130,
+          "uncertain": 70,
+          "audit": {
+            "changed": 3446,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          }
+        },
+        {
+          "frame": 48,
+          "counts": {
+            "skin": 2082,
+            "crest": 671,
+            "spots": 130,
+            "belly": 715,
+            "eyes": 11
+          },
+          "assigned": 3609,
+          "unassigned": 1288,
+          "solid": 4897,
+          "uncertain": 40,
+          "audit": {
+            "changed": 3609,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          }
+        },
+        {
+          "frame": 49,
+          "counts": {
+            "skin": 2173,
+            "crest": 617,
+            "spots": 144,
+            "belly": 754,
+            "eyes": 16
+          },
+          "assigned": 3704,
+          "unassigned": 1249,
+          "solid": 4953,
+          "uncertain": 49,
+          "audit": {
+            "changed": 3704,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          }
+        },
+        {
+          "frame": 50,
+          "counts": {
+            "skin": 2156,
+            "crest": 616,
+            "spots": 144,
+            "belly": 754,
+            "eyes": 16
+          },
+          "assigned": 3686,
+          "unassigned": 1262,
+          "solid": 4948,
+          "uncertain": 49,
+          "audit": {
+            "changed": 3686,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          }
+        },
+        {
+          "frame": 51,
+          "counts": {
+            "skin": 2074,
+            "crest": 674,
+            "spots": 131,
+            "belly": 711,
+            "eyes": 11
+          },
+          "assigned": 3601,
+          "unassigned": 1288,
+          "solid": 4889,
+          "uncertain": 44,
+          "audit": {
+            "changed": 3601,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          }
+        },
+        {
+          "frame": 52,
+          "counts": {
+            "skin": 2174,
+            "crest": 657,
+            "spots": 121,
+            "belly": 715,
+            "eyes": 6
+          },
+          "assigned": 3673,
+          "unassigned": 1466,
+          "solid": 5139,
+          "uncertain": 66,
+          "audit": {
+            "changed": 3673,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          }
+        },
+        {
+          "frame": 53,
+          "counts": {
+            "skin": 2147,
+            "crest": 657,
+            "spots": 121,
+            "belly": 723,
+            "eyes": 6
+          },
+          "assigned": 3654,
+          "unassigned": 1497,
+          "solid": 5151,
+          "uncertain": 71,
+          "audit": {
+            "changed": 3654,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          }
+        }
+      ]
+    },
+    {
+      "age": 2,
+      "sex": "macho",
+      "frames": [
+        {
+          "frame": 6,
+          "counts": {
+            "skin": 2713,
+            "crest": 746,
+            "spots": 221,
+            "belly": 785,
+            "eyes": 13
+          },
+          "assigned": 4478,
+          "unassigned": 1338,
+          "solid": 5816,
+          "uncertain": 103,
+          "audit": {
+            "changed": 4478,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          }
+        },
+        {
+          "frame": 7,
+          "counts": {
+            "skin": 2783,
+            "crest": 867,
+            "spots": 247,
+            "belly": 754,
+            "eyes": 24
+          },
+          "assigned": 4675,
+          "unassigned": 1248,
+          "solid": 5923,
+          "uncertain": 54,
+          "audit": {
+            "changed": 4675,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          }
+        },
+        {
+          "frame": 8,
+          "counts": {
+            "skin": 2822,
+            "crest": 867,
+            "spots": 247,
+            "belly": 754,
+            "eyes": 24
+          },
+          "assigned": 4714,
+          "unassigned": 1247,
+          "solid": 5961,
+          "uncertain": 54,
+          "audit": {
+            "changed": 4714,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          }
+        },
+        {
+          "frame": 9,
+          "counts": {
+            "skin": 2772,
+            "crest": 729,
+            "spots": 223,
+            "belly": 778,
+            "eyes": 12
+          },
+          "assigned": 4514,
+          "unassigned": 1344,
+          "solid": 5858,
+          "uncertain": 85,
+          "audit": {
+            "changed": 4514,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          }
+        },
+        {
+          "frame": 10,
+          "counts": {
+            "skin": 2729,
+            "crest": 839,
+            "spots": 229,
+            "belly": 771,
+            "eyes": 14
+          },
+          "assigned": 4582,
+          "unassigned": 1554,
+          "solid": 6136,
+          "uncertain": 108,
+          "audit": {
+            "changed": 4582,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          }
+        },
+        {
+          "frame": 11,
+          "counts": {
+            "skin": 2742,
+            "crest": 839,
+            "spots": 229,
+            "belly": 781,
+            "eyes": 14
+          },
+          "assigned": 4605,
+          "unassigned": 1575,
+          "solid": 6180,
+          "uncertain": 99,
+          "audit": {
+            "changed": 4605,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          }
+        },
+        {
+          "frame": 48,
+          "counts": {
+            "skin": 2728,
+            "crest": 827,
+            "spots": 241,
+            "belly": 776,
+            "eyes": 23
+          },
+          "assigned": 4595,
+          "unassigned": 1296,
+          "solid": 5891,
+          "uncertain": 33,
+          "audit": {
+            "changed": 4595,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          }
+        },
+        {
+          "frame": 49,
+          "counts": {
+            "skin": 2774,
+            "crest": 833,
+            "spots": 232,
+            "belly": 844,
+            "eyes": 22
+          },
+          "assigned": 4705,
+          "unassigned": 1255,
+          "solid": 5960,
+          "uncertain": 51,
+          "audit": {
+            "changed": 4705,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          }
+        },
+        {
+          "frame": 50,
+          "counts": {
+            "skin": 2823,
+            "crest": 825,
+            "spots": 223,
+            "belly": 816,
+            "eyes": 22
+          },
+          "assigned": 4709,
+          "unassigned": 1274,
+          "solid": 5983,
+          "uncertain": 53,
+          "audit": {
+            "changed": 4709,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          }
+        },
+        {
+          "frame": 51,
+          "counts": {
+            "skin": 2754,
+            "crest": 821,
+            "spots": 241,
+            "belly": 778,
+            "eyes": 23
+          },
+          "assigned": 4617,
+          "unassigned": 1309,
+          "solid": 5926,
+          "uncertain": 36,
+          "audit": {
+            "changed": 4617,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          }
+        },
+        {
+          "frame": 52,
+          "counts": {
+            "skin": 2937,
+            "crest": 754,
+            "spots": 215,
+            "belly": 803,
+            "eyes": 19
+          },
+          "assigned": 4728,
+          "unassigned": 1461,
+          "solid": 6189,
+          "uncertain": 99,
+          "audit": {
+            "changed": 4728,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          }
+        },
+        {
+          "frame": 53,
+          "counts": {
+            "skin": 2936,
+            "crest": 754,
+            "spots": 227,
+            "belly": 804,
+            "eyes": 19
+          },
+          "assigned": 4740,
+          "unassigned": 1464,
+          "solid": 6204,
+          "uncertain": 91,
+          "audit": {
+            "changed": 4740,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          }
+        }
+      ]
+    },
+    {
+      "age": 2,
+      "sex": "hembra",
+      "frames": [
+        {
+          "frame": 6,
+          "counts": {
+            "skin": 2785,
+            "crest": 843,
+            "spots": 194,
+            "belly": 737,
+            "eyes": 19
+          },
+          "assigned": 4578,
+          "unassigned": 1198,
+          "solid": 5776,
+          "uncertain": 59,
+          "audit": {
+            "changed": 4578,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          }
+        },
+        {
+          "frame": 7,
+          "counts": {
+            "skin": 2863,
+            "crest": 799,
+            "spots": 193,
+            "belly": 840,
+            "eyes": 18
+          },
+          "assigned": 4713,
+          "unassigned": 1135,
+          "solid": 5848,
+          "uncertain": 46,
+          "audit": {
+            "changed": 4713,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          }
+        },
+        {
+          "frame": 8,
+          "counts": {
+            "skin": 2864,
+            "crest": 796,
+            "spots": 191,
+            "belly": 831,
+            "eyes": 18
+          },
+          "assigned": 4700,
+          "unassigned": 1186,
+          "solid": 5886,
+          "uncertain": 75,
+          "audit": {
+            "changed": 4700,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          }
+        },
+        {
+          "frame": 9,
+          "counts": {
+            "skin": 2824,
+            "crest": 843,
+            "spots": 196,
+            "belly": 731,
+            "eyes": 17
+          },
+          "assigned": 4611,
+          "unassigned": 1207,
+          "solid": 5818,
+          "uncertain": 62,
+          "audit": {
+            "changed": 4611,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          }
+        },
+        {
+          "frame": 10,
+          "counts": {
+            "skin": 2723,
+            "crest": 768,
+            "spots": 209,
+            "belly": 740,
+            "eyes": 9
+          },
+          "assigned": 4449,
+          "unassigned": 1585,
+          "solid": 6034,
+          "uncertain": 113,
+          "audit": {
+            "changed": 4449,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          }
+        },
+        {
+          "frame": 11,
+          "counts": {
+            "skin": 2693,
+            "crest": 760,
+            "spots": 203,
+            "belly": 775,
+            "eyes": 9
+          },
+          "assigned": 4440,
+          "unassigned": 1638,
+          "solid": 6078,
+          "uncertain": 105,
+          "audit": {
+            "changed": 4440,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          }
+        },
+        {
+          "frame": 48,
+          "counts": {
+            "skin": 2773,
+            "crest": 800,
+            "spots": 195,
+            "belly": 783,
+            "eyes": 24
+          },
+          "assigned": 4575,
+          "unassigned": 1254,
+          "solid": 5829,
+          "uncertain": 44,
+          "audit": {
+            "changed": 4575,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          }
+        },
+        {
+          "frame": 49,
+          "counts": {
+            "skin": 2829,
+            "crest": 860,
+            "spots": 196,
+            "belly": 758,
+            "eyes": 17
+          },
+          "assigned": 4660,
+          "unassigned": 1243,
+          "solid": 5903,
+          "uncertain": 34,
+          "audit": {
+            "changed": 4660,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          }
+        },
+        {
+          "frame": 50,
+          "counts": {
+            "skin": 2887,
+            "crest": 859,
+            "spots": 196,
+            "belly": 756,
+            "eyes": 17
+          },
+          "assigned": 4715,
+          "unassigned": 1210,
+          "solid": 5925,
+          "uncertain": 35,
+          "audit": {
+            "changed": 4715,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          }
+        },
+        {
+          "frame": 51,
+          "counts": {
+            "skin": 2778,
+            "crest": 795,
+            "spots": 188,
+            "belly": 764,
+            "eyes": 24
+          },
+          "assigned": 4549,
+          "unassigned": 1314,
+          "solid": 5863,
+          "uncertain": 55,
+          "audit": {
+            "changed": 4549,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          }
+        },
+        {
+          "frame": 52,
+          "counts": {
+            "skin": 2872,
+            "crest": 779,
+            "spots": 199,
+            "belly": 804,
+            "eyes": 11
+          },
+          "assigned": 4665,
+          "unassigned": 1438,
+          "solid": 6103,
+          "uncertain": 41,
+          "audit": {
+            "changed": 4665,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          }
+        },
+        {
+          "frame": 53,
+          "counts": {
+            "skin": 2883,
+            "crest": 785,
+            "spots": 215,
+            "belly": 831,
+            "eyes": 11
+          },
+          "assigned": 4725,
+          "unassigned": 1394,
+          "solid": 6119,
+          "uncertain": 42,
+          "audit": {
+            "changed": 4725,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          }
+        }
+      ]
+    },
+    {
+      "age": 3,
+      "sex": "macho",
+      "frames": [
+        {
+          "frame": 6,
+          "counts": {
+            "skin": 2868,
+            "crest": 533,
+            "spots": 249,
+            "belly": 342,
+            "eyes": 0
+          },
+          "assigned": 3992,
+          "unassigned": 1626,
+          "solid": 5618,
+          "uncertain": 133,
+          "audit": {
+            "changed": 3992,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          }
+        },
+        {
+          "frame": 7,
+          "counts": {
+            "skin": 3065,
+            "crest": 590,
+            "spots": 307,
+            "belly": 349,
+            "eyes": 0
+          },
+          "assigned": 4311,
+          "unassigned": 1466,
+          "solid": 5777,
+          "uncertain": 55,
+          "audit": {
+            "changed": 4311,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          }
+        },
+        {
+          "frame": 8,
+          "counts": {
+            "skin": 3080,
+            "crest": 591,
+            "spots": 291,
+            "belly": 316,
+            "eyes": 0
+          },
+          "assigned": 4278,
+          "unassigned": 1508,
+          "solid": 5786,
+          "uncertain": 62,
+          "audit": {
+            "changed": 4278,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          }
+        },
+        {
+          "frame": 9,
+          "counts": {
+            "skin": 2941,
+            "crest": 547,
+            "spots": 260,
+            "belly": 320,
+            "eyes": 0
+          },
+          "assigned": 4068,
+          "unassigned": 1563,
+          "solid": 5631,
+          "uncertain": 101,
+          "audit": {
+            "changed": 4068,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          }
+        },
+        {
+          "frame": 10,
+          "counts": {
+            "skin": 3067,
+            "crest": 665,
+            "spots": 327,
+            "belly": 340,
+            "eyes": 15
+          },
+          "assigned": 4414,
+          "unassigned": 1618,
+          "solid": 6032,
+          "uncertain": 44,
+          "audit": {
+            "changed": 4414,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          }
+        },
+        {
+          "frame": 11,
+          "counts": {
+            "skin": 2974,
+            "crest": 659,
+            "spots": 327,
+            "belly": 304,
+            "eyes": 15
+          },
+          "assigned": 4279,
+          "unassigned": 1788,
+          "solid": 6067,
+          "uncertain": 36,
+          "audit": {
+            "changed": 4279,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          }
+        },
+        {
+          "frame": 48,
+          "counts": {
+            "skin": 2910,
+            "crest": 513,
+            "spots": 247,
+            "belly": 316,
+            "eyes": 1
+          },
+          "assigned": 3987,
+          "unassigned": 1694,
+          "solid": 5681,
+          "uncertain": 155,
+          "audit": {
+            "changed": 3987,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          }
+        },
+        {
+          "frame": 49,
+          "counts": {
+            "skin": 3086,
+            "crest": 535,
+            "spots": 286,
+            "belly": 323,
+            "eyes": 0
+          },
+          "assigned": 4230,
+          "unassigned": 1506,
+          "solid": 5736,
+          "uncertain": 65,
+          "audit": {
+            "changed": 4230,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          }
+        },
+        {
+          "frame": 50,
+          "counts": {
+            "skin": 3047,
+            "crest": 528,
+            "spots": 286,
+            "belly": 306,
+            "eyes": 0
+          },
+          "assigned": 4167,
+          "unassigned": 1565,
+          "solid": 5732,
+          "uncertain": 79,
+          "audit": {
+            "changed": 4167,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          }
+        },
+        {
+          "frame": 51,
+          "counts": {
+            "skin": 2965,
+            "crest": 511,
+            "spots": 259,
+            "belly": 292,
+            "eyes": 1
+          },
+          "assigned": 4028,
+          "unassigned": 1686,
+          "solid": 5714,
+          "uncertain": 151,
+          "audit": {
+            "changed": 4028,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          }
+        },
+        {
+          "frame": 52,
+          "counts": {
+            "skin": 3250,
+            "crest": 554,
+            "spots": 335,
+            "belly": 330,
+            "eyes": 1
+          },
+          "assigned": 4470,
+          "unassigned": 1549,
+          "solid": 6019,
+          "uncertain": 39,
+          "audit": {
+            "changed": 4470,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          }
+        },
+        {
+          "frame": 53,
+          "counts": {
+            "skin": 3165,
+            "crest": 557,
+            "spots": 335,
+            "belly": 330,
+            "eyes": 1
+          },
+          "assigned": 4388,
+          "unassigned": 1649,
+          "solid": 6037,
+          "uncertain": 38,
+          "audit": {
+            "changed": 4388,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          }
+        }
+      ]
+    },
+    {
+      "age": 3,
+      "sex": "hembra",
+      "frames": [
+        {
+          "frame": 6,
+          "counts": {
+            "skin": 2902,
+            "crest": 649,
+            "spots": 304,
+            "belly": 404,
+            "eyes": 6
+          },
+          "assigned": 4265,
+          "unassigned": 1327,
+          "solid": 5592,
+          "uncertain": 86,
+          "audit": {
+            "changed": 4265,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          }
+        },
+        {
+          "frame": 7,
+          "counts": {
+            "skin": 3130,
+            "crest": 720,
+            "spots": 324,
+            "belly": 381,
+            "eyes": 4
+          },
+          "assigned": 4559,
+          "unassigned": 1137,
+          "solid": 5696,
+          "uncertain": 58,
+          "audit": {
+            "changed": 4559,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          }
+        },
+        {
+          "frame": 8,
+          "counts": {
+            "skin": 3098,
+            "crest": 716,
+            "spots": 319,
+            "belly": 379,
+            "eyes": 4
+          },
+          "assigned": 4516,
+          "unassigned": 1189,
+          "solid": 5705,
+          "uncertain": 87,
+          "audit": {
+            "changed": 4516,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          }
+        },
+        {
+          "frame": 9,
+          "counts": {
+            "skin": 2966,
+            "crest": 619,
+            "spots": 293,
+            "belly": 393,
+            "eyes": 6
+          },
+          "assigned": 4277,
+          "unassigned": 1332,
+          "solid": 5609,
+          "uncertain": 79,
+          "audit": {
+            "changed": 4277,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          }
+        },
+        {
+          "frame": 10,
+          "counts": {
+            "skin": 3126,
+            "crest": 727,
+            "spots": 295,
+            "belly": 383,
+            "eyes": 9
+          },
+          "assigned": 4540,
+          "unassigned": 1426,
+          "solid": 5966,
+          "uncertain": 84,
+          "audit": {
+            "changed": 4540,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          }
+        },
+        {
+          "frame": 11,
+          "counts": {
+            "skin": 2985,
+            "crest": 746,
+            "spots": 296,
+            "belly": 363,
+            "eyes": 9
+          },
+          "assigned": 4399,
+          "unassigned": 1597,
+          "solid": 5996,
+          "uncertain": 76,
+          "audit": {
+            "changed": 4399,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          }
+        },
+        {
+          "frame": 48,
+          "counts": {
+            "skin": 2900,
+            "crest": 615,
+            "spots": 314,
+            "belly": 348,
+            "eyes": 2
+          },
+          "assigned": 4179,
+          "unassigned": 1464,
+          "solid": 5643,
+          "uncertain": 102,
+          "audit": {
+            "changed": 4179,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          }
+        },
+        {
+          "frame": 49,
+          "counts": {
+            "skin": 2955,
+            "crest": 657,
+            "spots": 299,
+            "belly": 386,
+            "eyes": 0
+          },
+          "assigned": 4297,
+          "unassigned": 1381,
+          "solid": 5678,
+          "uncertain": 99,
+          "audit": {
+            "changed": 4297,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          }
+        },
+        {
+          "frame": 50,
+          "counts": {
+            "skin": 2914,
+            "crest": 657,
+            "spots": 299,
+            "belly": 394,
+            "eyes": 0
+          },
+          "assigned": 4264,
+          "unassigned": 1420,
+          "solid": 5684,
+          "uncertain": 92,
+          "audit": {
+            "changed": 4264,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          }
+        },
+        {
+          "frame": 51,
+          "counts": {
+            "skin": 2854,
+            "crest": 612,
+            "spots": 301,
+            "belly": 366,
+            "eyes": 2
+          },
+          "assigned": 4135,
+          "unassigned": 1538,
+          "solid": 5673,
+          "uncertain": 101,
+          "audit": {
+            "changed": 4135,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          }
+        },
+        {
+          "frame": 52,
+          "counts": {
+            "skin": 3039,
+            "crest": 781,
+            "spots": 308,
+            "belly": 395,
+            "eyes": 21
+          },
+          "assigned": 4544,
+          "unassigned": 1425,
+          "solid": 5969,
+          "uncertain": 61,
+          "audit": {
+            "changed": 4544,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          }
+        },
+        {
+          "frame": 53,
+          "counts": {
+            "skin": 2964,
+            "crest": 781,
+            "spots": 298,
+            "belly": 376,
+            "eyes": 21
+          },
+          "assigned": 4440,
+          "unassigned": 1546,
+          "solid": 5986,
+          "uncertain": 97,
+          "audit": {
+            "changed": 4440,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          }
+        }
+      ]
+    }
+  ]
+}
