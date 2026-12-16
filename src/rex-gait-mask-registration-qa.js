@@ -1,0 +1,21 @@
+// Conservative block registration for draft masks on walking/running frames.
+// Unknown or inconsistent pixels are left protected. Never treats drafts as approved artwork.
+function registerRexGaitMask(ref,mask,target,age,w=160,h=144){
+ if(ref.length!==w*h*4||target.length!==ref.length||mask.length!==ref.length)throw Error('Invalid frame');
+ const out=new Uint8ClampedArray(ref.length),step=8,cols=Math.ceil(w/step),rows=Math.ceil(h/step),flow=[];
+ const limit=age===0?12:10;
+ function compare(x,y,dx,dy){let err=0,n=0,solid=0;for(let yy=-4;yy<=4;yy+=2)for(let xx=-4;xx<=4;xx+=2){const tx=x+xx,ty=y+yy,sx=tx+dx,sy=ty+dy;if(tx<0||ty<0||tx>=w||ty>=h||sx<0||sy<0||sx>=w||sy>=h)continue;const i=(ty*w+tx)*4,j=(sy*w+sx)*4,ta=target[i+3],sa=ref[j+3];if(ta<20&&sa<20)continue;n++;err+=Math.abs(ta-sa)*.7;if(ta>100&&sa>100){solid++;err+=(Math.abs(target[i]-ref[j])+Math.abs(target[i+1]-ref[j+1])+Math.abs(target[i+2]-ref[j+2]))/3;}}return n>=5&&solid>=3?err/n+.42*(Math.abs(dx)+Math.abs(dy)):Infinity}
+ for(let by=0;by<rows;by++)for(let bx=0;bx<cols;bx++){const x=Math.min(w-1,bx*step+4),y=Math.min(h-1,by*step+4);let best={err:Infinity,dx:0,dy:0};for(let dy=-limit;dy<=limit;dy+=2)for(let dx=-limit;dx<=limit;dx+=2){const err=compare(x,y,dx,dy);if(err<best.err)best={err,dx,dy}}flow.push(best)}
+ let assigned=0,unassigned=0,uncertain=0,solid=0;
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=(y*w+x)*4;if(target[i+3]<8)continue;solid++;const bx=Math.floor(x/step),by=Math.floor(y/step),f=flow[by*cols+bx];if(f.err>40){unassigned++;continue}
+ const sx=x+f.dx,sy=y+f.dy;if(sx<0||sy<0||sx>=w||sy>=h){unassigned++;continue}
+ const j=(sy*w+sx)*4,id=mask[j];if(!id||ref[j+3]<16){unassigned++;continue}
+ // Protect high-contrast boundaries, and do not transfer a zone from a poor color match.
+ const d=(Math.abs(target[i]-ref[j])+Math.abs(target[i+1]-ref[j+1])+Math.abs(target[i+2]-ref[j+2]))/3;
+ if(d>45){unassigned++;continue}
+ let agreement=0,total=0;for(const [xx,yy] of [[bx-1,by],[bx+1,by],[bx,by-1],[bx,by+1]]){if(xx<0||yy<0||xx>=cols||yy>=rows)continue;const q=flow[yy*cols+xx];if(q.err>40)continue;const px=x+q.dx,py=y+q.dy;if(px<0||px>=w||py<0||py>=h)continue;total++;if(mask[(py*w+px)*4]===id)agreement++}
+ if(id!==1&&total&&agreement===0){uncertain++;unassigned++;continue}
+ out[i]=id;out[i+3]=255;assigned++;
+ }return {mask:out,assigned,unassigned,uncertain,solid};
+}
+export {registerRexGaitMask};
