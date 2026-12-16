@@ -3797,7 +3797,10 @@ function updateLitterCleaning(scene,time){
  if(step.done){
   if(poopCount){r.at=time;prepareLitterScoop(scene);return;}
   stopLitterCleaning(scene,true);meters.happiness=Math.min(100,meters.happiness+12);lastActivity='cleanHome';
-  rememberPetCare('cleanHome');if(!isSleeping)showPetThought('💚');
+  rememberPetCare('cleanHome');if(!isSleeping){
+   showPetThought('💚');
+   if(!specialAnim&&!scene.scooter&&!scene.bedWalk&&Math.abs(player.body.velocity.x)<13){specialAnim='dino-happy';specialAnimUntil=Date.now()+850;}
+  }
   updateHud();refreshMood();saveProgress();toast('🧹 ¡La caja de arena ya está limpia!');return;
  }
  const x=r.x+step.x,y=r.y+step.y,alpha=step.alpha;
@@ -10612,9 +10615,35 @@ function playDinoSocialCue(mode,strength=1){
  if(playDinoSound(cue,'trail',strength))lastDinoSocialCueAt=now;
 }
 function onlinePetSprite(uid){return String(uid)===String(liveSelf)?player:peerSprites[uid]?.sprite;}
+function rexSocialGesture(mode,action){
+ if(mode==='wave')return {pose:'hello',ms:900};
+ if(mode==='kiss')return {pose:'affection',ms:900};
+ if(mode==='prank'||mode==='joke'||mode==='tease')return {pose:'happy',ms:950};
+ if(mode==='ball'||mode==='muck')return {pose:'play',ms:620};
+ if(action==='jump')return {pose:'play',ms:520};
+ if(action==='paw')return {pose:'hello',ms:520};
+ if(mode==='rhythm')return {pose:'dance',ms:520};
+ return null;
+}
+function rexCareReaction(kind,elapsed){
+ if(!Number.isFinite(elapsed)||elapsed<0)return null;
+ if(kind==='medicine')return elapsed<650?'drink':elapsed<1250?'soften':null;
+ if(kind==='warm')return elapsed<1450?'soften':null;
+ if(kind==='cool')return elapsed<430?'pant':elapsed<1450?'soften':null;
+ return null;
+}
 function showLiveGameEffect(m,local=false){
  const scene=sceneRef,a=local?player:onlinePetSprite(m.from),b=local?player:onlinePetSprite(m.to);
  if(!scene||!a||!b||m.mode==='ttt')return;
+ const gesture=rexSocialGesture(m.mode,m.action);
+ if(gesture){
+  if(a===player&&!isSleeping&&!scene.scooter&&!scene.mealVisual&&!scene.bowlSip&&!scene.washRitual&&!scene.bedWalk){
+   specialAnim='dino-'+gesture.pose;specialAnimUntil=Date.now()+gesture.ms;
+  }else if(a!==player){
+   const peer=Object.values(peerSprites).find(p=>p.sprite===a);
+   if(peer)peer.rexGesture={pose:gesture.pose,until:scene.time.now+gesture.ms};
+  }
+ }
  // Other players' gestures still show visually, but only participants hear them.
  const personal=local||!!liveSelf&&(String(m.from)===String(liveSelf)||String(m.to)===String(liveSelf));
  if(personal)playDinoSocialCue(m.mode,a===player?1:.76);
@@ -10629,7 +10658,6 @@ function showLiveGameEffect(m,local=false){
   const tween={t:0};
   scene.tweens.add({targets:tween,t:1,delay:m.mode==='ball'?154:0,onStart:()=>{if(m.mode==='ball')playDinoSound('ballTap','trail',.9);},duration:m.mode==='ball'?330:570,onUpdate:()=>{const v=neighborGameArc({x,y},{x:landX??b.x,y:landX!==null?GROUND_Y-5:arrival},tween.t,37);ball.setPosition(v.x,v.y);},onComplete:()=>{ball.destroy();if(!b.active)return;if(m.mode==='ball')playDinoSound('ballTap','trail',.72);if(m.mode==='muck'){playDinoSound('muckPlof','trail',.82);scene.createPickupSpark(landX??b.x,landX!==null?GROUND_Y-5:b.y-18,0xa47250);}speak(b,m.mode==='ball'?'⚽':'💩');}});
  }else if(m.mode==='wave'||m.mode==='kiss'||m.mode==='prank'){
-  if(a===player&&!isSleeping){specialAnim='dino-dance';specialAnimUntil=Date.now()+650;}
   const sprite=local?a:b;
   if(m.mode==='wave'){speak(a,'👋');if(!local)speak(b,'🙂');}
   else{
@@ -10644,8 +10672,7 @@ function showLiveGameEffect(m,local=false){
   speak(a,plazaMoves[m.choices[0]]?.split(' ')[0]||'');speak(b,plazaMoves[m.choices[1]]?.split(' ')[0]||'');
  }else{
   if(a===player&&a.body?.blocked.down&&m.action==='jump')a.setVelocityY(-290);
-  if(a===player){specialAnim=m.action==='jump'?'dino-play':'dino-dance';specialAnimUntil=Date.now()+520;}
-  else scene.tweens.add({targets:a,angle:m.action==='turn'?13:7,duration:140,yoyo:true});
+  // The actual atlas gesture is selected above; never rotate a remote pet as a substitute.
   speak(a,m.action==='jump'?'✨':m.action==='paw'?'🐾':m.mode==='tease'?'😛':'🎵');
   if(m.mode==='tease'&&!local)speak(b,'😄');
  }
@@ -16359,6 +16386,11 @@ class ValleyScene extends Phaser.Scene {
   const canSitToCry=cryStill&&time-this.cryStillAt>=PET_CRY_REST_MS&&interactionNow-petLastInteractionAt>=PET_CRY_REST_MS;
   let pose=dinoMotionPose({canSitToCry,sleep:isSleeping,bed,grounded,vy:player.body.velocity.y,vx:player.body.velocity.x,landing,action:specialAnim,mood:currentMood,lookUp:time<(this.butterflyGlance?.until??0),hunting:!!this.butterflyTarget,seated:petBored&&!this.scooter});
 
+  const careReaction=this.rexCareReaction;
+  if(careReaction&&specialAnim&&specialAnimUntil===careReaction.end&&grounded&&!landing&&!isSleeping&&!manual&&!route.direction&&!this.scooter){
+   const next=rexCareReaction(careReaction.kind,readTime-careReaction.start);
+   if(next&&this.anims.exists('dino-'+next))pose='dino-'+next;
+  }else if(careReaction)this.rexCareReaction=null;
   if(garden.pose&&grounded&&!landing)pose=garden.pose;
   if(this.petWish?.phase==='rolling'&&grounded&&!landing)pose='dino-play';
   if(grounded&&!this.scooter&&!manual&&!specialAnim&&!isSleeping){
@@ -16497,7 +16529,8 @@ class ValleyScene extends Phaser.Scene {
    const mountClip=!riding?'':ride==='scooter'?('scoot-'+(state!=='jump'&&['glide','push','brake'].includes(ridePose)?ridePose:'glide')):
     (ride==='motorbike'?'moto-':'cycle-')+(ridePose==='brake'?'brake':ride==='bike'&&rolling&&state!=='jump'?'pedal':'rest');
    const clip=mountClip&&this.anims.exists(p.key+'-'+mountClip)?p.key+'-'+mountClip:anim;
-   const safeClip=this.anims.exists(clip)?clip:p.key+'-idle';
+   const peerGesture=!riding&&!moving&&state!=='sleep'&&state!=='jump'&&state!=='fall'&&time<(p.rexGesture?.until??0)?p.key+'-'+p.rexGesture.pose:null;
+   const safeClip=peerGesture&&this.anims.exists(peerGesture)?peerGesture:this.anims.exists(clip)?clip:p.key+'-idle';
    if(this.anims.exists(safeClip)&&p.sprite.anims.currentAnim?.key!==safeClip)p.sprite.anims.play(safeClip,true);
    p.sprite.anims.timeScale=rexNaturalRate(p.look.stage,safeClip.slice(p.key.length+1));
    syncRemoteDinoRide(this,p,riding?ride:null);
@@ -17160,14 +17193,16 @@ function performAction(kind,touchStroke=false,touchHand=0){
    petThermal.load*=.18;
    petThermal.reliefUntil=Date.now()+DINO_THERMAL_RELIEF_MS;
    updateThermalStatus(0,false,true);
-   beginCareBeat(750);
-   specialAnim='dino-idle';specialAnimUntil=Date.now()+750;
+   beginCareBeat(1450);
+   specialAnim='dino-idle';specialAnimUntil=Date.now()+1450;
+   sceneRef.rexCareReaction={kind,start:Date.now(),end:specialAnimUntil};
    startDinoThermalProp(sceneRef,kind);
    toast(warming?'🔥 '+petName+' entra en calor.':'🌬️ '+petName+' se refresca.');
  }else if(kind==='medicine'){
    if(!petLife.sick||petLife.treated)return;
-   beginCareBeat(900);petLife.treated=true;petLife.remedy=34;petLife.strain=Math.min(62,petLife.strain);
-   specialAnim='dino-drink';specialAnimUntil=Date.now()+900;showPetThought('🤍');
+   beginCareBeat(1250);petLife.treated=true;petLife.remedy=34;petLife.strain=Math.min(62,petLife.strain);
+   specialAnim='dino-drink';specialAnimUntil=Date.now()+1250;
+   sceneRef.rexCareReaction={kind,start:Date.now(),end:specialAnimUntil};showPetThought('🤍');
    toast('🤍 '+petName+' está recuperándose. Descansar en casa le ayuda.');
  }else if(kind==='eat'){
    if(onlineRegistered){eatOnlineApple();return;}
@@ -18181,15 +18216,16 @@ function socialTrick(kind){
   meters.happiness=Math.min(100,meters.happiness+9);meters.energy=Math.max(0,meters.energy-2);
   rememberPetCare('ball');toast('⚽ '+petName+' juega con la pelota.');
  }else if(kind==='joke'){
-  showPetThought('😜');player.setFlipX(!player.flipX);player.setAngle(13);
-  sceneRef.tweens.add({targets:player,angle:-13,duration:110,yoyo:true,repeat:4,onComplete:()=>player?.setAngle(0)});
+  showPetThought('😜');const gesture=rexSocialGesture('joke');
+  specialAnim='dino-'+gesture.pose;specialAnimUntil=Date.now()+gesture.ms;
   meters.happiness=Math.min(100,meters.happiness+7);
   toast('😜 '+petName+' cuenta una broma. ¡Qué gracioso!');
   broadcastTrick('joke','¡Tengo una broma para vosotros!');
  }else if(kind==='prank'){
   showPetThought('🤪');const confetti=['✨','💫','🎉','😂','🍃'];
   for(let i=0;i<5;i++){const t=sceneRef.add.text(x+(Math.random()-.5)*100,y-20-Math.random()*30,confetti[i],{fontSize:'22px'}).setOrigin(.5).setDepth(16);sceneRef.tweens.add({targets:t,y:t.y-65-Math.random()*35,x:t.x+(Math.random()-.5)*70,alpha:0,duration:850,onComplete:()=>t.destroy()});}
-  sceneRef.tweens.add({targets:player,scaleX:ageInfo().scale*1.12,duration:140,yoyo:true,repeat:3,onComplete:()=>player?.setScale(ageInfo().scale)});
+  const gesture=rexSocialGesture('prank');
+  specialAnim='dino-'+gesture.pose;specialAnimUntil=Date.now()+gesture.ms;
   meters.happiness=Math.min(100,meters.happiness+8);
   toast('🤪 ¡'+petName+' ha hecho una travesura!');
   broadcastTrick('prank','¡Os he gastado una pequeña broma!');
