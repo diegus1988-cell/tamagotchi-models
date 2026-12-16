@@ -18310,7 +18310,9 @@ function catalogLandBackdrop(c,w,h,spot='trail'){
 }
 function catalogRideGround(c,sku,mounted){
  const {oval,shine}=shelterCanvasTools(c);
- const scale=mounted?1.2:sku==='scooter'?2.22:2.16;
+ const stage=ageInfo().stage,age=rexAgeIds[stage]??0;
+ const vehicleScale=sku==='bike'?rexBikeGeometry(age).scale:rexMotorScooterGeometry(sku,age).scale;
+ const scale=mounted?1.2*rexWorldScale(stage)/rexWorldScale('Adulto')*vehicleScale:sku==='scooter'?2.22:2.16;
  const center=c.canvas.width*.5,riderLine=mounted?120:105;
  const radius=DINO_RIDES[sku].radius,wheelX=sku==='scooter'?28:sku==='motorbike'?45:43;
  const depth=(sku==='scooter'?5:3)+radius,y=riderLine+depth*scale;
@@ -18408,7 +18410,7 @@ const shopThumbs=new Map();
 function createShopThumbnail(key,id,product,look){
  const canvas=document.createElement('canvas');canvas.width=208;canvas.height=116;canvas.className='shop-art-card';
  canvas.setAttribute('aria-hidden','true');
- const lookKey=['type','decor','sign'].includes(key)?look:key==='wear'?[sceneRef?.rexVisualKey,color,sex,ageInfo().stage,ageInfo().scale]:key==='nursery'?nurseryBabies[0]:null;
+ const lookKey=['type','decor','sign'].includes(key)?look:key==='wear'?[sceneRef?.rexVisualKey,color,sex,ageInfo().stage,ageInfo().scale,savedRexPalette()]:key==='nursery'?nurseryBabies[0]:null;
  const stamp=JSON.stringify([id,lookKey,key==='sign'?petName:null,key==='type'?[homeFinish,furnitureColors]:null]);
  let thumb=shopThumbs.get(stamp);
  if(!thumb){
