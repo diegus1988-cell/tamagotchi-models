@@ -1,3 +1,15 @@
+// Visual-only wardrobe metadata. Never grants ownership or changes inventory.
+export function liveRexWardrobeUpdate(peer,data,enabled){
+ if(!enabled||!peer||!data||!Object.hasOwn(data,'wardrobe'))return false;
+ const raw=data.wardrobe,allowed=['wool_hat','winter_coat'];
+ if(!raw||typeof raw!=='object'||Array.isArray(raw)||Object.keys(raw).some(k=>!allowed.includes(k)||raw[k]!==true))return false;
+ peer.wardrobe=Object.fromEntries(allowed.filter(k=>Object.hasOwn(raw,k)&&raw[k]===true).map(k=>[k,true]));return true;
+}
+export function liveRexPublicWardrobe(peer,enabled){
+ if(!enabled||!peer?.wardrobe)return {};
+ const copy={};
+ return liveRexWardrobeUpdate(copy,peer,true)?{wardrobe:copy.wardrobe}:{};
+}
 // Staged live appearance transport, disabled unless the server has an approved asset revision.
 // The authenticated identity owns skin; movement never changes identity or saved data.
 export function liveRexAppearanceUpdate(peer,data,approvedRevision){
@@ -19,15 +31,15 @@ export function liveRexPublicAppearance(peer,approvedRevision){
  return {rexPalette:copy.rexPalette,rexAppearanceRevision:approvedRevision};
 }
 // Patch the downloaded worker only after checking all anchors; empty revision leaves feature off.
-export function patchLiveRexTransport(worker,revision=''){
+export function patchLiveRexTransport(worker,revision='',wardrobeEnabled=false){
  if(typeof revision!=='string'||revision.length>128||!/^[-a-zA-Z0-9_.]*$/.test(revision))throw Error('Invalid asset revision');
  if(worker.includes('function liveRexAppearanceUpdate('))throw Error('Already patched');
  const pairs=[
- ['function publicDinoPeer(p){return {','function publicDinoPeer(p){return {...liveRexPublicAppearance(p,REX_LIVE_APPROVED_REVISION),'],
- ['Object.assign(me,dinoLiveRide(me,data));ws.serializeAttachment(me);','Object.assign(me,dinoLiveRide(me,data));liveRexAppearanceUpdate(me,data,REX_LIVE_APPROVED_REVISION);ws.serializeAttachment(me);'],
- ['stage:me.stage,...dinoLiveRide(me,me),canWhisper:','stage:me.stage,...liveRexPublicAppearance(me,REX_LIVE_APPROVED_REVISION),...dinoLiveRide(me,me),canWhisper:'],
+ ['function publicDinoPeer(p){return {','function publicDinoPeer(p){return {...liveRexPublicAppearance(p,REX_LIVE_APPROVED_REVISION),...liveRexPublicWardrobe(p,REX_LIVE_WARDROBE_ENABLED),'],
+ ['Object.assign(me,dinoLiveRide(me,data));ws.serializeAttachment(me);','Object.assign(me,dinoLiveRide(me,data));liveRexAppearanceUpdate(me,data,REX_LIVE_APPROVED_REVISION);liveRexWardrobeUpdate(me,data,REX_LIVE_WARDROBE_ENABLED);ws.serializeAttachment(me);'],
+ ['stage:me.stage,...dinoLiveRide(me,me),canWhisper:','stage:me.stage,...liveRexPublicAppearance(me,REX_LIVE_APPROVED_REVISION),...liveRexPublicWardrobe(me,REX_LIVE_WARDROBE_ENABLED),...dinoLiveRide(me,me),canWhisper:'],
  ['type:"welcome",self:identity.uid,peers,','type:"welcome",self:identity.uid,peers,...(REX_LIVE_APPROVED_REVISION?{rexAppearanceRevision:REX_LIVE_APPROVED_REVISION}:{}),']
  ];
  for(const [a,b] of pairs){if(worker.split(a).length!==2)throw Error('Unexpected live anchor: '+a);worker=worker.replace(a,b);}
- return 'const REX_LIVE_APPROVED_REVISION='+JSON.stringify(revision)+';\n'+liveRexAppearanceUpdate.toString()+'\n'+liveRexPublicAppearance.toString()+'\n'+worker;
+ return 'const REX_LIVE_WARDROBE_ENABLED='+JSON.stringify(wardrobeEnabled===true)+';\n'+liveRexWardrobeUpdate.toString()+'\n'+liveRexPublicWardrobe.toString()+'\n'+'const REX_LIVE_APPROVED_REVISION='+JSON.stringify(revision)+';\n'+liveRexAppearanceUpdate.toString()+'\n'+liveRexPublicAppearance.toString()+'\n'+worker;
 }
