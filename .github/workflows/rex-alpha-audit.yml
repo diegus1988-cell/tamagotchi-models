@@ -14,6 +14,15 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+      - name: Check JavaScript module syntax without executing the game
+        shell: bash
+        run: |
+          set -e
+          for file in src/game.js src/rex-*.js; do
+            cp "$file" /tmp/rex-module-check.mjs
+            node --check /tmp/rex-module-check.mjs
+            echo "Syntax OK: $file"
+          done
       - name: Decode original WebP alpha and audit each cell
         shell: bash
         run: |
