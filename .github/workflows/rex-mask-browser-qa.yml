@@ -1,0 +1,35 @@
+name: Rex mask browser QA (draft only)
+on:
+  push:
+    branches: [rex-hibrido-inventario-249]
+    paths:
+      - '.github/workflows/rex-mask-browser-qa.yml'
+      - 'scripts/rex-mask-browser-qa.mjs'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install isolated browser test dependencies
+        run: |
+          mkdir -p /tmp/rex-browser
+          npm install --prefix /tmp/rex-browser --no-audit --no-fund playwright@1.51.1
+          /tmp/rex-browser/node_modules/.bin/playwright install chromium --with-deps
+          mkdir -p node_modules
+          ln -s /tmp/rex-browser/node_modules/playwright node_modules/playwright
+      - name: Render and audit actual eight variants
+        run: node scripts/rex-mask-browser-qa.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: rex-mask-browser-draft
+          path: rex-mask-report/
+          if-no-files-found: warn
+          retention-days: 7
