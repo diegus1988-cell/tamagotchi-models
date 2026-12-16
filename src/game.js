@@ -4575,6 +4575,26 @@ function paintSharedCurrentRexAtlas(ctx,art,{stage,variant,skin,scale}){
  }
  recolorRex(ctx,w*6,h*14,skin,elder,{age:rexAgeIds[stage],variant:variant,painted:!!rexPoses});
 }
+// One appearance pipeline for the valley, remote pets and both rally renderers.
+function paintCurrentRexFrame(ctx,source,look,frame=0,alreadyPainted=false){
+ if(!source||!Number.isInteger(frame)||frame<0||frame>=84)return false;
+ const w=160,h=144;
+ const normalized={stage:look.stage,variant:look.variant,skin:look.skin,scale:Number.isFinite(look.scale)?look.scale:({'Bebé':.96,'Joven':1.08,'Adulto':1.21,'Anciano':1.23})[look.stage]||.96};
+ let atlas=source;
+ if(!alreadyPainted){
+  atlas=Object.assign(document.createElement('canvas'),{width:w*6,height:h*14});
+  paintSharedCurrentRexAtlas(atlas.getContext('2d',{willReadFrequently:true}),source,normalized);
+ }
+ ctx.clearRect(0,0,w,h);
+ ctx.drawImage(atlas,frame%6*w,Math.floor(frame/6)*h,w,h,0,0,w,h);
+ return true;
+}
+function currentRexTextureForLook(look,self=false){
+ if(self&&sceneRef?.rexVisualKey===rexArtKey(look.stage,look.variant)&&sceneRef.rexVisualColor===look.skin&&sceneRef.textures?.exists('dino'))return sceneRef.textures.get('dino').getSourceImage();
+ const key='peer-rex-'+rexArtKey(look.stage,look.variant)+'-'+look.skin.slice(1);
+ if(!self&&sceneRef?.textures?.exists(key))return sceneRef.textures.get(key).getSourceImage();
+ return null;
+}
 function makeDinoTexture(scene,previewCtx=null,previewFront=false,exactPortrait=false) {
  const ready=typeof getReadyRexArt==='function'?getReadyRexArt():null;
  // A late age change during scene creation must never bring back the old pixel character.
@@ -4597,7 +4617,7 @@ function makeDinoTexture(scene,previewCtx=null,previewFront=false,exactPortrait=
  paintSharedCurrentRexAtlas(ctx,art,{stage:backup?.stage||age.stage,variant:backup?.variant||sex,skin:color,scale:age.scale});
  registerDinoFrames(scene,sheet,w,h,6,14);
  if(typeof sheet.getSourceImage==='function'){makeDinoCoat(scene,sheet,w,h,6,14,age.stage);makeDinoBodyPoses(scene,sheet);}
- scene.rexPosesApplied=!!rexPoses;scene.rexVisualKey=backup?.key||rexArtKey();if(backup)void requestRexArt();
+ scene.rexPosesApplied=!!rexPoses;scene.rexVisualKey=backup?.key||rexArtKey();scene.rexVisualColor=color;if(backup)void requestRexArt();
 }
 function makeDinoCoat(scene,sheet,w,h,cols,rows,stage){
  if(typeof sheet.getSourceImage!=='function')return;
@@ -14062,7 +14082,7 @@ const rexRallyUi=(()=>{
   // transform is a 3D-facing sprite card attached to the scooter's deck.
   const cards=new Map(),preparing=new Map();
   function lookForRex(p,i){
-   if(p.self)return {variant:sex,stage:ageInfo().stage,skin:color};
+   if(p.self)return {variant:sex,stage:ageInfo().stage,skin:color,scale:ageInfo().scale};
    const peer=livePeers[p.uid];
    return peer?dinoPeerLook(peer):{variant:'macho',stage:'Bebé',skin:colors[i%colors.length]};
   }
@@ -14070,19 +14090,16 @@ const rexRallyUi=(()=>{
    const key=rexArtKey(look.stage,look.variant)+'/'+look.skin+(self?'/self':'');
    if(cards.has(key))return cards.get(key);
    if(preparing.has(key))return null;
-   const art=getReadyRexArt(),current=sceneRef?.textures?.exists('dino')?sceneRef.textures.get('dino').getSourceImage():null;
+   const current=currentRexTextureForLook(look,self);
    function sample(image,retinted){
     if(!image||lost)return null;
     const c=document.createElement('canvas');c.width=160;c.height=144;
     const cx=c.getContext('2d',{willReadFrequently:true});
-    const frame=12; // Original tucked-feet jump pose, held while riding.
-    cx.drawImage(image,(frame%6)*160,Math.floor(frame/6)*144,160,144,0,0,160,144);
-    if(!retinted){
-     recolorRex(cx,160,144,look.skin,look.stage==='Anciano',{age:rexAgeIds[look.stage],variant:look.variant});
-    }
+    const frame=12; // Same tucked-feet pose and finish used by the valley.
+    if(!paintCurrentRexFrame(cx,image,look,frame,retinted))return null;
     const buf=cx.getImageData(0,0,160,144).data;
     let x0=159,x1=0,y0=143,y1=0,count=0;
-    for(let y=9;y<139;y++)for(let x=14;x<145;x++)if(buf[(y*160+x)*4+3]>185){x0=Math.min(x,x0);x1=Math.max(x,x1);y0=Math.min(y,y0);y1=Math.max(y,y1);count++;}
+    for(let y=0;y<144;y++)for(let x=0;x<160;x++)if(buf[(y*160+x)*4+3]>185){x0=Math.min(x,x0);x1=Math.max(x,x1);y0=Math.min(y,y0);y1=Math.max(y,y1);count++;}
     if(count<100)return null;
     const tight=document.createElement('canvas');tight.width=x1-x0+3;tight.height=y1-y0+3;
     tight.getContext('2d').drawImage(c,x0-1,y0-1,tight.width,tight.height,0,0,tight.width,tight.height);
@@ -14098,7 +14115,7 @@ const rexRallyUi=(()=>{
     const card={texture,ratio:sheet.width/sheet.height};cards.set(key,card);return card;
    }
    try{
-    if(self&&current&&art&&sceneRef.rexVisualKey===rexArtKey())return ready(current,true);
+    if(current)return ready(current,true);
     const cached=rexArtCache.get(rexArtKey(look.stage,look.variant))?.image;
     if(cached)return ready(cached,false);
     const req=requestRexArt(look.stage,look.variant).then(img=>{if(img)ready(img,false);}).catch(()=>{}).finally(()=>{
@@ -14353,21 +14370,20 @@ const rexRallyUi=(()=>{
  const rallyCanvasRex=new Map();
  function canvasRex(r,i,self){
   const peer=self?null:livePeers[r.uid];
-  const look=self?{stage:ageInfo().stage,variant:sex,skin:color}:peer?dinoPeerLook(peer):{stage:'Bebé',variant:'macho',skin:colors[i%colors.length]};
-  const key=rexArtKey(look.stage,look.variant)+'/'+look.skin;
+  const look=self?{stage:ageInfo().stage,variant:sex,skin:color,scale:ageInfo().scale}:peer?dinoPeerLook(peer):{stage:'Bebé',variant:'macho',skin:colors[i%colors.length]};
+  const key=rexArtKey(look.stage,look.variant)+'/'+look.skin+(self?'/self':'');
   const entry=rallyCanvasRex.get(key);
   if(entry?.img||entry?.retry>performance.now())return entry.img;
   function paintOriginal(image,tinted){
    if(!image)return null;
    const box=sheet(160,144,c=>{
-    c.drawImage(image,0,288,160,144,0,0,160,144);
-    if(!tinted)recolorRex(c,160,144,look.skin,look.stage==='Anciano',{age:rexAgeIds[look.stage],variant:look.variant});
+    paintCurrentRexFrame(c,image,look,12,tinted);
    });
    if(rallyCanvasRex.size>=12)rallyCanvasRex.delete(rallyCanvasRex.keys().next().value);
    rallyCanvasRex.set(key,{img:box});return box;
   }
   try{
-   if(self&&sceneRef?.rexVisualKey===rexArtKey()&&sceneRef.textures?.exists('dino'))return paintOriginal(sceneRef.textures.get('dino').getSourceImage(),true);
+   const current=currentRexTextureForLook(look,self);if(current)return paintOriginal(current,true);
    const ready=rexArtCache.get(rexArtKey(look.stage,look.variant))?.image;
    if(ready)return paintOriginal(ready,false);
    rallyCanvasRex.set(key,{retry:performance.now()+7000});
