@@ -3977,7 +3977,7 @@ async function loadOwnedCollection(force=false){
    const d=await r.json();if(generation!==shelterCollectionEpoch)return shelterCollection;
    if(!capuRememberCollection(d,{strict:true}))throw Error('Colección no disponible');
    if(walletRevision===readWalletRevision&&d.wallet&&['apples','diamonds','stars'].every(k=>Number.isFinite(d.wallet[k]))){walletRevision++;walletBalance=d.wallet;walletFresh=true;if(gameStarted)updateHud();updateWalletSummary();}
-   refreshSceneShelter();syncDinoRideButton();if(sceneRef?.textures)drawDinoNursery(sceneRef);
+   refreshSceneShelter();syncDinoRideButton();if(sceneRef?.textures){drawDinoNursery(sceneRef);updateDinoWardrobe(sceneRef,player?.anims.currentAnim?.key);}
   }catch(_){if(generation===shelterCollectionEpoch)shelterCollectionFailed=true;}
   finally{
    if(generation===shelterCollectionEpoch){
@@ -8883,7 +8883,7 @@ function updateDinoMealVisual(scene,time,move){
  if(step.done){stopDinoMealVisual(scene);return;}
  const age=rexAgeIds[ageInfo().stage]??0,[dx,dy]=rexCareMouthOffsets(age);
  const near=petFaceWorld(dx,dy),sinceBite=elapsed-(DINO_MEAL_BITES[step.bites-1]??-300);
- const warmup=r.reduce?0:Math.max(0,1-elapsed/280),scale=player.scaleX;
+ const warmup=r.reduce?0:Math.max(0,1-elapsed/280),scale=Math.abs(player.scaleX)||rexWorldScale(ageInfo().stage);
  const apple=scene.mealApple,g=scene.mealCrumbs;
  if(r.bites!==step.bites){
   r.bites=step.bites;apple.setVisible(step.bites<3);
@@ -13083,16 +13083,19 @@ function paintNurseryScene(c,current,ids){
   oval(x,y+18,10,2.5,'#4e634848');
  }
 }
+// Independent of the owner's age, with padding for mobile, lamp glow and plush.
+function rexNurseryCanvasBounds(){return {width:160,height:116,cx:80,cy:90};}
 function drawDinoNursery(scene){
  const current=homeInside&&!guestShelter&&!invitedShelter&&!decorMode()?nurseryBabies[0]:null;
  const equipped=nurseryCosmeticsActive(),sig=current?[current.id,current.stage,current.color,current.markings,...equipped].join('-'):'';
  if(!current){scene.nurseryArt?.destroy();scene.nurseryArt=null;scene.nurseryArtKey='';return;}
  // The nest is room furniture, not a wearable: keep its floor anchor independent of the pet's size or current action.
- const x=ROOM_PICTURE.cx-151,y=roomVisibleFloorCenter(scene)-12,key='dm-nursery-painted-193';
+ const x=ROOM_PICTURE.cx-151,y=roomVisibleFloorCenter(scene)-12,key='dm-nursery-painted-250';
+ const {width,height,cx,cy}=rexNurseryCanvasBounds();
  if(scene.nurseryArt&&scene.nurseryArtKey===sig){scene.nurseryArt.setPosition(x,y);return;}
- const tex=scene.textures.exists(key)?scene.textures.get(key):scene.textures.createCanvas(key,140,110),ctx=tex.getContext();
- ctx.clearRect(0,0,140,110);ctx.save();ctx.translate(70,87);paintNurseryScene(ctx,current,equipped);ctx.restore();tex.refresh();
- scene.nurseryArt?.destroy();scene.nurseryArt=scene.add.image(x,y,key).setOrigin(.5,87/110).setDepth(4.5);
+ const tex=scene.textures.exists(key)?scene.textures.get(key):scene.textures.createCanvas(key,width,height),ctx=tex.getContext();
+ ctx.clearRect(0,0,width,height);ctx.save();ctx.translate(cx,cy);paintNurseryScene(ctx,current,equipped);ctx.restore();tex.refresh();
+ scene.nurseryArt?.destroy();scene.nurseryArt=scene.add.image(x,y,key).setOrigin(cx/width,cy/height).setDepth(4.5);
  scene.nurseryArtKey=sig;
 }
 function createNurseryShopPreview(id,{isolated=false}={}){
