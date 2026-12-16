@@ -61,6 +61,6 @@ try{
   console.log(r.key,'base',r.baseFrames,'body',r.bodyFrames,'lowCoverage',r.lowCoverage,'flaggedTransitions',r.flaggedTransitions,'outside',r.checks.reduce((n,x)=>n+x.outsideChanges,0)+r.bodyAudit.outsideChanges,'runtimeMismatch',r.runtimeMismatch,'alpha',r.checks.reduce((n,x)=>n+x.alphaChanges,0)+r.bodyAudit.alphaChanges);
  }
  await writeFile(dir+'/report.json',JSON.stringify({status:'draft-not-approved',variants:results},null,2));
- if(results.length!==8||results.some(r=>r.baseFrames!==84||r.bodyFrames!==68||r.runtimeMismatch!==0||[...r.checks,r.bodyAudit].some(x=>x.outsideChanges||x.alphaChanges)))throw Error('Mask isolation failed');
- console.log('All 1216 runtime cells rendered; visual approval still required.');
+ if(results.length!==8||results.some(r=>r.baseFrames!==84||r.bodyFrames!==74||r.runtimeMismatch!==0||[...r.checks,r.bodyAudit].some(x=>x.outsideChanges||x.alphaChanges)))throw Error('Mask isolation failed');
+ console.log('All 1264 runtime cells rendered; visual approval still required.');
 }finally{await browser.close();}
