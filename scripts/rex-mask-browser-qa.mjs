@@ -44,6 +44,7 @@ try{
  },{runtime,moduleSource,pose,assets});
  for(const r of results){
   await writeFile(dir+'/'+r.key+'-preview.png',Buffer.from(r.preview.split(',')[1],'base64'));delete r.preview;
+  console.log(r.key,'skin gap repairs',r.report.reduce((n,f)=>n+(f.babySkinRefinement??0),0),'classification below 90%',r.report.filter(f=>f.classification?.classifiedCoverage<.9).map(f=>[f.frame,f.classification.classifiedCoverage,f.classification.unassigned]));
   console.log(r.key,'base',r.baseFrames,'body',r.bodyFrames,'lowCoverage',r.lowCoverage,'flaggedTransitions',r.flaggedTransitions,'outside',r.checks.reduce((n,x)=>n+x.outsideChanges,0)+r.bodyAudit.outsideChanges,'alpha',r.checks.reduce((n,x)=>n+x.alphaChanges,0)+r.bodyAudit.alphaChanges);
  }
  await writeFile(dir+'/report.json',JSON.stringify({status:'draft-not-approved',variants:results},null,2));
