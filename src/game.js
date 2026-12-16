@@ -14731,10 +14731,19 @@ function slingshotPick(seed,elapsed,x,y,hit){
  return targets.sort((a,b)=>a.d-b.d)[0]?.i??null;
 }
 const GAME_LANE_X=3768;
+// Idle animation for seated/standing minigame actors. Use the actual Rex
+// eyelid sequence and keep active hand/rod movements higher priority.
+function rexMinigameIdleFrame(now,{active=false,reduce=false}={}){
+ if(!Number.isFinite(now)||reduce)return 0;
+ const t=((now%6800)+6800)%6800;
+ if(!active&&t>=5200&&t<5200+4000/12)return 18+Math.min(3,Math.floor((t-5200)*12/1000));
+ return Math.floor(t/450)%4;
+}
 function paintDinoMinigameFrame(ctx,index,x,y,w,h){
  const game=sceneRef,tx=game?.textures;
- if(!tx?.exists('dino'))return;
- const atlas=tx.get('dino'),frame=atlas.get(index);
+ if(!tx?.exists('dino')||!Number.isInteger(index)||index<0||index>=84)return;
+ const atlas=tx.get('dino');if(!atlas.has(index))return;
+ const frame=atlas.get(index);
  ctx.drawImage(atlas.getSourceImage(),frame.cutX,frame.cutY,frame.cutWidth,frame.cutHeight,x,y,w,h);
  const equipped=['winter_coat','wool_hat'].filter(dinoWardrobeEquipped);
  if(equipped.some(id=>game.wardrobeLayers?.[id]?.base!==atlas))updateDinoWardrobe(game,'dino-idle');
@@ -14854,7 +14863,7 @@ const slingshotUi=(()=>{
   const pic=texture('dino'),grown=rexAgeIds[ageInfo().stage]??0,scale=[.72,.80,.85,.87][grown];
   ell(c,launchX-33,374,39,7,'#162a2088');
   if(pic){
-   const f=lean>.17?12:Math.floor(now/450)%3;
+   const f=rexMinigameIdleFrame(now,{active:lean>.17,reduce:reduceWindMotion(sceneRef)});
    c.save();c.translate(launchX-38,371-lean*2);c.scale(aim*scale,scale);
    paintDinoMinigameFrame(c,f,-80,-113,160,144);c.restore();
   }
@@ -15099,7 +15108,9 @@ function wave(g,x,y,w,h,col,width=1){g.beginPath();g.ellipse(x,y,w,h,0,0,Math.PI
 function sprite(g,k,...d){
  const tx=sceneRef?.textures;
  if(k.startsWith('rex-')){
-  paintDinoMinigameFrame(g,d[0]===480?12:d[0]===160?1:0,...d.slice(4));return;
+  // Decode the actual six-column atlas cell, not a hard-coded three-pose map.
+  const index=Math.floor(d[1]/144)*6+Math.floor(d[0]/160);
+  paintDinoMinigameFrame(g,index,...d.slice(4));return;
  }
  if(tx?.exists(k))g.drawImage(tx.get(k).getSourceImage(),...d);
 }
@@ -15153,9 +15164,9 @@ function draw(now){
  const tug=success?Math.sin(z*Math.PI):0,bob=reduce?0:Math.sin(t*3)*1.8;
  const px=age===0?146:151,baseY=363;
  oval(ctx,151,363,48,9,'#24392c68');
- const fw=[155,163,175,177][age],fh=fw*.9,f=waiting&&Math.floor(t*2)%12===0?1:0;
+ const fw=[155,163,175,177][age],fh=fw*.9,f=rexMinigameIdleFrame(now,{active:bite||success,reduce});
  const drawX=px-fw*.5,drawY=baseY-fh*.89-tug*10;
- sprite(ctx,'rex-'+age,160*f,0,160,144,drawX,drawY,fw,fh);
+ sprite(ctx,'rex-'+age,160*(f%6),144*Math.floor(f/6),160,144,drawX,drawY,fw,fh);
  // Match the front claw in each stage of the game atlas; keep the grip
  // attached while the same standing pose lifts to reel in a fish.
  const [handX,handY]=[[96,95],[111,96],[112,94],[112,94]][age];
