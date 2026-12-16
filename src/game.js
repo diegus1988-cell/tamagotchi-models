@@ -8483,6 +8483,22 @@ function refreshMood(){
  const btn=$('#petMedicine');if(btn)btn.hidden=!petLife.sick||petLife.treated;const quick=$('#quickWake');if(quick)quick.hidden=!homeInside||!isSleeping;
 }
 function petTone(){return isSleeping?0xb7c9bd:currentMood==='Enfermo'?0xb8c3ae:currentMood==='Llorando'?0xd5c8ca:currentMood==='Recuperándose'?0xe5e6cc:0xffffff;}
+// Shared care-contact helpers; coordinates are in the rendered world,
+// including the foreground lane and the current facing of the Rex.
+function rexCareMouthOffsets(age){
+ return [[39,17],[62,4],[58,-1],[56,2]][age]??[39,17];
+}
+function rexButterflyMouthContact(mouth,target,scale){
+ const radius=22*Math.max(.65,Math.min(1.6,Math.abs(scale)||1));
+ const dx=(target.x-mouth.x)*mouth.face,dy=target.y-mouth.y;
+ return dx>=-radius*.55&&Math.hypot(dx,dy)<=radius;
+}
+function rexMealApplePosition(mouth,ground,scale,elapsed,reduce=false){
+ const t=reduce?1:Math.max(0,Math.min(1,elapsed/280)),u=t*t*(3-2*t);
+ const end={x:mouth.x+mouth.face*4*scale,y:mouth.y+3*scale};
+ const start={x:mouth.x+mouth.face*17*scale,y:ground-14*scale};
+ return {x:start.x+(end.x-start.x)*u,y:start.y+(end.y-start.y)*u};
+}
 function petFaceWorld(dx,dy){
  const face=player.flipX?-1:1,cs=Math.cos(player.rotation),sn=Math.sin(player.rotation),x=dx*face*player.scaleX,y=dy*player.scaleY;
  return {x:player.x+x*cs-y*sn,y:player.y+dinoForegroundY()+x*sn+y*cs,face};
@@ -8723,7 +8739,7 @@ function updateDinoBowl(scene,time,move){
   if(pulse<.60)for(let i=0;i<3;i++){
    const h=Math.sin(pulse/.60*Math.PI)*(5+i*2);
    g.fillStyle(0xd0f5ff,(1-pulse)*.73);
-   g.fillEllipse(roomFixedX('bowl')-5+(i-1)*(5+pulse*9),y-h,2.25,3.8);
+   g.fillEllipse(sourceX-5+(i-1)*(5+pulse*9),y-h,2.25,3.8);
   }
  }
 }
@@ -8767,7 +8783,7 @@ function updateDinoMealVisual(scene,time,move){
  if(move||!player?.active||isSleeping||r.inside!==homeInside||scene.scooter){stopDinoMealVisual(scene);return;}
  const elapsed=Math.max(0,time-r.since),step=dinoMealVisualStep(elapsed);
  if(step.done){stopDinoMealVisual(scene);return;}
- const age=rexAgeIds[ageInfo().stage]??0,dx=[39,62,58,56][age],dy=[17,4,-1,2][age];
+ const age=rexAgeIds[ageInfo().stage]??0,[dx,dy]=rexCareMouthOffsets(age);
  const near=petFaceWorld(dx,dy),sinceBite=elapsed-(DINO_MEAL_BITES[step.bites-1]??-300);
  const warmup=r.reduce?0:Math.max(0,1-elapsed/280),scale=player.scaleX;
  const apple=scene.mealApple,g=scene.mealCrumbs;
@@ -8778,7 +8794,8 @@ function updateDinoMealVisual(scene,time,move){
  }
  if(step.bites<3){
   const size=([29,26,22][step.bites])*Math.min(1.22,scale);
-  apple.setPosition(near.x+near.face*(4+warmup*13)*scale,near.y+(warmup*16+3)*scale)
+  const lift=rexMealApplePosition(near,player.body.bottom+dinoForegroundY(),scale,elapsed,r.reduce);
+  apple.setPosition(lift.x,lift.y)
    .setDisplaySize(size,size*.89).setFlipX(near.face>0).setAngle(r.reduce?0:near.face*(8-warmup*15));
  }
  g.clear();
@@ -15722,8 +15739,10 @@ class ValleyScene extends Phaser.Scene {
     }
     continue;
    }
-   if(this.butterflyTarget!==b||time-this.huntStarted<60||Math.abs(dx)>77||Math.abs(dy)>58)continue;
-   this.butterflyTarget=null;this.butterflyBiteUntil=time+280;b.active=false;b.obj.setVisible(false);
+   if(this.butterflyTarget!==b||time-this.huntStarted<60||player.body?.blocked.down)continue;
+   const age=rexAgeIds[ageInfo().stage]??0,[mx,my]=rexCareMouthOffsets(age),mouth=petFaceWorld(mx,my-12);
+   if(!rexButterflyMouthContact(mouth,{x:b.obj.x,y:b.obj.y},player.scaleX))continue;
+   this.butterflyTarget=null;this.butterflyBiteUntil=time+580;b.active=false;b.obj.setVisible(false);
    playDinoSound('gulp');
    meters.hunger=Math.min(100,meters.hunger+18);meters.happiness=Math.min(100,meters.happiness+7);
    this.createPickupSpark(x,y+worldPetLane(x),0xecc793);toast('🦋 '+petName+' ha atrapado una mariposa.');
@@ -16142,7 +16161,7 @@ class ValleyScene extends Phaser.Scene {
    if(neighborhood?.ball)pose='dino-play';
    else if(time<(neighborhood?.happyUntil??0))pose='dino-happy';
   }
-  if(!isSleeping&&time<(this.butterflyBiteUntil??0))pose='dino-eat';
+  if(!isSleeping&&!landing&&time<(this.butterflyBiteUntil??0))pose='dino-eat';
   updateScooter(this,delta);syncScooterRoll(this,grounded,waterContact,puddleContact);
   if(this.scooter&&!isSleeping&&!specialAnim){
    const ride=this.scooter,variant=ride.sku;
