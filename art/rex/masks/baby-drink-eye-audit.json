@@ -1,0 +1,227 @@
+{
+  "status": "draft-not-approved",
+  "report": [
+    {
+      "sex": "macho",
+      "frames": [
+        {
+          "frame": 40,
+          "anchor": 40,
+          "assigned": 3541,
+          "solid": 4887,
+          "coverage": 0.725,
+          "counts": {
+            "skin": 2034,
+            "crest": 428,
+            "spots": 159,
+            "belly": 748,
+            "eyes": 172
+          },
+          "audit": {
+            "changed": 3541,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          }
+        },
+        {
+          "frame": 41,
+          "anchor": 41,
+          "assigned": 3335,
+          "solid": 4620,
+          "coverage": 0.722,
+          "counts": {
+            "skin": 1827,
+            "crest": 433,
+            "spots": 159,
+            "belly": 748,
+            "eyes": 168
+          },
+          "audit": {
+            "changed": 3335,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          }
+        },
+        {
+          "frame": 42,
+          "anchor": 40,
+          "assigned": 3283,
+          "solid": 4891,
+          "coverage": 0.671,
+          "counts": {
+            "skin": 2037,
+            "crest": 403,
+            "spots": 161,
+            "belly": 682,
+            "eyes": 0
+          },
+          "audit": {
+            "changed": 3283,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          }
+        },
+        {
+          "frame": 43,
+          "anchor": 41,
+          "assigned": 3677,
+          "solid": 5172,
+          "coverage": 0.711,
+          "counts": {
+            "skin": 2097,
+            "crest": 432,
+            "spots": 167,
+            "belly": 818,
+            "eyes": 163
+          },
+          "audit": {
+            "changed": 3677,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          }
+        }
+      ],
+      "flagged": [
+        {
+          "from": 41,
+          "to": 42,
+          "changes": {
+            "skin": 0.021,
+            "crest": 0.011,
+            "spots": 0.001,
+            "belly": 0.022,
+            "eyes": 0.036
+          },
+          "review": [
+            "eyes"
+          ]
+        },
+        {
+          "from": 42,
+          "to": 43,
+          "changes": {
+            "skin": 0.011,
+            "crest": 0.001,
+            "spots": 0.001,
+            "belly": 0.019,
+            "eyes": 0.032
+          },
+          "review": [
+            "eyes"
+          ]
+        }
+      ]
+    },
+    {
+      "sex": "hembra",
+      "frames": [
+        {
+          "frame": 40,
+          "anchor": 40,
+          "assigned": 3525,
+          "solid": 4919,
+          "coverage": 0.717,
+          "counts": {
+            "skin": 2043,
+            "crest": 474,
+            "spots": 157,
+            "belly": 706,
+            "eyes": 145
+          },
+          "audit": {
+            "changed": 3525,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          }
+        },
+        {
+          "frame": 41,
+          "anchor": 41,
+          "assigned": 3361,
+          "solid": 4645,
+          "coverage": 0.724,
+          "counts": {
+            "skin": 1858,
+            "crest": 495,
+            "spots": 164,
+            "belly": 696,
+            "eyes": 148
+          },
+          "audit": {
+            "changed": 3361,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          }
+        },
+        {
+          "frame": 42,
+          "anchor": 40,
+          "assigned": 3253,
+          "solid": 4896,
+          "coverage": 0.664,
+          "counts": {
+            "skin": 1989,
+            "crest": 430,
+            "spots": 197,
+            "belly": 637,
+            "eyes": 0
+          },
+          "audit": {
+            "changed": 3253,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          }
+        },
+        {
+          "frame": 43,
+          "anchor": 41,
+          "assigned": 3694,
+          "solid": 5189,
+          "coverage": 0.712,
+          "counts": {
+            "skin": 2077,
+            "crest": 517,
+            "spots": 155,
+            "belly": 802,
+            "eyes": 143
+          },
+          "audit": {
+            "changed": 3694,
+            "alphaChanges": 0,
+            "outsideChanges": 0
+          }
+        }
+      ],
+      "flagged": [
+        {
+          "from": 41,
+          "to": 42,
+          "changes": {
+            "skin": 0.006,
+            "crest": 0.019,
+            "spots": 0.005,
+            "belly": 0.02,
+            "eyes": 0.032
+          },
+          "review": [
+            "eyes"
+          ]
+        },
+        {
+          "from": 42,
+          "to": 43,
+          "changes": {
+            "skin": 0.006,
+            "crest": 0.012,
+            "spots": 0.01,
+            "belly": 0.024,
+            "eyes": 0.028
+          },
+          "review": [
+            "eyes"
+          ]
+        }
+      ]
+    }
+  ]
+}
