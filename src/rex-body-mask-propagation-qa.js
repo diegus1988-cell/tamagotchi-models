@@ -1,0 +1,130 @@
+// Rex 249 mask propagation harness; uses the exact current-body transforms.
+// This is an isolated QA module, not a production replacement.
+const DINO_BODY_FRAMES=Object.freeze({
+ cold:[[0,1,0,1,0,-1.2],[0,1,0,1,0,1.2],[0,1,0,1,0,-.8],[0,1,0,1,0,.8]],
+ pant:[[0,1.016,-.027],[0,1.052,-.038],[1,1.003,-.045],[0,1.041,-.028]],
+ sorrow:[[28,.986,.008],[29,.975,.013],[28,.969,.016],[29,.985,.008]],
+ // Use the ordinary footfall sequence. Lower the head and chest around the sole,
+ // rather than moving or scaling the physics sprite as it walks.
+ 'tired-walk':[[48,.92,-.044,.99],[49,.90,-.052,.99],[50,.915,-.046,.99],[51,.922,-.038,.99],[52,.90,-.051,.99],[53,.914,-.047,.99]],
+ 'tired-run':[[6,.93,-.052,.99],[7,.912,-.064,.99],[8,.923,-.061,.99],[9,.935,-.046,.99],[10,.914,-.063,.99],[11,.926,-.058,.99]],
+ lean:[[66,.995,0],[66,.965,-.023],[66,.937,-.033]],
+ // Direction is baked around the paws, so touch feedback never moves the collider.
+ 'lean-left':[[66,.995,.021],[66,.968,.060],[66,.942,.105],[66,.954,.090],[66,.976,.049],[66,.995,.014]],
+ 'lean-right':[[66,.995,-.021],[66,.968,-.060],[66,.942,-.105],[66,.954,-.090],[66,.976,-.049],[66,.995,-.014]],
+ soften:[[0,.980,0],[1,.998,0],[0,1.014,.003]],
+ wake:[[34,1,0],[35,1.012,.003],[20,.72,.035,.98,-28],[19,.84,.026,1,-17],
+  [18,.92,.012,1,-7],[0,.97,.004],[0,.92,-.044,1.04],[0,.95,-.036,1.035],[1,1.015,-.012],[0,1,0]],
+ 'scoot-glide':[[0,.97,-.022,1,-10],[1,.985,-.027,1,-10]],
+ 'scoot-push':[[0,.97,-.052,1,-10,0,-1],[1,.98,-.048,1,-10,0,1]],
+ 'scoot-brake':[[0,.94,.037,1,-10],[1,.952,.043,1,-10]],
+ 'cycle-rest':[[0,.96,-.035,1,-19,-16,0],[1,.97,-.035,1,-19,-16,0]],
+ 'cycle-pedal':[[0,.96,-.05,1,-19,-16,-1],[1,.97,-.035,1,-19,-16,1]],
+ 'cycle-brake':[[0,.94,.02,1,-20,-16,0],[1,.96,.04,1,-19,-16,0]],
+ 'moto-rest':[[0,.97,-.045,1,-12,-23,0],[1,.98,-.041,1,-12,-23,0]],
+ 'moto-brake':[[0,.95,.023,1,-13,-22,0],[1,.97,.032,1,-12,-22,0]]
+});
+const DINO_BODY_TEMPOS={cold:10,pant:8,sorrow:2,'tired-walk':8.3,'tired-run':11.1,lean:6,'lean-left':10,'lean-right':10,soften:2.5,wake:10,'scoot-glide':4,'scoot-push':6,'scoot-brake':6,'cycle-rest':4,'cycle-pedal':7,'cycle-brake':7,'moto-rest':4,'moto-brake':7};
+function paintDinoBodyFrame(ctx,source,index,desc,w=160,h=144){
+ const [frame,squash,lean,width=1,dy=0,dx=0]=desc,x=index%6*w,y=Math.floor(index/6)*h,sole=132;
+ ctx.save();ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip();
+ ctx.translate(x+w/2,y+sole);ctx.transform(width,0,lean,squash,dx,dy);
+ ctx.drawImage(source,frame%6*w,Math.floor(frame/6)*h,w,h,-w/2,-sole,w,h);
+ ctx.restore();
+}
+// Hip, knee, ankle and claw of each actual painted leg. These are source
+// atlas coordinates, not new flat-colored limbs drawn over the dinosaur.
+const DINO_MOUNTED_TEXTURE_LEGS=[
+ [[[83,92],[83,109],[85,122],[99,125]],[[63,88],[54,107],[52,122],[65,126]]],
+ [[[89,92],[81,109],[87,119],[100,124]],[[73,88],[59,107],[52,120],[65,125]]],
+ [[[90,92],[83,109],[88,119],[102,124]],[[71,88],[57,106],[51,119],[67,125]]],
+ [[[90,92],[83,108],[87,120],[102,125]],[[70,88],[58,107],[51,120],[66,125]]]
+];
+// Original painted shoulders, elbows and claws for baby, young, adult, elder.
+const DINO_MOUNTED_TEXTURE_ARMS=[
+ [[93,90],[100,99],[107,107]],[[106,82],[113,90],[114,97]],
+ [[108,76],[112,83],[113,89]],[[105,88],[109,96],[109,103]]
+];
+const DINO_MOUNTED_CONTACTS=Object.freeze({
+ scooter:Object.freeze({seat:[75,92],grip:[104,88],feet:[[69,117],[88,117]]}),
+ bike:Object.freeze({seat:[59,82],grip:[102,81],feet:[[76,114],[86,118]]}),
+ motorbike:Object.freeze({seat:[56,88],grip:[100,79],feet:[[81,114],[87,114]]})
+});
+function dinoMountedAnchors(name,age,phase=0){
+ const sku=name.startsWith('scoot-')?'scooter':name.startsWith('moto-')?'motorbike':'bike';
+ const contacts=DINO_MOUNTED_CONTACTS[sku],brake=name.endsWith('-brake'),push=name==='scoot-push',pedal=name==='cycle-pedal';
+ const [x,y]=contacts.seat, short=age===0?1:0,elder=age===3?1:0;
+ const grip=contacts.grip;
+ return {
+  sku,seat:[x,y],grip,
+  legs:contacts.feet.map(([fx,fy],i)=>{
+   const step=pedal?(i===0?-phase:phase):0, kick=push&&i===0;
+   const foot=[fx+step*4+(kick?-12-2*phase:0),fy+step*4+(kick?5+phase:0)];
+   const hip=[x+(i?4:-3),y-6-short*2];
+   const knee=[sku==='scooter'?fx-3:x+(sku==='motorbike'?25:17)+(i?4:-3),y+(sku==='scooter'?11:8)+step*3];
+   return [hip,knee,[foot[0]-4,foot[1]-3],foot];
+  }),
+  arms:[0,1].map(i=>[[x+22+short*4-elder*2,y-14+(i?0:1)],[grip[0]-8,grip[1]+(i?2:5)+(brake?1:0)],[grip[0]+(i?0:2),grip[1]]])
+ };
+}
+function paintDinoMountedStrip(ctx,source,frame,a,b,c,d,half,thickness=1){
+ const [sx,sy]=a,[ex,ey]=b,sl=Math.hypot(ex-sx,ey-sy),tl=Math.hypot(d[0]-c[0],d[1]-c[1]);
+ if(sl<1||tl<1)return;
+ const sa=Math.atan2(ey-sy,ex-sx),ta=Math.atan2(d[1]-c[1],d[0]-c[0]);
+ ctx.save();ctx.translate(c[0],c[1]);ctx.rotate(ta);ctx.scale(tl/sl,thickness);
+ ctx.beginPath();ctx.roundRect(-2,-half,sl+4,half*2,Math.min(3,half));ctx.clip();
+ ctx.rotate(-sa);ctx.translate(-sx,-sy);
+ ctx.drawImage(source,frame%6*160,Math.floor(frame/6)*144,160,144,0,0,160,144);
+ ctx.restore();
+}
+function paintMountedDinoFrame(ctx,source,index,desc,name,coat=false,age=rexAgeIds[ageInfo().stage]??0){
+ const w=160,h=144,x=index%6*w,y=Math.floor(index/6)*h;
+ const rig=dinoMountedAnchors(name,age,desc[6]??0),frame=desc[0],cycle=rig.sku!=='scooter';
+ // Remap the original painted atlas. Nothing is drawn on top of the Rex to
+ // imitate another leg: contours, skin, claws and the tail come from its frame.
+ paintDinoBodyFrame(ctx,source,index,desc,w,h);
+ ctx.save();ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip();ctx.translate(x,y);
+ ctx.clearRect(44,rig.seat[1]+10,101,144-(rig.seat[1]+10));
+ const strips=DINO_MOUNTED_TEXTURE_LEGS[age]??DINO_MOUNTED_TEXTURE_LEGS[0];
+ for(let side=0;side<2;side++){
+  const far=side===0,target=rig.legs[side];
+  for(let i=0;i<3;i++){
+   paintDinoMountedStrip(ctx,source,frame,strips[side][i],strips[side][i+1],target[i],target[i+1],[8.6,6.6,5.6][i],far?.70:.90);
+  }
+ }
+ if(!coat){
+  const arm=DINO_MOUNTED_TEXTURE_ARMS[age]??DINO_MOUNTED_TEXTURE_ARMS[0];
+  for(let side=0;side<2;side++){
+   const target=rig.arms[side];
+   for(let i=0;i<2;i++)paintDinoMountedStrip(ctx,source,frame,arm[i],arm[i+1],target[i],target[i+1],cycle?3.9:3.65,side===0?.73:.97);
+  }
+ }
+ ctx.restore();
+}
+
+const labels=[[0,0,0],[255,0,0],[0,255,0],[0,0,255],[255,255,0],[255,0,255]];
+function encodeRexMask(mask,w,h){const c=Object.assign(document.createElement('canvas'),{width:w,height:h}),g=c.getContext('2d'),d=g.createImageData(w,h);for(let i=0;i<mask.length;i+=4){const rgb=labels[mask[i]]||labels[0];d.data.set([...rgb,mask[i+3]],i)}g.putImageData(d,0,0);return c}
+function propagateRexBodyMasks(mask,base,age){
+ const w=960,h=2016;if(mask.length!==w*h*4||base.width!==w||base.height!==h)throw Error('Atlas incorrecto');
+ const source=encodeRexMask(mask,w,h),count=Object.values(DINO_BODY_FRAMES).reduce((n,f)=>n+f.length,0),height=Math.ceil(count/6)*144;
+ const canvas=()=>Object.assign(document.createElement('canvas'),{width:w,height});
+ const mc=canvas(),bc=canvas(),mg=mc.getContext('2d',{willReadFrequently:true}),bg=bc.getContext('2d',{willReadFrequently:true});mg.imageSmoothingEnabled=false;
+ const mapping=[];let index=0;
+ for(const [name,frames] of Object.entries(DINO_BODY_FRAMES))for(const desc of frames){
+  const mounted=/^(?:scoot|cycle|moto)-/.test(name);
+  if(mounted){paintMountedDinoFrame(mg,source,index,desc,name,false,age);paintMountedDinoFrame(bg,base,index,desc,name,false,age)}else{paintDinoBodyFrame(mg,source,index,desc);paintDinoBodyFrame(bg,base,index,desc)}
+  mapping.push({index,sourceFrame:desc[0],name});index++;
+ }
+ const raw=mg.getImageData(0,0,w,height).data,art=bg.getImageData(0,0,w,height).data,out=new Uint8ClampedArray(raw.length);
+ let protectedAmbiguous=0,clippedOutside=0;
+ for(let i=0;i<raw.length;i+=4){
+  if(!art[i+3]){if(raw[i+3])clippedOutside++;continue}
+  if(!raw[i+3])continue;
+  const distances=labels.map(rgb=>Math.hypot(rgb[0]-raw[i],rgb[1]-raw[i+1],rgb[2]-raw[i+2]));const min=Math.min(...distances),id=distances.indexOf(min);
+  // Never invent an anatomical label at blended boundaries.
+  if(min>24){protectedAmbiguous++;continue}
+  out[i]=id;out[i+3]=Math.min(raw[i+3],art[i+3]);
+ }
+ return {mask:out,art,canvas:bc,mapping,width:w,height,protectedAmbiguous,clippedOutside};
+}
+export {propagateRexBodyMasks,DINO_BODY_FRAMES};
