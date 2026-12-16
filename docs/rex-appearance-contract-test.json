@@ -1,0 +1,22 @@
+{
+  "status": "unit-tested-not-integrated",
+  "report": {
+    "legacyCompatible": true,
+    "independent": true,
+    "resetOne": true,
+    "originalNotMutated": true,
+    "saveFieldsPreserved": true,
+    "legacySkinSync": true,
+    "rejectsInvalidColor": true,
+    "distinctCacheKeys": true,
+    "acceptsCompleteApproved": true,
+    "rejectsDraft": true,
+    "rejectsIncomplete": true,
+    "rejectsRevisionMismatch": true
+  },
+  "limitations": [
+    "No live save or server call was made.",
+    "Browser visual QA rate limited; seated mask refinement not verified or committed.",
+    "Actual hybrid assets require visual approval before release."
+  ]
+}
