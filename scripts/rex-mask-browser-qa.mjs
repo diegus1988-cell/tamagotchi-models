@@ -26,7 +26,7 @@ try{
   const qa=new Function(moduleSource+';return {buildRexDraftAtlas,propagateRexBodyMasks,applyRexZonePalette,auditRexZoneChange};')();
   const motor=new Function(runtimeBody+';return {DINO_BODY_FRAMES,paintMountedDinoFrame,paintDinoBodyFrame};')();
   const palette={skin:'#20b6aa',crest:'#df3a35',spots:'#382932',belly:'#f5df25',eyes:'#945bd4'};
-  const stages=['Bebé','Joven','Adulto','Anciano'],scales=[.96,1.08,1.21,1.23],out=[];
+  const stages=['Bebé','Joven','Adulto','Anciano'],scales=[0.88,1.02,1.17,1.12],out=[];
   for(const a of assets){
    const base=Object.assign(document.createElement('canvas'),{width:960,height:2016});
    const ctx=base.getContext('2d',{willReadFrequently:true});
