@@ -6,6 +6,9 @@ const source=await readFile('src/game.js','utf8');
 const start=source.indexOf('function rexPoseRow('),end=source.indexOf('function paintCurrentRexFrame(');
 if(start<0||end<=start)throw Error('Runtime atlas function markers missing');
 const runtime=source.slice(start,end);
+const bodyStart=source.indexOf('const DINO_BODY_FRAMES='),bodyEnd=source.indexOf('function makeDinoBodyPoses(',bodyStart);
+if(bodyStart<0||bodyEnd<=bodyStart)throw Error('Runtime body atlas markers missing');
+const runtimeBody=source.slice(bodyStart,bodyEnd);
 const mods=['rex-zone-palette','rex-idle-mask-drafts','rex-special-mask-drafts','rex-gait-mask-registration-qa','rex-care-mask-drafts','rex-full-mask-draft-qa','rex-body-mask-propagation-qa'];
 const moduleSource=(await Promise.all(mods.map(async m=>(await readFile('src/'+m+'.js','utf8')).replace(/^import .*$/gm,'').replace(/^export \{[^}]+\};?$/gm,'').replace(/^export function /gm,'function ')))).join('\n');
 // Modules are scoped separately so their constants do not collide with runtime.
@@ -16,11 +19,12 @@ try{
  const pose='data:image/webp;base64,'+(await readFile('art/rex/poses-v1.webp')).toString('base64');
  const assets=[];
  for(let age=0;age<4;age++)for(const sex of ['macho','hembra'])assets.push({age,sex,url:'data:image/webp;base64,'+(await readFile('art/rex/rex-'+age+'-'+sex+'.webp')).toString('base64')});
- const results=await page.evaluate(async ({runtime,moduleSource,pose,assets})=>{
+ const results=await page.evaluate(async ({runtime,runtimeBody,moduleSource,pose,assets})=>{
   const load=async src=>{const im=new Image();im.src=src;await im.decode();return im;};
   const rexPoses=await load(pose);
   const draw=new Function('rexPoses','DINO_JUNGLE_GREEN',runtime+';return paintSharedCurrentRexAtlas;')(rexPoses,'#378655');
   const qa=new Function(moduleSource+';return {buildRexDraftAtlas,propagateRexBodyMasks,applyRexZonePalette,auditRexZoneChange};')();
+  const motor=new Function(runtimeBody+';return {DINO_BODY_FRAMES,paintMountedDinoFrame,paintDinoBodyFrame};')();
   const palette={skin:'#20b6aa',crest:'#df3a35',spots:'#382932',belly:'#f5df25',eyes:'#945bd4'};
   const stages=['Bebé','Joven','Adulto','Anciano'],scales=[.96,1.08,1.21,1.23],out=[];
   for(const a of assets){
@@ -30,6 +34,15 @@ try{
    const raw=ctx.getImageData(0,0,960,2016);
    const draft=qa.buildRexDraftAtlas(base,a.age,a.sex);
    const body=qa.propagateRexBodyMasks(draft.mask,base,a.age);
+   const live=Object.assign(document.createElement('canvas'),{width:body.width,height:body.height});
+   const lc=live.getContext('2d',{willReadFrequently:true});let index=0;
+   for(const [name,frames] of Object.entries(motor.DINO_BODY_FRAMES))for(const desc of frames){
+    if(/^(?:scoot|cycle|moto)-/.test(name))motor.paintMountedDinoFrame(lc,base,index,desc,name,false,a.age);
+    else motor.paintDinoBodyFrame(lc,base,index,desc);index++;
+   }
+   const actual=lc.getImageData(0,0,body.width,body.height).data;
+   let runtimeMismatch=0;for(let i=0;i<actual.length;i+=4)if(actual[i]!==body.art[i]||actual[i+1]!==body.art[i+1]||actual[i+2]!==body.art[i+2]||actual[i+3]!==body.art[i+3])runtimeMismatch++;
+   if(index!==body.mapping.length)throw Error('Runtime body count mismatch');
    const checks=[];
    for(const zone of Object.keys(palette)){
     const p={[zone]:palette[zone]},changed=qa.applyRexZonePalette(raw.data,draft.mask,960,2016,p),audit=qa.auditRexZoneChange(raw.data,changed,draft.mask,p);
@@ -38,16 +51,16 @@ try{
    const colored=qa.applyRexZonePalette(raw.data,draft.mask,960,2016,palette);
    const preview=ctx.createImageData(960,2016);preview.data.set(colored);ctx.putImageData(preview,0,0);
    const bodyAudit=qa.auditRexZoneChange(body.art,qa.applyRexZonePalette(body.art,body.mask,body.width,body.height,palette),body.mask,palette);
-   out.push({key:a.age+'-'+a.sex,baseFrames:draft.report.length,bodyFrames:body.mapping.length,lowCoverage:draft.report.filter(r=>r.coverage<.7).length,flaggedTransitions:draft.transitions.filter(t=>t.review.length).length,checks,bodyAudit,report:draft.report,transitions:draft.transitions,preview:base.toDataURL('image/png')});
+   out.push({key:a.age+'-'+a.sex,baseFrames:draft.report.length,bodyFrames:body.mapping.length,lowCoverage:draft.report.filter(r=>r.coverage<.7).length,flaggedTransitions:draft.transitions.filter(t=>t.review.length).length,checks,bodyAudit,runtimeMismatch,report:draft.report,transitions:draft.transitions,preview:base.toDataURL('image/png')});
   }
   return out;
- },{runtime,moduleSource,pose,assets});
+ },{runtime,runtimeBody,moduleSource,pose,assets});
  for(const r of results){
   await writeFile(dir+'/'+r.key+'-preview.png',Buffer.from(r.preview.split(',')[1],'base64'));delete r.preview;
   console.log(r.key,'skin gap repairs',r.report.reduce((n,f)=>n+(f.babySkinRefinement??0),0),'classification below 90%',r.report.filter(f=>f.classification?.classifiedCoverage<.9).map(f=>[f.frame,f.classification.classifiedCoverage,f.classification.unassigned]));
-  console.log(r.key,'base',r.baseFrames,'body',r.bodyFrames,'lowCoverage',r.lowCoverage,'flaggedTransitions',r.flaggedTransitions,'outside',r.checks.reduce((n,x)=>n+x.outsideChanges,0)+r.bodyAudit.outsideChanges,'alpha',r.checks.reduce((n,x)=>n+x.alphaChanges,0)+r.bodyAudit.alphaChanges);
+  console.log(r.key,'base',r.baseFrames,'body',r.bodyFrames,'lowCoverage',r.lowCoverage,'flaggedTransitions',r.flaggedTransitions,'outside',r.checks.reduce((n,x)=>n+x.outsideChanges,0)+r.bodyAudit.outsideChanges,'runtimeMismatch',r.runtimeMismatch,'alpha',r.checks.reduce((n,x)=>n+x.alphaChanges,0)+r.bodyAudit.alphaChanges);
  }
  await writeFile(dir+'/report.json',JSON.stringify({status:'draft-not-approved',variants:results},null,2));
- if(results.length!==8||results.some(r=>r.baseFrames!==84||r.bodyFrames!==68||[...r.checks,r.bodyAudit].some(x=>x.outsideChanges||x.alphaChanges)))throw Error('Mask isolation failed');
+ if(results.length!==8||results.some(r=>r.baseFrames!==84||r.bodyFrames!==68||r.runtimeMismatch!==0||[...r.checks,r.bodyAudit].some(x=>x.outsideChanges||x.alphaChanges)))throw Error('Mask isolation failed');
  console.log('All 1216 runtime cells rendered; visual approval still required.');
 }finally{await browser.close();}
