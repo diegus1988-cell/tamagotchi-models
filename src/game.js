@@ -9366,12 +9366,12 @@ async function requestCare(kind){
 }
 async function helpCare(q,button){
  if(button.disabled)return;button.disabled=true;
- try{const r=await fetch('/api/care/help',{method:'POST',headers:apiHeaders(),body:JSON.stringify({request_id:q.id})});const d=await r.json();if(!r.ok)throw Error(d.error||'No se pudo ayudar.');toast('💚 '+d.message);if(d.wallet)walletBalance=d.wallet;loadWallet();loadCareRequests();}
+ try{const r=await fetch('/api/care/help',{method:'POST',headers:apiHeaders(),body:JSON.stringify({request_id:q.id})});const d=await r.json();if(!r.ok)throw Error(d.error||'No se pudo ayudar.');toast('💚 '+d.message);if(d.wallet){walletRevision++;walletBalance=d.wallet;walletFresh=true;updateHud();updateWalletSummary();}loadWallet();loadCareRequests();}
  catch(e){toast(e.message);button.disabled=false;}
 }
 async function sendGift(friend,item,button){
  if(button.disabled)return;button.disabled=true;
- try{const r=await fetch('/api/gift',{method:'POST',headers:apiHeaders(),body:JSON.stringify({target:friend.id,item,amount:1})});const d=await r.json();if(!r.ok)throw Error(d.error||'No se pudo enviar el regalo.');toast('🎁 '+d.message);if(d.wallet)walletBalance=d.wallet;const el=$('#walletSummary');if(el)el.textContent='🎒 🍎 '+walletBalance.apples+'  💎 '+walletBalance.diamonds+'  ⭐ '+walletBalance.stars;}
+ try{const r=await fetch('/api/gift',{method:'POST',headers:apiHeaders(),body:JSON.stringify({target:friend.id,item,amount:1})});const d=await r.json();if(!r.ok)throw Error(d.error||'No se pudo enviar el regalo.');toast('🎁 '+d.message);if(d.wallet){walletRevision++;walletBalance=d.wallet;walletFresh=true;updateHud();updateWalletSummary();}void loadWallet();}
  catch(e){toast(e.message);button.disabled=false;}
 }
 let plazaCurrentPeers={},friendState=new Map(),liveGame=null,liveSelf=null,liveEntryId=null,livePlotLabel='',friendEffectsRunning=false,friendEffectsTimer=null;
@@ -12936,8 +12936,10 @@ function drawShelterGift(scene){
  const gift=(guestShelter?guestShelter.giftAt:plotInboxEvents.find(e=>e.kind==='gift')?.at)||0;
  const show=homeInside&&gift>0&&!decorMode();
  if(!show){scene.noticeBouquet?.destroy();scene.noticeBouquet=null;return;}
- if(scene.noticeBouquet)return;
- const x=ROOM_PICTURE.cx+180,y=roomPetTargetY(scene)+17,art=scene.add.graphics().setPosition(x,y).setDepth(4.7);
+ // Gifts are floor objects, not part of the Rex sprite. Do not follow sleep, growth or care poses.
+ const x=ROOM_PICTURE.cx+180,y=roomVisibleFloorCenter(scene)-2;
+ if(scene.noticeBouquet){scene.noticeBouquet.setPosition(x,y);return;}
+ const art=scene.add.graphics().setPosition(x,y).setDepth(4.7);
  art.fillStyle(0x548047,1);art.fillEllipse(-7,-12,14,7);art.fillEllipse(8,-16,14,7);
  art.fillStyle(0xe4c090,1);art.fillTriangle(-15,-19,16,-19,1,7);
  for(const [a,b,color] of [[-10,-24,0xf08797],[1,-31,0xffac78],[11,-24,0xcc92ee]]){
@@ -16939,7 +16941,7 @@ async function eatOnlineApple(){
   if(!onlineMealPending){onlineMealPending=crypto.randomUUID();try{sessionStorage.setItem('dino-game-pending-meal',onlineMealPending);}catch(_){}}
   const res=await fetch('/api/game/meal',{method:'POST',headers:apiHeaders(),body:JSON.stringify({request:onlineMealPending})});
   const result=await res.json().catch(()=>({}));
-  if(res.ok&&result.wallet){walletBalance=result.wallet;walletFresh=true;applyAppleMeal(onlineMealPending);}
+  if(res.ok&&result.wallet){walletRevision++;walletBalance=result.wallet;walletFresh=true;applyAppleMeal(onlineMealPending);updateWalletSummary();}
   else if(res.status>=400&&res.status<500){toast(result.error||'No se pudo usar una manzana de tu mochila.');}
   else throw Error('Mochila no disponible');
   onlineMealPending=null;try{sessionStorage.removeItem('dino-game-pending-meal');}catch(_){}
