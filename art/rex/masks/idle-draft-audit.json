@@ -1,0 +1,358 @@
+{
+  "status": "draft-not-production",
+  "scope": "frame 0 only",
+  "results": [
+    {
+      "age": 0,
+      "sex": "macho",
+      "hash": 3013376891,
+      "counts": {
+        "skin": 3197,
+        "crest": 629,
+        "spots": 45,
+        "belly": 905,
+        "eyes": 27
+      },
+      "audits": [
+        {
+          "zone": "skin",
+          "changed": 3197,
+          "alphaChanges": 0,
+          "outsideChanges": 0
+        },
+        {
+          "zone": "crest",
+          "changed": 629,
+          "alphaChanges": 0,
+          "outsideChanges": 0
+        },
+        {
+          "zone": "spots",
+          "changed": 45,
+          "alphaChanges": 0,
+          "outsideChanges": 0
+        },
+        {
+          "zone": "belly",
+          "changed": 905,
+          "alphaChanges": 0,
+          "outsideChanges": 0
+        },
+        {
+          "zone": "eyes",
+          "changed": 27,
+          "alphaChanges": 0,
+          "outsideChanges": 0
+        }
+      ]
+    },
+    {
+      "age": 0,
+      "sex": "hembra",
+      "hash": 2182127822,
+      "counts": {
+        "skin": 3358,
+        "crest": 643,
+        "spots": 39,
+        "belly": 894,
+        "eyes": 36
+      },
+      "audits": [
+        {
+          "zone": "skin",
+          "changed": 3358,
+          "alphaChanges": 0,
+          "outsideChanges": 0
+        },
+        {
+          "zone": "crest",
+          "changed": 643,
+          "alphaChanges": 0,
+          "outsideChanges": 0
+        },
+        {
+          "zone": "spots",
+          "changed": 39,
+          "alphaChanges": 0,
+          "outsideChanges": 0
+        },
+        {
+          "zone": "belly",
+          "changed": 894,
+          "alphaChanges": 0,
+          "outsideChanges": 0
+        },
+        {
+          "zone": "eyes",
+          "changed": 36,
+          "alphaChanges": 0,
+          "outsideChanges": 0
+        }
+      ]
+    },
+    {
+      "age": 1,
+      "sex": "macho",
+      "hash": 1647739297,
+      "counts": {
+        "skin": 2510,
+        "crest": 686,
+        "spots": 217,
+        "belly": 802,
+        "eyes": 20
+      },
+      "audits": [
+        {
+          "zone": "skin",
+          "changed": 2510,
+          "alphaChanges": 0,
+          "outsideChanges": 0
+        },
+        {
+          "zone": "crest",
+          "changed": 686,
+          "alphaChanges": 0,
+          "outsideChanges": 0
+        },
+        {
+          "zone": "spots",
+          "changed": 217,
+          "alphaChanges": 0,
+          "outsideChanges": 0
+        },
+        {
+          "zone": "belly",
+          "changed": 802,
+          "alphaChanges": 0,
+          "outsideChanges": 0
+        },
+        {
+          "zone": "eyes",
+          "changed": 20,
+          "alphaChanges": 0,
+          "outsideChanges": 0
+        }
+      ]
+    },
+    {
+      "age": 1,
+      "sex": "hembra",
+      "hash": 88744798,
+      "counts": {
+        "skin": 2520,
+        "crest": 676,
+        "spots": 155,
+        "belly": 784,
+        "eyes": 19
+      },
+      "audits": [
+        {
+          "zone": "skin",
+          "changed": 2520,
+          "alphaChanges": 0,
+          "outsideChanges": 0
+        },
+        {
+          "zone": "crest",
+          "changed": 676,
+          "alphaChanges": 0,
+          "outsideChanges": 0
+        },
+        {
+          "zone": "spots",
+          "changed": 155,
+          "alphaChanges": 0,
+          "outsideChanges": 0
+        },
+        {
+          "zone": "belly",
+          "changed": 784,
+          "alphaChanges": 0,
+          "outsideChanges": 0
+        },
+        {
+          "zone": "eyes",
+          "changed": 19,
+          "alphaChanges": 0,
+          "outsideChanges": 0
+        }
+      ]
+    },
+    {
+      "age": 2,
+      "sex": "macho",
+      "hash": 1427468889,
+      "counts": {
+        "skin": 2953,
+        "crest": 828,
+        "spots": 240,
+        "belly": 875,
+        "eyes": 26
+      },
+      "audits": [
+        {
+          "zone": "skin",
+          "changed": 2953,
+          "alphaChanges": 0,
+          "outsideChanges": 0
+        },
+        {
+          "zone": "crest",
+          "changed": 828,
+          "alphaChanges": 0,
+          "outsideChanges": 0
+        },
+        {
+          "zone": "spots",
+          "changed": 240,
+          "alphaChanges": 0,
+          "outsideChanges": 0
+        },
+        {
+          "zone": "belly",
+          "changed": 875,
+          "alphaChanges": 0,
+          "outsideChanges": 0
+        },
+        {
+          "zone": "eyes",
+          "changed": 26,
+          "alphaChanges": 0,
+          "outsideChanges": 0
+        }
+      ]
+    },
+    {
+      "age": 2,
+      "sex": "hembra",
+      "hash": 182133185,
+      "counts": {
+        "skin": 2941,
+        "crest": 809,
+        "spots": 198,
+        "belly": 851,
+        "eyes": 25
+      },
+      "audits": [
+        {
+          "zone": "skin",
+          "changed": 2941,
+          "alphaChanges": 0,
+          "outsideChanges": 0
+        },
+        {
+          "zone": "crest",
+          "changed": 809,
+          "alphaChanges": 0,
+          "outsideChanges": 0
+        },
+        {
+          "zone": "spots",
+          "changed": 198,
+          "alphaChanges": 0,
+          "outsideChanges": 0
+        },
+        {
+          "zone": "belly",
+          "changed": 851,
+          "alphaChanges": 0,
+          "outsideChanges": 0
+        },
+        {
+          "zone": "eyes",
+          "changed": 25,
+          "alphaChanges": 0,
+          "outsideChanges": 0
+        }
+      ]
+    },
+    {
+      "age": 3,
+      "sex": "macho",
+      "hash": 3764847199,
+      "counts": {
+        "skin": 4017,
+        "crest": 1003,
+        "spots": 359,
+        "belly": 501,
+        "eyes": 27
+      },
+      "audits": [
+        {
+          "zone": "skin",
+          "changed": 4017,
+          "alphaChanges": 0,
+          "outsideChanges": 0
+        },
+        {
+          "zone": "crest",
+          "changed": 1003,
+          "alphaChanges": 0,
+          "outsideChanges": 0
+        },
+        {
+          "zone": "spots",
+          "changed": 359,
+          "alphaChanges": 0,
+          "outsideChanges": 0
+        },
+        {
+          "zone": "belly",
+          "changed": 501,
+          "alphaChanges": 0,
+          "outsideChanges": 0
+        },
+        {
+          "zone": "eyes",
+          "changed": 27,
+          "alphaChanges": 0,
+          "outsideChanges": 0
+        }
+      ]
+    },
+    {
+      "age": 3,
+      "sex": "hembra",
+      "hash": 1953267845,
+      "counts": {
+        "skin": 3897,
+        "crest": 986,
+        "spots": 359,
+        "belly": 506,
+        "eyes": 27
+      },
+      "audits": [
+        {
+          "zone": "skin",
+          "changed": 3897,
+          "alphaChanges": 0,
+          "outsideChanges": 0
+        },
+        {
+          "zone": "crest",
+          "changed": 986,
+          "alphaChanges": 0,
+          "outsideChanges": 0
+        },
+        {
+          "zone": "spots",
+          "changed": 359,
+          "alphaChanges": 0,
+          "outsideChanges": 0
+        },
+        {
+          "zone": "belly",
+          "changed": 506,
+          "alphaChanges": 0,
+          "outsideChanges": 0
+        },
+        {
+          "zone": "eyes",
+          "changed": 27,
+          "alphaChanges": 0,
+          "outsideChanges": 0
+        }
+      ]
+    }
+  ]
+}
