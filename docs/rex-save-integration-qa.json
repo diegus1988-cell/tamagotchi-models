@@ -1,0 +1,24 @@
+{
+  "status": "client-branch-only",
+  "tests": {
+    "legacyCompatible": true,
+    "validZones": true,
+    "authoritativeSkin": true,
+    "skinChangePreservesOtherZones": true,
+    "invalidRejected": true,
+    "noLeakFromPriorSave": true,
+    "unknownRejected": true,
+    "sourceUnchanged": true
+  },
+  "checks": {
+    "syntax": true,
+    "restoreSavedState": true,
+    "loadCreation": true,
+    "saveProgress": true,
+    "saveCreation": true
+  },
+  "limitations": [
+    "No live save was written; server round-trip and Android/Telegram device behavior not verified.",
+    "No palette editing UI or peer transport is enabled; masks are not approved."
+  ]
+}
