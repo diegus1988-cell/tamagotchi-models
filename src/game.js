@@ -4608,8 +4608,8 @@ function paintCurrentRexFrame(ctx,source,look,frame=0,alreadyPainted=false){
  return true;
 }
 // Rally and other standalone cards must use the same equipped layers as the valley.
-function rexCardWardrobe(self){
- return self?Object.keys(DINO_WARDROBE).filter(dinoWardrobeEquipped):[];
+function rexCardWardrobe(self,look){
+ return self?Object.keys(DINO_WARDROBE).filter(dinoWardrobeEquipped):Object.keys(readDinoWardrobe(look?.wardrobe));
 }
 function paintRexCardWardrobe(ctx,look,frame,ids){
  if(!ids.length)return;
@@ -4623,7 +4623,7 @@ function paintRexCardWardrobe(ctx,look,frame,ids){
 }
 function currentRexTextureForLook(look,self=false){
  if(self&&sceneRef?.rexVisualKey===rexArtKey(look.stage,look.variant)&&sceneRef.rexVisualColor===look.skin&&sceneRef.textures?.exists('dino'))return sceneRef.textures.get('dino').getSourceImage();
- const key='peer-rex-'+rexArtKey(look.stage,look.variant)+'-'+look.skin.slice(1);
+ const key=look.key??('peer-rex-'+rexArtKey(look.stage,look.variant)+'-'+look.skin.slice(1));
  if(!self&&sceneRef?.textures?.exists(key))return sceneRef.textures.get(key).getSourceImage();
  return null;
 }
@@ -4854,16 +4854,22 @@ function wardrobeCrown(pixels,{sleep=false,front=false,fallback=false}={}){
    let lo=x-7,hi=x;
    for(let xx=lo;xx>xMin&&solid(xx,y+8);xx--)lo=xx;
    for(let xx=hi;xx<xMax&&solid(xx,y+8);xx++)hi=xx;
-   return {x:Math.min(xMax-13,Math.max(xMin+5,(lo+hi)*.5+(front?0:fallback?2:0))),y};
+   return {x:Math.min(xMax-13,Math.max(xMin+5,(lo+hi)*.5+(front?0:fallback?2:0))),y,span:hi-lo+1};
   }
  }
  return null;
 }
-function paintWardrobeHat(c,x,y,{sleep=false,front=false,age=0}={}){
+function rexHatFit(age,span,sleep,front,y){
+ const index=Number.isInteger(age)&&age>=0&&age<4?age:0;
+ const base=sleep?.68:front?[.79,.89,.87,.86][index]:[.76,.83,.82,.82][index];
+ const width=Number.isFinite(span)&&span>=12?Math.max(base*.83,Math.min(base*1.12,span/40)):base;
+ const height=sleep?.64:Math.min(width,Math.max(.59,(y+4)/25));
+ return {width,height};
+}
+function paintWardrobeHat(c,x,y,{sleep=false,front=false,age=0,span}={}){
  // The brim sits at the crown rather than a full hat-height below it.
  // Later stages have a longer muzzle, so a side-facing hat sits behind the brow.
- const width=sleep?.68:front?[.79,.89,.87,.86][age]:[.76,.83,.82,.82][age];
- const height=sleep?.64:Math.min(width,Math.max(.59,(y+4)/25));
+ const {width,height}=rexHatFit(age,span,sleep,front,y);
  const dx=sleep?-1:front?0:[-1,2,1,1][age],dy=sleep?3:front?-4:-3;
  c.save();c.translate(x+dx,Math.max(14,y+dy));c.rotate(front?0:sleep?.09:.055);c.scale(width,height);
  const {oval,line}=shelterCanvasTools(c);
@@ -4941,7 +4947,7 @@ function paintDinoWardrobeLayer(base,pixels,id,n,{age=0,painted=false,madePoses=
  const sleep=n>=32&&n<=35,front=madePoses&&n>=60&&n<=69,crouched=madePoses&&n>=70;
  const crown=wardrobeCrown(pixels,{sleep,front,fallback:!painted});
  if(id==='wool_hat'){
-  if(crown)paintWardrobeHat(c,crown.x,crown.y,{sleep,front,age});
+  if(crown)paintWardrobeHat(c,crown.x,crown.y,{sleep,front,age,span:crown.span});
  }
  if(id==='winter_coat'){
   const fit=wardrobeTorso(pixels,{sleep,front,crouched,age});
@@ -6652,7 +6658,7 @@ function festiveDinoCrown(texture,frame,pose='dino-idle'){
   const pixels=ctx.getImageData(frame.cutX,frame.cutY,160,144).data;
   const crown=wardrobeCrown(pixels,{front});
   const age=rexAgeIds[ageInfo().stage]??0;
-  rows.set(key,crown?{x:crown.x+(front?0:age?2:-1),y:crown.y+6,scale:age===0?.73:.80}:null);
+  rows.set(key,crown?{x:crown.x+(front?0:age?2:-1),y:crown.y+6,scale:Math.max(.62,Math.min(.88,rexHatFit(age,crown.span,false,front,crown.y).width))}:null);
  }
  return rows.get(key);
 }
@@ -13787,7 +13793,8 @@ function dinoPeerLook(peer){
  const stage=Object.hasOwn(rexAgeIds,peer.stage)?peer.stage:'Bebé';
  const skin=/^#[0-9a-f]{6}$/i.test(peer.color||'')?peer.color.toLowerCase():'#70b8a0';
  const scale=rexWorldScale(stage);
- return {variant,stage,skin,scale,key:'peer-rex-'+rexAgeIds[stage]+'-'+variant+'-'+skin.slice(1)};
+ const wardrobe=readDinoWardrobe(peer.wardrobe);
+ return {variant,stage,skin,scale,wardrobe,key:'peer-rex-'+rexAgeIds[stage]+'-'+variant+'-'+skin.slice(1)+(Object.keys(wardrobe).length?'-wear-'+Object.keys(wardrobe).join('-'):'')};
 }
 function removePeerAtlas(scene,key){
  for(const suffix of [...Object.keys(DINO_BASE_CLIPS),...Object.keys(DINO_BODY_FRAMES)]){
@@ -13827,6 +13834,12 @@ function getPeerRexAtlas(scene,look,art){
   paintSharedCurrentRexAtlas(tex.getContext(),art,look);
   registerDinoFrames(scene,tex,w,h,cols,rows,look.key,look.key);
   const source=tex.getSourceImage(),count=Object.values(DINO_BODY_FRAMES).reduce((n,f)=>n+f.length,0);
+  const clothes=rexCardWardrobe(false,look),overlays=[];
+  for(const id of ['winter_coat','wool_hat'])if(clothes.includes(id)){
+   const layer=Object.assign(document.createElement('canvas'),{width:w*cols,height:h*rows}),lc=layer.getContext('2d');
+   for(let n=0;n<cols*rows;n++){const x=n%cols*w,y=Math.floor(n/cols)*h;lc.drawImage(paintDinoWardrobeLayer(source,tex.getContext().getImageData(x,y,w,h).data,id,n,{age:rexAgeIds[look.stage]??0,painted:true,madePoses:!!rexPoses,x,y}),x,y);}
+   overlays.push(layer);
+  }
   const body=scene.textures.createCanvas(look.key+'-ride',cols*w,Math.ceil(count/cols)*h);
   if(!body)throw Error('Posturas remotas no disponibles');
   const rc=body.getContext();let index=0;
@@ -13835,11 +13848,13 @@ function getPeerRexAtlas(scene,look,art){
    for(const frame of frames){
     if(/^(?:scoot|cycle|moto)-/.test(pose))paintMountedDinoFrame(rc,source,index,frame,pose,false,rexAgeIds[look.stage]??0);
     else paintDinoBodyFrame(rc,source,index,frame,w,h);
+    for(const layer of overlays){const temp=Object.assign(document.createElement('canvas'),{width:w,height:h}),tc=temp.getContext('2d');if(/^(?:scoot|cycle|moto)-/.test(pose))paintMountedDinoFrame(tc,layer,0,frame,pose,true,rexAgeIds[look.stage]??0);else paintDinoBodyFrame(tc,layer,0,frame,w,h);rc.drawImage(temp,index%cols*w,Math.floor(index/cols)*h);}
     body.add(index,0,index%cols*w,Math.floor(index/cols)*h,w,h);index++;
    }
    scene.anims.create({key:look.key+'-'+pose,frames:scene.anims.generateFrameNumbers(body.key,{start,end:index-1}),frameRate:DINO_BODY_TEMPOS[pose],repeat:pose.startsWith('lean')||pose==='wake'?0:-1});
   }
-  body.refresh();bound.add(look.key);return look.key;
+  for(const layer of overlays)tex.getContext().drawImage(layer,0,0);
+  tex.refresh();body.refresh();bound.add(look.key);return look.key;
  }catch(error){removePeerAtlas(scene,look.key);console.warn('Atlas remoto Rex:',error);return '';}
 }
 function warmPeerRex(scene,p){
@@ -14229,8 +14244,8 @@ const rexRallyUi=(()=>{
    return peer?dinoPeerLook(peer):{variant:'macho',stage:'Bebé',skin:colors[i%colors.length]};
   }
   function rexCard(look,self=false){
-   const clothes=rexCardWardrobe(self);
-   const key=rexArtKey(look.stage,look.variant)+'/'+look.skin+(self?'/self/'+clothes.join(','):'');
+   const clothes=rexCardWardrobe(self,look);
+   const key=rexArtKey(look.stage,look.variant)+'/'+look.skin+'/wear/'+clothes.join(',');
    if(cards.has(key))return cards.get(key);
    if(preparing.has(key))return null;
    const current=currentRexTextureForLook(look,self);
@@ -14240,7 +14255,7 @@ const rexRallyUi=(()=>{
     const cx=c.getContext('2d',{willReadFrequently:true});
     const frame=12; // Same tucked-feet pose and finish used by the valley.
     if(!paintCurrentRexFrame(cx,image,look,frame,retinted))return null;
-    paintRexCardWardrobe(cx,look,frame,clothes);
+    if(self||!retinted)paintRexCardWardrobe(cx,look,frame,clothes);
     const buf=cx.getImageData(0,0,160,144).data;
     let x0=159,x1=0,y0=143,y1=0,count=0;
     for(let y=0;y<144;y++)for(let x=0;x<160;x++)if(buf[(y*160+x)*4+3]>185){x0=Math.min(x,x0);x1=Math.max(x,x1);y0=Math.min(y,y0);y1=Math.max(y,y1);count++;}
@@ -14515,14 +14530,14 @@ const rexRallyUi=(()=>{
  function canvasRex(r,i,self){
   const peer=self?null:livePeers[r.uid];
   const look=self?{stage:ageInfo().stage,variant:sex,skin:color,scale:ageInfo().scale}:peer?dinoPeerLook(peer):{stage:'Bebé',variant:'macho',skin:colors[i%colors.length]};
-  const clothes=rexCardWardrobe(self);
-   const key=rexArtKey(look.stage,look.variant)+'/'+look.skin+(self?'/self/'+clothes.join(','):'');
+  const clothes=rexCardWardrobe(self,look);
+   const key=rexArtKey(look.stage,look.variant)+'/'+look.skin+'/wear/'+clothes.join(',');
   const entry=rallyCanvasRex.get(key);
   if(entry?.img||entry?.retry>performance.now())return entry.img;
   function paintOriginal(image,tinted){
    if(!image)return null;
    const box=sheet(160,144,c=>{
-    if(paintCurrentRexFrame(c,image,look,12,tinted))paintRexCardWardrobe(c,look,12,clothes);
+    if(paintCurrentRexFrame(c,image,look,12,tinted)&&(self||!tinted))paintRexCardWardrobe(c,look,12,clothes);
    });
    if(rallyCanvasRex.size>=12)rallyCanvasRex.delete(rallyCanvasRex.keys().next().value);
    rallyCanvasRex.set(key,{img:box});return box;
