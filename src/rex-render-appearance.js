@@ -3,7 +3,7 @@
 import {canUseRexZoneAssets,readRexPeerAppearance,appearanceTextureKey} from './rex-appearance-contract.js';
 import {applyRexZonePalette,auditRexZoneChange} from './rex-zone-palette.js';
 const stages=['Bebé','Joven','Adulto','Anciano'];
-const scales=[.96,1.08,1.21,1.23];
+const scales=[.88,1.02,1.17,1.12];
 export function resolveRexRenderLook(peer,manifest,revision){
  const stage=stages.includes(peer?.stage)?peer.stage:'Bebé';
  const variant=['female','hembra'].includes(peer?.sex)?'hembra':'macho';
