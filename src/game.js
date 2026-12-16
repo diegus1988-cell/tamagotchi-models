@@ -4371,7 +4371,9 @@ function applyRexBodyPoses(ctx,w,h,cols,age,variant){
  if(!rexPoses)return;
  const row=rexPoseRow(age,variant);
  const appearance=(f,c,b=1,x=0,t=0)=>paintRexPoseRow(ctx,w,h,cols,row,f,c,b,x,t,variant);
- for(let i=0;i<4;i++){appearance(i,0,[1,1.016,1.008,.992][i]);appearance(18+i,0,[1,1.005,1.005,.998][i]);}
+ // Preserve authored eyelid frames 18–21 from the current atlas; replacing
+ // them with pose column zero removes the actual blink.
+ for(let i=0;i<4;i++)appearance(i,0,[1,1.016,1.008,.992][i]);
  for(let i=0;i<4;i++){
   appearance(66+i,1,[.988,1,1.022,1][i],[0,-1,1,0][i],[0,-.013,.018,0][i]);
   appearance(70+i,2,[1,1.009,1.004,.995][i]);
@@ -8592,6 +8594,12 @@ function dinoLookAtButterfly(last,present,time){
  if(!present)return last?.seen?{seen:false,until:0,next:last.next}:last;
  if(last?.seen||time<(last?.next??0))return last;
  return {seen:true,until:time+1050,next:time+6200};
+}
+function rexBlinkDecision({eligible,playing,time,next,random=0.5}){
+ if(!eligible)return {blink:false,next};
+ if(playing)return {blink:true,next};
+ if(time<next)return {blink:false,next};
+ return {blink:true,next:time+4600+Math.max(0,Math.min(1,random))*5900};
 }
 function dinoMotionPose({sleep,bed,grounded,vy,vx,landing,action,mood,lookUp=false,hunting=false,seated=false,canSitToCry=true}){
  if(sleep)return 'dino-sleep';
@@ -16164,10 +16172,7 @@ class ValleyScene extends Phaser.Scene {
   this.cryStillAt=cryStill?(this.cryStillAt??time):null;
   const canSitToCry=cryStill&&time-this.cryStillAt>=PET_CRY_REST_MS&&interactionNow-petLastInteractionAt>=PET_CRY_REST_MS;
   let pose=dinoMotionPose({canSitToCry,sleep:isSleeping,bed,grounded,vy:player.body.velocity.y,vx:player.body.velocity.x,landing,action:specialAnim,mood:currentMood,lookUp:time<(this.butterflyGlance?.until??0),hunting:!!this.butterflyTarget,seated:petBored&&!this.scooter});
-  if(grounded&&!bed&&!isSleeping&&!specialAnim&&Math.abs(player.body.velocity.x)<13&&!landing&&pose==='dino-idle'){
-   if(player.anims.currentAnim?.key==='dino-blink'&&player.anims.isPlaying)pose='dino-blink';
-   else if(time>=nextBlinkAt){nextBlinkAt=time+4600+Math.random()*5900;pose='dino-blink';}
-  }
+
   if(garden.pose&&grounded&&!landing)pose=garden.pose;
   if(this.petWish?.phase==='rolling'&&grounded&&!landing)pose='dino-play';
   if(grounded&&!this.scooter&&!manual&&!specialAnim&&!isSleeping){
@@ -16197,6 +16202,9 @@ class ValleyScene extends Phaser.Scene {
   if(this.sofaRest){pose='dino-seated';player.setFlipX(false);meters.energy=Math.min(100,meters.energy+.14*delta/1000);}
   pose=dinoTiredGait(this,pose,grounded&&!landing&&!bed&&!acting&&!this.scooter&&!waterContact);
   const currentPose=player.anims.currentAnim?.key;
+  // Decide blinks only after all higher-priority poses have been selected.
+  const blink=rexBlinkDecision({eligible:pose==='dino-idle'&&grounded&&!bed&&!isSleeping&&!specialAnim&&!manual&&!route.direction&&!acting&&!landing&&!this.scooter&&Math.abs(player.body.velocity.x)<13,playing:currentPose==='dino-blink'&&player.anims.isPlaying,time,next:nextBlinkAt,random:Math.random()});
+  nextBlinkAt=blink.next;if(blink.blink)pose='dino-blink';
   const seatedMood=['dino-seated','dino-seated-happy','dino-cry'];
   if(seatedMood.includes(pose)&&!seatedMood.includes(currentPose)){
    const sitDown=pose==='dino-seated-happy'?'dino-sit-down-happy':'dino-sit-down';
