@@ -65,7 +65,7 @@
     {
       "path": "src/game.js",
       "pass": false,
-      "error": "SyntaxError: await is only valid in async functions and the top level bodies of modules"
+      "error": "SyntaxError: Cannot use 'import.meta' outside a module"
     },
     {
       "path": "src/rex-appearance-contract.js",
@@ -100,6 +100,7 @@
   ],
   "limitations": [
     "Only disconnected border strips and right-edge runs were evaluated; other artifacts are not excluded.",
-    "No original images changed. No approved masks or live deployment. Syntax checks do not prove browser execution."
+    "No original images changed. No approved masks or live deployment. Syntax checks do not prove browser execution.",
+    "Initial non-module parser rejected the existing top-level await; repeated with an async parser."
   ]
 }
