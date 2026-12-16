@@ -32,7 +32,16 @@ export function appearanceTextureKey(stage,sex,appearance,assetRevision){
 }
 export function canUseRexZoneAssets(manifest,expectedRevision){
  // Draft coverage alone is never a release criterion.
- return !!manifest&&manifest.status==='approved'&&manifest.revision===expectedRevision&&Array.isArray(manifest.variants)&&manifest.variants.length===8&&new Set(manifest.variants.map(v=>v.stage+'|'+v.sex)).size===8&&['Bebé','Joven','Adulto','Anciano'].every(stage=>['macho','hembra'].every(sex=>manifest.variants.some(v=>v.stage===stage&&v.sex===sex&&v.frames===158&&v.visualApproved===true&&typeof v.maskHash==='string'&&/^[a-f0-9]{64}$/i.test(v.maskHash))));
+ if(typeof expectedRevision!=='string'||!expectedRevision.trim()||!manifest||manifest.status!=='approved'||manifest.revision!==expectedRevision||!Array.isArray(manifest.variants)||manifest.variants.length!==8)return false;
+ const stages=['Bebé','Joven','Adulto','Anciano'],sexes=['macho','hembra'];
+ const seen=new Set();
+ for(const v of manifest.variants){
+  if(!v||typeof v!=='object'||!stages.includes(v.stage)||!sexes.includes(v.sex)||v.frames!==158||v.visualApproved!==true||typeof v.maskHash!=='string'||!/^[a-f0-9]{64}$/i.test(v.maskHash))return false;
+  const key=v.stage+'|'+v.sex;
+  if(seen.has(key))return false;
+  seen.add(key);
+ }
+ return seen.size===8;
 }
 
 // Network-safe, explicitly versioned appearance snapshot. Do not send it
