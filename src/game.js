@@ -4523,8 +4523,8 @@ function rexHeadPose(frame,rig){
  if(frame>=64)return {turn:rig.flat*.55,dip:3};
  if(frame===4||frame===5)return {turn:frame===4?-.07:-.15,dip:-2};
  if(frame===58||frame===59)return {turn:frame===58?-.08:-.15,dip:-2};
- if(frame>=36&&frame<=39)return {turn:rig.flat+.015+[0,.065,.045,.02][frame-36],dip:[4,8,7,5][frame-36]};
- if(frame>=40&&frame<=43)return {turn:Math.max(.22,rig.flat)+[.055,.10,.10,.06][frame-40],dip:[8,12,12,9][frame-40]};
+ if(frame>=36&&frame<=39)return {turn:rig.flat+.015+[0,.07,.085,.025][frame-36],dip:[4,8,9,5][frame-36]};
+ if(frame>=40&&frame<=43)return {turn:Math.max(.22,rig.flat)+[.035,.10,.11,.06][frame-40],dip:[7,11,12,8][frame-40]};
  if(frame===12)return {turn:rig.flat*.72,dip:0};
  return {turn:rig.flat,dip:rig===REX_NECK_RIGS[0]?2:0};
 }
@@ -8868,6 +8868,27 @@ function updateDinoBowl(scene,time,move){
  }
 }
 const DINO_MEAL_VISUAL_MS=1130,DINO_MEAL_BITES=[320,585,850];
+function rexCareContactFrame(elapsed,contacts){
+ if(!Number.isFinite(elapsed)||elapsed<0||!contacts.length)return 0;
+ for(const at of contacts){const d=elapsed-at;if(d>=-125&&d<0)return 1;if(d>=0&&d<90)return 2;}
+ for(const at of contacts){const d=elapsed-at;if(d>=90&&d<145)return 3;}
+ return 0;
+}
+function rexButterflyPose({grounded,landing,vy,remaining,free}){
+ if(!free||landing||remaining<=0)return null;
+ if(grounded)return 'dino-eat';
+ return vy>=140?'dino-fall':'dino-hunt-jump';
+}
+function syncRexCareContact(scene,time,pose,sprite){
+ const record=pose==='dino-eat'?scene.mealVisual:pose==='dino-drink'?scene.bowlSip:null;
+ if(!record||!sprite?.anims?.isPlaying||typeof sprite.anims.setCurrentFrame!=='function')return;
+ const contacts=pose==='dino-eat'?DINO_MEAL_BITES:DINO_BOWL_SIPS;
+ const index=rexCareContactFrame(Math.max(0,time-record.since),contacts);
+ const anim=sprite.anims,frame=anim.currentAnim?.frames?.[index];
+ if(!frame||anim.currentAnim.key!==pose)return;
+ anim.timeScale=0;
+ if(anim.currentFrame!==frame)anim.setCurrentFrame(frame);
+}
 function dinoMealVisualStep(elapsed){return {bites:DINO_MEAL_BITES.filter(n=>elapsed>=n).length,done:elapsed>=DINO_MEAL_VISUAL_MS};}
 function bittenAppleTextures(scene){
  const src=scene.textures.get('apple')?.getSourceImage?.();if(!src)return ['apple','apple','apple'];
@@ -16377,7 +16398,7 @@ class ValleyScene extends Phaser.Scene {
   if(grounded||homeInside)this.dinoLandingAudio=null;
   else this.dinoLandingAudio={launch:jump||!!this.dinoLandingAudio?.launch||player.body.velocity.y< -125,vy:player.body.velocity.y,x:player.x,at:time};
   this.wasGrounded=grounded;
-  const landing=grounded&&time-this.landingAt<160;
+  const landing=grounded&&time-this.landingAt<180;
   // Keep the physics sprite at its age scale. Breathing and landing are atlas frames,
   // not changes to the collider's size. Changing it here caused false airborne frames.
   this.butterflyGlance=dinoLookAtButterfly(this.butterflyGlance,this.butterflyInSight&&grounded&&!landing&&!manual&&!route.direction&&Math.abs(player.body.velocity.x)<13,time);
@@ -16397,7 +16418,8 @@ class ValleyScene extends Phaser.Scene {
    if(neighborhood?.ball)pose='dino-play';
    else if(time<(neighborhood?.happyUntil??0))pose='dino-happy';
   }
-  if(!isSleeping&&!landing&&time<(this.butterflyBiteUntil??0))pose='dino-eat';
+  const butterflyPose=rexButterflyPose({grounded,landing,vy:player.body.velocity.y,remaining:(this.butterflyBiteUntil??0)-time,free:!isSleeping&&!bed&&!specialAnim&&!this.scooter&&!manual&&!route.direction});
+  if(butterflyPose&&this.anims.exists(butterflyPose))pose=butterflyPose;
   updateScooter(this,delta);syncScooterRoll(this,grounded,waterContact,puddleContact);
   if(this.scooter&&!isSleeping&&!specialAnim){
    const ride=this.scooter,variant=ride.sku;
@@ -16435,6 +16457,7 @@ class ValleyScene extends Phaser.Scene {
    player.anims.play(keepPhase?{key:pose,startFrame:keepPhase.index-1}:pose,true);
   }
   player.anims.timeScale=rexNaturalRate(lifeStage,pose.slice(5),Math.abs(player.body.velocity.x));
+  syncRexCareContact(this,time,pose,player);
   syncRexBikeCrank(this.scooter,player);
   const strideSpeed=Math.abs(player.body.velocity.x);
   observeDinoScreenTravel(!homeInside&&!roadBlocked&&!isSleeping&&strideSpeed>12&&(manual||!!route.direction||!!autoWalkDirection||!!this.hillRace));
