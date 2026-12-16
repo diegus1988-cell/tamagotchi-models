@@ -103,10 +103,27 @@ function paintMountedDinoFrame(ctx,source,index,desc,name,coat=false,age=rexAgeI
 }
 
 const labels=[[0,0,0],[255,0,0],[0,255,0],[0,0,255],[255,255,0],[255,0,255]];
-function encodeRexMask(mask,w,h){const c=Object.assign(document.createElement('canvas'),{width:w,height:h}),g=c.getContext('2d'),d=g.createImageData(w,h);for(let i=0;i<mask.length;i+=4){const rgb=labels[mask[i]]||labels[0];d.data.set([...rgb,mask[i+3]],i)}g.putImageData(d,0,0);return c}
+// Mirror the painted silhouette's alpha, including unassigned/protected areas.
+// An opaque claw in the foreground must occlude a colored limb behind it.
+// Partial source coverage is conservatively protected in this draft.
+function encodeRexMaskPixels(mask,art){
+ if(mask.length!==art.length||mask.length%4)throw Error('Máscara y arte incompatibles');
+ const encoded=new Uint8ClampedArray(mask.length);
+ for(let i=0;i<mask.length;i+=4){
+  if(!art[i+3])continue;
+  const id=mask[i+3]===255&&mask[i]<=5?mask[i]:0;
+  encoded.set(labels[id],i);encoded[i+3]=art[i+3];
+ }
+ return encoded;
+}
+function encodeRexMask(mask,base,w,h){
+ const c=Object.assign(document.createElement('canvas'),{width:w,height:h}),g=c.getContext('2d'),d=g.createImageData(w,h);
+ const art=base.getContext('2d',{willReadFrequently:true}).getImageData(0,0,w,h).data;
+ d.data.set(encodeRexMaskPixels(mask,art));g.putImageData(d,0,0);return c;
+}
 function propagateRexBodyMasks(mask,base,age){
  const w=960,h=2016;if(mask.length!==w*h*4||base.width!==w||base.height!==h)throw Error('Atlas incorrecto');
- const source=encodeRexMask(mask,w,h),count=Object.values(DINO_BODY_FRAMES).reduce((n,f)=>n+f.length,0),height=Math.ceil(count/6)*144;
+ const source=encodeRexMask(mask,base,w,h),count=Object.values(DINO_BODY_FRAMES).reduce((n,f)=>n+f.length,0),height=Math.ceil(count/6)*144;
  const canvas=()=>Object.assign(document.createElement('canvas'),{width:w,height});
  const mc=canvas(),bc=canvas(),mg=mc.getContext('2d',{willReadFrequently:true}),bg=bc.getContext('2d',{willReadFrequently:true});mg.imageSmoothingEnabled=false;
  const mapping=[];let index=0;
@@ -122,9 +139,9 @@ function propagateRexBodyMasks(mask,base,age){
   if(!raw[i+3])continue;
   const distances=labels.map(rgb=>Math.hypot(rgb[0]-raw[i],rgb[1]-raw[i+1],rgb[2]-raw[i+2]));const min=Math.min(...distances),id=distances.indexOf(min);
   // Never invent an anatomical label at blended boundaries.
-  if(min>24){protectedAmbiguous++;continue}
+  if(min>24){protectedAmbiguous++;out[i+3]=Math.min(raw[i+3],art[i+3]);continue}
   out[i]=id;out[i+3]=Math.min(raw[i+3],art[i+3]);
  }
  return {mask:out,art,canvas:bc,mapping,width:w,height,protectedAmbiguous,clippedOutside};
 }
-export {propagateRexBodyMasks,DINO_BODY_FRAMES};
+export {propagateRexBodyMasks,DINO_BODY_FRAMES,encodeRexMaskPixels};
