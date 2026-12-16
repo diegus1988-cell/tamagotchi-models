@@ -50,13 +50,17 @@ try{
    }
    const colored=qa.applyRexZonePalette(raw.data,draft.mask,960,2016,palette);
    const preview=ctx.createImageData(960,2016);preview.data.set(colored);ctx.putImageData(preview,0,0);
-   const bodyAudit=qa.auditRexZoneChange(body.art,qa.applyRexZonePalette(body.art,body.mask,body.width,body.height,palette),body.mask,palette);
-   out.push({key:a.age+'-'+a.sex,baseFrames:draft.report.length,bodyFrames:body.mapping.length,lowCoverage:draft.report.filter(r=>r.coverage<.7).length,flaggedTransitions:draft.transitions.filter(t=>t.review.length).length,checks,bodyAudit,runtimeMismatch,report:draft.report,transitions:draft.transitions,preview:base.toDataURL('image/png')});
+   const bodyColored=qa.applyRexZonePalette(body.art,body.mask,body.width,body.height,palette);
+   const bodyAudit=qa.auditRexZoneChange(body.art,bodyColored,body.mask,palette);
+   const bodyPreview=lc.createImageData(body.width,body.height);bodyPreview.data.set(bodyColored);lc.putImageData(bodyPreview,0,0);
+   out.push({key:a.age+'-'+a.sex,baseFrames:draft.report.length,bodyFrames:body.mapping.length,lowCoverage:draft.report.filter(r=>r.coverage<.7).length,flaggedTransitions:draft.transitions.filter(t=>t.review.length).length,checks,bodyAudit,runtimeMismatch,report:draft.report,transitions:draft.transitions,preview:base.toDataURL('image/png'),bodyPreview:live.toDataURL('image/png')});
   }
   return out;
  },{runtime,runtimeBody,moduleSource,pose,assets});
  for(const r of results){
   await writeFile(dir+'/'+r.key+'-preview.png',Buffer.from(r.preview.split(',')[1],'base64'));delete r.preview;
+  await writeFile(dir+'/'+r.key+'-body-preview.png',Buffer.from(r.bodyPreview.split(',')[1],'base64'));delete r.bodyPreview;
+  console.log(r.key,'cycle consensus additions',r.report.reduce((n,f)=>n+(f.cycleConsensus?.added??0),0),'protected recovered',r.report.reduce((n,f)=>n+(f.cycleConsensus?.protectedPixels??0),0));
   console.log(r.key,'skin gap repairs',r.report.reduce((n,f)=>n+(f.babySkinRefinement??0),0),'classification below 90%',r.report.filter(f=>f.classification?.classifiedCoverage<.9).map(f=>[f.frame,f.classification.classifiedCoverage,f.classification.unassigned]));
   console.log(r.key,'base',r.baseFrames,'body',r.bodyFrames,'lowCoverage',r.lowCoverage,'flaggedTransitions',r.flaggedTransitions,'outside',r.checks.reduce((n,x)=>n+x.outsideChanges,0)+r.bodyAudit.outsideChanges,'runtimeMismatch',r.runtimeMismatch,'alpha',r.checks.reduce((n,x)=>n+x.alphaChanges,0)+r.bodyAudit.alphaChanges);
  }
