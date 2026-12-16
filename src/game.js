@@ -4946,7 +4946,8 @@ function paintDinoWardrobePreview(c,sku,{x=76,y=0,width=168,height=151,isolated=
  const scene=sceneRef,base=scene?.textures?.get('dino');
  if(base?.getSourceImage)ctx.drawImage(base.getSourceImage(),0,0,160,144,0,0,160,144);
  else makeDinoTexture(null,ctx);
- const pixels=ctx.getImageData(0,0,160,144).data,age=rexAgeIds[ageInfo().stage]??0,painted=!!scene?.rexVisualKey;
+ const visualAge=Number(scene?.rexVisualKey?.split('-')[0]);
+ const pixels=ctx.getImageData(0,0,160,144).data,age=base?.getSourceImage&&Number.isInteger(visualAge)&&visualAge>=0&&visualAge<=3?visualAge:rexAgeIds[ageInfo().stage]??0,painted=!!scene?.rexVisualKey;
  const mask=Object.assign(document.createElement('canvas'),{width:160,height:144});mask.getContext('2d').drawImage(src,0,0);
  for(const id of ['winter_coat','wool_hat'])if(id===sku||!isolated&&dinoWardrobeEquipped(id)){
   ctx.drawImage(paintDinoWardrobeLayer(mask,pixels,id,0,{age,painted}),0,0);
@@ -6632,7 +6633,7 @@ function festiveDinoCrown(texture,frame,pose='dino-idle'){
  const canvas=texture.getSourceImage(),ctx=canvas?.getContext?.('2d',{willReadFrequently:true});if(!ctx)return null;
  const rows=festiveCrownCache.get(canvas)??new Map();festiveCrownCache.set(canvas,rows);
  const front=pose==='dino-hello'||pose.startsWith('dino-seat')||pose.startsWith('dino-sit-down');
- const key=frame.name+':'+Number(front);
+ const key=frame.name+':'+Number(front)+':'+(sceneRef?.rexVisualKey??rexArtKey());
  if(!rows.has(key)){
   const pixels=ctx.getImageData(frame.cutX,frame.cutY,160,144).data;
   const crown=wardrobeCrown(pixels,{front});
